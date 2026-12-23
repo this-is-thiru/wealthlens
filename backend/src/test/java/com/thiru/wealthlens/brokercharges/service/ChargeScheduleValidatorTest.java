@@ -423,7 +423,7 @@ class ChargeScheduleValidatorTest {
         // Given — the whole documented vocabulary in one card
         ChargeRule rule = rule("EXIT_LOAD", ChargeBasis.FORMULA, 20);
         rule.setFormula("#turnover * 0.01 + #quantity * #price + #lotSize + #charges['BROKERAGE']");
-        rule.setEligibility("#holdingDays < 365 and #equityOriented == true and #side == 'SELL'"
+        rule.setEligibility("#holdingDays < 365 and #holdingMonths < 12 and #equityOriented == true and #side == 'SELL'"
                 + " and #fundCategory == 'DEBT' and #planType == 'REGULAR' and #premium >= 0");
 
         assertThatCode(() -> validator.validate(schedule(brokerage(), rule))).doesNotThrowAnyException();

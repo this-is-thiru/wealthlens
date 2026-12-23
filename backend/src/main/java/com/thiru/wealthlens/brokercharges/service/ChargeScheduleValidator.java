@@ -365,7 +365,7 @@ public class ChargeScheduleValidator {
     private static Set<String> vocabulary() {
         Set<String> names = new LinkedHashSet<>(Set.of(
                 "quantity", "price", "lotSize", "side", "corporateActionType", "charges",
-                "equityOriented", "fundCategory", "planType", "amc", "holdingDays",
+                "equityOriented", "fundCategory", "planType", "amc", "holdingDays", "holdingMonths",
                 "accountOpenedOn", "accountCompletedYears", "billingsPerYear"));
         Arrays.stream(AmountBasis.values())
                 .map(basis -> basis.name().toLowerCase())

@@ -1,0 +1,19 @@
+{
+  "name": "zerodha-mutual-fund-sell-across-a-change-from-365-days-to-30",
+  "describes": "Mirae Asset Great Consumer charged 1 % to day 365 on units bought to 8 July 2026 and to day 30 on units bought from the 9th. Sold on 10 August 2026: 100 held 30 days pay, 200 held 31 days do not, 300 bought on 8 July and held 33 days keep the old load and pay, 400 held 365 days pay, 1,000 held 366 days do not. 1 % of 800 × ₹100 = ₹800. The transaction tax is 0.001 % of ₹2,00,000.",
+  "context": { "brokerName": "ZERODHA", "assetType": "MUTUAL_FUND", "segment": null, "exchange": null,
+               "stockCode": "MIRAEGREATCONSUMER",
+               "event": "SELL", "price": 100, "quantity": 2000, "transactionDate": "2026-08-10",
+               "lots": [
+                 { "quantity": 100, "price": 100, "acquisitionDate": "2026-07-11" },
+                 { "quantity": 200, "price": 100, "acquisitionDate": "2026-07-10" },
+                 { "quantity": 300, "price": 100, "acquisitionDate": "2026-07-08" },
+                 { "quantity": 400, "price": 100, "acquisitionDate": "2025-08-10" },
+                 { "quantity": 1000, "price": 100, "acquisitionDate": "2025-08-09" }
+               ] },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXIT_LOAD": 800.00, "STT": 2.00 },
+    "resolution": "RESOLVED",
+    "total": 802.00
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "stockCode": "QUANTSMALLCAP",
+  "isin": "INF966L01689",
+  "name": "quant Small Cap Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "EQUITY",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "quant Mutual Fund",
+  "startDate": "2026-12-18",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://www.quantmutual.com/Admin/Addendum/33-2026-Notice_cum_Addendum_Change_in_Exit_Load.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_MONTHS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": 3.0, "rate": 1.0 },
+        { "fromValue": 3.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Notice-cum-Addendum 33/2026 of 15 December 2026: 1 % if redeemed within 3 months from allotment, for investments made on or after 18 December 2026. Months are completed calendar months (W-303c C2a). docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

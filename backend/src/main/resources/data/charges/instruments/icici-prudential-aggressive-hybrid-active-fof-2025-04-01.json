@@ -1,0 +1,26 @@
+{
+  "stockCode": "ICICIPRUAGGRESSIVEHYBRIDFOF",
+  "isin": "INF109K01X40",
+  "name": "ICICI Prudential Aggressive Hybrid Active FOF, formerly Thematic Advantage Fund (FOF) — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "FUND_OF_FUNDS",
+  "equityOriented": false,
+  "planType": "DIRECT",
+  "amc": "ICICI Prudential Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://www.icicipruamc.com/blob/knowledgecentre/factsheet-schemes/Schemes/3.%20Fund%20Of%20Funds%20Schemes/ICICI%20Prudential%20Aggressive%20Hybrid%20Active%20FOF.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_MONTHS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": 12.0, "rate": 1.0 },
+        { "fromValue": 12.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Factsheet as on 30 November 2026: 1 % up to 1 year, else nil. The fund house's own example charges units bought on 1 April until 31 March and not on 1 April, so the year is 12 completed months. It invests in units of other schemes, not in shares, so it is not equity-oriented and no transaction tax applies. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

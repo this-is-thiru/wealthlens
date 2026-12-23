@@ -46,8 +46,12 @@ public class ChargeInstrumentResolver {
             // An account-level event such as an annual maintenance charge names no scrip.
             return Optional.empty();
         }
-        return cache.get(
-                new InstrumentKey(context.stockCode(), context.transactionDate()), this::select);
+        return resolve(context.stockCode(), context.transactionDate());
+    }
+
+    /** The profile in force on a day other than the trade's, such as the day a lot was bought (W-303c). */
+    public Optional<ChargeInstrumentEntity> resolve(String stockCode, LocalDate day) {
+        return cache.get(new InstrumentKey(stockCode, day), this::select);
     }
 
     /** Called when an instrument profile is written, so the next trade sees the new version. */

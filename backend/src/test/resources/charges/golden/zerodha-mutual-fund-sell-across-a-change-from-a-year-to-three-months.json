@@ -1,0 +1,19 @@
+{
+  "name": "zerodha-mutual-fund-sell-across-a-change-from-a-year-to-three-months",
+  "describes": "quant Small Cap charged 1 % for a year on units bought to 17 December 2026 and for three months on units bought from the 18th. Sold on 18 March 2027: 100 bought on 17 December keep the year and pay; 200 bought on the 18th have completed three months and do not; 300 bought on the 19th have not and pay; 400 bought on 18 March 2026 have completed the year; 1,000 bought on 19 March 2026 have not and pay. 1 % of 1,400 × ₹100 = ₹1,400. The transaction tax is 0.001 % of ₹2,00,000.",
+  "context": { "brokerName": "ZERODHA", "assetType": "MUTUAL_FUND", "segment": null, "exchange": null,
+               "stockCode": "QUANTSMALLCAP",
+               "event": "SELL", "price": 100, "quantity": 2000, "transactionDate": "2027-03-18",
+               "lots": [
+                 { "quantity": 100, "price": 100, "acquisitionDate": "2026-12-17" },
+                 { "quantity": 200, "price": 100, "acquisitionDate": "2026-12-18" },
+                 { "quantity": 300, "price": 100, "acquisitionDate": "2026-12-19" },
+                 { "quantity": 400, "price": 100, "acquisitionDate": "2026-03-18" },
+                 { "quantity": 1000, "price": 100, "acquisitionDate": "2026-03-19" }
+               ] },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXIT_LOAD": 1400.00, "STT": 2.00 },
+    "resolution": "RESOLVED",
+    "total": 1402.00
+  }
+}

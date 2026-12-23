@@ -1,0 +1,25 @@
+{
+  "stockCode": "ZERODHAELSSLARGEMIDCAP250",
+  "isin": "INF0R8F01026",
+  "name": "Zerodha ELSS Tax Saver Nifty LargeMidcap 250 Index Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "ELSS",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "Zerodha Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://portal.amfiindia.com/spages/13794.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Scheme Information Document of 30 November 2026, item III: exit load nil. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

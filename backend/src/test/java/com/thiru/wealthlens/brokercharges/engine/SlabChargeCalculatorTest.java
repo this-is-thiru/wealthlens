@@ -89,6 +89,21 @@ class SlabChargeCalculatorTest {
     }
 
     @Test
+    void compute_whenBandedByHoldingMonths_selectsOnTheMonthsCompleted() {
+        // Given — 1 % for three months
+        ChargeRule rule = bandedRule(slab(0.0, 3.0, 1.0, null), slab(3.0, null, 0.0, null));
+        rule.setSlabBandBasis(SlabBandBasis.HOLDING_MONTHS);
+
+        // When / Then — 1 % of the 100000 redeemed with two months completed, nothing with three
+        assertThat(calculator.compute(
+                        rule, tradeWithAttributes(Map.of("holdingMonths", 2L, "holdingDays", 89L)), new ChargeAccumulator()))
+                .isEqualByComparingTo("1000.00");
+        assertThat(calculator.compute(
+                        rule, tradeWithAttributes(Map.of("holdingMonths", 3L, "holdingDays", 90L)), new ChargeAccumulator()))
+                .isEqualByComparingTo("0.00");
+    }
+
+    @Test
     void compute_whenBandedByQuantity_selectsOnTheNumberOfUnits() {
         // Given — the fixture trades 100 units
         ChargeRule rule = bandedRule(slab(0.0, 100.0, null, 10.0), slab(100.0, null, null, 25.0));

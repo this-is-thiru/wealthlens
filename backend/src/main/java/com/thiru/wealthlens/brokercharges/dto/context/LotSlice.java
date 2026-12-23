@@ -39,4 +39,9 @@ public record LotSlice(double quantity, LocalDate acquisitionDate, double price,
     public long holdingDays(LocalDate disposalDate) {
         return ChronoUnit.DAYS.between(acquisitionDate, disposalDate);
     }
+
+    /** Completed calendar months: units bought on 1 April reach 12 on the next 1 April, as the schemes' own examples count (W-303c). */
+    public long holdingMonths(LocalDate disposalDate) {
+        return ChronoUnit.MONTHS.between(acquisitionDate, disposalDate);
+    }
 }

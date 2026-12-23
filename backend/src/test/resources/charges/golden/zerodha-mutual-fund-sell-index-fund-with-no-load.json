@@ -1,0 +1,15 @@
+{
+  "name": "zerodha-mutual-fund-sell-index-fund-with-no-load",
+  "describes": "Edelweiss Nifty 50 Index has no exit load, so units sold the day after purchase list it at 0.00; with a profile on file the transaction tax applies, 0.001 % of ₹1,00,000.",
+  "context": { "brokerName": "ZERODHA", "assetType": "MUTUAL_FUND", "segment": null, "exchange": null,
+               "stockCode": "EDELWEISSNIFTY50",
+               "event": "SELL", "price": 100, "quantity": 1000, "transactionDate": "2025-06-02",
+               "lots": [
+                 { "quantity": 1000, "price": 100, "acquisitionDate": "2025-06-01" }
+               ] },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXIT_LOAD": 0.00, "STT": 1.00 },
+    "resolution": "RESOLVED",
+    "total": 1.00
+  }
+}

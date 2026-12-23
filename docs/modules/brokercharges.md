@@ -136,7 +136,7 @@ SLAB (1) (grep of `data/charges/`).
 | `TURNOVER` | rate % × the context amount the rule names (turnover by default) | `engine/TurnoverChargeCalculator.java:33` – `:46` |
 | `FLAT` | the flat amount | `engine/FlatChargeCalculator.java:27` – `:29` |
 | `PER_UNIT` | per-unit amount × quantity | `engine/PerUnitChargeCalculator.java:28` – `:31` |
-| `SLAB` | the band holding the band value (turnover, quantity or holding days; lower bound in, upper out): its flat amount, or its rate % × the amount basis | `engine/SlabChargeCalculator.java:38` – `:85` |
+| `SLAB` | the band holding the band value (turnover, quantity, holding days or completed holding months; lower bound in, upper out): its flat amount, or its rate % × the amount basis | `engine/SlabChargeCalculator.java:38` – `:85` |
 | `SCOPED_FLAT` | the flat amount, unless a row with that code above 0 already exists for the scope: per scrip per day, per day, or per order, always within one email, account holder (and broker) | `engine/ScopedFlatChargeCalculator.java:44` – `:85`; `repository/UserChargeRepository.java:27` – `:41` |
 | `DERIVED` | rate % × the sum of the lines named in `base_codes` so far | `engine/DerivedChargeCalculator.java:37` – `:49`; `engine/ChargeAccumulator.java:41` – `:49` |
 | `FORMULA` | a SpEL expression's value, in a context with no type, bean or constructor access | `engine/FormulaChargeCalculator.java:33` – `:35`; `ChargeFormulaEvaluator.java:142` – `:166` |
@@ -145,7 +145,9 @@ SLAB (1) (grep of `data/charges/`).
 duty on the shipped cards), `NONE`. Amounts are `BigDecimal` inside the engine and stored as `double`.
 
 **Per lot** (`ChargeEngine.java:414`): on a disposal, a per-lot rule sees each lot's quantity, a turnover of that quantity at the
-**sale** price, and `holdingDays` from the lot's acquisition date (W-303). With `free_units_percent`, that share of what the lot was allotted
+**sale** price, and `holdingDays` and `holdingMonths` (completed calendar months) from the lot's acquisition date (W-303, W-303c). A scheme's
+per-lot rule is the one in force on the day **the lot was bought**, since a fund changes its load for later investments only; a lot older than the
+scheme's first profile takes the sale day's (`ruleOnPurchase`, W-303c C1a). The scheme's attributes, such as `equityOriented`, stay the sale day's. With `free_units_percent`, that share of what the lot was allotted
 is never charged, and the lot's earlier sales use it first (`dto/context/LotSlice.java`, W-303b). The trade path passes the FIFO lots `portfolio` already matched
 (`service/ChargeRecordingGatewayImpl.java:139` – `:147`).
 
@@ -159,7 +161,7 @@ statutory card may not name a plan or require a profile (`:105` – `:114`).
 (W-221; it answered 500 before); publishing evicts both resolver caches (`ChargeScheduleService.java:65` – `:81`, `:119` – `:150`).
 
 **Seeding** (`service/ChargeSeederService.java:124` – `:299`) runs only on `POST …/seed`, never at start. In order: the catalogue
-(`data/charges/charge-catalogue.json`, 13 codes), the cards (39 files), then the instrument profiles (`data/charges/instruments/`, 2 files).
+(`data/charges/charge-catalogue.json`, 13 codes), the cards (39 files), then the instrument profiles (`data/charges/instruments/`, 23 files for 21 schemes).
 A code or card already on file is **left alone**, and a stored card differing from its file is logged and listed as drift (`:174` – `:188`,
 `:213` – `:231`). **Applying a shipped card** (`PUT …/charge-schedules/{scheduleCode}/shipped`, W-221) reads the file into the stored
 card — id and audit trail kept — and answers the fields it changed; it refuses a code no file or no row has, a file that leaves a stored

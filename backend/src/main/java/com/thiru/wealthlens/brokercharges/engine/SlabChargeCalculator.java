@@ -78,13 +78,14 @@ public class SlabChargeCalculator implements ChargeCalculator {
         return switch (rule.effectiveSlabBandBasis()) {
             case TURNOVER -> context.amount(AmountBasis.TURNOVER);
             case QUANTITY -> context.quantity();
-            case HOLDING_DAYS -> holdingDays(context);
+            case HOLDING_DAYS -> held(context, "holdingDays");
+            case HOLDING_MONTHS -> held(context, "holdingMonths");
         };
     }
 
     /** Published per lot by the engine, so a tapering charge is banded on the lot it applies to. */
-    private static double holdingDays(ChargeContext context) {
-        Object value = context.attributes() == null ? null : context.attributes().get("holdingDays");
+    private static double held(ChargeContext context, String period) {
+        Object value = context.attributes() == null ? null : context.attributes().get(period);
         return value instanceof Number number ? number.doubleValue() : 0.0;
     }
 }

@@ -630,6 +630,62 @@ class ChargeEngineTest {
         assertMoney(1000.0, computation.total());
     }
 
+    // ---------------------------------------------------------------- the load a lot was bought under (W-303c)
+
+    @Test
+    void compute_whenTheSchemeChangedItsLoad_chargesEachLotTheLoadOfItsPurchaseDay() {
+        // Given — 1 % when the first lot was bought, 3 % for the second and on the sale day
+        LocalDate before = LocalDate.of(2025, 4, 10);
+        LocalDate after = LocalDate.of(2025, 5, 10);
+        givenSchedule(true, flatRule("BROKERAGE", 0.0, 10));
+        givenInstrument("new", Map.of(), perLotLoad(3.0));
+        givenProfileOn(before, perLotLoad(1.0));
+        givenProfileOn(after, perLotLoad(3.0));
+
+        // When
+        ChargeComputation computation = engine().compute(sellFromLots(
+                new LotSlice(60, before, 900, null, null), new LotSlice(40, after, 900, null, null)));
+
+        // Then — 1 % of 60 × 1,000 and 3 % of 40 × 1,000
+        assertThat(computation.instrumentId()).isEqualTo("new");
+        assertMoney(600.0 + 1200.0, computation.amountOf("EXIT_LOAD"));
+    }
+
+    @Test
+    void compute_whenALotIsOlderThanEveryProfile_chargesTheSaleDaysLoad() {
+        // Given — no profile answers for the purchase day
+        givenSchedule(true, flatRule("BROKERAGE", 0.0, 10));
+        givenInstrument("only", Map.of(), perLotLoad(1.0));
+
+        // When
+        ChargeComputation computation = engine().compute(sellFromLots(
+                new LotSlice(100, LocalDate.of(2024, 1, 1), 900, null, null)));
+
+        // Then — 1 % of 100 × 1,000
+        assertMoney(1000.0, computation.amountOf("EXIT_LOAD"));
+    }
+
+    @Test
+    void compute_whenThePurchaseDaysProfileLeviedNoSuchCharge_chargesTheLotNothing() {
+        // Given — of the purchase day's three rules of that code, one is retired, one is for purchases and one is for no event
+        LocalDate bought = LocalDate.of(2025, 4, 10);
+        ChargeRule retired = perLotLoad(1.0);
+        retired.setActive(false);
+        ChargeRule onPurchase = perLotLoad(1.0);
+        onPurchase.setSide(ChargeSide.BUY);
+        ChargeRule forNoEvent = perLotLoad(1.0);
+        forNoEvent.setEvents(null);
+        givenSchedule(true, flatRule("BROKERAGE", 0.0, 10));
+        givenInstrument("new", Map.of(), perLotLoad(3.0));
+        givenProfileOn(bought, flatRule("OTHER", 5.0, 10), retired, onPurchase, forNoEvent);
+
+        // When
+        ChargeComputation computation = engine().compute(sellFromLots(new LotSlice(100, bought, 900, null, null)));
+
+        // Then
+        assertThat(codesOf(computation)).containsExactly("BROKERAGE");
+    }
+
     // ---------------------------------------------------------------- rate-card shapes
 
     @Test
@@ -1199,6 +1255,19 @@ class ChargeEngineTest {
             instrument.setEquityOriented((Boolean) attributes.get("equityOriented"));
         }
         when(instrumentResolver.resolve(any())).thenReturn(Optional.of(instrument));
+    }
+
+    private void givenProfileOn(LocalDate day, ChargeRule... rules) {
+        ChargeInstrumentEntity instrument = new ChargeInstrumentEntity();
+        instrument.setId("on-" + day);
+        instrument.setRules(List.of(rules));
+        when(instrumentResolver.resolve("RELIANCE", day)).thenReturn(Optional.of(instrument));
+    }
+
+    private static ChargeRule perLotLoad(double rate) {
+        ChargeRule rule = turnoverRule("EXIT_LOAD", rate, 15);
+        rule.setPerLot(true);
+        return rule;
     }
 
     private static List<String> codesOf(ChargeComputation computation) {

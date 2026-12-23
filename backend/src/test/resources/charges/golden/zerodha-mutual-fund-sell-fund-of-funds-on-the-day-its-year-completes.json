@@ -1,0 +1,16 @@
+{
+  "name": "zerodha-mutual-fund-sell-fund-of-funds-on-the-day-its-year-completes",
+  "describes": "ICICI Prudential Aggressive Hybrid Active FOF charges 1 % for a year. Sold on 2 June 2026: 100 units bought on 3 June 2025 are a day short of 12 months and pay 1 % of ₹10,000 = ₹100; 200 bought on 2 June 2025 have completed them. It is not equity-oriented, so there is no transaction tax.",
+  "context": { "brokerName": "ZERODHA", "assetType": "MUTUAL_FUND", "segment": null, "exchange": null,
+               "stockCode": "ICICIPRUAGGRESSIVEHYBRIDFOF",
+               "event": "SELL", "price": 100, "quantity": 300, "transactionDate": "2026-06-02",
+               "lots": [
+                 { "quantity": 100, "price": 100, "acquisitionDate": "2025-06-03" },
+                 { "quantity": 200, "price": 100, "acquisitionDate": "2025-06-02" }
+               ] },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXIT_LOAD": 100.00 },
+    "resolution": "RESOLVED",
+    "total": 100.00
+  }
+}
