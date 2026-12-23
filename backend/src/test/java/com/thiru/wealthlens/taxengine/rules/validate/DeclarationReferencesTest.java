@@ -124,6 +124,17 @@ class DeclarationReferencesTest {
     }
 
     @Test
+    void check_whenTheReturnsDueDateReadsAQuestionTheYearDoesNotAsk_namesTheRuleAndTheQuestion() {
+        // Given — the shipped rows, the audit question taken out of the catalogue (W-628)
+        Map<DeclarationCode, DeclarationDefinition> catalogue = new LinkedHashMap<>(PACK.declarations());
+        catalogue.remove(new DeclarationCode("ACCOUNTS_AUDIT_REQUIRED"));
+
+        // When / Then
+        assertThat(problems(readingInARule(new IsResident(), catalogue))).containsExactly("rule RETURN-DUE-DATE reads"
+                + " declaration ACCOUNTS_AUDIT_REQUIRED, which is not in the year's declaration catalogue");
+    }
+
+    @Test
     void check_whenAnAmountConditionReadsAYesOrNoQuestion_namesTheKinds() {
         // Given
         RulePack mismatched = readingInARule(new DeclaredAmountAbove(DIRECTOR, Money.of("1000")), CATALOGUE);

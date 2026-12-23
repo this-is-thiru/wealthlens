@@ -210,6 +210,63 @@ class IntradayTradeTaxTest {
         assertThat(untraded.form()).contains("ITR-1");
     }
 
+    @ParameterizedTest(name = "TY {0}, trades {1}, audit {2}, stated {3}: {4}")
+    @CsvSource(nullValues = "-", value = {
+        // Finance Act, 2026 ss.5(a), 66(a): business income 31 August, with an audit 31 October; anyone else 31 July
+        "2025, true, false, 2026-07-31, on 2026-08-31;", "2026, true, false, 2027-07-31, on 2027-08-31;",
+        "2025, true, false, 2026-08-31, -", "2026, true, false, 2027-08-31, -",
+        "2025, true, true, 2026-08-31, on 2026-10-31;", "2026, true, true, 2027-08-31, on 2027-10-31;",
+        "2025, true, true, 2026-10-31, -", "2026, true, true, 2027-10-31, -",
+        "2025, true, -, 2026-07-31, 'on 2026-08-31 or 2026-10-31, depending on ACCOUNTS_AUDIT_REQUIRED,'",
+        "2026, true, -, 2027-08-31, 'on 2027-08-31 or 2027-10-31, depending on ACCOUNTS_AUDIT_REQUIRED,'",
+        "2025, false, -, 2026-07-31, -", "2026, false, -, 2027-07-31, -",
+        "2025, false, -, 2026-08-31, on 2026-07-31;", "2026, false, true, 2027-08-31, on 2027-07-31;"})
+    void compute_whenTheDueDateStatedIsNotTheLaws_saysTheLawsDate(int year, boolean traded, Boolean audited, LocalDate stated,
+            String expected) {
+        // Given
+        EngineInputs inputs = traded ? salaried(year, trade(year, "1050000", CHARGES)) : salaried(year);
+        FilingFacts filing = filed(stated, Optional.empty(), Money.ZERO, audited == null ? Map.of()
+                : Map.of(new DeclarationCode("ACCOUNTS_AUDIT_REQUIRED"), new Declaration.YesNo(audited)));
+
+        // When
+        List<String> said = CALCULATOR.compute(filing(inputs, filing)).workings().notices().stream()
+                .filter(notice -> notice.relatedRules().contains("RETURN-DUE-DATE")).map(ComputedTax.Notice::message).toList();
+
+        // Then
+        if (expected == null) {
+            assertThat(said).isEmpty();
+        } else {
+            assertThat(said).singleElement().asString().contains("By law this return is due " + expected)
+                    .contains("the draft states " + stated);
+        }
+    }
+
+    @ParameterizedTest(name = "stated {0}: {1} payable")
+    @CsvSource({"2027-07-31, 5000", "2027-08-31, 0"})
+    void compute_whenFurnishedInAugustWithTrades_chargesTheFeeByTheDateStated(LocalDate stated, String payable) {
+        // Given — 2,12,250 + cess 8,490 = 2,20,740, all deducted at source, so no interest; furnished 20-8-2027
+        EngineInputs inputs = filing(salaried(2026, trade(2026, "1050000", CHARGES)), filed(stated,
+                Optional.of(LocalDate.of(2027, 8, 20)), Money.of("220740"),
+                Map.of(new DeclarationCode("ACCOUNTS_AUDIT_REQUIRED"), new Declaration.YesNo(false))));
+
+        // When
+        ComputedTax tax = CALCULATOR.compute(inputs);
+
+        // Then — s.428(a): 5,000 above 5,00,000 of income
+        assertThat(tax.figures().bill()).isEqualTo(Money.of("220740"));
+        assertThat(tax.figures().finalAmount()).isEqualTo(Money.of(payable));
+    }
+
+    private static FilingFacts filed(LocalDate due, Optional<LocalDate> furnishedOn, Money taxAtSource,
+            Map<DeclarationCode, Declaration> answers) {
+        return new FilingFacts(due, furnishedOn, List.of(), taxAtSource, List.of(), answers, Optional.empty());
+    }
+
+    private static EngineInputs filing(EngineInputs inputs, FilingFacts filing) {
+        return new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),
+                inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(), filing);
+    }
+
     private static EngineInputs carrying(EngineInputs inputs, Map<TaxYearId, CarriedSpeculationLoss> losses) {
         LedgerSnapshot none = LedgerSnapshot.empty();
         return new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),

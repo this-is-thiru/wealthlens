@@ -1,0 +1,152 @@
+{
+  "ruleId": "RETURN-DUE-DATE",
+  "ruleSet": "RS-RETURN-DUE-DATE",
+  "_note": "The day the return is due (W-628, D-1562), read only to tell a person their stated due date is not the law’s: the Department often extends it, so the date a computation uses stays the one stated. The days are tried in order. Not here, since no input carries them: Sl. 1, 30 November where s.172 (1961 s.92E) applies, and a firm’s partner or the partner’s spouse. Sl. 2 is met through business income: a person with none has no accounts to audit.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.139(1) Explanation 2 Table",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.263(1)(c) Table",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "ReturnDueDates",
+        "days": [
+          {
+            "dueOn": "10-31",
+            "when": [
+              {
+                "type": "HasIncomeUnderHead",
+                "head": "BUSINESS_OR_PROFESSION"
+              },
+              {
+                "type": "Declared",
+                "code": "ACCOUNTS_AUDIT_REQUIRED"
+              }
+            ]
+          },
+          {
+            "dueOn": "08-31",
+            "when": [
+              {
+                "type": "HasIncomeUnderHead",
+                "head": "BUSINESS_OR_PROFESSION"
+              }
+            ]
+          },
+          {
+            "dueOn": "07-31",
+            "when": []
+          }
+        ]
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2026, s.5(a), substituting Explanation 2 to s.139(1) of the Income-tax Act, 1961",
+        "gazetteRef": "CG-DL-E-31032026-271439",
+        "notifiedOn": "2026-03-30",
+        "effectiveFrom": "2026-03-01",
+        "retrospective": true,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "sourceDescription": "Gazette CG-DL-E-31032026-271439, Finance Act, 2026 s.5(a), pp.30 – 31, Table Sl. 2 – 4: due date of the assessment year",
+        "accessedOn": "2026-12-23",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.139(1) Explanation 2 Table",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.263(1)(c) Table",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "ReturnDueDates",
+        "days": [
+          {
+            "dueOn": "10-31",
+            "when": [
+              {
+                "type": "HasIncomeUnderHead",
+                "head": "BUSINESS_OR_PROFESSION"
+              },
+              {
+                "type": "Declared",
+                "code": "ACCOUNTS_AUDIT_REQUIRED"
+              }
+            ]
+          },
+          {
+            "dueOn": "08-31",
+            "when": [
+              {
+                "type": "HasIncomeUnderHead",
+                "head": "BUSINESS_OR_PROFESSION"
+              }
+            ]
+          },
+          {
+            "dueOn": "07-31",
+            "when": []
+          }
+        ]
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2026, s.66(a), substituting s.263(1)(c) of the Income-tax Act, 2025",
+        "gazetteRef": "CG-DL-E-31032026-271439",
+        "notifiedOn": "2026-03-30",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "sourceDescription": "Gazette CG-DL-E-31032026-271439, Finance Act, 2026 s.66(a), pp.49 – 50, Table Sl. 2 – 4: due date of the financial year succeeding the tax year",
+        "accessedOn": "2026-12-23",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+    "sourceDescription": "Gazette CG-DL-E-31032026-271439, Finance Act, 2026 s.66(a), pp.49 – 50, Table Sl. 2 – 4: due date of the financial year succeeding the tax year",
+    "accessedOn": "2026-12-23",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

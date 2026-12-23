@@ -285,6 +285,7 @@ class GeneratedConstantsTest {
             "RET-RETRENCHMENT-APPROVED-SCHEME",
             "RET-VOLUNTARY-RETIREMENT",
             "RET-YEAR-LIMIT-VOLUNTARY-RETIREMENT",
+            "RETURN-DUE-DATE",
             "SAL-ALW-CHILDREN-EDUCATION",
             "SAL-ALW-CONVEYANCE",
             "SAL-ALW-HOSTEL",

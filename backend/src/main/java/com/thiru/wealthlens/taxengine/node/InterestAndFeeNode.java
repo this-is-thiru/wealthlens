@@ -7,16 +7,20 @@ import com.thiru.wealthlens.taxengine.pipeline.InterestAndFees;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
+import com.thiru.wealthlens.taxengine.rules.condition.ConditionContext;
+import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.definition.AdvanceShortfallInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.DefermentInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.InterestCalculation;
 import com.thiru.wealthlens.taxengine.rules.definition.LateReturnFee;
 import com.thiru.wealthlens.taxengine.rules.definition.MonthlyInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.RefundInterest;
+import com.thiru.wealthlens.taxengine.rules.definition.ReturnDueDates;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinition;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
+import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
@@ -40,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Interest on the return and the late-return fee (2025 ss.423 – 425, 428; 1961 ss.234A – 234C, 234F; Rules 2026 r.269;
@@ -67,7 +72,8 @@ public final class InterestAndFeeNode implements ComputationNode {
     @Override
     public Set<RuleSetId> ruleSets() {
         return Set.of(RuleSetIds.RS_INT_LATE_RETURN, RuleSetIds.RS_INT_ADVANCE_SHORTFALL, RuleSetIds.RS_INT_DEFERMENT,
-                RuleSetIds.RS_INT_CALCULATION, RuleSetIds.RS_FEE_LATE_RETURN, RuleSetIds.RS_INT_REFUND);
+                RuleSetIds.RS_INT_CALCULATION, RuleSetIds.RS_FEE_LATE_RETURN, RuleSetIds.RS_INT_REFUND,
+                RuleSetIds.RS_RETURN_DUE_DATE);
     }
 
     @Override
@@ -80,6 +86,7 @@ public final class InterestAndFeeNode implements ComputationNode {
         run.shortfall();
         run.deferment();
         run.fee(ctx.get(NodeIds.ROUND_TOTALINCOME, MoneyValue.class).amount());
+        run.dueDate();
         run.refund();
         return new NodeResult(new InterestAndFees(run.items, run.reliefPaidBy), run.lines, run.annotations);
     }
@@ -294,6 +301,30 @@ public final class InterestAndFeeNode implements ComputationNode {
                 annotate(new Notice(Severity.ATTENTION, "The Act sets this fee as an upper limit; the limit is shown",
                         List.of(row.id())));
             }
+        }
+
+        /**
+         * s.263(1)(c) / s.139(1) Explanation 2: the day the return is due, against the day the draft states (W-628). Said
+         * and never corrected, since the Department often extends it, and every figure here follows the day stated (C1a).
+         */
+        void dueDate() {
+            RuleRow row = ctx.ruleOf(RuleSetIds.RS_RETURN_DUE_DATE);
+            ReturnDueDates rule = definition(ctx, RuleSetIds.RS_RETURN_DUE_DATE, ReturnDueDates.class);
+            ConditionContext facts = ctx.conditions().having(Map.of(), ctx.inputs().capitalGains().intradayTrades().isEmpty()
+                    ? Set.of() : Set.of(HeadCode.BUSINESS_OR_PROFESSION));
+            List<LocalDate> lawful = rule.openTo(facts).stream()
+                    .map(day -> AdvanceTaxNode.inFinancialYear(ctx, day.dueOn()).plusYears(1)).sorted().toList();
+            if (lawful.equals(List.of(filing.dueDate()))) {
+                return;
+            }
+            String days = lawful.stream().map(LocalDate::toString).collect(Collectors.joining(" or "));
+            String questions = rule.unanswered(facts).stream().map(DeclarationCode::value).sorted()
+                    .collect(Collectors.joining(", "));
+            String law = questions.isEmpty() ? "By law this return is due on " + days
+                    : "By law this return is due on " + days + ", depending on " + questions + ", which is not answered";
+            annotate(new Notice(Severity.ATTENTION, law + "; the draft states " + filing.dueDate() + ". Interest, the late fee"
+                    + " and whatever turns on filing in time follow the date stated: correct it unless the Department has"
+                    + " extended the date", List.of(row.id())));
         }
 
         /**

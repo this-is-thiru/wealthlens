@@ -26,6 +26,7 @@ class DeclarationProjectionTest {
     private static final DeclarationCode AMOUNT = new DeclarationCode("SYNTHETIC_AMOUNT");
     private static final DeclarationCode LATER = new DeclarationCode("SYNTHETIC_LATER");
     private static final DeclarationCode NET_AGRICULTURAL_INCOME = new DeclarationCode("NET_AGRICULTURAL_INCOME");
+    private static final DeclarationCode ACCOUNTS_AUDIT_REQUIRED = new DeclarationCode("ACCOUNTS_AUDIT_REQUIRED");
 
     @Test
     void load_whenTheRowsAreAskedFromTheFirstYear_carriesEachWithItsKindAndQuestion() {
@@ -33,7 +34,7 @@ class DeclarationProjectionTest {
         var catalogue = PACKS.load(TaxYearId.of(2099)).declarations();
 
         // Then
-        assertThat(catalogue).containsOnlyKeys(YES_NO, AMOUNT, NET_AGRICULTURAL_INCOME);
+        assertThat(catalogue).containsOnlyKeys(YES_NO, AMOUNT, NET_AGRICULTURAL_INCOME, ACCOUNTS_AUDIT_REQUIRED);
         DeclarationDefinition director = catalogue.get(YES_NO);
         assertThat(director.answerKind()).isEqualTo(AnswerKind.YES_NO);
         assertThat(director.question())
@@ -46,14 +47,14 @@ class DeclarationProjectionTest {
     void load_whenARowIsAskedOnlyFromALaterYear_leavesItOutOfTheEarlierYears() {
         // Given / When / Then
         assertThat(PACKS.load(TaxYearId.of(2100)).declarations())
-                .containsOnlyKeys(YES_NO, AMOUNT, NET_AGRICULTURAL_INCOME);
+                .containsOnlyKeys(YES_NO, AMOUNT, NET_AGRICULTURAL_INCOME, ACCOUNTS_AUDIT_REQUIRED);
     }
 
     @Test
     void load_whenTheLaterRowsYearComes_carriesIt() {
         // Given / When / Then
         assertThat(PACKS.load(TaxYearId.of(2101)).declarations().keySet())
-                .isEqualTo(Set.of(YES_NO, AMOUNT, LATER, NET_AGRICULTURAL_INCOME));
+                .isEqualTo(Set.of(YES_NO, AMOUNT, LATER, NET_AGRICULTURAL_INCOME, ACCOUNTS_AUDIT_REQUIRED));
     }
 
     @Test
@@ -62,7 +63,8 @@ class DeclarationProjectionTest {
         Timeline timeline = TimelineReader.read(Path.of("src/test/resources/rulepacks-synthetic/timeline"));
 
         // Then
-        assertThat(timeline.declarations()).containsOnlyKeys(YES_NO, AMOUNT, LATER, NET_AGRICULTURAL_INCOME);
+        assertThat(timeline.declarations()).containsOnlyKeys(YES_NO, AMOUNT, LATER, NET_AGRICULTURAL_INCOME,
+                ACCOUNTS_AUDIT_REQUIRED);
         assertThat(timeline.declarationSources().get(LATER)).contains("\"code\": \"SYNTHETIC_LATER\"");
     }
 }

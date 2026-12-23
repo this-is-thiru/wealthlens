@@ -164,7 +164,7 @@ adds or reshapes figures whose own lines explain them.
 | `credits` | `CreditsNode` | — | Tax already paid: at source, in advance, self-assessment (D-436) |
 | `tax.balance` | `BalanceNode` | net payable, credits | Payable above nil, refundable below |
 | `advance.tax` | `AdvanceTaxNode` | net payable | Liability, and what each instalment still asks (D-446) |
-| `interest.and.fees` | `InterestAndFeeNode` | net payable, advance tax, rounded TI | Interest for a late return, an advance-tax shortfall and deferment (with its relief), the late-return fee, and interest added to a refund (D-446, D-660, D-663) |
+| `interest.and.fees` | `InterestAndFeeNode` | net payable, advance tax, rounded TI | Interest for a late return, an advance-tax shortfall and deferment (with its relief), the late-return fee, and interest added to a refund (D-446, D-660, D-663); a notice where the due date stated is not the one `RETURN-DUE-DATE` gives, with no figure changed (D-1562) |
 | `round.netpayable` | `RoundNetPayableNode` | balance, interest and fees | The final amount rounded to ₹10, a refund on its magnitude: the second and last rounding point (`ROUND-NEG-001`) |
 
 The slots' names are `NodeIds`. Each node's rule sets are its `ruleSets()`, and I3 checks that they reach every row of the pack (§5).
@@ -1195,6 +1195,16 @@ payment, grant) are the section's structure, as `INT-LATE-RETURN`'s are. Before 
 | 0.5 % per month or part | 2025 s.437(1), 265620 p.451; 1961 s.244A(1)(a), (aa), thc p.704 |
 | 10 % of the tax determined | s.437(2); s.244A(1) proviso |
 | ₹100 base, part month whole | r.269(b), (c), 271092 p.1769 (TY 2026-27); TY 2025-26 as `INT-CALCULATION` holds it (UNVERIFIED, r.119A) |
+
+### W-628 — the return's due date
+
+Cited by `IntradayTradeTaxTest`. `RETURN-DUE-DATE` (set `RS-RETURN-DUE-DATE`, definition `ReturnDueDates`): days tried in order, the first
+whose conditions all hold. An unanswered question leaves each day its answer could lead to. Any intraday trade counts as business income,
+as for ITR-3 (D-1560). The figures always follow the date stated.
+
+| Value, both years | Source |
+|---|---|
+| business income and accounts to be audited: 31 October; business income: 31 August; anyone else: 31 July | 1961 s.139(1) Explanation 2 and 2025 s.263(1)(c), as substituted by the Finance Act, 2026 ss.5(a), 66(a), Gazette 271439 pp.30 – 31, 49 – 50 |
 
 ### W-139 — pack linter and cross-year review
 
