@@ -144,7 +144,8 @@ public final class RegimeJson {
     static DeadlineSpec deadline(JsonNode node, String path) {
         String tag = PackJson.tag(node, path, "ReturnDueDate", "WithTheReturn", "NoDeadline");
         return switch (tag) {
-            case "ReturnDueDate" -> new DeadlineSpec.ReturnDueDate(PackJson.text(node, "section", path));
+            case "ReturnDueDate" -> PackJson.construct(path, () -> new DeadlineSpec.ReturnDueDate(
+                    PackJson.text(node, "section", path), PackJson.optionalText(node, "reading", path)));
             case "WithTheReturn" -> new DeadlineSpec.WithTheReturn();
             case "NoDeadline" -> new DeadlineSpec.NoDeadline();
             default -> throw unhandled(tag, path);

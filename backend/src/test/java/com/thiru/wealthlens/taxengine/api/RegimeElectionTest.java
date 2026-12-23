@@ -83,7 +83,7 @@ class RegimeElectionTest {
     @Test
     void dueBy_whenTheDeadlineIsTheReturnsDueDate_isTheDraftsDueDate() {
         // Given / When / Then — the harness's due date, 31-7-2027
-        assertThat(TaxCalculator.dueBy(new DeadlineSpec.ReturnDueDate("263(1)"), inputs(null)))
+        assertThat(TaxCalculator.dueBy(new DeadlineSpec.ReturnDueDate("263(1)", Optional.empty()), inputs(null)))
                 .contains(LocalDate.of(2027, 7, 31));
     }
 

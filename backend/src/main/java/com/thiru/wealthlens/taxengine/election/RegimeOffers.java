@@ -14,9 +14,11 @@ import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
 import com.thiru.wealthlens.taxengine.rules.regime.AfterWithdrawal;
 import com.thiru.wealthlens.taxengine.rules.regime.BindingSpec;
 import com.thiru.wealthlens.taxengine.rules.regime.ConditionSetId;
+import com.thiru.wealthlens.taxengine.rules.regime.DeadlineSpec;
 import com.thiru.wealthlens.taxengine.rules.regime.ElectionKind;
 import com.thiru.wealthlens.taxengine.rules.regime.ElectionState;
 import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,9 @@ import java.util.stream.Stream;
  * option they entered from an earlier year (W-082e): one never withdrawn continues, and another regime is then open only by
  * withdrawing it; one whose withdrawals are used up is barred unless the pack's revival holds. Where the binding does not
  * apply, the choice is free every year, whatever was chosen before ({@code REG-OPTOUT-YEARLY-001}).
+ *
+ * <p>A regime chosen by the return's due date is barred on a return furnished later (W-626, {@code REG-OPTOUT-LATE-001}); a
+ * continuing one is not, since nothing is chosen.
  */
 public final class RegimeOffers {
 
@@ -92,6 +97,34 @@ public final class RegimeOffers {
     }
 
     /**
+     * Why the option for {@code regime} can no longer be exercised, the return being later than the day the pack sets for it;
+     * empty where it can, and where an earlier choice continues. A return not furnished by the as-of date cannot be furnished
+     * sooner, so it is late once that date is past, as its interest and fee take it to be. The due date is the draft's, which
+     * the Department often extends.
+     */
+    public static Optional<String> barredByDeadline(RegimeSpec regime, RulePack pack, EngineInputs inputs) {
+        if (!(regime.election().deadline() instanceof DeadlineSpec.ReturnDueDate deadline)) {
+            return Optional.empty();
+        }
+        LocalDate due = inputs.filing().dueDate();
+        Optional<LocalDate> furnished = inputs.filing().furnishedOn();
+        if (!furnished.orElse(inputs.asOfDate()).isAfter(due) || continues(regime, factsOf(regime, pack, inputs), inputs)) {
+            return Optional.empty();
+        }
+        String late = furnished.map(on -> "this return was furnished on " + on)
+                .orElseGet(() -> "this return was not furnished by " + inputs.asOfDate() + "; if it was, enter the day");
+        return Optional.of(regime.code() + " had to be chosen by " + due + ", the day the return is due under s."
+                + deadline.section() + ", and " + late + deadline.reading().map(reading -> ". " + reading).orElse(""));
+    }
+
+    private static boolean continues(RegimeSpec regime, ConditionContext facts, EngineInputs inputs) {
+        BindingSpec binding = regime.election().binding();
+        return binding.appliesTo(facts) && binding.bindsSubsequentYears()
+                && Optional.ofNullable(inputs.ledgers().regimeOptionsExercised().get(regime.code()))
+                        .filter(option -> option.withdrawnFor().isEmpty()).isPresent();
+    }
+
+    /**
      * What an election's conditions read: the person's facts, and the business head where the year has intraday trades, whether
      * they made a profit or a loss (W-448). Known from the inputs, so a regime is offered before anything is computed.
      */
@@ -144,6 +177,10 @@ public final class RegimeOffers {
                         + " (" + set.basis() + "): " + unmet.get().describe() + " does not hold");
             }
         }
+        Optional<String> late = barredByDeadline(regime, pack, inputs);
+        if (late.isPresent()) {
+            return new RegimeOffer.Barred(regime.code(), late.get());
+        }
         return open(regime, ctx, inputs);
     }
 
@@ -158,8 +195,8 @@ public final class RegimeOffers {
                     + " not computed here");
         }
         Optional<ExercisedRegimeOption> exercised = Optional.ofNullable(inputs.ledgers().regimeOptionsExercised().get(regime.code()));
-        if (exercised.isPresent() && exercised.get().withdrawnFor().isEmpty()) {
-            return new RegimeOffer.Continuing(regime, exercised.get().chosenFor());
+        if (continues(regime, ctx, inputs)) {
+            return new RegimeOffer.Continuing(regime, exercised.orElseThrow().chosenFor());
         }
         return new RegimeOffer.Available(regime, true, exercised.isEmpty()
                 && inputs.elections().stateOf(regime.code()) == ElectionState.IN_EFFECT);

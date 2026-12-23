@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.regime;
 
+import java.util.Optional;
+
 /**
  * When a choice or a claim must be made by.
  *
@@ -16,12 +18,17 @@ public sealed interface DeadlineSpec {
      * pack says a deadline is the return's (W-389b), so a draft's due date answers it with no list of sections in code.
      *
      * @param section as cited, e.g. {@code "263(1)"}
+     * @param reading what the deadline rests on where the law does not state it in terms, told to whoever it bars (W-626);
+     *     empty where the law states it
      */
-    record ReturnDueDate(String section) implements DeadlineSpec {
+    record ReturnDueDate(String section, Optional<String> reading) implements DeadlineSpec {
 
         public ReturnDueDate {
             if (section == null || section.isBlank()) {
                 throw new IllegalArgumentException("ReturnDueDate must name the provision that fixes the return's due date");
+            }
+            if (reading == null || reading.filter(String::isBlank).isPresent()) {
+                throw new IllegalArgumentException("ReturnDueDate's reading is empty where the law states the deadline, never blank");
             }
         }
     }

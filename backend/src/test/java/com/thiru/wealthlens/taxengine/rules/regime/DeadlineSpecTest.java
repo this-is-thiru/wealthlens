@@ -4,6 +4,7 @@ import static com.thiru.wealthlens.taxengine.rules.RuleRefusals.refusal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,7 @@ class DeadlineSpecTest {
     @Test
     void construct_whenEveryFieldIsValid_isAccepted() {
         // When
-        DeadlineSpec.ReturnDueDate valid = new DeadlineSpec.ReturnDueDate("s.263(1)");
+        DeadlineSpec.ReturnDueDate valid = new DeadlineSpec.ReturnDueDate("s.263(1)", Optional.empty());
 
         // Then
         assertThat(valid.section()).isEqualTo("s.263(1)");
@@ -25,10 +26,13 @@ class DeadlineSpecTest {
 
     static Stream<Arguments> refusals() {
         return Stream.of(
-                refusal("return's section null", () -> new DeadlineSpec.ReturnDueDate(null),
+                refusal("return's section null", () -> new DeadlineSpec.ReturnDueDate(null, Optional.empty()),
                         "ReturnDueDate must name the provision that fixes the return's due date"),
-                refusal("return's section blank", () -> new DeadlineSpec.ReturnDueDate(" "),
-                        "ReturnDueDate must name the provision that fixes the return's due date"));
+                refusal("return's section blank", () -> new DeadlineSpec.ReturnDueDate(" ", Optional.empty()),
+                        "ReturnDueDate must name the provision that fixes the return's due date"),
+                refusal("reading null", () -> new DeadlineSpec.ReturnDueDate("263(1)", null), "ReturnDueDate's reading"),
+                refusal("reading blank", () -> new DeadlineSpec.ReturnDueDate("263(1)", Optional.of(" ")),
+                        "ReturnDueDate's reading"));
     }
 
     @ParameterizedTest(name = "{0}")
