@@ -171,6 +171,6 @@ class ProvidentFundPayoutTaxTest {
                 e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), e.houseProperties(),
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
                 e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(),
-                e.additionalSalaryShares(), e.lumpSumReceipts(), e.houseReinvestmentChargeBacks(), payouts);
+                e.additionalSalaryShares(), e.lumpSumReceipts(), e.houseReinvestmentChargeBacks(), payouts, List.of());
     }
 }

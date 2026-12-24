@@ -1,12 +1,12 @@
 {
   "code": "BALANCE_AFTER_SETOFF_WITH_BUSINESS",
-  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Part B-TI item 8, p.130: 6 - 7.",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Part B-TI item 8, p.130: 6 - 7. W-622b (D-1608): item 7 with the business loss.",
   "label": "Balance after set off current year losses",
   "source": {
     "type": "SumOf",
     "cells": [
       "HEADS_TOTAL_WITH_BUSINESS",
-      "-SETOFF_CURRENT_YEAR"
+      "-SETOFF_CURRENT_YEAR_WITH_BUSINESS"
     ]
   }
 }

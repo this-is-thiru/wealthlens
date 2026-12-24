@@ -44,6 +44,8 @@ import java.util.Optional;
  *     and the long-term asymmetry are computable (S2 s.111, s.536(2)(n); 1961 s.74; D-247)
  * @param speculationLossCarriedForward each carried loss from intraday share trades by the year it arose, so the four-year
  *     expiry is computable (2025 s.113, s.536(2)(m); 1961 s.73; W-620)
+ * @param businessLossCarriedForward each carried loss of any other business by the year it arose, so the eight-year expiry is
+ *     computable (2025 s.112, s.536(2)(m); 1961 s.72; W-622a)
  * @param regimeOptionsExercised each regime the person opted for in an earlier year with business income, and any withdrawal
  *     (2025 s.202(4)(a); 1961 s.115BAC(6)(i); W-082e)
  */
@@ -55,6 +57,7 @@ public record LedgerSnapshot(
         Optional<TaxYearId> educationLoanInterestFirstYear,
         Map<TaxYearId, CarriedCapitalLoss> capitalLossCarriedForward,
         @OmittedFromFingerprintWhenEmpty Map<TaxYearId, CarriedSpeculationLoss> speculationLossCarriedForward,
+        @OmittedFromFingerprintWhenEmpty Map<TaxYearId, CarriedBusinessLoss> businessLossCarriedForward,
         @OmittedFromFingerprintWhenEmpty Map<RegimeCode, ExercisedRegimeOption> regimeOptionsExercised) {
 
     public LedgerSnapshot {
@@ -105,6 +108,11 @@ public record LedgerSnapshot(
                             + " carried loss");
         }
         speculationLossCarriedForward = Map.copyOf(speculationLossCarriedForward);
+        if (businessLossCarriedForward == null) {
+            throw new IllegalArgumentException("LedgerSnapshot.businessLossCarriedForward may not be null; pass an empty map where"
+                    + " there is no carried loss");
+        }
+        businessLossCarriedForward = Map.copyOf(businessLossCarriedForward);
         if (regimeOptionsExercised == null) {
             throw new IllegalArgumentException("LedgerSnapshot.regimeOptionsExercised may not be null; pass an empty map where"
                     + " no regime was chosen in an earlier year with business income");
@@ -116,7 +124,7 @@ public record LedgerSnapshot(
             Map<RetirementEntry, Money> retirementAllowedBefore, Map<TaxYearId, CarriedHousePropertyLoss> housePropertyLossCarriedForward,
             Optional<TaxYearId> educationLoanInterestFirstYear, Map<TaxYearId, CarriedCapitalLoss> capitalLossCarriedForward) {
         this(leaveTravelByBlock, deductionAllowedIn, retirementAllowedBefore, housePropertyLossCarriedForward,
-                educationLoanInterestFirstYear, capitalLossCarriedForward, Map.of(), Map.of());
+                educationLoanInterestFirstYear, capitalLossCarriedForward, Map.of(), Map.of(), Map.of());
     }
 
     /** A taxpayer with no history — a first return, and the ordinary case in a golden test. */

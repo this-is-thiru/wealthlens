@@ -1,0 +1,12 @@
+{
+  "code": "CYLA_HOUSE_PROPERTY_BUSINESS",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CYLA row iii column 3, p.114.",
+  "label": "Business loss of the current year set off — House property",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "HOUSE_PROPERTY"
+    ],
+    "column": "businessLossSetOff"
+  }
+}

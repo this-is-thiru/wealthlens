@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.node;
 import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.input.Individual;
 import com.thiru.wealthlens.taxengine.pipeline.AdvanceTaxPosition;
+import com.thiru.wealthlens.taxengine.pipeline.BusinessHead;
 import com.thiru.wealthlens.taxengine.pipeline.ComputationNode;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
@@ -98,7 +99,7 @@ public final class AdvanceTaxNode implements ComputationNode {
     private static Optional<NotLiable> exemptByAge(NodeContext ctx, AdvanceTaxLiability liability) {
         if (!(ctx.inputs().assessee() instanceof Individual individual)
                 || individual.residence() == ResidentialStatus.NON_RESIDENT
-                || ctx.get(NodeIds.BUSINESS_INCOME, MoneyValue.class).amount().isGreaterThan(Money.ZERO)) {
+                || ctx.get(NodeIds.BUSINESS_INCOME, BusinessHead.class).total().isGreaterThan(Money.ZERO)) {
             return Optional.empty();
         }
         int ageAtYearEnd = ctx.inputs().temporal().ageReached(individual.dateOfBirth());

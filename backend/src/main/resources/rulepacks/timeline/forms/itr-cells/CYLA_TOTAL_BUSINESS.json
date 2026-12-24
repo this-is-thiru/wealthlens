@@ -1,0 +1,17 @@
+{
+  "code": "CYLA_TOTAL_BUSINESS",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CYLA row xvi column 3, p.114. No salary row: the loss never meets salary.",
+  "label": "Total business loss set off",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "HOUSE_PROPERTY",
+      "SHORT_TERM_LISTED_EQUITY",
+      "SHORT_TERM_SLAB",
+      "LONG_TERM_LISTED_EQUITY",
+      "LONG_TERM_OTHER",
+      "OTHER_SOURCES"
+    ],
+    "column": "businessLossSetOff"
+  }
+}

@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.node;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.taxengine.pipeline.BusinessHead;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead;
@@ -47,7 +48,7 @@ class TotalIncomeNodeTest {
                 .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.ZERO, List.of()))
                 .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none())
-                .given(NodeIds.BUSINESS_INCOME, Money.ZERO).run(new SetOffNode());
+                .given(NodeIds.BUSINESS_INCOME, BusinessHead.NONE).run(new SetOffNode());
 
         // Then
         assertThat(result.value().asMoney()).isEqualTo(Money.of("925000"));
@@ -62,7 +63,7 @@ class TotalIncomeNodeTest {
                 .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of("365400"), List.of()))
                 .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none())
-                .given(NodeIds.BUSINESS_INCOME, Money.ZERO).run(new SetOffNode());
+                .given(NodeIds.BUSINESS_INCOME, BusinessHead.NONE).run(new SetOffNode());
 
         // Then
         assertThat(result.value().asMoney()).isEqualTo(Money.of("1290400"));
@@ -76,7 +77,7 @@ class TotalIncomeNodeTest {
                 .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of("365400"), List.of()))
                 .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.of("95000"), Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none())
-                .given(NodeIds.BUSINESS_INCOME, Money.ZERO).run(new SetOffNode());
+                .given(NodeIds.BUSINESS_INCOME, BusinessHead.NONE).run(new SetOffNode());
 
         // Then — 9,25,000 + 3,65,400 + 95,000
         assertThat(result.value().asMoney()).isEqualTo(Money.of("1385400"));

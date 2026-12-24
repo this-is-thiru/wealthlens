@@ -4,10 +4,10 @@
 
 ```
 Item            : None in hand: m1.70 (W-634, W-540q11, W-540q12) is on dev, staging and prod (D-1629); its records are on m1.71.
-Stage           : Session A: nothing on master waits for a release.
-Last item commit: "portfolio W-540q12: register a gold bond's maturity and read an allotment as original issue — an allotted bond's redemption was refused (D-1628)"
+Stage           : On master and not released: W-622a, W-622b, futures and options (D-1607, D-1608; PR #166, B, no deploy step). They go with session A's next release.
+Last item commit: "taxengine W-622b: give futures and options their own ITR-3 boxes for 2025-26 — the form read them as intraday trading (D-1608)"
 Branch / PR     : m1.71 off master at a9b54367; one PR per session, the merge asked once when it is green, then one release.
-Current position: m1.70 (master at a9b54367) on dev, staging, prod, at Flyway V74. Next D-row: D-1630 for session A (B has D-1607 – D-1619). Next W-id: none left for session A (B has W-636 on). Next runbook §1.90 for A (B has §1.81 to §1.89); latest Flyway V74.
+Current position: m1.70 (master at a9b54367) on dev, staging, prod, at Flyway V74. Next D-row: D-1630 for session A (B has D-1609 – D-1619). Next W-id: none left for session A (B has W-636 on). Next runbook §1.90 for A (B has §1.81 to §1.89); latest Flyway V74.
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
 Next step       : Plan W-540q7 (the slow exchange-list import), then W-540q5 (merger pricing). Waiting on the owner: a CDSL or NSDL statement (W-588, then W-589), W-210 (is any Fyers account on Prime?), whether the older account's gold bond is corrected to bought at issue.
 Rules learned   : Before staging or batching trade-path writes, map every write to one step from the code (8 revision rounds in e2/e3a). Test-only fixes are the builder's, reported (D-1454). Guard a check by locking what it reads, never by listing writers (D-1458). A change to lock order runs every *ConcurrencyIntegrationTest (D-1463). A plan names every delete by table and method, leaves no point a read can settle, and refolds only the rows the original writer wrote (W-586g g3).

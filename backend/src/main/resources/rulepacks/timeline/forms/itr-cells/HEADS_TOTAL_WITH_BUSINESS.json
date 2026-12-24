@@ -1,13 +1,13 @@
 {
   "code": "HEADS_TOTAL_WITH_BUSINESS",
-  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Part B-TI item 6, p.130: 1 + 2 + 3v + 4e + 5d.",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Part B-TI item 6, p.130: 1 + 2 + 3v + 4e + 5d. W-622b (D-1608): item 3v.",
   "label": "Total of head wise income",
   "source": {
     "type": "SumOf",
     "cells": [
       "SALARY_INCOME",
       "HOUSE_PROPERTY_INCOME_NIL_IF_LOSS",
-      "SPECULATIVE_INCOME_NIL_IF_LOSS",
+      "BUSINESS_INCOME_TOTAL",
       "CG_TOTAL",
       "OTHER_SOURCES_INCOME_NIL_IF_LOSS"
     ]

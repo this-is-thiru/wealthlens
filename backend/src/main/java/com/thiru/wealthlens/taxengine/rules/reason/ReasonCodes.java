@@ -322,6 +322,12 @@ public final class ReasonCodes {
     /** An intraday loss is kept from every other head and carried forward. (W-620) */
     public static final ReasonCode LOSS_CARRIED_FORWARD_SPECULATION = new ReasonCode("LOSS_CARRIED_FORWARD_SPECULATION");
 
+    /** A business loss no other income took is carried forward against business income. (W-622a) */
+    public static final ReasonCode LOSS_CARRIED_FORWARD_BUSINESS = new ReasonCode("LOSS_CARRIED_FORWARD_BUSINESS");
+
+    /** A futures and options loss set against intraday profit, both business income. (W-622a) */
+    public static final ReasonCode BUSINESS_LOSS_AGAINST_INTRADAY_PROFIT = new ReasonCode("BUSINESS_LOSS_AGAINST_INTRADAY_PROFIT");
+
     /** A loss of the year is not carried forward, the return being late. (W-630) */
     public static final ReasonCode LOSS_LAPSED_RETURN_LATE = new ReasonCode("LOSS_LAPSED_RETURN_LATE");
 
@@ -725,6 +731,8 @@ public final class ReasonCodes {
             Map.entry(LOSS_DEEMED_GIVEN_EFFECT, Set.of("regime")),
             Map.entry(LOSS_CARRIED_FORWARD_HOUSE_PROPERTY, Set.of()),
             Map.entry(LOSS_CARRIED_FORWARD_SPECULATION, Set.of()),
+            Map.entry(LOSS_CARRIED_FORWARD_BUSINESS, Set.of()),
+            Map.entry(BUSINESS_LOSS_AGAINST_INTRADAY_PROFIT, Set.of()),
             Map.entry(LOSS_LAPSED_RETURN_LATE, Set.of()),
             Map.entry(LOSS_NOT_CARRIED_FORWARD, Set.of()),
             Map.entry(LOSS_SET_OFF_AGAINST_HEAD, Set.of("loss", "against")),

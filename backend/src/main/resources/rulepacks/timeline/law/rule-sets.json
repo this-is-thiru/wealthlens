@@ -2,6 +2,12 @@
   "_note": "The rule sets (W-088m1, D-252): the rows a node evaluates together, and how one is chosen. Each rule row names its set in its own file (ruleSet; ruleSetPosition where the set takes every row in order). selection: EXACTLY_ONE (the only row, or the one that applies), AT_MOST_ONE (a row a year may not hold), ALL_THAT_APPLY (every row, in order). ground: what decides whether a row of several applies — REGIME (the row's regime applicability and the regime's disallowances), or REGIME_AND_CONDITIONS (its conditions too).",
   "ruleSets": [
     {
+      "id": "RS-BUS-DERIVATIVE",
+      "_note": "Which trades are the business of futures and options, apart from speculation (W-622a). Fact: trade.transfer.segment. A segment no row covers refuses the computation.",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-BUS-SPECULATION",
       "_note": "Which share trades are a speculation business (W-448, D-1553). Fact: trade.transfer.segment. A trade no row covers refuses the computation.",
       "selection": "AT_MOST_ONE",
@@ -9,7 +15,7 @@
     },
     {
       "id": "RS-BUS-SPECULATION-CHARGE",
-      "_note": "Whether a charge on an intraday trade reduces the business profit (W-448, D-1553). Fact: charge.code, as RS-CG-CHARGE reads it. A charge no row covers refuses the computation.",
+      "_note": "Whether a charge on an intraday trade, or on futures and options, reduces the business profit (W-448, D-1553; W-622a). Fact: charge.code, as RS-CG-CHARGE reads it. A charge no row covers refuses the computation.",
       "selection": "AT_MOST_ONE",
       "ground": "REGIME_AND_CONDITIONS"
     },
@@ -1042,6 +1048,18 @@
     {
       "id": "RS-SETOFF-ACROSS-HEADS",
       "_note": "One row: SETOFF-ACROSS-HEADS",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
+      "id": "RS-SETOFF-BUSINESS",
+      "_note": "One row: SETOFF-BUSINESS",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
+      "id": "RS-SETOFF-CARRIED-BUSINESS",
+      "_note": "One row: SETOFF-CARRIED-BUSINESS",
       "selection": "EXACTLY_ONE",
       "ground": "REGIME"
     },

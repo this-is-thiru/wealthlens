@@ -1,0 +1,9 @@
+{
+  "code": "DERIVATIVES_RESULT_IN_ACCOUNTS",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, p.83 item 12d and p.86 item 64(i). Whether regular books are kept is not known (W-627a C2a).",
+  "label": "Income from futures and options trading in the accounts",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "Enter Schedule BP item 36's amount in one place only: at item 12d of the Trading Account if you keep regular books of account, otherwise as the net profit at item 64(i)(d) of the Profit and Loss Account, with the gross profit and expenses above it. It is already less the charges"
+  }
+}

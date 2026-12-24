@@ -167,7 +167,7 @@ class RegimeOffersTest {
                 plain.family(), new LedgerSnapshot(none.leaveTravelByBlock(), none.deductionAllowedIn(),
                         none.retirementAllowedBefore(), none.housePropertyLossCarriedForward(),
                         none.educationLoanInterestFirstYear(), none.capitalLossCarriedForward(),
-                        none.speculationLossCarriedForward(), Map.of(OLD, new ExercisedRegimeOption(TaxYearId.of(2024),
+                        none.speculationLossCarriedForward(), Map.of(), Map.of(OLD, new ExercisedRegimeOption(TaxYearId.of(2024),
                                 Optional.ofNullable(withdrawn).map(TaxYearId::of)))),
                 plain.elections(), plain.capitalGains(), plain.filing());
     }

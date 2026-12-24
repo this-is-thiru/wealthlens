@@ -1,12 +1,12 @@
 {
   "code": "BP_SPECULATIVE_INCOME_OF_YEAR",
-  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP table E row ii column 1, p.95, filled only if nil or more.",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP table E row ii column 1, p.95, filled only if nil or more. W-622b (D-1608): before any loss is set off within the head.",
   "label": "Income from speculative business of the current year",
   "source": {
     "type": "FromSetOff",
     "rows": [
-      "BUSINESS_OR_PROFESSION"
+      "BUSINESS_RESULT"
     ],
-    "column": "income"
+    "column": "speculationIncome"
   }
 }

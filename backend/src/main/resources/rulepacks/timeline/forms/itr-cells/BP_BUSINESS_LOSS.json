@@ -1,0 +1,12 @@
+{
+  "code": "BP_BUSINESS_LOSS",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP Table E i, p.95.",
+  "label": "Business loss of the current year to be set off within the head",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "BUSINESS_RESULT"
+    ],
+    "column": "otherBusinessLoss"
+  }
+}

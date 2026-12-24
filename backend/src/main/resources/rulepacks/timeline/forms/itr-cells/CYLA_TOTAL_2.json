@@ -1,6 +1,6 @@
 {
   "code": "CYLA_TOTAL_2",
-  "_note": "Set-off row by row from the set-off node (SetOffRows). Drafted by Claude, adopted by the owner's rulings Q4a, Q5a (W-093a, D-658).",
+  "_note": "Set-off row by row from the set-off node (SetOffRows). Drafted by Claude, adopted by the owner's rulings Q4a, Q5a (W-093a, D-658). W-622b (D-1608): the speculation row beside the business row.",
   "label": "Total house property loss set off",
   "source": {
     "type": "FromSetOff",
@@ -12,7 +12,8 @@
       "LONG_TERM_LISTED_EQUITY",
       "LONG_TERM_OTHER",
       "OTHER_SOURCES",
-      "BUSINESS_OR_PROFESSION"
+      "BUSINESS_OR_PROFESSION",
+      "SPECULATION_BUSINESS"
     ],
     "column": "housePropertyLossSetOff"
   }

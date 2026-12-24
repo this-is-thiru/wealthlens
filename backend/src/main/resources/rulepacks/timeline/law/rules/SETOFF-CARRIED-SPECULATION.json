@@ -1,7 +1,7 @@
 {
   "ruleId": "SETOFF-CARRIED-SPECULATION",
   "ruleSet": "RS-SETOFF-CARRIED-SPECULATION",
-  "_note": "A loss from intraday share trades is set off only against the profit of a speculation business and carried for four years: 2025 s.113; 1961 s.73 (W-620, D-1554). LossCarryForward(BUSINESS_OR_PROFESSION, 4, true): the business head holds intraday trades only (W-448), so absorbing against the head is absorbing against that profit; a second kind of business (W-622) must part the head first. Not carried unless determined in a return filed in time (s.121; 1961 s.80, which names s.73(2)). A loss from before 1-4-2026 continues in the manner of 1961 s.73 (s.536(2)(m), Table Sl. 3). The order, this year first and then the oldest, is declared, the Acts prescribing none. It is not attributable to a deduction the new regime disallows, so it carries in both regimes.",
+  "_note": "A loss from intraday share trades is set off only against the profit of a speculation business and carried for four years: 2025 s.113; 1961 s.73 (W-620, D-1554). LossCarryForward(BUSINESS_OR_PROFESSION, 4, true): the business head is held in two parts (W-622a), and this loss reaches only the intraday part of it, never futures and options profit. Not carried unless determined in a return filed in time (s.121; 1961 s.80, which names s.73(2)). A loss from before 1-4-2026 continues in the manner of 1961 s.73 (s.536(2)(m), Table Sl. 3). The order, this year first and then the oldest, is declared, the Acts prescribing none. It is not attributable to a deduction the new regime disallows, so it carries in both regimes.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [

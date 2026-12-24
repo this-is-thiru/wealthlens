@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.api;
 import com.thiru.wealthlens.taxengine.input.Declaration;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
+import com.thiru.wealthlens.taxengine.pipeline.BusinessHead;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead;
@@ -87,26 +88,42 @@ final class ReturnFigures {
     private static Map<String, Map<String, Money>> setOff(PipelineRunner.Result run) {
         HeadsAfterSetOff heads = (HeadsAfterSetOff) run.valueOf(NodeIds.SETOFF);
         CapitalGainsHead gains = (CapitalGainsHead) run.valueOf(NodeIds.CAPITALGAINS_INCOME);
+        BusinessHead business = (BusinessHead) run.valueOf(NodeIds.BUSINESS_INCOME);
+        Money speculationLoss = lossOf(business.speculation());
+        Money businessLoss = heads.rows().currentYearLoss().getOrDefault(HeadCode.BUSINESS_OR_PROFESSION, Money.ZERO).minus(speculationLoss);
+        Money businessLossLeft = heads.rows().currentYearLossLeft().getOrDefault(HeadCode.BUSINESS_OR_PROFESSION, Money.ZERO)
+                .minus(speculationLoss);
         Map<String, Map<String, Money>> rows = new HashMap<>();
         heads.rows().rows().forEach(row -> rows.put(row.row(), row.byColumn()));
-        rows.put(SetOffRows.CURRENT_YEAR_LOSS, lossColumns(heads.rows().currentYearLoss()));
-        rows.put(SetOffRows.CURRENT_YEAR_LOSS_LEFT, lossColumns(heads.rows().currentYearLossLeft()));
+        rows.put(SetOffRows.CURRENT_YEAR_LOSS, lossColumns(heads.rows().currentYearLoss(), businessLoss));
+        rows.put(SetOffRows.CURRENT_YEAR_LOSS_LEFT, lossColumns(heads.rows().currentYearLossLeft(), businessLossLeft));
+        rows.put(SetOffRows.BUSINESS_RESULT, Map.of(SetOffRows.SPECULATION, business.speculation(),
+                SetOffRows.SPECULATION_INCOME, Money.max(business.speculation(), Money.ZERO),
+                SetOffRows.OTHER_BUSINESS, business.otherBusiness(), SetOffRows.OTHER_BUSINESS_LOSS, lossOf(business.otherBusiness()),
+                SetOffRows.SET_OFF_WITHIN_HEAD, lossOf(business.otherBusiness()).minus(businessLoss)));
         rows.put(SetOffRows.CAPITAL_GAINS_LOSS_LEFT, Map.of(
                 SetOffRows.SHORT_TERM, nilIfLapsed(heads, HeadCode.CAPITAL_GAINS, gains.shortTermLossLeft()),
                 SetOffRows.LONG_TERM, nilIfLapsed(heads, HeadCode.CAPITAL_GAINS, gains.longTermLossLeft())));
         rows.put(SetOffRows.SPECULATION_LOSS_LEFT, Map.of(SetOffRows.SPECULATION, nilIfLapsed(heads, HeadCode.BUSINESS_OR_PROFESSION,
-                heads.rows().currentYearLossLeft().getOrDefault(HeadCode.BUSINESS_OR_PROFESSION, Money.ZERO))));
+                speculationLoss)));
+        rows.put(SetOffRows.BUSINESS_LOSS_LEFT, Map.of(SetOffRows.BUSINESS_LOSS, nilIfLapsed(heads, HeadCode.BUSINESS_OR_PROFESSION,
+                businessLossLeft)));
         return rows;
     }
 
-    /** Schedule CFL asks what is carried forward, which a late return's capital or intraday loss is not (W-630). */
+    private static Money lossOf(Money result) {
+        return Money.max(Money.ZERO.minus(result), Money.ZERO);
+    }
+
+    /** Schedule CFL asks what is carried forward, which a late return's capital or business loss is not (W-630). */
     private static Money nilIfLapsed(HeadsAfterSetOff heads, HeadCode head, Money left) {
         return heads.losses().lapsed().getOrDefault(head, Money.ZERO).isGreaterThan(Money.ZERO) ? Money.ZERO : left;
     }
 
-    private static Map<String, Money> lossColumns(Map<HeadCode, Money> losses) {
+    private static Map<String, Money> lossColumns(Map<HeadCode, Money> losses, Money businessLoss) {
         return Map.of(SetOffRows.HOUSE_PROPERTY_LOSS, losses.getOrDefault(HeadCode.HOUSE_PROPERTY, Money.ZERO),
-                SetOffRows.OTHER_SOURCES_LOSS, losses.getOrDefault(HeadCode.OTHER_SOURCES, Money.ZERO));
+                SetOffRows.OTHER_SOURCES_LOSS, losses.getOrDefault(HeadCode.OTHER_SOURCES, Money.ZERO),
+                SetOffRows.BUSINESS_LOSS, businessLoss);
     }
 
     /** Each kind of item's figures, for the schedule groups that repeat over them (W-093a C2a, D-658). */
@@ -156,20 +173,20 @@ final class ReturnFigures {
     static Map<NodeId, Money> computedAmounts(PipelineRunner.Result run) {
         return run.values().entrySet().stream()
                 .filter(entry -> entry.getValue() instanceof MoneyValue || entry.getValue() instanceof HousePropertyHead
-                        || entry.getValue() instanceof OtherSourcesHead)
+                        || entry.getValue() instanceof OtherSourcesHead || entry.getValue() instanceof BusinessHead)
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().asMoney()));
     }
 
     /**
      * The heads the return computed a figure under, income or loss — a loss is still income under the head — and the business
-     * head for any intraday trade, even where the year's trades net to nil, as the regimes offered count it (W-090c3 C3a).
+     * head for any business income, even where the year's trades net to nil, as the regimes offered count it (W-090c3 C3a).
      */
     static Set<HeadCode> headsWithIncome(ReturnFacts returned, EngineInputs inputs) {
         Set<HeadCode> heads = returned.incomeByHead().entrySet().stream()
                 .filter(entry -> entry.getValue().isGreaterThan(Money.ZERO) || entry.getValue().isLessThan(Money.ZERO))
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toCollection(HashSet::new));
-        if (!inputs.capitalGains().intradayTrades().isEmpty()) {
+        if (inputs.hasBusinessIncome()) {
             heads.add(HeadCode.BUSINESS_OR_PROFESSION);
         }
         return heads;

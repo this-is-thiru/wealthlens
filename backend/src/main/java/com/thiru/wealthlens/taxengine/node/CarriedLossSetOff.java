@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -40,11 +41,19 @@ final class CarriedLossSetOff {
      * @param row the carry-forward row, whose governing version's {@code carry} this is
      * @param carry the head absorbing, the span and the return condition
      * @param texts the words its lines cite
+     * @param businesses the businesses whose profit it may be set off against, where the head absorbing is the business head;
+     *     empty otherwise (W-622a)
      * @param years the loss of each year of origin, in any order
      */
-    record CarriedLosses(RuleId row, LossCarryForward carry, CarriedLossTexts texts, List<CarriedLoss> years) {
+    record CarriedLosses(RuleId row, LossCarryForward carry, CarriedLossTexts texts, Set<BusinessProfits.Business> businesses,
+            List<CarriedLoss> years) {
 
         CarriedLosses {
+            if (businesses.isEmpty() == (carry.absorbedBy() == HeadCode.BUSINESS_OR_PROFESSION)) {
+                throw new IllegalArgumentException(row + " is set off against " + carry.absorbedBy()
+                        + ", so the businesses it reaches are named for the business head and for no other, but were " + businesses);
+            }
+            businesses = Set.copyOf(businesses);
             years = List.copyOf(years);
         }
     }
@@ -104,20 +113,22 @@ final class CarriedLossSetOff {
     private final NodeContext ctx;
     private final Map<HeadCode, Money> income;
     private final CapitalGainsAbsorption parts;
+    private final BusinessProfits business;
     private final List<TraceLine> lines;
 
     private CarriedLossSetOff(NodeContext ctx, Map<HeadCode, Money> income, CapitalGainsAbsorption parts,
-            List<TraceLine> lines) {
+            BusinessProfits business, List<TraceLine> lines) {
         this.ctx = ctx;
         this.income = income;
         this.parts = parts;
+        this.business = business;
         this.lines = lines;
     }
 
     /** Sets {@code losses} off, lowering the head's income and, for capital gains, the parts; returns its totals. */
     static LedgerTotals apply(NodeContext ctx, CarriedLosses losses, Map<HeadCode, Money> income,
-            CapitalGainsAbsorption parts, List<TraceLine> lines) {
-        return new CarriedLossSetOff(ctx, income, parts, lines).apply(losses);
+            CapitalGainsAbsorption parts, BusinessProfits business, List<TraceLine> lines) {
+        return new CarriedLossSetOff(ctx, income, parts, business, lines).apply(losses);
     }
 
     private LedgerTotals apply(CarriedLosses losses) {
@@ -174,7 +185,7 @@ final class CarriedLossSetOff {
         Money left = Money.ZERO;
         for (Portion portion : year.portions()) {
             if (portion.amount().isGreaterThan(Money.ZERO)) {
-                left = left.plus(use(losses.carry().absorbedBy(), year.arose(), portion));
+                left = left.plus(use(losses, year.arose(), portion));
             }
         }
         if (left.isGreaterThan(Money.ZERO)) {
@@ -187,7 +198,8 @@ final class CarriedLossSetOff {
     }
 
     /** One portion: gone where the regime forbids it, else set off against the head; returns what is left of it. */
-    private Money use(HeadCode absorbedBy, TaxYearId arose, Portion portion) {
+    private Money use(CarriedLosses losses, TaxYearId arose, Portion portion) {
+        HeadCode absorbedBy = losses.carry().absorbedBy();
         Money amount = portion.amount();
         RegimeVerdict verdict = ctx.inRegime(portion.row(),
                 TemporallyApportionedCap.governingVersion(ctx.rule(portion.row()), ctx.inputs().temporal()));
@@ -201,7 +213,8 @@ final class CarriedLossSetOff {
                     .withReason(new Reason(ReasonCodes.LOSS_DEEMED_GIVEN_EFFECT, Map.of("regime", new ReasonFact.RegimeFact(ctx.regime().code())))));
             return Money.ZERO;
         }
-        Money available = income.getOrDefault(absorbedBy, Money.ZERO);
+        boolean ofBusiness = absorbedBy == HeadCode.BUSINESS_OR_PROFESSION;
+        Money available = ofBusiness ? business.of(losses.businesses()) : income.getOrDefault(absorbedBy, Money.ZERO);
         Money taken = absorbedBy == HeadCode.CAPITAL_GAINS
                 ? parts.absorb(amount, portion.reaches(), lines, (sequence, part, gain, share) -> ctx.traceLine(
                         sequence, portion.row(), StepKind.SET_OFF, gain, share)
@@ -210,7 +223,10 @@ final class CarriedLossSetOff {
                                 "year", new ReasonFact.TaxYearFact(arose), "part", new ReasonFact.PartFact(part)))))
                 : Money.min(amount, available);
         if (taken.isGreaterThan(Money.ZERO)) {
-            income.put(absorbedBy, available.minus(taken));
+            income.merge(absorbedBy, taken, Money::minus);
+            if (ofBusiness) {
+                business.take(taken, losses.businesses());
+            }
             if (absorbedBy != HeadCode.CAPITAL_GAINS) {
                 lines.add(ctx.traceLine(lines.size() + 1, portion.row(), StepKind.SET_OFF, available, taken)
                         .withLimitedBy(portion.setOffText().apply(absorbedBy.toString()))

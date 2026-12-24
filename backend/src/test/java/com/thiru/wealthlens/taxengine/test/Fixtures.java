@@ -5,6 +5,7 @@ import com.thiru.wealthlens.taxengine.input.Assessee;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
+import com.thiru.wealthlens.taxengine.input.DerivativeResult;
 import com.thiru.wealthlens.taxengine.input.EmployerFund;
 import com.thiru.wealthlens.taxengine.input.EmployerFundContribution;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
@@ -133,7 +134,7 @@ public final class Fixtures {
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(),
-                List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         return inputs(entered, bornOn(LocalDate.of(1990, 6, 15)), noGains());
     }
 
@@ -149,7 +150,7 @@ public final class Fixtures {
                 List.of(), List.of(), List.of(), List.of(), List.of(), contributions, history, List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(),
-                List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         return inputs(entered, bornOn(LocalDate.of(1990, 6, 15)), noGains());
     }
 
@@ -171,6 +172,20 @@ public final class Fixtures {
 
     private static Employment employment(SalaryComponent... components) {
         return new Employment(List.of(components), false, EmployerKind.OTHER, false, Optional.empty());
+    }
+
+    /** The same facts with the year's futures and options results. */
+    public static EnteredFacts withDerivatives(EnteredFacts e, DerivativeResult... results) {
+        return new EnteredFacts(e.employments(), e.tenancies(), e.leaveTravel(), e.allowanceUses(), e.disabledTransport(),
+                e.retirementPayments(), e.accommodations(), e.medicalTreatmentAbroad(), e.vehicles(), e.meals(), e.gifts(),
+                e.loans(), e.expenseBenefits(), e.assetsLent(), e.assetsTransferred(), e.householdBenefits(),
+                e.childEducation(), e.shareAllotments(), e.employerContributions(), e.retirementFundHistory(),
+                e.recognisedFundInterest(), e.qualifyingPayments(), e.lifeInsurancePolicies(), e.healthPayments(),
+                e.disabledDependantSupport(), e.specifiedDiseaseTreatment(), e.educationLoanInterest(),
+                e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), e.houseProperties(),
+                e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
+                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(),
+                e.additionalSalaryShares(), e.lumpSumReceipts(), e.houseReinvestmentChargeBacks(), e.providentFundPayouts(), List.of(results));
     }
 
     private static OtherSourceItem interest(OtherSourceKind kind, String rupees) {
@@ -197,6 +212,6 @@ public final class Fixtures {
                 List.of(), List.of(), employerContributions, Optional.empty(), List.of(), List.of(), List.of(),
                 healthPayments, List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), otherSourceItems, List.of(), List.of(), List.of(), List.of(), List.of(),
-                Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of());
+                Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 }
