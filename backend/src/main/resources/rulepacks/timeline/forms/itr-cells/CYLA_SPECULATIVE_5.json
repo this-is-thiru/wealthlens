@@ -1,0 +1,12 @@
+{
+  "code": "CYLA_SPECULATIVE_5",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CYLA row v column 5, p.114.",
+  "label": "Current year's income remaining after set off — Speculative income",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "BUSINESS_OR_PROFESSION"
+    ],
+    "column": "afterCurrentYear"
+  }
+}

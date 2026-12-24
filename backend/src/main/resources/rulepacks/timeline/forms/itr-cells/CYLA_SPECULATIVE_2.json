@@ -1,0 +1,12 @@
+{
+  "code": "CYLA_SPECULATIVE_2",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CYLA row v column 2, p.114.",
+  "label": "House property loss of the current year set off — Speculative income",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "BUSINESS_OR_PROFESSION"
+    ],
+    "column": "housePropertyLossSetOff"
+  }
+}

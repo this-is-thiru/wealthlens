@@ -36,14 +36,19 @@ public record SetOffRows(List<Row> rows, Map<HeadCode, Money> currentYearLoss, M
 
     public static final String LONG_TERM = "longTerm";
 
+    public static final String SPECULATION_LOSS_LEFT = "SPECULATION_LOSS_LEFT";
+
+    public static final String SPECULATION = "speculation";
+
     /**
      * The rows a form reads beside the heads' and parts', each with its columns (W-489a3): the year's losses, what of them
-     * no other head took, and the capital-gains losses left to carry forward.
+     * no other head took, and the capital-gains and intraday losses left to carry forward.
      */
     public static final Map<String, Set<String>> TOTALS_ROWS = Map.of(
             CURRENT_YEAR_LOSS, Set.of(HOUSE_PROPERTY_LOSS, OTHER_SOURCES_LOSS),
             CURRENT_YEAR_LOSS_LEFT, Set.of(HOUSE_PROPERTY_LOSS, OTHER_SOURCES_LOSS),
-            CAPITAL_GAINS_LOSS_LEFT, Set.of(SHORT_TERM, LONG_TERM));
+            CAPITAL_GAINS_LOSS_LEFT, Set.of(SHORT_TERM, LONG_TERM),
+            SPECULATION_LOSS_LEFT, Set.of(SPECULATION));
 
     /** No rows: a value built without them, as a hand-built test value is. */
     public static final SetOffRows NONE = new SetOffRows(List.of(), Map.of(), Map.of());

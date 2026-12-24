@@ -1,0 +1,9 @@
+{
+  "code": "INTRADAY_RESULT_IN_ACCOUNTS",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, p.83 item 12b and p.87 items 65(ii) to (iv). C2a: Schedule BP item 2a adds the two places, so the result belongs in one of them, by whether regular books are kept.",
+  "label": "Income from intraday trading in the accounts",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "Enter Schedule BP item 2a's amount in one place only: at item 12b of the Trading Account if you keep regular books of account, otherwise at item 65(iv) of the Profit and Loss Account. It is already less the charges"
+  }
+}

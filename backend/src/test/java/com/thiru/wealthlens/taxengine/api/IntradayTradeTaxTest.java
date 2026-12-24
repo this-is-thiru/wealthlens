@@ -173,12 +173,12 @@ class IntradayTradeTaxTest {
         // When
         ItrFormChoice choice = CALCULATOR.chooseForm(inputs, new ReturnKind(year == 2025 ? "S139_1" : "S263_1"));
 
-        // Then — the other two bar business income; its schedules are W-627
+        // Then — the other two bar business income; 2025-26's schedules are filled (Itr3SchedulesTest), 2026-27's form is not located
         assertThat(choice.form()).contains("ITR-3");
         assertThat(choice.verdicts()).filteredOn(verdict -> !verdict.form().equals("ITR-3"))
                 .hasSize(2).allMatch(verdict -> verdict.standing().equals("INELIGIBLE") && !verdict.reasons().isEmpty());
         assertThat(choice.furnishing()).containsExactly("DIGITAL_SIGNATURE", "ELECTRONIC_VERIFICATION_CODE", "ELECTRONIC_WITH_ITR_V");
-        assertThat(choice.cells()).isEmpty();
+        assertThat(choice.cells().isEmpty()).isEqualTo(year == 2026);
     }
 
     @ParameterizedTest(name = "TY {0}")

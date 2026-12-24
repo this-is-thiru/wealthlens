@@ -1,0 +1,12 @@
+{
+  "code": "CFL_CURRENT_SPECULATIVE",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CFL row xix column 6, p.116; nil where the return is late (W-630).",
+  "label": "Loss from speculative business of the current year carried forward",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "SPECULATION_LOSS_LEFT"
+    ],
+    "column": "speculation"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "code": "DED_BUSINESS_INCOMES",
+  "_note": "W-627b (D-1604): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule VI-A items 2p to 2v, p.120.",
+  "label": "Deductions u/s 80-IA to 80JJAA",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "Deductions on the profits of particular businesses, u/s 80-IA to 80JJAA, are not computed; enter them from your records"
+  }
+}

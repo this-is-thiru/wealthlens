@@ -1,0 +1,9 @@
+{
+  "code": "DEDUCTIONS_BY_PART",
+  "_note": "W-627b (D-1604): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule VI-A items 1, 2 and 3, pp.120 - 121.",
+  "label": "Deductions under Part B, Part C, and Parts CA and D",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "The deductions are totalled together at item 4; add each part's own total from the lines above it"
+  }
+}

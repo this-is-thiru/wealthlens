@@ -1,0 +1,9 @@
+{
+  "code": "INTRADAY_TURNOVER",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, p.83 item 12a and p.87 item 65(i). C1a: the form does not define the turnover, and no Gazette text read does.",
+  "label": "Turnover from intraday trading",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "The form does not say how intraday turnover is measured, so it is not computed; enter it from your records, at item 12a of the Trading Account if you keep regular books of account, otherwise at item 65(i) of the Profit and Loss Account"
+  }
+}
