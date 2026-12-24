@@ -15,7 +15,6 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-540q5 | · | **A merger prices each new lot from its own lot alone** (`CorporateActionEffects.convertAtRatio`), so when a new share is made up of several lots' parts the whole cost is not kept; the demerger's half was W-540q4 | D-1598, 2026-12-23 | before the first merger is recorded |
 
 ## Phase 2 — Operations
 
