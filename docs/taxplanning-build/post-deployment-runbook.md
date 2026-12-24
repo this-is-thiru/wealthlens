@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.62` (PRs #157 and #158, merge e41db437), at Flyway v73.
+hosted. Dev, staging and prod run `m1.66` (PRs #159 to #162, merge 5b68f966), at Flyway v73.
 
 | § | What | When |
 |---|---|---|
@@ -284,25 +284,8 @@ log; their text, with the way back, is in git at `92a7a327`): two Fyers cards co
 back, is in git at `328dabc0`): the same 45 company events on each, wrong dates corrected, staging's test entry deleted, 4,455 rows in the review list.
 Prod's load outlived its 15-minute sign-in, so a second, shorter run added the last file.
 
-### 1.78 W-540q9 (D-1623) — Upstox's and Zerodha's charges before April 2025, and Zerodha's depository fee · owner · **every database · right after the release that carries it, before a Zerodha or Upstox file is uploaded**
-
-Three stored Zerodha cards charge a depository fee of ₹13.50 where it is ₹13, two more only change a note, and 16 cards are new. **Before**
-(read-only), the Zerodha charges already recorded in those cards' windows:
-
-```zsh
-PSQL <<< "SELECT count(*) FROM user_charges WHERE broker_name = 'ZERODHA' AND transaction_date BETWEEN '2025-04-01' AND '2026-06-18';"
-```
-
-Note the count: a trade already priced keeps its charge (ADR-32, D-1623 C3).
-
-**Apply** by §3's steps, backups included: `ZERODHA_EQ_DELIVERY_2025_04`, `ZERODHA_EQ_DELIVERY_2026_03`, `ZERODHA_EQ_DELIVERY_2026_06`,
-`ZERODHA_BSE_EQ_DELIVERY_2025_04` and `ZERODHA_BSE_EQ_DELIVERY_2026_06`, then the seed.
-
-- **The drift before** names these five (`rules`) and the 16 as `absent from the database`.
-- **The seed** creates 16 (65 → 81). **The drift after** is `[]`.
-
-**A second run is safe:** the apply answers `"differingFields":[]` and the seed creates nothing. **Way back**, before any trade is priced on
-the new cards: restore the dump taken before the start. No migration.
+`m1.66` ran on dev, staging and prod on 2026-12-24 via `deploy-m1.66.sh`, and §1.78 (W-540q9) was applied and removed (run log; its text, with the way
+back, is in git at `5b68f966`): five Zerodha cards applied, 16 cards created (65 → 81), a second seed creating nothing, no recorded charge changed.
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -563,3 +546,9 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-24 | dev | the owner's second account and its full Fyers history (D-1593), `new-account-dev.sh`, `load-fyers-dev.sh` on `m1.62` | owner (scripted) | dump `dev-pre-fyers-20261224T032537Z.dump` 1026141 B; register 201, sign-in 200; registry: 70 names and ISINs added, 20 already there; three files 64, 58 and 11 recorded in 11, 12 and 5 s, 10 held; 4 buybacks answered as accepted in full, 2 waiting rows recorded; 148 Fyers rows; a second load of the smallest file 0; waiting 0; rebuild differences 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |
 | 2026-12-24 | staging | the owner's second account and its full Fyers history (D-1593), `new-account.sh staging`, `load-fyers.sh staging` on `m1.62` | owner (scripted) | dump `staging-pre-fyers-20261224T040151Z.dump` 595334 B; register 201, sign-in 200; registry: 56 names added, 34 ISINs already there; three files 64, 58 and 11 recorded in 11, 11 and 6 s, 10 held; 4 buybacks answered as accepted in full, 2 waiting rows recorded; 148 Fyers rows; a second load of the smallest file 0; waiting 0; rebuild differences 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |
 | 2026-12-24 | prod | the owner's second account and its full Fyers history (D-1593), `new-account.sh prod`, `load-fyers.sh prod` on `m1.62` | owner (scripted) | dump `prod-pre-fyers-20261224T041117Z.dump` 598047 B; register 201, sign-in 200; registry: 56 names added, 34 ISINs already there; three files 64, 58 and 11 recorded in 71, 69 and 27 s, 10 held; 4 buybacks answered as accepted in full, 2 waiting rows recorded; 148 Fyers rows; a second load of the smallest file 0; waiting 0; rebuild differences 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |
+| 2026-12-24 | dev | start `m1.66` (5b68f966; PRs #159 to #162: W-627, W-632, W-540q8, W-540q9, records; no migration), §1.78, `deploy-m1.66.sh` | Claude Code session, on the owner's word (scripted) | dump `dev-pre-m1.66.dump` 1108830 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; five Zerodha cards backed up and applied; cards 65 -> 81, created 16 then 0, differing none; profiles 31 -> 31; Zerodha charges recorded from 2025-04-01 to 2026-06-18: 0; recorded charges unchanged; open-in-view warnings 0; pending 0; dry run users 5 diffs 0 (expected 0) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-24 | staging | start `m1.66` (5b68f966; PRs #159 to #162: W-627, W-632, W-540q8, W-540q9, records; no migration), §1.78, `deploy-m1.66.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.66.dump` 678851 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; five Zerodha cards backed up and applied; cards 65 -> 81, created 16 then 0, differing none; profiles 31 -> 31; Zerodha charges recorded from 2025-04-01 to 2026-06-18: 0; recorded charges unchanged; open-in-view warnings 0; pending 0; dry run users 15 diffs 251 (expected 251) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-24 | prod | start `m1.66` (5b68f966; PRs #159 to #162: W-627, W-632, W-540q8, W-540q9, records; no migration), §1.78, `deploy-m1.66.sh` | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.66.dump` 682908 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; five Zerodha cards backed up and applied; cards 65 -> 81, created 16 then 0, differing none; profiles 31 -> 31; Zerodha charges recorded from 2025-04-01 to 2026-06-18: 0; recorded charges unchanged; open-in-view warnings 0; pending 0; dry run users 13 diffs 272 (expected 272) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-24 | dev | the owner's Zerodha history in the second account (D-1593), `load-zerodha.sh dev` on `m1.66` | owner (scripted) | dump `dev-pre-zerodha-20261224T061149Z.dump` 1113559 B; registry: 33 names and ISINs added, 18 already there; eight files recorded in 44 s in all, 1 held; the buyback answered as accepted in full; 212 Zerodha rows; a second load of the last file 0; waiting 0; rebuild differences 0; share trades without a rate card 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |
+| 2026-12-24 | staging | the owner's Zerodha history in the second account (D-1593), `load-zerodha.sh staging` on `m1.66` | owner (scripted) | dump `staging-pre-zerodha-20261224T061952Z.dump` 683418 B; registry: 10 names and ISINs added, 41 already there; eight files recorded in 49 s in all, 1 held; the buyback answered as accepted in full; 212 Zerodha rows; a second load of the last file 0; waiting 0; rebuild differences 0; share trades without a rate card 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |
+| 2026-12-24 | prod | the owner's Zerodha history in the second account (D-1593), `load-zerodha.sh prod` on `m1.66` | owner (scripted) | dump `prod-pre-zerodha-20261224T062851Z.dump` 688543 B; registry: 10 names and ISINs added, 41 already there; eight files recorded in 215 s in all, 1 held; the buyback answered as accepted in full; 212 Zerodha rows; a second load of the last file 0; waiting 0; rebuild differences 0; share trades without a rate card 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |
