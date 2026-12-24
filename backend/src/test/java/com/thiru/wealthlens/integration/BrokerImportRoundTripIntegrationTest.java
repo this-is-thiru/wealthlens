@@ -18,7 +18,6 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import jakarta.persistence.EntityManagerFactory;
 import java.io.ByteArrayOutputStream;
@@ -98,8 +97,7 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void registerAliases(List<Map<String, String>> aliases) {
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", aliases)).post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(aliases);
     }
 
     private void setImportStart(String broker) throws IOException, InterruptedException {

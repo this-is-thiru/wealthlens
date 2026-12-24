@@ -60,6 +60,7 @@ class BeforeOpeningConcurrencyIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         registerIsins("INFY");
+        putOnFile("INFY", AssetType.EQUITY);
         holder = holderId(EMAIL, "Holder");
     }
 

@@ -92,7 +92,7 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
         trade("TCS", "SELL", 2, 250, "2024-03-01");
         TradeOutcomeEntity altered = rowOf("INFY");
         altered.setNetProfit(altered.getNetProfit() + 1);
-        tradeOutcomeRepository.save(altered);
+        tradeOutcomeRepository.save(onFile(altered));
         recordPropertySale();
         TradeOutcomeEntity property = propertyRow();
 
@@ -117,10 +117,10 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
         TransactionEntity buy = transactionRepository.findByEmail(EMAIL).stream()
                 .filter(row -> row.getTransactionType() == TransactionType.BUY).findFirst().orElseThrow();
         buy.setTradeFlow(null);
-        transactionRepository.save(buy);
+        transactionRepository.save(onFile(buy));
         TradeOutcomeEntity stored = rowOf("INFY");
         stored.setNetProfit(stored.getNetProfit() + 1);
-        tradeOutcomeRepository.save(stored);
+        tradeOutcomeRepository.save(onFile(stored));
 
         // When
         JsonNode result = ok(rebuild());
@@ -139,7 +139,7 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
         trade("BUY", 10, 1000, "2024-01-01");
         AssetEntity stored = portfolioRepository.findByEmail(EMAIL).getFirst();
         stored.setCorporateActionType(CorporateActionType.BONUS);
-        portfolioRepository.save(stored);
+        portfolioRepository.save(onFile(stored));
 
         // When
         JsonNode result = ok(rebuild());
@@ -217,7 +217,7 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
         AssetEntity childLot = portfolioRepository.findByEmail(EMAIL).stream()
                 .filter(lot -> "CHILDCO".equals(lot.getStockCode())).findFirst().orElseThrow();
         childLot.setPrice(481.0);
-        portfolioRepository.save(childLot);
+        portfolioRepository.save(onFile(childLot));
     }
 
     private CorporateActionEntity action(String stockCode, CorporateActionType type, String ratio) {
@@ -288,7 +288,7 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
         trade("SELL", 4, 1200, "2024-03-01");
         TradeOutcomeEntity altered = rowOf("INFY");
         altered.setNetProfit(altered.getNetProfit() + 1);
-        tradeOutcomeRepository.save(altered);
+        tradeOutcomeRepository.save(onFile(altered));
     }
 
     private JsonNode keepChargeSummary() {

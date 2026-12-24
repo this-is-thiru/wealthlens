@@ -117,9 +117,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> fyersSymbol = alias("ACME LTD", "ACME");
         fyersSymbol.put("kind", "BROKER_SYMBOL");
         fyersSymbol.put("brokerName", "FYERS");
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias(ACME_ISIN, "ACME"), alias(FUND_ISIN, "ACME_FUND"), scripCode, fundCode, fyersSymbol)))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(alias(ACME_ISIN, "ACME"), alias(FUND_ISIN, "ACME_FUND"), scripCode, fundCode, fyersSymbol));
     }
 
     @Test
@@ -344,7 +342,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         // When / Then — held until its alias is registered, not a refused file (W-596, D-1433 C1)
         importFile(upstox(row), "UPSTOX").statusCode(200).body(containsString("1 held"));
         assertThat(pendingTradeRepository.findAll()).singleElement().extracting(PendingTradeEntity::getReasonCode, PendingTradeEntity::getReason)
-                .containsExactly(PendingReasonCode.UNKNOWN_INSTRUMENT, "SCRIP_CODE \"999999\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases");
+                .containsExactly(PendingReasonCode.UNKNOWN_INSTRUMENT, "SCRIP_CODE \"999999\" is not on file; confirm its instrument at POST /api/v1/admin/portfolio/instruments/confirmations");
         assertThat(transactionsOf(USER)).isEmpty();
     }
 
@@ -682,7 +680,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         // When / Then — an unknown symbol is held (W-596, D-1433 C1); an unknown header still refuses the file
         importFile(fyers(row), "FYERS", "NSE").statusCode(200).body(containsString("1 held"));
         assertThat(pendingTradeRepository.findAll()).singleElement().extracting(PendingTradeEntity::getReason).isEqualTo(
-                "BROKER_SYMBOL \"OTHER LTD\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases");
+                "BROKER_SYMBOL \"OTHER LTD\" is not on file; confirm its instrument at POST /api/v1/admin/portfolio/instruments/confirmations");
         importFile(fyersFile(FYERS_HEADER.replace("Qty", "Quantity"), List.of()), "FYERS", "NSE").statusCode(400)
                 .body("detail", containsString("header"));
     }
@@ -1238,9 +1236,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> symbol = alias(code, code);
         symbol.put("kind", "BROKER_SYMBOL");
         symbol.put("brokerName", "FYERS");
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias(isinFor(code), code), symbol)))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(alias(isinFor(code), code), symbol));
     }
 
     private void storeBajajBuyback() {
@@ -1434,9 +1430,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> symbolAlias = alias(symbol, stockCode);
         symbolAlias.put("kind", "BROKER_SYMBOL");
         symbolAlias.put("brokerName", "ZERODHA");
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias(isin, stockCode), symbolAlias)))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(alias(isin, stockCode), symbolAlias));
     }
 
     private ValidatableResponse importFileWithCredits(byte[] file, String... ipoCreditDates) {
@@ -1477,7 +1471,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         assertThat(JsonPath.from(response.body()).getList("content")).isEmpty();
     }
 
-    private static String[] ipoRow(String symbol, String date, double quantity, double price) {
+    static String[] ipoRow(String symbol, String date, double quantity, double price) {
         String[] row = regularRow(symbol, "", date, "buy", quantity, price);
         row[10] = "IPO";
         row[11] = "IPO";

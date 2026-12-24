@@ -2,6 +2,7 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -20,6 +21,7 @@ class LotCostEvidenceMigrationIntegrationTest extends AbstractIntegrationTest {
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
         String holderId = ownHolderId(USER);
         String isin = isinFor("TCS");
+        putOnFile("TCS", AssetType.EQUITY);
 
         jdbc.update("INSERT INTO portfolio.security_movements (id, email, account_holder_id, direction, reason_code,"
                         + " quantity, movement_date, unit_cost, charges, voided, acquisition_date, acquisition_date_bound,"

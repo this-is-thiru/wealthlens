@@ -92,7 +92,7 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
         AssetEntity asset = new AssetEntity();
         asset.setEmail(email);
         asset.setAccountHolderId(ownHolderId(email));
-        portfolioRepository.save(asset);
+        portfolioRepository.save(onFile(asset));
     }
 
     private long rowsOf(String email) {

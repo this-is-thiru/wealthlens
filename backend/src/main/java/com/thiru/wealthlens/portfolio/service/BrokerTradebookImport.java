@@ -2,26 +2,17 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
-import com.thiru.wealthlens.portfolio.dto.BrokerCredit;
 import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod.Resolved;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
-import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
-import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
-import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
-import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
-import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
-import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.BrokerCreditImport.CreditOutcome;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.service.intake.InsideTenderWindow;
 import com.thiru.wealthlens.portfolio.service.intake.SameDaySetOff;
@@ -34,7 +25,6 @@ import com.thiru.wealthlens.portfolio.service.rebuild.LateRebuildRefusedExceptio
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
-import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -69,9 +59,9 @@ import org.springframework.web.multipart.MultipartFile;
  * (W-440e1, D-1063 C16): one resembling a trade entered by hand, and every later row of its stock.
  *
  * <p>A Zerodha IPO row, and an Upstox allotment (W-540q8), is an IPO credit (W-540l2): its stated depository credit date arrives beside the file, it is recorded through
- * {@link SecurityMovementService#record} before the file's trades so a sale in the same file finds its shares, and a repeat is found
- * from the holder's live IPO credits rather than a key. A Zerodha buyback row waits for the owner's answer like any sale inside a
- * stored buyback's window, and is refused when none is stored (W-540q8).
+ * {@link BrokerCreditImport} before the file's trades so a sale in the same file finds its shares. A Zerodha buyback row waits for the
+ * owner's answer like any sale inside a stored buyback's window, and is refused when none is stored (W-540q8). A row of any kind whose
+ * instrument is not on file is held until it is (W-596, W-650d).
  *
  * <p>Rows of a holding family record in one transaction, retried as a group on a collision. A refusal rolls back that family
  * and leaves the other families free to record.
@@ -81,22 +71,14 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class BrokerTradebookImport {
 
-    private static final double PRICE_ROUNDING_SLACK = 1e-9;
-
-    /** A safe upper bound for the database's date column when every trade of a stock is asked for. */
-    private static final LocalDate LAST_TRADE_DATE = LocalDate.of(9999, 12, 31);
-
     private final TradeCollisionRetry tradeCollisionRetry;
     private final BrokerImportStartService brokerImportStartService;
     private final InstrumentAliasService instrumentAliasService;
     private final HeldTradeService heldTradeService;
-    private final StockRenameService stockRenameService;
     private final AccountHolders accountHolders;
     private final BrokerTradebookRegistry brokerTradebookRegistry;
     private final PortfolioService portfolioService;
-    private final SecurityMovementService securityMovementService;
-    private final SecurityMovementRepository securityMovementRepository;
-    private final TransactionRepository transactionRepository;
+    private final BrokerCreditImport brokerCreditImport;
     private final HoldingKeyLock holdingKeyLock;
     private final PlatformTransactionManager transactionManager;
     private final TenderPairOrder tenderPairOrder;
@@ -137,23 +119,22 @@ public class BrokerTradebookImport {
         Optional<Resolved> coverage = period.resolve(tradebook);
         LocalDate start = brokerImportStartService.requireStart(userMail, brokerName, holder.getId());
         Map<String, LocalDate> creditDates = parseCreditDates(ipoCreditDates);
-        List<CreditRequest> credits = creditRequests(brokerName, holder, tradebook.credits(), creditDates);
+        List<BrokerCreditImport.CreditRow> credits = brokerCreditImport.rows(brokerName, holder, tradebook.credits(), creditDates);
         List<AssetRequest> requests = new ArrayList<>();
         List<InstrumentAliasKind> unresolvedKinds = new ArrayList<>();
         Map<Instrument, Optional<String>> stockCodes = new HashMap<>();
         Set<String> currentCodes = new LinkedHashSet<>();
         for (BrokerTrade trade : tradebook.trades()) {
-            BrokerName aliasBroker = trade.instrumentKind().isBrokersOwn() ? brokerName : null;
-            Instrument instrument = new Instrument(trade.instrumentKind(), aliasBroker, trade.instrument());
+            Instrument instrument = new Instrument(trade.instrumentKind(), trade.instrument());
             Optional<String> resolved = stockCodes.computeIfAbsent(instrument, alias ->
-                    instrumentAliasService.stockCodeOf(alias.kind(), alias.broker(), alias.value()));
-            if (trade.settlement() == TradeSettlement.BUYBACK) {
-                requireStoredBuyback(trade, resolved);
-            }
+                    instrumentAliasService.stockCodeOf(alias.kind(), brokerName, alias.value()));
             if (resolved.isPresent()) {
                 String stockCode = resolved.get();
+                if (trade.settlement() == TradeSettlement.BUYBACK) {
+                    requireStoredBuyback(trade, stockCode);
+                }
                 if (currentCodes.add(stockCode)) {
-                    requireCurrentCode(trade.row(), stockCode);
+                    brokerCreditImport.requireCurrentCode(trade.row(), stockCode);
                 }
                 requests.add(asRequest(trade, stockCode, brokerName, holder));
                 unresolvedKinds.add(null);
@@ -167,8 +148,8 @@ public class BrokerTradebookImport {
             brokerImportStartService.requireNoHandEntry(userMail, brokerName, holder.getId(), start);
         }
         FileStart fileStart = new FileStart(userMail, brokerName, holder.getId(), earlier);
-        CreditOutcome creditOutcome = recordCredits(userMail, brokerName, holder, credits, fileStart);
         String fileName = file.getOriginalFilename();
+        CreditOutcome creditOutcome = recordCredits(userMail, fileName, credits, fileStart);
         Runnable recordCoverage = () -> coverage.ifPresent(resolved -> coveredPeriods.record(userMail.getEmail(),
                 brokerName, holder.getId(), Objects.toString(fileName, ""), resolved));
         RecordSummary recorded = record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome,
@@ -207,79 +188,13 @@ public class BrokerTradebookImport {
         return dates;
     }
 
-    private List<CreditRequest> creditRequests(BrokerName brokerName, AccountHolderEntity holder, List<BrokerCredit> credits,
-                                               Map<String, LocalDate> creditDates) {
-        if (credits.isEmpty()) {
-            if (!creditDates.isEmpty()) {
-                throw new BadRequestException("ipoCreditDate names \"" + creditDates.keySet().iterator().next()
-                        + "\", but the file has no IPO row");
-            }
-            return List.of();
-        }
-        Set<String> creditSymbols = new LinkedHashSet<>();
-        for (BrokerCredit credit : credits) {
-            creditSymbols.add(credit.instrument());
-        }
-        for (String symbol : creditDates.keySet()) {
-            if (!creditSymbols.contains(symbol)) {
-                throw new BadRequestException("ipoCreditDate names \"" + symbol + "\", which no IPO row in the file has");
-            }
-        }
-        List<CreditRequest> requests = new ArrayList<>();
-        for (BrokerCredit credit : credits) {
-            LocalDate creditDate = creditDates.get(credit.instrument());
-            if (creditDate == null) {
-                throw new BadRequestException("Row " + credit.row() + ", \"" + credit.instrument()
-                        + "\": no IPO credit date for the file's date " + credit.statementDate()
-                        + "; send ipoCreditDate=" + credit.instrument() + ":yyyy-MM-dd");
-            }
-            String stockCode = resolveCreditStockCode(credit, brokerName);
-            requireCurrentCode(credit.row(), stockCode);
-            String isin = creditIsin(credit.row(), stockCode, creditDate);
-            SecurityMovementRequest request = new SecurityMovementRequest(holder.getId(), brokerName, credit.assetType(),
-                    stockCode, credit.symbol(), isin, MovementDirection.CREDIT, credit.reasonCode(), credit.quantity(),
-                    creditDate, credit.unitPrice(), null, 0.0,
-                    "Dated " + credit.statementDate() + " in the broker's tradebook", null, null, null,
-                    null, null, null, null, null, null);
-            requests.add(new CreditRequest(credit, stockCode, request));
-        }
-        return requests;
-    }
-
-    private String resolveCreditStockCode(BrokerCredit credit, BrokerName brokerName) {
-        BrokerName aliasBroker = credit.instrumentKind().isBrokersOwn() ? brokerName : null;
-        return instrumentAliasService.stockCodeOf(credit.instrumentKind(), aliasBroker, credit.instrument())
-                .orElseThrow(() -> new BadRequestException("Row " + credit.row() + ": " + credit.instrumentKind() + " \""
-                        + credit.instrument() + "\" is not registered; register it at"
-                        + " /api/v1/admin/portfolio/instrument-aliases"));
-    }
-
     /** A buyback row becomes the owner's to answer only inside a stored buyback; without one it would be recorded as a market sale. */
-    private void requireStoredBuyback(BrokerTrade trade, Optional<String> stockCode) {
-        String code = stockCode.orElseThrow(() -> new BadRequestException("Row " + trade.row() + ": " + trade.instrumentKind() + " \""
-                + trade.instrument() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases"));
+    private void requireStoredBuyback(BrokerTrade trade, String code) {
         boolean stored = importFileReads.actions(code, CorporateActionType.TENDER_ACTIONS).stream()
                 .anyMatch(action -> InsideTenderWindow.windowCovers(action, trade.tradeDate()));
         if (!stored) {
             throw new BadRequestException("Row " + trade.row() + ": a buyback of " + code + " on " + trade.tradeDate()
                     + ", but no stored buyback's window covers that date; record the company's buyback first, then send the file again");
-        }
-    }
-
-    private String creditIsin(int row, String stockCode, LocalDate creditDate) {
-        try {
-            return instrumentAliasService.tradedIsin(stockCode, creditDate, Optional.empty());
-        } catch (BadRequestException refused) {
-            throw new BadRequestException("Row " + row + ": " + refused.getMessage());
-        }
-    }
-
-    /** A retired code is refused before any row is recorded, as the file's other checks are (W-356b Q3a). */
-    private void requireCurrentCode(int row, String stockCode) {
-        try {
-            stockRenameService.requireCurrentCode(stockCode);
-        } catch (IllegalArgumentException retired) {
-            throw new BadRequestException("Row " + row + ": " + retired.getMessage());
         }
     }
 
@@ -306,110 +221,24 @@ public class BrokerTradebookImport {
         return request;
     }
 
-    private CreditOutcome recordCredits(UserMail userMail, BrokerName brokerName, AccountHolderEntity holder,
-                                        List<CreditRequest> credits, FileStart fileStart) {
+    private CreditOutcome recordCredits(UserMail userMail, String fileName, List<BrokerCreditImport.CreditRow> credits, FileStart fileStart) {
         if (credits.isEmpty()) {
             return CreditOutcome.NONE;
         }
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         WriteAttempt<CreditOutcome> attempt = tradeCollisionRetry.attempt(() -> template.execute(status -> {
             Optional<String> move = fileStart.move();
-            CreditOutcome result = recordCreditsUnderLock(userMail, brokerName, holder, credits);
-            if (result.recorded() == 0 && move.isPresent()) {
+            CreditOutcome result = brokerCreditImport.recordUnderLock(userMail, fileName, credits);
+            if (!result.wroteRows() && move.isPresent()) {
                 status.setRollbackOnly();
             }
             return new WriteAttempt<>(result, move);
         }));
         CreditOutcome outcome = Objects.requireNonNull(attempt).result();
-        if (outcome.recorded() > 0) {
+        if (outcome.wroteRows()) {
             fileStart.committed(attempt.move());
         }
         return outcome;
-    }
-
-    private CreditOutcome recordCreditsUnderLock(UserMail userMail, BrokerName brokerName, AccountHolderEntity holder,
-                                                 List<CreditRequest> credits) {
-        String email = userMail.getEmail();
-        List<HoldingKey> keys = credits.stream()
-                .map(credit -> new HoldingKey(email, credit.stockCode(), brokerName, holder.getId()))
-                .distinct().sorted(HoldingKey.READING_ORDER).toList();
-        keys.forEach(holdingKeyLock::holdFor);
-        Map<String, List<SecurityMovementEntity>> storedByStock = new LinkedHashMap<>();
-        for (CreditRequest credit : credits) {
-            storedByStock.computeIfAbsent(credit.stockCode(), stockCode ->
-                    securityMovementRepository.findByEmailAndAccountHolderIdAndStockCodeAndReasonCodeAndVoidedFalse(
-                            email, holder.getId(), stockCode, MovementReasonCode.IPO_CREDIT));
-        }
-        refuseUnmatchedAndHandEnteredBuy(email, holder, brokerName, credits, storedByStock);
-        int recorded = 0;
-        int repeated = 0;
-        Map<CreditKey, Integer> occurrences = new HashMap<>();
-        for (CreditRequest credit : credits) {
-            CreditKey key = new CreditKey(credit.stockCode(), credit.credit().quantity(), credit.credit().unitPrice());
-            int occurrence = occurrences.merge(key, 1, Integer::sum);
-            long already = storedByStock.get(credit.stockCode()).stream()
-                    .filter(stored -> sameCredit(stored, credit, brokerName)).count();
-            if (already >= occurrence) {
-                repeated++;
-                continue;
-            }
-            try {
-                securityMovementService.record(userMail, credit.request());
-            } catch (BadRequestException refused) {
-                throw new BadRequestException("Row " + credit.credit().row() + ": " + refused.getMessage());
-            }
-            recorded++;
-        }
-        return new CreditOutcome(recorded, repeated);
-    }
-
-    private void refuseUnmatchedAndHandEnteredBuy(String email, AccountHolderEntity holder, BrokerName brokerName,
-                                                  List<CreditRequest> credits,
-                                                  Map<String, List<SecurityMovementEntity>> storedByStock) {
-        for (CreditRequest credit : credits) {
-            List<CreditRequest> fileRows = credits.stream()
-                    .filter(row -> row.stockCode().equals(credit.stockCode())).toList();
-            for (SecurityMovementEntity stored : storedByStock.get(credit.stockCode())) {
-                if (fileRows.stream().noneMatch(row -> sameCredit(stored, row, brokerName))) {
-                    throw new BadRequestException("Row " + credit.credit().row() + ": the holder already has an IPO credit of "
-                            + credit.stockCode() + " with id " + stored.getId() + " that no row of this file matches");
-                }
-            }
-            Optional<TransactionEntity> buy = handEnteredBuy(email, holder.getId(), brokerName, credit);
-            if (buy.isPresent()) {
-                throw new BadRequestException("Row " + credit.credit().row() + ": the holder already has a BUY of "
-                        + credit.stockCode() + " with id " + buy.get().getId() + " at " + buy.get().getPrice() + ", within "
-                        + HeldTradeService.SAME_TRADE_PRICE_MARGIN_RUPEES
-                        + " of this IPO's price; an IPO entered by hand as a trade is not imported again");
-            }
-        }
-    }
-
-    private Optional<TransactionEntity> handEnteredBuy(String email, String holderId, BrokerName brokerName,
-                                                       CreditRequest credit) {
-        return transactionRepository.findByEmailAndStockCodeAndTransactionDateBefore(email, credit.stockCode(), LAST_TRADE_DATE)
-                .stream()
-                .filter(trade -> Objects.equals(trade.getAccountHolderId(), holderId))
-                .filter(trade -> trade.getBrokerName() == brokerName)
-                .filter(trade -> trade.getTransactionType() == TransactionType.BUY)
-                .filter(trade -> trade.getCorporateActionType() == null)
-                .filter(trade -> !HeldTradeService.isImported(trade))
-                .filter(trade -> trade.getVoidedAt() == null)
-                .filter(trade -> trade.getStatus() == null || trade.getStatus() == TransactionStatus.PROCESSED)
-                .filter(trade -> trade.getQuantity() != null && DoubleUtil.equal(trade.getQuantity(), credit.credit().quantity()))
-                .filter(trade -> Math.abs(trade.getPrice() - credit.credit().unitPrice())
-                        <= HeldTradeService.SAME_TRADE_PRICE_MARGIN_RUPEES + PRICE_ROUNDING_SLACK)
-                .findFirst();
-    }
-
-    private static boolean sameCredit(SecurityMovementEntity stored, CreditRequest credit, BrokerName brokerName) {
-        return stored.getDirection() == MovementDirection.CREDIT
-                && stored.getReasonCode() == MovementReasonCode.IPO_CREDIT
-                && Objects.equals(stored.getAccountHolderId(), credit.request().accountHolderId())
-                && stored.getBrokerName() == brokerName
-                && Objects.equals(stored.getStockCode(), credit.stockCode())
-                && DoubleUtil.equal(stored.getQuantity(), credit.credit().quantity())
-                && stored.statedUnitCost().filter(cost -> DoubleUtil.equal(cost, credit.credit().unitPrice())).isPresent();
     }
 
     /**
@@ -445,7 +274,7 @@ public class BrokerTradebookImport {
             }
         }
         if (!refusals.isEmpty() && outcomes.getOrDefault(RowOutcome.RECORDED, 0) == 0
-                && outcomes.getOrDefault(RowOutcome.HELD, 0) == 0 && creditOutcome.recorded() == 0) {
+                && outcomes.getOrDefault(RowOutcome.HELD, 0) == 0 && !creditOutcome.wroteRows()) {
             throw new BadRequestException(String.join("\n", refusals));
         }
         if (!coverageCommitted) {
@@ -538,17 +367,17 @@ public class BrokerTradebookImport {
 
     private static String summarize(String fileName, boolean withoutTrades, CreditOutcome creditOutcome, Map<RowOutcome, Integer> outcomes) {
         int held = outcomes.getOrDefault(RowOutcome.HELD, 0);
-        log.info("Broker import: {}; IPO credits: {} recorded, {} already recorded", outcomes, creditOutcome.recorded(),
-                creditOutcome.repeated());
+        log.info("Broker import: {}; IPO credits: {}", outcomes, creditOutcome);
         String tradeSummary = outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded, "
                 + outcomes.getOrDefault(RowOutcome.REPEATED, 0) + " already recorded by an earlier import or upload"
                 + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/pending-trades");
-        if (creditOutcome.recorded() + creditOutcome.repeated() == 0) {
+        if (creditOutcome.equals(CreditOutcome.NONE)) {
             return "From " + fileName + ": " + tradeSummary;
         }
         String creditSummary = creditOutcome.recorded()
                 + (creditOutcome.recorded() == 1 ? " IPO credit recorded, " : " IPO credits recorded, ")
-                + creditOutcome.repeated() + " already recorded";
+                + creditOutcome.repeated() + " already recorded"
+                + (creditOutcome.held() == 0 ? "" : ", " + creditOutcome.held() + " held until its stock is on file");
         return "From " + fileName + ": " + creditSummary
                 + (withoutTrades ? "" : "; " + tradeSummary);
     }
@@ -651,7 +480,7 @@ public class BrokerTradebookImport {
         return settled;
     }
 
-    private record Instrument(InstrumentAliasKind kind, BrokerName broker, String value) {
+    private record Instrument(InstrumentAliasKind kind, String value) {
     }
 
     private enum RowOutcome { RECORDED, REPEATED, HELD }
@@ -670,17 +499,6 @@ public class BrokerTradebookImport {
         }
     }
 
-    private record CreditRequest(BrokerCredit credit, String stockCode, SecurityMovementRequest request) {
-    }
-
-    private record CreditKey(String stockCode, double quantity, double unitCost) {
-    }
-
-    private record CreditOutcome(int recorded, int repeated) {
-
-        private static final CreditOutcome NONE = new CreditOutcome(0, 0);
-    }
-
     private RowOutcome recordRow(UserMail userMail, ImportedRow row, LateTradeRebuilds lateRebuilds,
                                  Map<HoldingKey, RefusedLateKey> refusedLateKeys, Set<HoldingKey> heldRefused) {
         AssetRequest request = TradeCollisionRetry.copyOf(row.request());
@@ -690,7 +508,7 @@ public class BrokerTradebookImport {
             }
             heldTradeService.holdUnknownInstrument(userMail, request,
                     new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2, row.fileRow()),
-                    row.unresolvedKind());
+                    row.unresolvedKind(), row.trade().settlement());
             return RowOutcome.HELD;
         }
         HoldingKey key = keyOf(userMail.getEmail(), request);

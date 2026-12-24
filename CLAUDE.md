@@ -54,7 +54,9 @@ override convenience. Where the build enforces one, the enforcing check is named
 - **One fact, one source.** How a user's shares came and went is read from `HoldingLedger` (trades, security movements, custody
   transfers), never from `TransactionRepository` alone, which holds trades only. A new kind of entry is a new case of the sealed
   `HoldingEntry`, switched on with no `default`; a sum nobody recorded is said to be not recorded, never zero (W-540q11;
-  `ArchitectureTest.only_listed_classes_read_trades_alone`, `HoldingEntriesIntegrationTest`).
+  `ArchitectureTest.only_listed_classes_read_trades_alone`, `HoldingEntriesIntegrationTest`). What a stock is (type, kind, ISINs, exchange and
+  broker codes, a bond's facts, maturity) is read from `InstrumentService` and `InstrumentAliasService`, never restated by a table, request
+  or constant; a new column naming a stock links to `portfolio.instruments` (W-650; `InstrumentLinksIntegrationTest`).
 
 ### 5. Tests
 

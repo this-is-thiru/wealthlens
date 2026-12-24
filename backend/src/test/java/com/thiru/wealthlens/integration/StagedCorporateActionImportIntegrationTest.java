@@ -88,8 +88,7 @@ class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest
         assertThat(stored).hasSize(2);
         assertThat(stored).allSatisfy(row -> {
             assertThat(row.getSourceExchange()).isEqualTo("NSE");
-            assertThat(row.getStockCode()).isEqualTo("ACME");
-            assertThat(row.getIsin()).isEqualTo(isinFor("ACME"));
+            assertThat(row.getExchangeCode()).isEqualTo("ACME");
             assertThat(row.getStatus()).isEqualTo(StagedCorporateActionStatus.PENDING_REVIEW);
         });
         assertThat(stored).extracting(StagedCorporateActionEntity::getProposedType)
@@ -129,18 +128,18 @@ class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest
         assertThat(counts.get("skippedNotHeld").asInt()).isZero();
         assertThat(counts.get("skippedNonStructural").asInt()).isEqualTo(1);
         List<StagedCorporateActionEntity> stored = stagedCorporateActionRepository.findAll();
-        assertThat(stored).extracting(StagedCorporateActionEntity::getStockCode)
+        assertThat(stored).extracting(StagedCorporateActionEntity::getExchangeCode)
                 .containsExactlyInAnyOrder("ACME", "BETA");
         assertThat(stored).extracting(StagedCorporateActionEntity::getProposedType)
                 .containsExactlyInAnyOrder(CorporateActionType.BONUS, CorporateActionType.STOCK_SPLIT);
     }
 
     @Test
-    void importCsv_whenBseSecurityCodeAliasMatchesHeldCode_stagesResolvedStockCode() {
-        // Given — BSE code 500209 is registered as a scrip code for held INFY
+    void importCsv_whenBseNumberIsAHeldStocks_keepsBsesNumberAndDeduplicatesReupload() {
+        // Given — BSE code 500209 is registered as BSE's number of held INFY
         registerIsins("INFY");
         hold("INFY", isinFor("INFY"));
-        instrumentAliasService.register(List.of(new InstrumentAliasRequest(InstrumentAliasKind.SCRIP_CODE, BrokerName.UPSTOX,
+        instrumentAliasService.register(List.of(new InstrumentAliasRequest(InstrumentAliasKind.BSE_NUMBER, null,
                 "500209", "INFY", null, null)));
         String csv = """
                 Security Code,Security Name,Purpose,Ex Date,Record Date
@@ -157,9 +156,9 @@ class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest
         assertThat(counts.get("skippedNotHeld").asInt()).isZero();
         StagedCorporateActionEntity stored = stagedCorporateActionRepository.findAll().getFirst();
         assertThat(stored.getSourceExchange()).isEqualTo("BSE");
-        assertThat(stored.getStockCode()).isEqualTo("INFY");
-        assertThat(stored.getIsin()).isEqualTo(isinFor("INFY"));
+        assertThat(stored.getExchangeCode()).isEqualTo("500209");
         assertThat(stored.getProposedType()).isEqualTo(CorporateActionType.BONUS);
+        assertThat(JSON.readTree(upload("BSE", true, csv, "SUPER_USER").getBody()).get("skippedDuplicate").asInt()).isEqualTo(1);
     }
 
     @Test
@@ -178,7 +177,7 @@ class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
         assertThat(JSON.readTree(response.getBody()).get("staged").asInt()).isEqualTo(1);
         StagedCorporateActionEntity stored = stagedCorporateActionRepository.findAll().getFirst();
-        assertThat(stored.getStockCode()).isEqualTo("XNSE");
+        assertThat(stored.getExchangeCode()).isEqualTo("XNSE");
         assertThat(stored.getIsin()).isEqualTo("INE000A01011");
         assertThat(stored.getProposedType()).isEqualTo(CorporateActionType.BONUS);
     }

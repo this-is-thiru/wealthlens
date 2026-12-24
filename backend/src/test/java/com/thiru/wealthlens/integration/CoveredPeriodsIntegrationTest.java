@@ -39,10 +39,8 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheInstrument() {
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(Map.of("kind", "ISIN", "value", ACME_ISIN, "stockCode", "ACME"),
-                        Map.of("kind", "ISIN", "value", BETA_ISIN, "stockCode", "BETA"))))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(Map.of("kind", "ISIN", "value", ACME_ISIN, "stockCode", "ACME"),
+                        Map.of("kind", "ISIN", "value", BETA_ISIN, "stockCode", "BETA")));
     }
 
     @Test

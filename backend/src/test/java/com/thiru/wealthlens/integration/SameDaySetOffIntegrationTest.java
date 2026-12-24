@@ -47,9 +47,7 @@ class SameDaySetOffIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheShare() {
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias("ISIN", null, isinFor("ACME")), alias("BROKER_SYMBOL", "FYERS", "ACME"))))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(alias("ISIN", null, isinFor("ACME")), alias("BROKER_SYMBOL", "FYERS", "ACME")));
     }
 
     /** Buy 50 at 100, sell 30 at 110 on one day, nothing held: 30 squared off, a lot of 20 at 100 delivered (W-616). */

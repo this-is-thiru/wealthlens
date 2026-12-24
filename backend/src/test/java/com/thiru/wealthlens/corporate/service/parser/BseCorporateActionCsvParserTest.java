@@ -47,7 +47,7 @@ class BseCorporateActionCsvParserTest {
         assertThat(parsed.skippedNonStructural()).isEqualTo(4);
         assertThat(parsed.rows()).hasSize(6);
         ParsedRow bonus = parsed.rows().get(0);
-        assertThat(bonus.stockCode()).isEqualTo("500209");
+        assertThat(bonus.exchangeCode()).isEqualTo("500209");
         assertThat(bonus.companyName()).isEqualTo("Infosys Ltd");
         assertThat(bonus.rawPurpose()).isEqualTo("Bonus 1:1");
         assertThat(bonus.exDate()).isEqualTo(LocalDate.of(2025, 5, 10));
@@ -91,7 +91,7 @@ class BseCorporateActionCsvParserTest {
         assertThat(parsed.skippedNonStructural()).isEqualTo(1);
         assertThat(parsed.rows()).hasSize(4);
         ParsedRow rightIssue = parsed.rows().get(0);
-        assertThat(rightIssue.stockCode()).isEqualTo("500100");
+        assertThat(rightIssue.exchangeCode()).isEqualTo("500100");
         assertThat(rightIssue.companyName()).isEqualTo("Acme Ltd");
         assertThat(rightIssue.exDate()).isEqualTo(LocalDate.of(2026, 12, 18));
         assertThat(rightIssue.recordDate()).isEqualTo(LocalDate.of(2026, 12, 19));
@@ -142,12 +142,12 @@ class BseCorporateActionCsvParserTest {
         // Then
         assertThat(parsed.rows()).hasSize(2);
         ParsedRow broken = parsed.rows().getFirst();
-        assertThat(broken.stockCode()).isEqualTo("500100");
+        assertThat(broken.exchangeCode()).isEqualTo("500100");
         assertThat(broken.companyName()).isEqualTo("Acme Fixed Maturity Plan");
         assertThat(broken.rawPurpose()).isEqualTo("Redemption of Mutual Fund");
         assertThat(broken.exDate()).isEqualTo(LocalDate.of(2025, 5, 14));
         assertThat(broken.recordDate()).isEqualTo(LocalDate.of(2025, 5, 15));
-        assertThat(parsed.rows().getLast().stockCode()).isEqualTo("500101");
+        assertThat(parsed.rows().getLast().exchangeCode()).isEqualTo("500101");
         assertThat(parsed.rows().getLast().proposal().type()).isEqualTo(CorporateActionType.BONUS);
     }
 
@@ -193,7 +193,7 @@ class BseCorporateActionCsvParserTest {
 
         // Then
         assertThat(parsed.rows()).singleElement().satisfies(row -> {
-            assertThat(row.stockCode()).isEqualTo("500209");
+            assertThat(row.exchangeCode()).isEqualTo("500209");
             assertThat(row.rawPurpose()).isEqualTo("Stock Split 2:1");
             assertThat(row.proposal().type()).isEqualTo(CorporateActionType.STOCK_SPLIT);
             assertThat(JSON.readTree(row.proposal().payloadJson()).get("ratio").asString()).isEqualTo("2:1");

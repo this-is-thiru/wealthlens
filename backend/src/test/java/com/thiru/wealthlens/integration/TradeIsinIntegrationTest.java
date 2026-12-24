@@ -64,7 +64,7 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
     void addTransactionV2_whenTheCodeHasNoIsinOnTheDay_isRefusedNamingIt() {
         // When
         trade(buy("NOISIN", "2024-05-31")).statusCode(400)
-                .body("detail", allOf(containsString("NOISIN"), containsString("2024-05-31"), containsString("instrument-aliases")));
+                .body("detail", allOf(containsString("NOISIN"), containsString("2024-05-31"), containsString("instruments/confirmations")));
 
         // Then
         assertThat(transactionRepository.findByEmail(OWNER)).isEmpty();
@@ -193,7 +193,7 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         assertThatThrownBy(this::perform).isInstanceOf(BadRequestException.class).hasMessageContaining("ACMENEW")
-                .hasMessageContaining("2024-06-01");
+                .hasMessageContaining("is not on file");
         assertThat(portfolioRepository.findByEmail(OWNER)).extracting(AssetEntity::getStockCode, AssetEntity::getPrice)
                 .containsExactly(tuple("ACME", 100.0));
         assertThat(transactionRepository.findByEmail(OWNER)).hasSize(1);
@@ -224,14 +224,14 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         lot.setPrice(100.0);
         lot.setTransactionDate(bought);
         lot.setTransactionType(TransactionType.BUY);
-        portfolioRepository.save(lot);
+        portfolioRepository.save(onFile(lot));
         TransactionEntity buy = storedTrade("ACME", AssetType.EQUITY, bought);
         buy.setStockName("ACME Ltd");
         buy.setIsin(isin);
         buy.setBrokerName(BrokerName.ZERODHA);
         buy.setQuantity(100.0);
         buy.setPrice(100.0);
-        transactionRepository.save(buy);
+        transactionRepository.save(onFile(buy));
     }
 
     /** Recorded 2024-05-31, ex the same day, allotted 2024-06-01: the new ISIN's first day. */

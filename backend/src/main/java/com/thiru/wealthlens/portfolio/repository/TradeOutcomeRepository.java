@@ -66,11 +66,6 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
      */
     List<TradeOutcomeEntity> findByEmailAndSourceBuyLotIdIn(String email, Collection<String> sourceBuyLotIds);
 
-    /** A name or symbol change moves every row of the old code to the new one (W-356, D-1174). */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE TradeOutcomeEntity r SET r.stockCode = :toStockCode, r.stockName = :toStockName WHERE r.stockCode = :stockCode")
-    int renameStock(@Param("stockCode") String stockCode, @Param("toStockCode") String toStockCode, @Param("toStockName") String toStockName);
-
     @Transactional
     void deleteByEmail(String email);
 

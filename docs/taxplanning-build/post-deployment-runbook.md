@@ -157,26 +157,27 @@ in git at `20837426`).
 row whose ISIN, scrip code or symbol it lacks. Nothing is seeded (C15a): the list is your holdings, so it is posted from your own
 files, never kept in the repo.
 
-**Register (any time; `$BASE`, `$ADMIN_TOKEN` as above).** One file `aliases.json` in a folder of your own, each
-value copied from your broker file exactly as it is written (Fyers' `="…"` removed), the code the one your trades are stored under.
-An ISIN names no broker; `SCRIP_CODE` and `BROKER_SYMBOL` name one of `ZERODHA`, `FYERS`, `UPSTOX`:
+**Register (any time; `$BASE`, `$ADMIN_TOKEN` as above).** §1.90's lists propose every instrument they name; one they do not is
+confirmed by hand (W-650f). One file `instruments.json` in a folder of your own, each value copied from your broker file exactly as it is
+written (Fyers' `="…"` removed), the code the one your trades are stored under. An ISIN names no broker; `SCRIP_CODE` and
+`BROKER_SYMBOL` name one of `ZERODHA`, `FYERS`, `UPSTOX`:
 
 ```zsh
-curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-aliases?size=200"
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @aliases.json "$BASE/api/v1/admin/portfolio/instrument-aliases"
-curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-aliases?size=200"
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instruments?size=200"
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @instruments.json "$BASE/api/v1/admin/portfolio/instruments/confirmations"
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instruments?size=200"
 ```
 
-`aliases.json` is `{"aliases": [{"kind": "ISIN", "brokerName": null, "value": "<isin>", "stockCode": "<code>"}, …]}`; an ISIN may add
-`"validFrom"` and `"validTo"` (`yyyy-mm-dd`, both inclusive, left out for open), and a code holds at most one ISIN on any day (W-521; `PUT …/instrument-aliases/isins/<isin>/validity`
-sets the days of one on file). The first and last
-calls only read: `page.totalElements` after = before + the POST's `created` count. **A second run is safe:** an alias already
-naming the same code is listed under `skipped` and nothing is written. A refusal (400) writes nothing at all and names the value:
-a value already naming another code, two codes for one value in the file, an ISIN not of its shape, a broker missing or extra, a
-space around a value. Delete `aliases.json` once the run is logged (it lists your holdings).
+`instruments.json` is `{"instruments": [{"stockCode": "<code>", "name": "<name>", "kind": "<kind>", "identifiers": [{"kind": "ISIN", "value":
+"<isin>"}]}, …]}`, the kind one of `COMPANY_SHARE`, `EXCHANGE_TRADED_FUND`, `REIT`, `INVIT`, `MUTUAL_FUND`, `BOND`, `GOLD_BOND`. An ISIN may add
+`"validFrom"` and `"validTo"` (`yyyy-mm-dd`, both inclusive, left out for open), and a code holds at most one ISIN on any day (W-521); an ISIN
+on file sent with days takes them, and sent without keeps its own. The first and last calls only read. **A second run is safe:** what is on file
+stays. A refusal (400) writes nothing at all and names the value: a value already naming another code, two codes for one value in the file, an
+ISIN not of its shape, a broker missing or extra, a space around a value. Delete `instruments.json` once the run is logged (it lists your
+holdings).
 
 **IPO rows of a Zerodha tradebook (W-540l2).** An IPO row has a blank ISIN and names its instrument by its symbol: before importing it,
-register the symbol as a `BROKER_SYMBOL` for `ZERODHA` and register the stock's ISIN (open-ended) in the same `aliases.json`; then send
+confirm the stock with the symbol as a `BROKER_SYMBOL` for `ZERODHA` and its ISIN (open-ended) in one `instruments.json`; then send
 each IPO row's depository credit date, taken from the demat statement, as a repeatable `ipoCreditDate=SYMBOL:yyyy-MM-dd` part beside
 `file` and `brokerName` on `POST /api/v1/me/portfolio/transactions/broker-imports` (see Import a Zerodha tradebook in `api-collection`).
 A second import of the same file counts the credit as already recorded and writes nothing new.
@@ -227,28 +228,80 @@ A capital-gains summary holding a bond or debenture sale is refused, naming the 
 is listed in a recognised stock exchange in India, and whether it is a market-linked debenture. Read-only list of the bonds already
 sold (`PSQL`, §0.2): `SELECT DISTINCT stock_code FROM trade_outcomes WHERE asset_type = 'BOND' ORDER BY stock_code;`
 
-**Register (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `bond-facts.json` in a folder of your own,
-each bond under the stock code its trades are stored under, `listed` true when it is listed on NSE or BSE, `marketLinked` true
-for a market-linked debenture:
+**State them (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** The facts are the instrument's since V78 (W-650f): confirm the bond as
+in §1.3, adding `"bondFacts": {"listed": true, "marketLinked": false}` — `listed` true when it is listed on NSE or BSE, `marketLinked` true for a
+market-linked debenture. **A second run is safe.** **Way back:** confirm again with the right facts; the last ones stated stand.
+
+### 1.90 W-650b (D-1631) — the instruments, filled from what is stored · owner · **every database · with the release that brings V75**
+
+**Why.** V75 adds `portfolio.instruments`, one row per code, and fills it from the trades, lots, sales, movements, transfers, identifiers
+and registered facts on file. It runs by itself at the start and nothing in it is confirmed: a code's type is the one most of its records
+carry, its name its latest record's. Each identifier then references its instrument.
+
+**Before (read-only, `PSQL`, §0.2; back up first, §0.1).** Codes recorded under two types; each is one wrong entry to correct before the start:
 
 ```zsh
-curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-bond-facts?size=200"
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @bond-facts.json "$BASE/api/v1/admin/portfolio/instrument-bond-facts"
-curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-bond-facts?size=200"
+PSQL <<< "SELECT stock_code, asset_type, count(*) FROM portfolio.transactions WHERE stock_code IN (SELECT stock_code FROM portfolio.transactions GROUP BY stock_code HAVING count(DISTINCT asset_type) > 1) GROUP BY 1, 2 ORDER BY 1, 2;"
 ```
 
-`bond-facts.json` is `{"bonds": [{"stockCode": "<code>", "listed": true, "marketLinked": false}, …]}`. The first and last calls
-only read: `page.totalElements` after = before + the POST's `created` count. **A second run is safe:** a bond already holding the
-same facts is listed under `skipped`. A refusal (400) writes nothing and names the bond: other facts already on file, a bond
-listed twice, a field left out.
-
-**Way back.** A release without W-437c leaves the table unused (Flyway does not undo V20). To remove facts posted by mistake,
-back up first, then delete by the time of the run (`PSQL`, §0.2):
+**After (read-only).** Every identifier's code is on file, and no trade is of another type than its instrument (both 0):
 
 ```zsh
-PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
-PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
+PSQL <<< "SELECT count(*) FROM portfolio.instrument_aliases a LEFT JOIN portfolio.instruments i USING (stock_code) WHERE i.stock_code IS NULL;"
+PSQL <<< "SELECT count(*) FROM portfolio.transactions t JOIN portfolio.instruments i USING (stock_code) WHERE i.asset_type IS DISTINCT FROM t.asset_type;"
 ```
+
+V76 (W-650d) runs with it: two empty columns on `portfolio.pending_trades`, nothing to check or fill. V78 (W-650f) moves each bond's facts and
+maturity and each trust's kind onto its instrument and drops the three tables they were in. **Before:** the first count; **after:** the second,
+the same number.
+
+```zsh
+PSQL <<< "SELECT table_name, (xpath('/row/rows/text()', query_to_xml('SELECT count(*) AS rows FROM portfolio.' || table_name, false, true, '')))[1] AS rows FROM information_schema.tables WHERE table_schema = 'portfolio' AND table_name IN ('instrument_bond_facts', 'instrument_maturities', 'instrument_business_trusts') ORDER BY 1;"
+PSQL <<< "SELECT count(listed) AS bonds, count(matures_on) AS maturities, count(*) FILTER (WHERE kind IN ('REIT', 'INVIT')) AS trusts FROM portfolio.instruments;"
+```
+
+V79 (W-650g) links every trade, lot, sale, movement and transfer to its instrument by code and type, and every registered fund figure and value by
+code. **A record of another type than its instrument stops the start there**, naming the code and type, with V75 – V78 already in: correct
+that record, after a backup, and start again. Prod has one, found on its 2026-12-24 copy: an ICICIBANK trade and its lot recorded as a mutual fund. **Before**, with the
+app stopped, the first statement of this entry must name nothing else; then:
+
+```zsh
+PSQL <<< "UPDATE portfolio.transactions SET asset_type = 'EQUITY' WHERE stock_code = 'ICICIBANK' AND asset_type = 'MUTUAL_FUND';"
+PSQL <<< "UPDATE portfolio.assets SET asset_type = 'EQUITY' WHERE stock_code = 'ICICIBANK' AND asset_type = 'MUTUAL_FUND';"
+```
+
+Each says 1 row on prod and 0 on the other two, and on a second run. **After:** the links on file, 8:
+
+```zsh
+PSQL <<< "SELECT conrelid::regclass, conname FROM pg_constraint WHERE contype = 'f' AND confrelid = 'portfolio.instruments'::regclass ORDER BY 1;"
+```
+
+**A second run is safe:** Flyway applies each once; a start that fails part-way leaves nothing of the step that failed. **Way back:** restore the backup: an older
+release starts on this schema, but it adds no instrument, so registering an identifier of a new code would fail.
+
+**Confirm what each one is (after the start; `$BASE`, `$ADMIN_TOKEN` as in §1.3; W-650c).** Download into a folder of your own NSE's lists of
+shares, REITs, InvITs and exchange-traded funds, BSE's daily prices and AMFI's `NAVAll.txt`; the app knows each by its header. The first
+call stores nothing; read `proposals` and `unsettled`, then send back the proposals you accept:
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -F files=@EQUITY_L.csv -F files=@REITS_L.csv -F files=@INVITS_L.csv -F files=@eq_etfseclist.csv -F files=@bse.csv -F files=@NAVAll.txt "$BASE/api/v1/admin/portfolio/instruments/proposals" > proposals.json
+jq '{instruments: .proposals}' proposals.json > confirmations.json
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @confirmations.json "$BASE/api/v1/admin/portfolio/instruments/confirmations"
+```
+
+**Give each staged BSE event its number back (after the confirmations; W-650e).** V77 keeps what an exchange calls the stock; a BSE row staged
+before took the stock's code instead. Checked on the 2026-12-24 dumps against the uploaded lists: 47 such rows on dev, 94 on staging, 95 on
+prod, each stock with one number. Before: how many; after: 0, but for a stock BSE's list no longer names.
+
+```zsh
+PSQL <<< "SELECT exchange_code, count(*) FROM corporate.staged_corporate_actions WHERE source_exchange = 'BSE' AND exchange_code !~ '^[0-9]+$' GROUP BY 1 ORDER BY 1;"
+PSQL <<< "UPDATE corporate.staged_corporate_actions s SET exchange_code = a.value FROM portfolio.instrument_aliases a WHERE s.source_exchange = 'BSE' AND s.exchange_code !~ '^[0-9]+$' AND a.kind = 'BSE_NUMBER' AND a.stock_code = s.exchange_code;"
+```
+
+Uploading the same BSE file again then stages nothing. **A second run is safe:** it finds no such row.
+
+**A second run is safe:** the lists then propose nothing for what is confirmed, and a confirmation sent twice changes only its time. A
+refusal (400) confirms nothing and names the code. **Way back:** the backup; a wrong kind is corrected by confirming again.
 
 ### 1.79 W-540q12 (D-1628, D-1629) — the day a gold bond matures: the owner's bonds · owner · **every database · for each new gold bond**
 
@@ -263,29 +316,15 @@ refused until the day is registered here.
 PSQL <<< "SELECT DISTINCT stock_code, maturity_date FROM portfolio.assets WHERE asset_type = 'GOLD_BOND' ORDER BY stock_code;"
 ```
 
-**Register (after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `maturities.json` in a folder of your own, each bond under the
-code above, the day as its holding certificate or demat statement gives it — eight years from the RBI's issue date, not from the
-demat credit. A stored row naming another day (the list above) is corrected first, or a sale of it is refused:
-`{"maturities": [{"stockCode": "<code>", "maturesOn": "<yyyy-mm-dd>"}, …]}`
-
-```zsh
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @maturities.json "$BASE/api/v1/admin/portfolio/instrument-maturities"
-curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-maturities?size=200"
-```
-
-**A second run is safe:** a code already holding the same day is listed under `skipped`. A refusal (400) writes nothing and names the code:
-another day already on file, a code listed twice, a field left out.
-
-**Way back.** An older release leaves the table unused (Flyway does not undo V74). To remove a day posted by mistake, back up first:
-
-```zsh
-PSQL <<< "\copy (SELECT * FROM portfolio.instrument_maturities) TO '/w/instrument-maturities-backup.csv' CSV HEADER"
-PSQL -v code='<stock code>' <<< "DELETE FROM portfolio.instrument_maturities WHERE stock_code = :'code';"
-```
+**State it (after the start; `$BASE`, `$ADMIN_TOKEN` as above).** The day is the instrument's since V78 (W-650f): confirm the bond as in §1.3, kind
+`GOLD_BOND`, adding `"maturesOn": "<yyyy-mm-dd>"` as its holding certificate or demat statement gives it — eight years from the RBI's issue date,
+not from the demat credit. A stored row naming another day (the list above) is corrected first, or a sale of it is refused.
+**A second run is safe.** **Way back:** confirm again with the right day; the last one stated stands.
 
 V72 ran on dev, staging and prod with `m1.40` (PR #136, merge `cea53a62`) on 2026-12-21 via `deploy-m1.40.sh`, and §1.67 (W-600,
 D-1507) read no `portfolio.instrument_business_trusts` before and the table, empty, after on all three, and was removed (run log; its text is in
-git at `e3e38608`). Register a REIT or InvIT at `POST /api/v1/admin/portfolio/instrument-business-trusts` when one is held.
+git at `e3e38608`). V78 (W-650f) made it a kind of the instrument: confirm a
+REIT or InvIT as in §1.3 when one is held.
 
 V73 ran on dev, staging and prod with `m1.41` (PR #137, merge `072c1b52`) on 2026-12-22 via `deploy-m1.41.sh`, and §1.68 (W-590,
 D-1514) and §1.69 (W-608, D-1520, D-1523) were run by its one seed call — no 2018-01-31 valuation before, 33 / 80 / 83 rows after, a second

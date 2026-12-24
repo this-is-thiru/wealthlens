@@ -8,6 +8,9 @@ import com.thiru.wealthlens.corporate.dto.enums.StagedCorporateActionStatus;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.StagedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.repository.StagedCorporateActionRepository;
+import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
@@ -48,6 +51,9 @@ class StagedCorporateActionIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private StagedCorporateActionRepository stagedCorporateActionRepository;
 
+    @Autowired
+    private InstrumentAliasService instrumentAliasService;
+
     @Test
     void staged_whenListedByStatus_answersOnlyThatStatusNewestExDateFirst() {
         // Given — two pending rows of different ex-dates and one already promoted
@@ -80,6 +86,7 @@ class StagedCorporateActionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void promote_whenStagedRowIsPending_recordsActionWithoutPerformingIt() {
         // Given
+        putOnFile();
         stagedCorporateActionRepository.save(row("staged-1", "ACME", "NSE", LocalDate.of(2025, 5, 10), "Bonus 1:1",
                 StagedCorporateActionStatus.PENDING_REVIEW));
 
@@ -90,6 +97,7 @@ class StagedCorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
         JsonNode answer = JSON.readTree(response.getBody());
         assertThat(answer.get("status").asString()).isEqualTo("PROMOTED");
+        assertThat(answer.get("stockCode").asString()).isEqualTo("ACME");
         String actionId = answer.get("promotedActionId").asString();
         assertThat(actionId).isNotBlank();
         CorporateActionEntity recorded = corporateActionRepository.findById(actionId).orElseThrow();
@@ -114,6 +122,7 @@ class StagedCorporateActionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void promote_whenReviewBodyIsRefused_answers400AndLeavesRowPending() {
         // Given — a bonus body with no record date, refused by the corporate-action service
+        putOnFile();
         stagedCorporateActionRepository.save(row("staged-1", "ACME", "NSE", LocalDate.of(2025, 5, 10), "Bonus 1:1",
                 StagedCorporateActionStatus.PENDING_REVIEW));
         Map<String, Object> invalid = bonusBody();
@@ -133,6 +142,7 @@ class StagedCorporateActionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void promote_whenTwoPromotesRunAtOnce_recordsOneActionAndRefusesTheOtherAsAlreadyDecided() throws Exception {
         // Given — one pending row both callers promote at the same moment
+        putOnFile();
         stagedCorporateActionRepository.saveAndFlush(row("staged-race", "ACME", "NSE", LocalDate.of(2025, 5, 10),
                 "Bonus 1:1", StagedCorporateActionStatus.PENDING_REVIEW));
         ExecutorService threads = Executors.newFixedThreadPool(2);
@@ -229,12 +239,18 @@ class StagedCorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertThat(response.getStatusCode().value()).isEqualTo(403);
     }
 
+    /** NSE's ACME is the stock ACME. */
+    private void putOnFile() {
+        registerIsins("ACME");
+        instrumentAliasService.register(List.of(new InstrumentAliasRequest(InstrumentAliasKind.NSE_SYMBOL, null, "ACME", "ACME", null, null)));
+    }
+
     private static StagedCorporateActionEntity row(String id, String stockCode, String sourceExchange, LocalDate exDate,
                                                    String rawPurpose, StagedCorporateActionStatus status) {
         StagedCorporateActionEntity row = new StagedCorporateActionEntity();
         row.setId(id);
         row.setSourceExchange(sourceExchange);
-        row.setStockCode(stockCode);
+        row.setExchangeCode(stockCode);
         row.setCompanyName(stockCode + " Ltd");
         row.setRawPurpose(rawPurpose);
         row.setExDate(exDate);

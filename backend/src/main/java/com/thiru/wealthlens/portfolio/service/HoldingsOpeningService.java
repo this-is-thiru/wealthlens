@@ -112,7 +112,7 @@ public class HoldingsOpeningService {
         Optional<String> resolved = instrumentAliasService.stockCodeOf(InstrumentAliasKind.ISIN, null, holding.isin());
         if (resolved.isEmpty()) {
             skipped.add(new SkippedLine(holding.row(), holding.name(), holding.isin(), null,
-                    "ISIN " + holding.isin() + " is not registered; register it at /api/v1/admin/portfolio/instrument-aliases"));
+                    "ISIN " + holding.isin() + " is not on file; confirm its instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE));
             return;
         }
         String stockCode = resolved.get();

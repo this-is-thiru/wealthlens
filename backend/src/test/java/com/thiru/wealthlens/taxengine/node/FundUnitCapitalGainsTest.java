@@ -91,6 +91,45 @@ class FundUnitCapitalGainsTest {
         return shares(share[0], share[1], share[2], share[3], share[4]);
     }
 
+    @ParameterizedTest(name = "TY {0}: {1}, STT {2} on {3}")
+    @CsvSource({
+        // a redemption of ₹909 at 0.001% is ₹0.01, nil to the rupee: charged all the same (s.98 Sl. 5; D-1633)
+        "2025, 8338/1612/0/0/0, LEVIED_NIL, BSE",
+        "2025, 9317/652/0/0/0, UNKNOWN, BMF",
+        "2025, 0/0/9000/9000/0, UNKNOWN, NSE",
+        "2026, 8338/1612/0/0/0, LEVIED_NIL, BSE",
+        "2026, 9317/652/0/0/0, UNKNOWN, BMF",
+        "2026, 0/0/9000/9000/0, UNKNOWN, NSE"
+    })
+    void evaluate_whenNoSttAmountIsRecordedOnAnEquityOrientedUnit_readsItsSaleAsChargeable(int year, String fundShares, String sttOnSale,
+            String exchange) {
+        // Given
+        CapitalGainsInput.Bucket bucket = unit(shares(fundShares), dated("Y-1-06-01", year), dated("Y-06-02", year), sttOnSale,
+                new SideVenue(Optional.of(exchange), Optional.of("DELIVERY")));
+
+        // When
+        NodeResult result = result(year, bucket);
+
+        // Then
+        assertThat(((CapitalGainsHead) result.value()).part(new CapitalGainsPart("LONG_TERM_LISTED_EQUITY"))).isEqualTo(Money.of("1000"));
+        assertThat(result.trace()).extracting(line -> line.rule().value()).contains("STT-SALE-DELIVERY");
+    }
+
+    @ParameterizedTest(name = "TY {0}: STT {1}")
+    @CsvSource({"2025, LEVIED_NIL", "2025, UNKNOWN", "2026, LEVIED_NIL", "2026, UNKNOWN"})
+    void evaluate_whenTheFundIsNotEquityOriented_readsNoSttOnItsSale(int year, String sttOnSale) {
+        // Given — 64.99% in listed shares is below the least 65%, so Sl. 5 does not reach the unit
+        CapitalGainsInput.Bucket bucket = unit(shares("6499/0/0/0/0"), dated("Y-1-06-01", year), dated("Y-06-02", year), sttOnSale,
+                new SideVenue(Optional.of("BMF"), Optional.of("DELIVERY")));
+
+        // When
+        NodeResult result = result(year, bucket);
+
+        // Then
+        assertThat(((CapitalGainsHead) result.value()).part(new CapitalGainsPart("SHORT_TERM_SLAB"))).isEqualTo(Money.of("1000"));
+        assertThat(result.trace()).extracting(line -> line.rule().value()).doesNotContain("STT-SALE-DELIVERY");
+    }
+
     @ParameterizedTest(name = "TY {0}: {1}, {2} → {3}, STT {4} → {5} by {6}")
     @CsvSource({
         // equity-oriented, direct: 6500 meets "a minimum of 65%", 6499 does not

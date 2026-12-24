@@ -308,7 +308,7 @@ cites, each as the design stated it, with what holds today where that differs.
 | ADR-18 | Phase A shipped placeholder rates, so AC-2 waited until they were real | superseded: every shipped card carries `verifiedOn` and its sources in `notes` |
 | ADR-24 | A missing instrument profile is recorded (`NO_INSTRUMENT_PROFILE`), never fatal; expression variables are checked against an allow-list | as decided (`ChargeEngine.java:117` – `:132`; `ChargeScheduleValidator.java:341` – `:349`) |
 | ADR-27 | Seeding is an authenticated call, `SUPER_USER`, never a start-up side effect; every document names who wrote it | as decided (§5) |
-| ADR-29 | One registry of every instrument the application recognises; uploads are checked against it, and charge profiles key off its canonical code | built: the registry is `instrument_aliases` (W-440b, D-1055); a profile is found by `stock_code`, else by a registered ISIN (W-452, D-1186) |
+| ADR-29 | One registry of every instrument the application recognises; uploads are checked against it, and charge profiles key off its canonical code | built: the registry is `instrument_aliases` (W-440b, D-1055); a profile is found by the instrument's ISIN, else by `stock_code` (W-452, W-650f) |
 | ADR-32 | Turning on `authoritative` changes new trades only; stored transactions keep their charges and are never re-driven (owner, 2026-09-09) | as decided |
 | AC-1 | A new charge type is added by editing seed JSON only, no `.java` change | `ChargeExtensibilityTest` |
 | AC-2 | A delivery trade on a seeded card matches a real contract note within ₹0.01 | the rates' sources are in each card's `notes`; re-checking is the 90-day `unverified` list (§3) |

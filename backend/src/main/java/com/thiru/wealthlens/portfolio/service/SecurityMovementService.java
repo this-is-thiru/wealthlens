@@ -77,10 +77,12 @@ public class SecurityMovementService {
     private final TransactionRepository transactionRepository;
     private final CustodyTransferRepository custodyTransferRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final InstrumentService instrumentService;
 
     /** Stores one movement and rebuilds the affected holding key from its entries. */
     public SecurityMovementResponse record(UserMail userMail, SecurityMovementRequest request) {
         stockRenameService.requireCurrentCode(request.stockCode());
+        instrumentService.requireType(request.stockCode(), assetTypeOf(request));
         refuseOpeningFieldsOnOtherReasons(request);
         MovementReasonCode reason = requireAcceptedReason(request.direction(), request.reasonCode());
         refusePreviousOwnerAcquisitionWhereDisallowed(request, reason);

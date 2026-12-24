@@ -52,9 +52,7 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerInfy() {
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(Map.of("kind", "ISIN", "value", INFY_ISIN, "stockCode", "INFY"))))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(Map.of("kind", "ISIN", "value", INFY_ISIN, "stockCode", "INFY")));
     }
 
     @Test

@@ -33,13 +33,6 @@ public interface SecurityMovementRepository extends JpaRepository<SecurityMoveme
     @Query("SELECT DISTINCT m.isin FROM SecurityMovementEntity m WHERE m.isin IS NOT NULL")
     List<String> findDistinctIsins();
 
-    /** Moves every movement naming an old code to the code that absorbed it (W-574). */
-    @Modifying
-    @Query("UPDATE SecurityMovementEntity m SET m.stockCode = :toStockCode, m.stockName = :toStockName"
-            + " WHERE m.stockCode = :stockCode")
-    int renameStock(@Param("stockCode") String stockCode, @Param("toStockCode") String toStockCode,
-            @Param("toStockName") String toStockName);
-
     /** Moves every movement naming a merged holder to the holder it was merged into (W-574). */
     @Modifying
     @Query("UPDATE SecurityMovementEntity m SET m.accountHolderId = :toId"

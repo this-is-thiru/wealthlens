@@ -14,14 +14,15 @@ import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.PropertyPreviousOwner;
 import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.dto.SaleValuations;
+import com.thiru.wealthlens.portfolio.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
@@ -37,12 +38,15 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -76,9 +80,7 @@ public class CapitalGainsSummaryService {
 
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final InstrumentFundSharesService instrumentFundSharesService;
-    private final InstrumentBondFactsService instrumentBondFactsService;
-    private final InstrumentBusinessTrustService instrumentBusinessTrustService;
-    private final InstrumentMaturityService instrumentMaturityService;
+    private final InstrumentService instrumentService;
     private final Clock clock;
     private final InstrumentValuationService instrumentValuationService;
     private final SecurityMovementRepository securityMovementRepository;
@@ -98,13 +100,18 @@ public class CapitalGainsSummaryService {
                 .filter(row -> holder.includes(row.getAccountHolderId()))
                 .toList();
         requireQuantifiable(rows);
+        InstrumentFacts facts = factsOf(rows, year);
+        List<SaleWithoutFacts> withoutFacts = rows.stream().flatMap(row -> withoutFacts(row, facts, year).stream())
+                .sorted(Comparator.comparing(SaleWithoutFacts::soldOn)
+                        .thenComparing(SaleWithoutFacts::stockCode, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
         Map<String, List<InstrumentValuation>> observations = instrumentValuationService.forStocks(rows.stream()
                 .filter(SaleValuationBasis::carriesValuations).map(TradeOutcomeEntity::getStockCode)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<BucketKey, List<TradeOutcomeEntity>> groups = rows.stream()
+                .filter(row -> withoutFacts(row, facts, year).isEmpty())
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate,
                         Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(TradeOutcomeEntity::getId))
-                .collect(Collectors.groupingBy(row -> keyOf(row, observations), LinkedHashMap::new, Collectors.toList()));
+                .collect(Collectors.groupingBy(row -> keyOf(row, facts, observations), LinkedHashMap::new, Collectors.toList()));
         List<CapitalGainsBucket> buckets = new ArrayList<>();
         Map<Integer, SaleValuations> valuations = new TreeMap<>();
         groups.forEach((key, group) -> {
@@ -116,10 +123,10 @@ public class CapitalGainsSummaryService {
             buckets.add(key.bucket(amounts));
         });
         List<CapitalGainsGift> giftsMade = giftsMadeOf(email, year, holder);
-        log.debug("Capital-gains summary for {} {}: {} disposals in {} buckets, {} gifts made", email, financialYear,
-                rows.size(), buckets.size(), giftsMade.size());
+        log.debug("Capital-gains summary for {} {}: {} disposals in {} buckets, {} without facts, {} gifts made", email, financialYear,
+                rows.size(), buckets.size(), withoutFacts.size(), giftsMade.size());
         return new CapitalGainsSummary(email, financialYear, buckets, clock.instant(),
-                referenceOf(rows, valuations, giftsMade), valuations, giftsMade);
+                referenceOf(rows, valuations, giftsMade), valuations, giftsMade, withoutFacts);
     }
 
     private List<CapitalGainsGift> giftsMadeOf(String email, FinancialYear year, TradeHolder holder) {
@@ -198,55 +205,83 @@ public class CapitalGainsSummaryService {
                 .orElse(AcquisitionMode.UNRECORDED);
     }
 
-    private BucketKey keyOf(TradeOutcomeEntity row, Map<String, List<InstrumentValuation>> observations) {
+    private BucketKey keyOf(TradeOutcomeEntity row, InstrumentFacts facts, Map<String, List<InstrumentValuation>> observations) {
         boolean individual = row.getAssetType() == AssetType.LAND_OR_BUILDING
                 || !SaleValuationBasis.observationsFor(row, observations).isEmpty();
-        return BucketKey.of(row, fundSharesOf(row), bondFactsOf(row), businessTrustKindOf(row), maturityOf(row),
+        return BucketKey.of(row, facts.fundSharesOf(row), facts.bondFactsOf(row), facts.kindOf(row), maturityOf(row),
                 individual ? Optional.of(row.getId()) : Optional.empty());
     }
 
-    /**
-     * A mutual fund's holdings shares for the tax year the unit was sold in, which its term and rate turn on (W-437a); refused
-     * when the owner has not registered them, never defaulted. Empty for any other asset.
-     */
-    private Optional<FundShares> fundSharesOf(TradeOutcomeEntity row) {
-        if (row.getAssetType() != AssetType.MUTUAL_FUND) {
-            return Optional.empty();
-        }
-        FinancialYear year = FinancialYear.containing(BucketKey.transferredOnOf(row));
-        return Optional.of(instrumentFundSharesService.sharesFor(row.getStockCode(), year).orElseThrow(() ->
-                new IllegalArgumentException("The fund " + row.getStockCode() + " was sold in " + year.label() + " but its"
-                        + " holdings shares for that year are not registered, so whether its units are equity-oriented or a"
-                        + " Specified Mutual Fund's is unknown; register them at POST /api/v1/admin/portfolio/instrument-fund-shares")));
+    /** What is on file of the instruments sold, each read once. */
+    private InstrumentFacts factsOf(List<TradeOutcomeEntity> rows, FinancialYear year) {
+        Map<String, InstrumentKind> kinds = instrumentService.kindsOf(codesSold(rows, AssetType.EQUITY));
+        Set<String> funds = new TreeSet<>(codesSold(rows, AssetType.MUTUAL_FUND));
+        kinds.forEach((code, kind) -> {
+            if (kind == InstrumentKind.EXCHANGE_TRADED_FUND) {
+                funds.add(code);
+            }
+        });
+        Map<String, FundShares> fundShares = new HashMap<>();
+        funds.forEach(code -> instrumentFundSharesService.sharesFor(code, year).ifPresent(shares -> fundShares.put(code, shares)));
+        Map<String, BondFacts> bondFacts = new HashMap<>();
+        codesSold(rows, AssetType.BOND).forEach(code ->
+                instrumentService.bondFactsOf(code).ifPresent(facts -> bondFacts.put(code, facts)));
+        return new InstrumentFacts(kinds, fundShares, bondFacts);
+    }
+
+    private static Set<String> codesSold(List<TradeOutcomeEntity> rows, AssetType assetType) {
+        return rows.stream().filter(row -> row.getAssetType() == assetType).map(TradeOutcomeEntity::getStockCode)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
     }
 
     /**
-     * A bond or debenture's registered facts, which its term turns on (W-437c, D-1088); refused when the owner has not registered
-     * them, never defaulted. Empty for any other asset.
+     * The sale, where its fund's shares for the year (W-437a) or its bond's facts (W-437c, D-1088) are not registered: its term and
+     * rate turn on them, so it joins no bucket and none is defaulted. Empty for a sale that lacks nothing.
      */
-    private Optional<BondFacts> bondFactsOf(TradeOutcomeEntity row) {
-        if (row.getAssetType() != AssetType.BOND) {
-            return Optional.empty();
+    private static Optional<SaleWithoutFacts> withoutFacts(TradeOutcomeEntity row, InstrumentFacts facts, FinancialYear year) {
+        if (facts.isFund(row) && facts.fundSharesOf(row).isEmpty()) {
+            return Optional.of(saleWithoutFacts(row, "The fund " + row.getStockCode() + " was sold in " + year.label() + " but its"
+                    + " holdings shares for that year are not registered, so whether its units are equity-oriented or a"
+                    + " Specified Mutual Fund's is unknown; register them at POST /api/v1/admin/portfolio/instrument-fund-shares"));
         }
-        return Optional.of(instrumentBondFactsService.factsFor(row.getStockCode()).orElseThrow(() ->
-                new IllegalArgumentException("The bond " + row.getStockCode() + " was sold but its facts are not registered, so"
-                        + " whether it is listed or a market-linked debenture is unknown; register them at"
-                        + " POST /api/v1/admin/portfolio/instrument-bond-facts")));
+        if (row.getAssetType() == AssetType.BOND && facts.bondFactsOf(row).isEmpty()) {
+            return Optional.of(saleWithoutFacts(row, "The bond " + row.getStockCode() + " was sold but its facts are not registered, so"
+                    + " whether it is listed or a market-linked debenture is unknown; confirm the instrument with them at "
+                    + InstrumentAliasService.CONFIRMATION_ROUTE));
+        }
+        return Optional.empty();
+    }
+
+    private static SaleWithoutFacts saleWithoutFacts(TradeOutcomeEntity row, String missing) {
+        return new SaleWithoutFacts(row.getAssetType(), row.getStockCode(), BucketKey.transferredOnOf(row), row.getSellQuantity(), missing);
+    }
+
+    /** What is on file of the instruments sold in one year, by stock code; a kind only of those traded as a share. */
+    private record InstrumentFacts(Map<String, InstrumentKind> kinds, Map<String, FundShares> fundShares, Map<String, BondFacts> bondFacts) {
+
+        Optional<InstrumentKind> kindOf(TradeOutcomeEntity row) {
+            return row.getAssetType() == AssetType.EQUITY && row.getStockCode() != null ? Optional.ofNullable(kinds.get(row.getStockCode()))
+                    : Optional.empty();
+        }
+
+        boolean isFund(TradeOutcomeEntity row) {
+            return row.getAssetType() == AssetType.MUTUAL_FUND || kindOf(row).equals(Optional.of(InstrumentKind.EXCHANGE_TRADED_FUND));
+        }
+
+        Optional<FundShares> fundSharesOf(TradeOutcomeEntity row) {
+            return isFund(row) ? Optional.ofNullable(fundShares.get(row.getStockCode())) : Optional.empty();
+        }
+
+        Optional<BondFacts> bondFactsOf(TradeOutcomeEntity row) {
+            return row.getAssetType() == AssetType.BOND ? Optional.ofNullable(bondFacts.get(row.getStockCode())) : Optional.empty();
+        }
     }
 
     /** A gold bond's maturity, from the registry where its lot recorded none, as an allotted one does (W-540q12); any other row's own. */
     private Optional<LocalDate> maturityOf(TradeOutcomeEntity row) {
         Optional<LocalDate> recorded = Optional.ofNullable(row.getMaturityDate());
         return row.getAssetType() == AssetType.GOLD_BOND
-                ? instrumentMaturityService.maturityOf(row.getStockCode(), recorded) : recorded;
-    }
-
-    /** A registered business-trust unit's kind (REIT or InvIT; W-600, D-1501); empty for an unregistered instrument. */
-    private Optional<BusinessTrustKind> businessTrustKindOf(TradeOutcomeEntity row) {
-        if (row.getAssetType() != AssetType.EQUITY || row.getStockCode() == null) {
-            return Optional.empty();
-        }
-        return instrumentBusinessTrustService.kindFor(row.getStockCode());
+                ? instrumentService.maturityOf(row.getStockCode(), recorded) : recorded;
     }
 
     /** Every row's cost and charges are quantifiable before the year computes (W-586c C6; bounded dates are decided by the engine, W-597). */
@@ -301,7 +336,7 @@ public class CapitalGainsSummaryService {
      * own row id because their value and proceeds must be compared per disposal (W-088g6, W-586d).
      */
     private record BucketKey(AssetType assetType, Optional<String> saleId, Optional<FundShares> fundShares,
-            Optional<BondFacts> bondFacts, Optional<BusinessTrustKind> businessTrustKind, Optional<PropertyKind> propertyKind,
+            Optional<BondFacts> bondFacts, Optional<InstrumentKind> instrumentKind, Optional<PropertyKind> propertyKind,
             Optional<Double> stampDutyValueRupees,
             Optional<PropertyAgreement> agreement, List<PropertyImprovement> improvements, Optional<PropertyValuation> valuation,
             Optional<PropertyPreviousOwner> previousOwner, Optional<Double> taxedOnReceiptRupees, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
@@ -310,21 +345,21 @@ public class CapitalGainsSummaryService {
             LocalDate transferredOn, Optional<LocalDate> maturesOn, Optional<CorporateActionType> disposalCorporateAction) {
 
         static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
-                            Optional<BusinessTrustKind> businessTrustKind, Optional<LocalDate> maturesOn, Optional<String> saleId) {
+                            Optional<InstrumentKind> instrumentKind, Optional<LocalDate> maturesOn, Optional<String> saleId) {
             AcquisitionDateBound bound = row.getAcquisitionDateBound() == null
                     ? AcquisitionDateBound.EXACT : row.getAcquisitionDateBound();
             PreviousOwnerAcquisition previousOwnerAcquisition = row.getPreviousOwnerAcquisition() == null
                     ? PreviousOwnerAcquisition.UNSTATED : row.getPreviousOwnerAcquisition();
             return new BucketKey(row.getAssetType(), saleId,
-                    fundShares, bondFacts, businessTrustKind, Optional.ofNullable(row.getPropertyKind()),
+                    fundShares, bondFacts, instrumentKind, Optional.ofNullable(row.getPropertyKind()),
                     Optional.ofNullable(row.getStampDutyValue()),
                     Optional.ofNullable(row.getAgreement()),
                     row.getImprovements() == null ? List.of() : List.copyOf(row.getImprovements()),
                     PropertyValuation.storedOn(row),
                     Optional.ofNullable(row.getPreviousOwner()),
                     Optional.ofNullable(row.getTaxedOnReceipt()),
-                    sttEvidenceOf(row.getBuyChargeBreakup()),
-                    sttEvidenceOf(row.getSellChargeBreakup()),
+                    sttEvidenceOf(row.getAssetType(), row.getBuyChargeBreakup()),
+                    sttEvidenceOf(row.getAssetType(), row.getSellChargeBreakup()),
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
                     Acquisition.stored(row.getAcquisitionMode(), row.getAcquisitionCorporateAction()),
@@ -333,7 +368,7 @@ public class CapitalGainsSummaryService {
         }
 
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
-            return new CapitalGainsBucket(assetType, fundShares, bondFacts, businessTrustKind, propertyKind, sttOnAcquisition,
+            return new CapitalGainsBucket(assetType, fundShares, bondFacts, instrumentKind, propertyKind, sttOnAcquisition,
                     sttOnTransfer, acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn,
                     maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees,
                     saleId, amounts, disposalCorporateAction, acquiredOnBound, previousOwnerAcquisition);
@@ -359,13 +394,18 @@ public class CapitalGainsSummaryService {
     /**
      * What a side's breakdown says of securities transaction tax — the condition S2 ss.196 and 198 turn on (D-241). The
      * charge engine writes a line for each charge it levied, so a breakdown without one records none; no breakdown
-     * records nothing (D-292).
+     * records nothing (D-292). A fund's card skips the line when the scheme has no charge profile, so there its absence records
+     * nothing either (D-1633).
      */
-    private static SttEvidence sttEvidenceOf(Map<String, Double> breakup) {
+    private static SttEvidence sttEvidenceOf(AssetType assetType, Map<String, Double> breakup) {
         if (breakup == null || breakup.isEmpty()) {
             return SttEvidence.UNKNOWN;
         }
-        return breakup.getOrDefault(STT, 0.0) > 0 ? SttEvidence.PAID : SttEvidence.NOT_PAID;
+        Double levied = breakup.get(STT);
+        if (levied == null) {
+            return assetType == AssetType.MUTUAL_FUND ? SttEvidence.UNKNOWN : SttEvidence.NOT_PAID;
+        }
+        return levied > 0 ? SttEvidence.PAID : SttEvidence.LEVIED_NIL;
     }
 
     /** {@code trade_outcomes:} and a digest of the rows read, so a later read of changed rows names another run. */

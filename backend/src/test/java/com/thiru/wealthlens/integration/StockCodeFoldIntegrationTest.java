@@ -4,17 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.portfolio.dto.InstrumentMaturityRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentFundSharesEntity;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
+import com.thiru.wealthlens.portfolio.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
-import com.thiru.wealthlens.portfolio.service.InstrumentMaturityService;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
@@ -31,6 +31,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
@@ -52,7 +53,7 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
     private InstrumentFundSharesRepository instrumentFundSharesRepository;
 
     @Autowired
-    private InstrumentMaturityService instrumentMaturityService;
+    private InstrumentRepository instrumentRepository;
 
     @Autowired
     private SecurityMovementRepository securityMovementRepository;
@@ -104,6 +105,11 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         instrumentAliasRepository.deleteAll(instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, stockCode));
     }
 
+    private void stateKind(String stockCode, String kind) {
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET asset_type = 'EQUITY', kind = ? WHERE stock_code = ?",
+                kind, stockCode);
+    }
+
     private void addSymbol(String stockCode, String value) {
         InstrumentAliasEntity alias = new InstrumentAliasEntity();
         alias.setKind(InstrumentAliasKind.BROKER_SYMBOL);
@@ -144,7 +150,7 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
     private static Map<String, Integer> counts(ResponseEntity<String> response) {
         JsonNode body = JSON.readTree(response.getBody());
         Map<String, Integer> counts = new HashMap<>();
-        for (String field : List.of("lots", "transactions", "heldTrades", "saleOutcomes", "aliases", "fundShares", "bondFacts", "maturities",
+        for (String field : List.of("lots", "transactions", "heldTrades", "saleOutcomes", "aliases", "fundShares",
                 "chargeProfiles", "recordedCharges", "corporateActions", "guards", "securityMovements", "custodyTransfers")) {
             counts.put(field, body.get(field).asInt());
         }
@@ -168,7 +174,7 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         addSymbol("FOLDB", "FOLDB-EQ");
         CorporateActionEntity split = splitOf("FOLDB");
         addGuard(split);
-        instrumentMaturityService.register(List.of(new InstrumentMaturityRequest("FOLDB", LocalDate.of(2032, 2, 28))));
+        stateKind("FOLDB", "COMPANY_SHARE");
         assertThat(chargesOf("FOLDB")).isEqualTo(3);
 
         // When
@@ -179,12 +185,15 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         assertThat(first.getStatusCode().value()).as(first.getBody()).isEqualTo(200);
         assertThat(counts(first)).containsExactlyInAnyOrderEntriesOf(Map.ofEntries(Map.entry("lots", 2), Map.entry("transactions", 3),
                 Map.entry("heldTrades", 0), Map.entry("saleOutcomes", 1), Map.entry("aliases", 1), Map.entry("fundShares", 0),
-                Map.entry("bondFacts", 0), Map.entry("maturities", 1), Map.entry("chargeProfiles", 0), Map.entry("recordedCharges", 3),
+                Map.entry("chargeProfiles", 0), Map.entry("recordedCharges", 3),
                 Map.entry("corporateActions", 1), Map.entry("guards", 1), Map.entry("securityMovements", 0),
                 Map.entry("custodyTransfers", 0)));
         assertThat(second.getStatusCode().value()).as(second.getBody()).isEqualTo(200);
         assertThat(counts(second).values()).containsOnly(0);
-        assertThat(instrumentMaturityService.registered("FOLDA")).contains(LocalDate.of(2032, 2, 28));
+        assertThat(instrumentRepository.findAll()).singleElement().satisfies(kept -> {
+            assertThat(kept.getStockCode()).isEqualTo("FOLDA");
+            assertThat(kept.getKind()).isEqualTo(InstrumentKind.COMPANY_SHARE);
+        });
         // FOLDA holds 7 + 5 + 4 = 16 in three lots; the two moved lots carry the name given, its own keeps its own
         assertThat(portfolioRepository.findByStockCode("FOLDB")).isEmpty();
         List<AssetEntity> lots = portfolioRepository.findByStockCode("FOLDA");
@@ -278,6 +287,24 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(detail(response)).startsWith("FOLDB cannot become FOLDA: both have fund shares for");
+        assertThat(portfolioRepository.findByStockCode("FOLDB")).hasSize(1);
+    }
+
+    @Test
+    void fold_whenTheTwoCodesAreOfDifferentKinds_refusesAndMovesNothing() {
+        // Given -- one lot under FOLDB, whose ISIN was never registered
+        trade("FOLDB", "BUY", 2, "2024-01-10");
+        forgetTheIsinOf("FOLDB");
+        stateKind("FOLDB", "REIT");
+        stateKind("FOLDA", "COMPANY_SHARE");
+
+        // When
+        ResponseEntity<String> response = fold("FOLDB", "FOLDA", "SUPER_USER");
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(detail(response)).isEqualTo("FOLDB cannot become FOLDA: one is on file as REIT, the other as COMPANY_SHARE,"
+                + " and one would be lost; correct the wrong one first");
         assertThat(portfolioRepository.findByStockCode("FOLDB")).hasSize(1);
     }
 

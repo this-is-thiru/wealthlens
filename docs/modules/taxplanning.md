@@ -383,6 +383,8 @@ still refused (`documents/store/ReadingJson.java`).
   - `assembleAsItStands(email, owned, asOf)` takes the regime the draft elected, else the one that applies with nothing done
     (`TaxLaw.standingRegime`): an earlier old-regime choice that continues, or the year's default. The forecast, calendar, claims,
     completeness, onboarding, claim integrity, document checklist and reconciliation read it (W-082e, D-1559).
+  What was sold or is held is named by the instrument's kind (`assetCodeOf`, W-650h): an exchange-traded fund's unit as `MUTUAL_FUND`, a REIT's or
+  InvIT's as `BUSINESS_TRUST`, though each is stored as `EQUITY`; `HeldAssetsViewService` reads a lot the same way.
 - **`IntradayTradesAdapter` (`portfolio/IntradayTradesAdapter.java`):** maps `IntradayTradesService.tradesFor` to the engine's intraday trades, which `EngineInputsAssembler` puts beside the gains; refuses a year with a day not squared off (W-621, D-1556). The capital gains view does not call it.
 - **`MoneyBridge` (`portfolio/MoneyBridge.java:14` – `:44`):** one-way lossless bridge from canonical `double` rupees (`TMoney`) to exact `Money`: refuses NaN/infinite and any value with `BigDecimal.valueOf(v).stripTrailingZeros().scale() > 2` (`:26` – `:37`). `toTMoney(Money)` always throws `UnsupportedOperationException` (`:40` – `:43`).
 

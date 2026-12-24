@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
@@ -50,6 +51,7 @@ class InstrumentFundSharesIntegrationTest extends AbstractIntegrationTest {
     void register_whenPostedTwiceThenChanged_writesOnceSkipsTheRepeatAndRefusesTheChange() throws IOException, InterruptedException {
         // Given
         String admin = generateToken(ADMIN, "SUPER_USER");
+        putOnFile("FLEXI-CAP", AssetType.MUTUAL_FUND);
 
         // When / Then
         JsonPath first = post(admin, fund(9_650)).statusCode(200).extract().jsonPath();

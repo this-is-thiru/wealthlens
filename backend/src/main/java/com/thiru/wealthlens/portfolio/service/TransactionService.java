@@ -49,6 +49,7 @@ public class TransactionService {
     private final IntradayTradesService intradayTradesService;
     private final AccountHolders accountHolders;
     private final Clock clock;
+    private final InstrumentService instrumentService;
 
     /**
      * Records a trade, or recognises that this submission already did.
@@ -123,6 +124,7 @@ public class TransactionService {
     }
 
     public List<String> saveCorporateActionProcessedTransactions(List<TransactionEntity> transactionEntities) {
+        transactionEntities.forEach(transaction -> instrumentService.requireType(transaction.getStockCode(), transaction.getAssetType()));
         List<TransactionEntity> savedTransactions = transactionRepository.saveAll(transactionEntities);
         return TCollectionUtil.map(savedTransactions, TransactionEntity::getId);
     }

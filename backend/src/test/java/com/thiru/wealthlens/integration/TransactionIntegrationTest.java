@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
@@ -64,7 +65,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         txn1.setTransactionType(TransactionType.BUY);
         txn1.setTransactionDate(LocalDate.of(2024, 3, 1));
         txn1.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn1);
+        transactionRepository.save(onFile(txn1));
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email);
@@ -76,7 +77,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         txn2.setTransactionType(TransactionType.BUY);
         txn2.setTransactionDate(LocalDate.of(2024, 2, 1));
         txn2.setBrokerName(BrokerName.UPSTOX);
-        transactionRepository.save(txn2);
+        transactionRepository.save(onFile(txn2));
 
         // WHEN
         List<TransactionEntity> result = transactionService.testTransactionsForCorporateActions(
@@ -91,9 +92,9 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
     void testTransactionsForCorporateActions_whenATradeIsHeld_returnsOnlyTradesAppliedToLots() {
         // Given (W-519): a trade stored before statuses were written, one recorded, one held behind a corporate action
         String email = "heldtrade@test.com";
-        transactionRepository.save(kotakBuy(email, LocalDate.of(2024, 3, 1), null));
-        transactionRepository.save(kotakBuy(email, LocalDate.of(2024, 4, 1), TransactionStatus.PROCESSED));
-        transactionRepository.save(kotakBuy(email, LocalDate.of(2024, 5, 1), TransactionStatus.TEMPORARY));
+        transactionRepository.save(onFile(kotakBuy(email, LocalDate.of(2024, 3, 1), null)));
+        transactionRepository.save(onFile(kotakBuy(email, LocalDate.of(2024, 4, 1), TransactionStatus.PROCESSED)));
+        transactionRepository.save(onFile(kotakBuy(email, LocalDate.of(2024, 5, 1), TransactionStatus.TEMPORARY)));
 
         // When
         List<TransactionEntity> result = transactionService.testTransactionsForCorporateActions(
@@ -134,6 +135,8 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         txn1.setTransactionType(TransactionType.BUY);
         txn1.setTransactionDate(LocalDate.of(2024, 1, 15));
         txn1.setBrokerName(BrokerName.FYERS);
+        txn1.setAssetType(AssetType.EQUITY);
+        txn1.setIsin(isinFor("AXISBANK"));
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email);
@@ -145,6 +148,9 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         txn2.setTransactionType(TransactionType.BUY);
         txn2.setTransactionDate(LocalDate.of(2024, 2, 20));
         txn2.setBrokerName(BrokerName.FYERS);
+        txn2.setAssetType(AssetType.EQUITY);
+        txn2.setIsin(isinFor("AXISBANK"));
+        putOnFile("AXISBANK", AssetType.EQUITY);
 
         List<TransactionEntity> transactions = List.of(txn1, txn2);
 
@@ -171,7 +177,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         txn.setTransactionType(TransactionType.BUY);
         txn.setTransactionDate(LocalDate.of(2024, 4, 10));
         txn.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn);
+        transactionRepository.save(onFile(txn));
 
         String token = generateToken(email);
 
@@ -206,7 +212,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         txn1.setTransactionType(TransactionType.BUY);
         txn1.setTransactionDate(LocalDate.of(2024, 1, 5));
         txn1.setBrokerName(BrokerName.UPSTOX);
-        transactionRepository.save(txn1);
+        transactionRepository.save(onFile(txn1));
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email);
@@ -218,7 +224,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         txn2.setTransactionType(TransactionType.BUY);
         txn2.setTransactionDate(LocalDate.of(2024, 2, 15));
         txn2.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn2);
+        transactionRepository.save(onFile(txn2));
 
         String token = generateToken(email);
 
@@ -249,7 +255,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         txn1.setTransactionType(TransactionType.BUY);
         txn1.setTransactionDate(LocalDate.of(2024, 1, 10));
         txn1.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn1);
+        transactionRepository.save(onFile(txn1));
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email);
@@ -261,7 +267,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         txn2.setTransactionType(TransactionType.BUY);
         txn2.setTransactionDate(LocalDate.of(2024, 2, 5));
         txn2.setBrokerName(BrokerName.FYERS);
-        transactionRepository.save(txn2);
+        transactionRepository.save(onFile(txn2));
 
         assertEquals(2, transactionRepository.findByEmail(email).size());
 
@@ -287,7 +293,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         txn1.setTransactionType(TransactionType.BUY);
         txn1.setTransactionDate(LocalDate.of(2024, 1, 20));
         txn1.setBrokerName(BrokerName.UPSTOX);
-        transactionRepository.save(txn1);
+        transactionRepository.save(onFile(txn1));
 
         String token = generateToken(email);
 

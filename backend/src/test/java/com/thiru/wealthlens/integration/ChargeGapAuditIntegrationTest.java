@@ -243,8 +243,7 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
         alias.put("brokerName", null);
         alias.put("value", "INF879O01027");
         alias.put("stockCode", "MY_FLEXI_CAP");
-        assertEquals(200, call(HttpMethod.POST, "/api/v1/admin/portfolio/instrument-aliases", admin(),
-                Map.of("aliases", List.of(alias))).getStatusCode().value());
+        putOnFile(List.of(alias));
         tradeV2(fund("MY_FLEXI_CAP", "BUY", 40, 100, "2025-06-10"));
         assertEquals(200, tradeV2(fund("MY_FLEXI_CAP", "SELL", 40, 110, "2026-05-01")).getStatusCode().value());
 

@@ -189,8 +189,8 @@ class GoldBondDraftIntegrationTest extends AbstractIntegrationTest {
         // redemption is entered without it. The same figures as the subscribed bond's, so the same bill by hand
         registerIsins("SGB-ALLOTTED");
         String owner = generateToken(OWNER);
-        post(generateToken("gold-bond-admin@example.com", "SUPER_USER"), "/api/v1/admin/portfolio/instrument-maturities",
-                "{\"maturities\": [{\"stockCode\": \"SGB-ALLOTTED\", \"maturesOn\": \"2026-06-01\"}]}");
+        post(generateToken("gold-bond-admin@example.com", "SUPER_USER"), "/api/v1/admin/portfolio/instruments/confirmations", """
+                {"instruments": [{"stockCode": "SGB-ALLOTTED", "name": "SGB", "kind": "GOLD_BOND", "identifiers": [], "maturesOn": "2026-06-01"}]}""");
         post(owner, "/api/v1/me/portfolio/movements", """
                 {"brokerName": "UPSTOX", "assetType": "GOLD_BOND", "stockCode": "SGB-ALLOTTED", "stockName": "SGB", "isin": "%s",
                  "direction": "CREDIT", "reasonCode": "IPO_CREDIT", "quantity": 1, "movementDate": "2018-06-01",

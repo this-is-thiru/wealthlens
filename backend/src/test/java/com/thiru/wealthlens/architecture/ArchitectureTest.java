@@ -9,6 +9,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
+import com.thiru.wealthlens.portfolio.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
@@ -140,7 +142,7 @@ class ArchitectureTest {
             Map.entry("HoldingsReconciliationService", "sets a broker's last trade dates beside its statement"),
             Map.entry("PortfolioService", "records trades"),
             Map.entry("TransactionService", "records trades and lists them as trades"),
-            Map.entry("BrokerTradebookImport", "records a broker file's trades and finds the ones already there"),
+            Map.entry("BrokerCreditImport", "finds an IPO entered by hand as a trade, so its credit is not recorded twice"),
             Map.entry("HeldTradeService", "matches a held trade against the trades already recorded"),
             Map.entry("TradeAmendmentService", "corrects a trade"),
             Map.entry("DeliveryTradeCorrection", "corrects a trade"),
@@ -153,15 +155,32 @@ class ArchitectureTest {
     /** Exact both ways: a new reader fails until it is listed with its reason, and a listed one that stopped reading comes off. */
     @ArchTest
     static void only_listed_classes_read_trades_alone(JavaClasses classes) {
-        Set<String> readers = classes.stream()
-                .filter(javaClass -> !javaClass.isAssignableTo(TransactionRepository.class))
+        assertThat(readersOf(TransactionRepository.class, classes)).as("read HoldingLedger for how shares came; list a class here only if it means trades alone")
+                .isEqualTo(READERS_OF_TRADES_ALONE.keySet());
+    }
+
+    private static Set<String> readersOf(Class<?> repository, JavaClasses classes) {
+        return classes.stream()
+                .filter(javaClass -> !javaClass.isAssignableTo(repository))
                 .filter(javaClass -> javaClass.getDirectDependenciesFromSelf().stream()
-                        .anyMatch(dependency -> dependency.getTargetClass().isEquivalentTo(TransactionRepository.class)))
+                        .anyMatch(dependency -> dependency.getTargetClass().isEquivalentTo(repository)))
                 .map(javaClass -> javaClass.getName().replaceAll("^.*\\.|\\$.*$", ""))
                 .collect(Collectors.toSet());
+    }
 
-        assertThat(readers).as("read HoldingLedger for how shares came; list a class here only if it means trades alone")
-                .isEqualTo(READERS_OF_TRADES_ALONE.keySet());
+    /**
+     * What a stock is, and what names it, is answered by {@code InstrumentService} and {@code InstrumentAliasService} (W-650, D-1631): a class
+     * reading the rows itself would match a broker's or an exchange's code its own way, as six did.
+     */
+    private static final Map<Class<?>, Set<String>> READERS_OF_INSTRUMENTS = Map.of(
+            InstrumentRepository.class, Set.of("InstrumentService", "InstrumentConfirmationService", "InstrumentProposalService"),
+            InstrumentAliasRepository.class, Set.of("InstrumentAliasService", "InstrumentService", "InstrumentConfirmationService",
+                    "InstrumentProposalService", "StockCodeFoldService"));
+
+    @ArchTest
+    static void only_the_instrument_services_read_the_instruments(JavaClasses classes) {
+        READERS_OF_INSTRUMENTS.forEach((repository, readers) -> assertThat(readersOf(repository, classes))
+                .as("ask InstrumentService or InstrumentAliasService, not " + repository.getSimpleName()).isEqualTo(readers));
     }
 
     @ArchTest

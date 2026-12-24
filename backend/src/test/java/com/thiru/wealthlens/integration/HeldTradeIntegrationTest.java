@@ -82,9 +82,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheInstrumentsAndTheStart() {
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias(ACME_ISIN, "ACME"), alias(BETA_ISIN, "BETA"))))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(alias(ACME_ISIN, "ACME"), alias(BETA_ISIN, "BETA")));
         send("PUT", USER, "/api/v1/me/portfolio/broker-import-starts",
                 "{\"brokerName\":\"ZERODHA\",\"accountHolderId\":\"" + holderId(USER, HOLDER) + "\",\"startsOn\":\"2025-04-01\"}").statusCode(200);
     }

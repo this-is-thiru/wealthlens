@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.repository;
 
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
@@ -53,6 +54,10 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
 
     Page<PendingTradeEntity> findByEmailAndStatusAndReasonCodeIn(
             String email, PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes, Pageable pageable);
+
+    /** What the held rows of every user call the instruments not on file, each once (W-650d). */
+    @Query("SELECT DISTINCT p.stockCode FROM PendingTradeEntity p WHERE p.status = :status AND p.instrumentKind = :kind ORDER BY p.stockCode")
+    List<String> findUnknownInstruments(@Param("status") PendingTradeStatus status, @Param("kind") InstrumentAliasKind kind);
 
     Page<PendingTradeEntity> findByEmailAndStatus(String email, PendingTradeStatus status, Pageable pageable);
 

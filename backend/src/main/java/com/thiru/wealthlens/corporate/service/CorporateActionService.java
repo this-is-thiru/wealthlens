@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
@@ -87,6 +88,7 @@ public class CorporateActionService {
     private final CorporateActionLegRepository corporateActionLegRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final InstrumentAliasService instrumentAliasService;
+    private final InstrumentService instrumentService;
     private final StockCodeReferences stockCodeReferences;
     private final HoldingRebuild holdingRebuild;
     private final HoldingRebuildDryRun holdingRebuildDryRun;
@@ -670,6 +672,9 @@ public class CorporateActionService {
 
     private HoldingOutcome writeEntitlement(CorporateActionEntity action, PreparedHolding holding) {
         HoldingKey key = holding.key();
+        if (action.getType() == CorporateActionType.DEMERGER) {
+            requireStocksOf(action);
+        }
         for (CreditChange change : holding.credits()) {
             change.transaction().setQuantity(change.quantity());
             transactionService.saveCorporateActionProcessedTransactions(List.of(change.transaction()));
@@ -863,6 +868,14 @@ public class CorporateActionService {
         demerged.addAll(stockEntities);
         portfolioService.saveCorporateActionProcessedStocks(demerged);
         log.info("Demerger of shares added for symbol: {} in Broker: {}", corporateAction.getStockCode(), brokerName);
+    }
+
+    /** Every stock the demerger gives is on file under its type before a lot moves to it, so an unknown one is refused with nothing changed. */
+    private void requireStocksOf(CorporateActionEntity demerger) {
+        DemergerDetail detail = demerger.getDemergerDetail();
+        Stream.concat(Stream.of(StringUtils.defaultIfBlank(detail.getMainStockCode(), demerger.getStockCode())),
+                        detail.getDemergerStocks().stream().map(DemergerDetail.DemergerStock::getStockCode))
+                .forEach(stockCode -> instrumentService.requireType(stockCode, demerger.getAssetType()));
     }
 
     /** One new lot's allotment of the demerged company: the allotment transaction saved and linked to it and to its parent lot. */

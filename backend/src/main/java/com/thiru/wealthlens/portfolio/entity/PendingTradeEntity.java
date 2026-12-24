@@ -5,11 +5,13 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import jakarta.persistence.Column;
@@ -91,6 +93,16 @@ public class PendingTradeEntity {
     @Column(name = "instrument_kind")
     @Enumerated(EnumType.STRING)
     private InstrumentAliasKind instrumentKind;
+
+    /** Why shares came in without a trade, such as an allotment; null for a trade (W-650d). */
+    @Column(name = "movement_reason")
+    @Enumerated(EnumType.STRING)
+    private MovementReasonCode movementReason;
+
+    /** How the file said the trade was settled, while its instrument is unknown; null for every other row (W-650d). */
+    @Column(name = "settlement")
+    @Enumerated(EnumType.STRING)
+    private TradeSettlement settlement;
 
     @Column(name = "stock_name")
     private String stockName;

@@ -13,6 +13,7 @@ import com.thiru.wealthlens.corporate.service.HeldInstrumentsLookup.HeldInstrume
 import com.thiru.wealthlens.corporate.service.parser.ExchangeCorporateActionParser;
 import com.thiru.wealthlens.corporate.service.parser.ExchangeCorporateActionParser.ParsedCsv;
 import com.thiru.wealthlens.corporate.service.parser.ExchangeCorporateActionParser.ParsedRow;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.service.RegisteredAliases;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -64,7 +65,8 @@ public class StagedCorporateActionService {
         Page<StagedCorporateActionEntity> rows = status == null
                 ? stagedCorporateActionRepository.findAll(ordered)
                 : stagedCorporateActionRepository.findByStatus(status, ordered);
-        return rows.map(StagedCorporateActionResponse::from);
+        RegisteredAliases aliases = instrumentAliasService.registeredAliases();
+        return rows.map(row -> response(row, aliases));
     }
 
     /**
@@ -88,18 +90,16 @@ public class StagedCorporateActionService {
         int skippedNotHeld = 0;
         Set<String> notHeldCodes = new LinkedHashSet<>();
         for (ParsedRow row : csv.rows()) {
-            String stockCode = resolveStockCode(row, held, aliases);
-            String isin = resolveIsin(row, stockCode, aliases);
-            if (heldOnly && !held.holds(stockCode, isin)) {
+            if (heldOnly && !mayBeHeld(row, stockCodeOf(parser, row.exchangeCode(), row.rawIsin(), aliases), held)) {
                 skippedNotHeld++;
-                notHeldCodes.add(stockCode);
+                notHeldCodes.add(row.exchangeCode());
                 continue;
             }
-            if (!known.add(new StagedSourceKey(stockCode, row.exDate(), row.rawPurpose()))) {
+            if (!known.add(new StagedSourceKey(row.exchangeCode(), row.exDate(), row.rawPurpose()))) {
                 skippedDuplicate++;
                 continue;
             }
-            staged.add(stagedRow(normalized, stockCode, isin, row));
+            staged.add(stagedRow(normalized, row));
         }
         stagedCorporateActionRepository.saveAll(staged);
         log.info("Imported {} corporate-action rows from {}: {} staged, {} duplicate, {} not held, {} non-structural",
@@ -108,9 +108,14 @@ public class StagedCorporateActionService {
                 List.copyOf(notHeldCodes));
     }
 
-    /** Records the reviewer's confirmed action and marks the staged row {@code PROMOTED}; never performs it. */
+    /**
+     * Records the reviewer's confirmed action and marks the staged row {@code PROMOTED}; never performs it. Refused while the stock is not
+     * on file, and for another stock than the row's: an event recorded on the wrong stock changes the wrong holdings (W-650e).
+     */
     public StagedCorporateActionResponse promote(String id, CorporateActionDto reviewedAction) {
         StagedCorporateActionEntity staged = requirePending(id);
+        RegisteredAliases aliases = instrumentAliasService.registeredAliases();
+        requireSameStock(staged, reviewedAction.getStockCode(), aliases);
         corporateActionService.addCorporateAction(reviewedAction);
         CorporateActionEntity recorded = corporateActionRepository
                 .findByStockCodeAndRecordDateAndOrderByPriorityAsc(reviewedAction.getStockCode(), reviewedAction.getRecordDate())
@@ -121,7 +126,7 @@ public class StagedCorporateActionService {
         staged.setPromotedActionId(recorded.getId());
         stagedCorporateActionRepository.save(staged);
         log.info("Staged corporate action {} promoted to recorded action {}", id, recorded.getId());
-        return StagedCorporateActionResponse.from(staged);
+        return response(staged, aliases);
     }
 
     /** Marks the staged row {@code REJECTED} with the reviewer's note; its source key prevents re-staging. */
@@ -131,7 +136,7 @@ public class StagedCorporateActionService {
         staged.setReviewNote(reviewNote);
         stagedCorporateActionRepository.save(staged);
         log.info("Staged corporate action {} rejected", id);
-        return StagedCorporateActionResponse.from(staged);
+        return response(staged, instrumentAliasService.registeredAliases());
     }
 
     private String supportedExchanges() {
@@ -146,34 +151,47 @@ public class StagedCorporateActionService {
         }
     }
 
-    private static String resolveStockCode(ParsedRow row, HeldInstruments held, RegisteredAliases aliases) {
-        String rawCode = row.stockCode();
-        if (held.stockCodes().contains(rawCode)) {
-            return rawCode;
-        }
-        Optional<String> aliased = aliases.stockCodeOfValue(rawCode);
-        if (aliased.isPresent()) {
-            return aliased.get();
-        }
-        if (row.symbol() != null && held.stockCodes().contains(row.symbol())) {
-            return row.symbol();
-        }
-        return rawCode;
+    private StagedCorporateActionResponse response(StagedCorporateActionEntity row, RegisteredAliases aliases) {
+        Optional<String> stockCode = stockCodeOf(row, aliases);
+        LocalDate day = row.getExDate() != null ? row.getExDate() : row.getRecordDate();
+        String isin = row.getIsin() != null || day == null ? row.getIsin()
+                : stockCode.map(code -> aliases.isinsOn(code, day)).filter(isins -> isins.size() == 1).map(List::getFirst).orElse(null);
+        return StagedCorporateActionResponse.of(row, stockCode.orElse(null), isin);
     }
 
-    private static String resolveIsin(ParsedRow row, String stockCode, RegisteredAliases aliases) {
-        if (row.rawIsin() != null) {
-            return row.rawIsin();
+    private void requireSameStock(StagedCorporateActionEntity staged, String reviewedCode, RegisteredAliases aliases) {
+        String named = staged.getSourceExchange() + "'s " + staged.getExchangeCode() + " (" + staged.getCompanyName() + ")";
+        String stockCode = stockCodeOf(staged, aliases).orElseThrow(() -> new BadRequestException(named
+                + " is not on file; confirm the instrument with the exchange's list first"));
+        if (!stockCode.equals(reviewedCode)) {
+            throw new BadRequestException(named + " is " + stockCode + ", not " + reviewedCode);
         }
-        LocalDate day = row.exDate() != null ? row.exDate() : row.recordDate();
-        return day == null ? null : aliases.isinOn(stockCode, day).orElse(null);
     }
 
-    private static StagedCorporateActionEntity stagedRow(String exchange, String stockCode, String isin, ParsedRow row) {
+    private Optional<String> stockCodeOf(StagedCorporateActionEntity row, RegisteredAliases aliases) {
+        ExchangeCorporateActionParser parser = parsers.stream()
+                .filter(candidate -> candidate.exchange().equals(row.getSourceExchange())).findFirst().orElseThrow();
+        return stockCodeOf(parser, row.getExchangeCode(), row.getIsin(), aliases);
+    }
+
+    /** By the row's ISIN, else by the exchange's own name for it: never by a name that only looks the same. */
+    private static Optional<String> stockCodeOf(ExchangeCorporateActionParser parser, String exchangeCode, String isin,
+                                                RegisteredAliases aliases) {
+        return Optional.ofNullable(isin).flatMap(value -> aliases.stockCodeOf(InstrumentAliasKind.ISIN, value))
+                .or(() -> aliases.stockCodeOf(parser.identifierKind(), exchangeCode));
+    }
+
+    /** A row whose stock is not on file but is named as a held one is staged for the reviewer rather than dropped unseen. */
+    private static boolean mayBeHeld(ParsedRow row, Optional<String> stockCode, HeldInstruments held) {
+        return held.holds(stockCode.orElse(row.exchangeCode()), row.rawIsin())
+                || stockCode.isEmpty() && held.stockCodes().contains(row.symbol());
+    }
+
+    private static StagedCorporateActionEntity stagedRow(String exchange, ParsedRow row) {
         StagedCorporateActionEntity staged = new StagedCorporateActionEntity();
         staged.setSourceExchange(exchange);
-        staged.setStockCode(stockCode);
-        staged.setIsin(isin);
+        staged.setExchangeCode(row.exchangeCode());
+        staged.setIsin(row.rawIsin());
         staged.setCompanyName(row.companyName());
         staged.setRawPurpose(row.rawPurpose());
         staged.setExDate(row.exDate());

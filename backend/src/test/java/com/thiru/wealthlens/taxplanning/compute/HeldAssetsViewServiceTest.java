@@ -14,13 +14,15 @@ import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
-import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
@@ -35,10 +37,14 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -74,7 +80,7 @@ class HeldAssetsViewServiceTest {
     private InstrumentFundSharesService instrumentFundSharesService;
 
     @Mock
-    private InstrumentBondFactsService instrumentBondFactsService;
+    private InstrumentService instrumentService;
 
     private HeldAssetsViewService service;
     private final TaxpayerProfile profile = new TaxpayerProfile();
@@ -83,7 +89,7 @@ class HeldAssetsViewServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-06T06:30:00Z"), ZoneId.of("Asia/Kolkata"));
         service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, accountHolders, heldTradeService, taxCalculator, taxLaw,
-                instrumentFundSharesService, instrumentBondFactsService, clock);
+                instrumentFundSharesService, instrumentService, clock);
         profile.setAccountHolderId("asha");
         when(taxProfileService.owned(EMAIL, "p1")).thenReturn(profile);
         lenient().when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(REGIME);
@@ -164,13 +170,13 @@ class HeldAssetsViewServiceTest {
         assertThat(view.asOf()).isEqualTo(READ_ON);
         assertThat(view.lots()).containsExactly(
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 10, LocalDate.of(2025, 6, 1), "LONG_TERM", ROW, 12,
-                        LocalDate.of(2026, 6, 2), null),
+                        LocalDate.of(2026, 6, 2), null, null, null),
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 5, LocalDate.of(2026, 3, 1), "SHORT_TERM", ROW, 12,
-                        LocalDate.of(2027, 3, 2), null),
-                new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 3, LocalDate.of(2026, 5, 1), "SHORT_TERM", ROW, 12, null, laterYear),
+                        LocalDate.of(2027, 3, 2), null, null, null),
+                new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 3, LocalDate.of(2026, 5, 1), "SHORT_TERM", ROW, 12, null, laterYear, null, null),
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 2, LocalDate.of(2025, 1, 1), null, null, null, null,
-                        "No row covers this lot"),
-                new HeldAssetsView.Lot("OTHR", "ZERODHA", "Asha", 7, LocalDate.of(2026, 10, 1), "SHORT_TERM", ROW, 12, null, laterYear));
+                        "No row covers this lot", null, null),
+                new HeldAssetsView.Lot("OTHR", "ZERODHA", "Asha", 7, LocalDate.of(2026, 10, 1), "SHORT_TERM", ROW, 12, null, laterYear, null, null));
         // HELD: long 10; short 5 + 3 = 8; no term 2
         assertThat(view.totals()).containsExactly(new HeldAssetsView.StockTotal("HELD", 10, 8, 2),
                 new HeldAssetsView.StockTotal("OTHR", 0, 7, 0));
@@ -221,6 +227,26 @@ class HeldAssetsViewServiceTest {
                 .isInstanceOf(BadRequestException.class).hasMessage("This profile names no account holder; name one of GET /api/v1/me/portfolio/account-holders");
     }
 
+    /** W-650h: a lot stored as a share is read as what its instrument is, a fund's unit by the fund's shares. */
+    @ParameterizedTest(name = "{0} is read as {1}")
+    @CsvSource({"EXCHANGE_TRADED_FUND, MUTUAL_FUND, 9990", "REIT, BUSINESS_TRUST,", "COMPANY_SHARE, EQUITY,"})
+    void view_whenALotStoredAsAShareIsAnotherKind_readsItAsThatKind(InstrumentKind kind, String asset, Long listedEquity) {
+        // Given
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(lot("UNIT", "2025-06-01", 4)));
+        when(instrumentService.kindsOf(Set.of("UNIT"))).thenReturn(Map.of("UNIT", kind));
+        lenient().when(instrumentFundSharesService.sharesFor("UNIT", new FinancialYear(2026)))
+                .thenReturn(Optional.of(new FundShares(9_990, 10, 0, 0, 0)));
+        when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null && facts.assetKind().equals(asset)
+                && Objects.equals(facts.counts().get("capitalgains.fund.equity.listed"), listedEquity))))
+                .thenReturn(new TaxCalculator.HeldTerm("LONG_TERM", ROW, Optional.of(12), Optional.of(LocalDate.of(2026, 6, 2))));
+
+        // When
+        HeldAssetsView view = service.view(EMAIL, "p1", Optional.empty(), Optional.empty());
+
+        // Then
+        assertThat(view.lots()).singleElement().satisfies(held -> assertThat(held.term()).isEqualTo("LONG_TERM"));
+    }
+
     @Test
     void view_whenAFundLotsSharesAreNotRegistered_namesThemAsTheLotsNote() {
         // Given — a fund unit's term turns on the fund's shares for the year read (W-437a2, D-1073)
@@ -234,7 +260,48 @@ class HeldAssetsViewServiceTest {
 
         // Then
         assertThat(lot.term()).isNull();
-        assertThat(lot.note()).contains("The fund FUND's holdings shares for 2026-2027 are not registered");
+        assertThat(lot.note()).contains("The fund FUND's holdings shares for 2026-2027 are not registered, nor are 2025-2026's");
+        assertThat(lot.estimatedFromYear()).isNull();
+    }
+
+    /** W-650a: the year read has not ended, so its average is not known yet. */
+    @Test
+    void view_whenOnlyTheYearBeforesSharesAreRegistered_readsThemAndNamesThatYear() {
+        // Given — read on 6 November 2026, in TY 2026-27
+        AssetEntity fund = lot("FUND", "2025-06-01", 4);
+        fund.setAssetType(AssetType.MUTUAL_FUND);
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(fund));
+        when(instrumentFundSharesService.sharesFor("FUND", new FinancialYear(2026))).thenReturn(Optional.empty());
+        when(instrumentFundSharesService.sharesFor("FUND", new FinancialYear(2025)))
+                .thenReturn(Optional.of(new FundShares(9_650, 350, 0, 0, 0)));
+        when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null
+                && facts.counts().get("capitalgains.fund.equity.listed") == 9_650L)))
+                .thenReturn(new TaxCalculator.HeldTerm("LONG_TERM", ROW, Optional.of(12), Optional.of(LocalDate.of(2026, 6, 2))));
+
+        // When
+        HeldAssetsView.Lot lot = service.view(EMAIL, "p1", Optional.of(READ_ON), Optional.empty()).lots().getFirst();
+
+        // Then
+        assertThat(lot.term()).isEqualTo("LONG_TERM");
+        assertThat(lot.estimatedFromYear()).isEqualTo("2025-2026");
+        assertThat(lot.saleRoutes()).isNull();
+    }
+
+    @Test
+    void view_whenTheYearsOwnSharesAreRegistered_estimatesNothing() {
+        // Given
+        AssetEntity fund = lot("FUND", "2025-06-01", 4);
+        fund.setAssetType(AssetType.MUTUAL_FUND);
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(fund));
+        when(instrumentFundSharesService.sharesFor("FUND", new FinancialYear(2026)))
+                .thenReturn(Optional.of(new FundShares(9_650, 350, 0, 0, 0)));
+        engineAnswers("2025-06-01", READ_ON, "LONG_TERM", "2026-06-02");
+
+        // When
+        HeldAssetsView.Lot lot = service.view(EMAIL, "p1", Optional.of(READ_ON), Optional.empty()).lots().getFirst();
+
+        // Then
+        assertThat(lot.estimatedFromYear()).isNull();
     }
 
     @Test
@@ -243,7 +310,7 @@ class HeldAssetsViewServiceTest {
         AssetEntity bond = lot("NCD", "2025-06-01", 4);
         bond.setAssetType(AssetType.BOND);
         when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(bond));
-        when(instrumentBondFactsService.factsFor("NCD")).thenReturn(Optional.empty());
+        when(instrumentService.bondFactsOf("NCD")).thenReturn(Optional.empty());
 
         // When
         HeldAssetsView.Lot lot = service.view(EMAIL, "p1", Optional.of(READ_ON), Optional.empty()).lots().getFirst();
@@ -259,7 +326,7 @@ class HeldAssetsViewServiceTest {
         AssetEntity bond = lot("NCD", "2023-06-01", 4);
         bond.setAssetType(AssetType.BOND);
         when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(bond));
-        when(instrumentBondFactsService.factsFor("NCD")).thenReturn(Optional.of(new BondFacts(false, false)));
+        when(instrumentService.bondFactsOf("NCD")).thenReturn(Optional.of(new BondFacts(false, false)));
         when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null
                 && facts.counts().get("capitalgains.bond.listed") == 0L)))
                 .thenReturn(new TaxCalculator.HeldTerm("SHORT_TERM", "CG-TERM-BOND-UNLISTED", Optional.empty(), Optional.empty()));

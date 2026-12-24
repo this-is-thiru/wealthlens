@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -87,7 +88,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         record(trade("HDFCBANK", "DELIVERY", "SELL", 4, 1100, "2025-06-11"));
         TradeOutcomeEntity row = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
         row.setNetProfit(row.getNetProfit() + 1.00);
-        tradeOutcomeRepository.save(row);
+        tradeOutcomeRepository.save(onFile(row));
 
         // When
         JsonNode content = differences().get("content");
@@ -107,10 +108,10 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         record(trade("HDFCBANK", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
         TransactionEntity buy = transactionRepository.findByEmail(EMAIL).getFirst();
         buy.setTradeFlow(null);
-        transactionRepository.save(buy);
+        transactionRepository.save(onFile(buy));
         AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
         lot.setQuantity(9.0);
-        portfolioRepository.save(lot);
+        portfolioRepository.save(onFile(lot));
 
         // When
         JsonNode content = differences().get("content");
@@ -127,7 +128,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         record(trade("INFY", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
         AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
         lot.setCorporateActionType(CorporateActionType.BONUS);
-        portfolioRepository.save(lot);
+        portfolioRepository.save(onFile(lot));
 
         // When
         JsonNode content = differences().get("content");
@@ -168,7 +169,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals(0, differences().get("content").size(), () -> differences().toString());
         AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
         lot.setQuantity(13.0);
-        portfolioRepository.save(lot);
+        portfolioRepository.save(onFile(lot));
 
         // When
         JsonNode content = differences().get("content");
@@ -208,7 +209,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         AssetEntity childLot = portfolioRepository.findByEmail(EMAIL).stream()
                 .filter(lot -> "CHILDCO".equals(lot.getStockCode())).findFirst().orElseThrow();
         childLot.setPrice(481.0);
-        portfolioRepository.save(childLot);
+        portfolioRepository.save(onFile(childLot));
 
         // When
         JsonNode content = differences().get("content");
@@ -228,7 +229,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals(0, differences().get("content").size(), () -> differences().toString());
         AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
         lot.setQuantity(9.0);
-        portfolioRepository.save(lot);
+        portfolioRepository.save(onFile(lot));
 
         // When
         JsonNode content = differences().get("content");
@@ -248,7 +249,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         recordApplied(rename, "INFY");
         AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
         lot.setCorporateActionType(CorporateActionType.BONUS);
-        portfolioRepository.save(lot);
+        portfolioRepository.save(onFile(lot));
 
         // When
         JsonNode content = differences().get("content");
@@ -270,7 +271,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals(0, differences().get("content").size(), () -> differences().toString());
         AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
         lot.setQuantity(lot.getQuantity() + 1);
-        portfolioRepository.save(lot);
+        portfolioRepository.save(onFile(lot));
 
         // When
         JsonNode content = differences().get("content");
@@ -295,7 +296,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         AssetEntity childLot = portfolioRepository.findByEmail(EMAIL).stream()
                 .filter(lot -> "CHILDCO".equals(lot.getStockCode())).findFirst().orElseThrow();
         childLot.setPrice(481.0);
-        portfolioRepository.save(childLot);
+        portfolioRepository.save(onFile(childLot));
 
         // When
         JsonNode content = differences().get("content");
@@ -317,7 +318,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals(2, credits.size(), () -> credits.toString());
         credits.forEach(credit -> {
             credit.setSourceLotId(null);
-            transactionRepository.save(credit);
+            transactionRepository.save(onFile(credit));
         });
 
         // When
@@ -371,6 +372,20 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         // Then
         assertEquals(0, content.size(), content::toString);
         assertTrue(portfolioRepository.findByEmail(EMAIL).stream().anyMatch(lot -> "CHILDCO".equals(lot.getStockCode())));
+    }
+
+    @Test
+    void perform_whenADemergerNamesAStockNotOnFile_refusesAndMovesNoLot() {
+        // Given
+        record(trade("PARENTCO", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        CorporateActionEntity demerger = demerger();
+        demerger.getDemergerDetail().setMainStockCode("GHOSTCO");
+        corporateActionRepository.save(demerger);
+
+        // When / Then
+        assertThatThrownBy(() -> perform(demerger)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("GHOSTCO is not on file");
+        assertEquals(List.of("PARENTCO"), portfolioRepository.findByEmail(EMAIL).stream().map(AssetEntity::getStockCode).toList());
     }
 
     private CorporateActionEntity demerger() {

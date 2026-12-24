@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
@@ -52,7 +51,6 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -123,6 +121,8 @@ class UnknownInstrumentHoldTest {
     private OpeningSuggestions openingSuggestions;
     @Mock
     private OpeningBackfill openingBackfill;
+    @Mock
+    private BrokerCreditImport brokerCreditImport;
 
     private BrokerTradebookImport importer;
     private AccountHolderEntity holder;
@@ -132,9 +132,10 @@ class UnknownInstrumentHoldTest {
         PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
         lenient().when(txManager.getTransaction(any(TransactionDefinition.class))).thenReturn(new SimpleTransactionStatus());
         ImportFileReads reads = new ImportFileReads(corporateActionRepository);
+        BrokerCreditImport creditImport = new BrokerCreditImport(aliasService, stockRenameService, heldTradeService, securityMovementService,
+                securityMovementRepository, transactionRepository, holdingKeyLock);
         importer = new BrokerTradebookImport(tradeCollisionRetry, startService, aliasService, heldTradeService,
-                stockRenameService, accountHolders, registry, portfolioService, securityMovementService,
-                securityMovementRepository, transactionRepository, holdingKeyLock, txManager, tenderPairOrder,
+                accountHolders, registry, portfolioService, creditImport, holdingKeyLock, txManager, tenderPairOrder,
                 new SameDaySetOff(reads, heldTradeService), reads, holdingRebuildDryRun, coveredPeriods, pendingTradeRelease, openingSuggestions);
 
         holder = new AccountHolderEntity();
@@ -186,13 +187,14 @@ class UnknownInstrumentHoldTest {
         assertThat(recorded.getAllValues()).extracting(AssetRequest::getStockCode)
                 .containsExactly("ACME", "BAJAJ-AUTO");
         ArgumentCaptor<AssetRequest> held = ArgumentCaptor.forClass(AssetRequest.class);
-        verify(heldTradeService).holdUnknownInstrument(eq(USER), held.capture(), any(), eq(InstrumentAliasKind.BROKER_SYMBOL));
+        verify(heldTradeService).holdUnknownInstrument(eq(USER), held.capture(), any(), eq(InstrumentAliasKind.BROKER_SYMBOL),
+                eq(TradeSettlement.NETTED));
         assertThat(held.getValue().getStockCode()).isEqualTo("BAJAJ AUTO");
     }
 
     @Test
-    void importTrades_whenCreditRowHasUnregisteredSymbol_stillRefusesTheFile() {
-        // Given — W-596 C1: credit rows still refuse the file
+    void importTrades_whenCreditRowHasUnregisteredSymbol_holdsItOnItsCreditDate() {
+        // Given
         BrokerCredit credit = new BrokerCredit(16, "NEWIPO", InstrumentAliasKind.BROKER_SYMBOL, "NEWIPO",
                 LocalDate.of(2024, 5, 1), 15, 500, MovementReasonCode.IPO_CREDIT, AssetType.EQUITY);
         when(registry.read(eq(BrokerName.ZERODHA), eq(Optional.empty()), any(), eq(false)))
@@ -200,12 +202,17 @@ class UnknownInstrumentHoldTest {
         when(aliasService.stockCodeOf(InstrumentAliasKind.BROKER_SYMBOL, BrokerName.ZERODHA, "NEWIPO"))
                 .thenReturn(Optional.empty());
 
-        // When / Then
-        assertThatThrownBy(() -> importer.importTrades(USER, BrokerName.ZERODHA, Optional.empty(), Optional.empty(),
-                List.of("NEWIPO:2024-05-01"),
-                new MockMultipartFile("file", "zerodha.xlsx", "application/octet-stream", new byte[1]), UNSTATED))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("NEWIPO");
+        // When
+        String answer = importer.importTrades(USER, BrokerName.ZERODHA, Optional.empty(), Optional.empty(), List.of("NEWIPO:2024-05-03"),
+                new MockMultipartFile("file", "zerodha.xlsx", "application/octet-stream", new byte[1]), UNSTATED);
+
+        // Then
+        assertThat(answer).contains("0 IPO credits recorded, 0 already recorded, 1 held until its stock is on file");
+        ArgumentCaptor<AssetRequest> held = ArgumentCaptor.forClass(AssetRequest.class);
+        verify(heldTradeService).holdUnknownCredit(eq(USER), held.capture(), any(), eq(InstrumentAliasKind.BROKER_SYMBOL),
+                eq(MovementReasonCode.IPO_CREDIT));
+        assertThat(held.getValue().getTransactionDate()).isEqualTo(LocalDate.of(2024, 5, 3));
+        verifyNoInteractions(securityMovementService);
     }
 
     @Test
@@ -244,7 +251,8 @@ class UnknownInstrumentHoldTest {
                 .thenReturn(resolved);
         when(heldTradeService.waitingBehind(resolved)).thenReturn(List.of());
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill,
+                brokerCreditImport);
 
         // When
         PendingTradeResolutionResponse response = release.resolve(USER, "p-1",
@@ -266,7 +274,8 @@ class UnknownInstrumentHoldTest {
         when(tradeCollisionRetry.recordHeldTrade(eq(USER), eq(row), any()))
                 .thenReturn(new PortfolioService.HeldTradeAttempt("Recorded", true, Optional.empty()));
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill,
+                brokerCreditImport);
 
         // When
         PendingTradeReleaseResponse response = release.releaseAll(USER);
@@ -287,7 +296,8 @@ class UnknownInstrumentHoldTest {
         when(tradeCollisionRetry.recordHeldTrade(eq(USER), eq(row), any()))
                 .thenReturn(new PortfolioService.HeldTradeAttempt("Recorded", true, Optional.empty()));
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill,
+                brokerCreditImport);
 
         // When
         PendingTradeReleaseResponse response = release.releaseAll(USER);
@@ -308,7 +318,8 @@ class UnknownInstrumentHoldTest {
         when(tradeCollisionRetry.recordHeldTrade(eq(USER), eq(row), any()))
                 .thenReturn(new PortfolioService.HeldTradeAttempt("Recorded", true, Optional.empty()));
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill,
+                brokerCreditImport);
 
         // When
         release.releaseAfterAliasesRegistered(new InstrumentAliasesRegistered());
@@ -330,7 +341,8 @@ class UnknownInstrumentHoldTest {
         when(tradeCollisionRetry.recordHeldTrade(eq(USER), eq(sale), any()))
                 .thenReturn(new PortfolioService.HeldTradeAttempt(shortfall.heldReason(), false, Optional.of(shortfall)));
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill,
+                brokerCreditImport);
 
         // When
         PendingTradeReleaseResponse response = release.releaseAll(USER);
@@ -352,7 +364,8 @@ class UnknownInstrumentHoldTest {
         doThrow(new IllegalArgumentException("RETIRED was renamed to NEWCODE"))
                 .when(stockRenameService).requireCurrentCode(any());
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill,
+                brokerCreditImport);
 
         // When
         PendingTradeReleaseResponse response = release.releaseAll(USER);

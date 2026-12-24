@@ -14,10 +14,12 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.PortfolioService.HeldTradeAttempt;
+import com.thiru.wealthlens.portfolio.service.intake.InsideTenderWindow;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -53,6 +55,7 @@ public class PendingTradeRelease {
     private final InstrumentAliasService instrumentAliasService;
     private final StockRenameService stockRenameService;
     private final OpeningBackfill openingBackfill;
+    private final BrokerCreditImport brokerCreditImport;
 
     public PendingTradeResolutionResponse resolve(UserMail userMail, String id, PendingTradeResolutionRequest request) {
         pendingTradeService.validateRequest(request, false);
@@ -81,8 +84,8 @@ public class PendingTradeRelease {
         }
 
         if (row.getReasonCode() == PendingReasonCode.UNKNOWN_INSTRUMENT && row.getInstrumentKind() != null) {
-            throw new BadRequestException("Pending trade " + row.getId() + " names unregistered " + row.getInstrumentKind()
-                    + " \"" + row.getStockCode() + "\"; register its alias at /api/v1/admin/portfolio/instrument-aliases"
+            throw new BadRequestException("Pending trade " + row.getId() + " names an unknown " + row.getInstrumentKind()
+                    + " \"" + row.getStockCode() + "\"; confirm its instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE
                     + " first, or answer NOT_A_TRADE");
         }
 
@@ -232,7 +235,7 @@ public class PendingTradeRelease {
                 stillPending.add(row.getId());
                 continue;
             }
-            if (!isUnblocked(row) || isResembledOnRelease(userMail, row)) {
+            if (!isUnblocked(row) || (resolvedInstrument && isHeldAsBuyback(row)) || isResembledOnRelease(userMail, row)) {
                 stillPending.add(row.getId());
                 continue;
             }
@@ -277,7 +280,30 @@ public class PendingTradeRelease {
         }
     }
 
+    /** A sale held for its unknown stock met no buyback check at import, so it meets it here, before it could be a market sale. */
+    private boolean isHeldAsBuyback(PendingTradeEntity row) {
+        if (row.getTransactionType() != TransactionType.SELL) {
+            return false;
+        }
+        Optional<CorporateActionEntity> tender = corporateActionRepository
+                .findByStockCodeAndTypeIn(row.getStockCode(), CorporateActionType.TENDER_ACTIONS).stream()
+                .filter(action -> InsideTenderWindow.windowCovers(action, row.getTransactionDate())).findFirst();
+        if (tender.isPresent()) {
+            heldTradeService.holdInsideTenderWindowOnRelease(row.getId(), tender.get());
+            return true;
+        }
+        if (row.getSettlement() == TradeSettlement.BUYBACK) {
+            heldTradeService.holdBuybackWithoutEvent(row);
+            return true;
+        }
+        return false;
+    }
+
+    /** A credit is matched against trades entered by hand where it is recorded, on any date. */
     private boolean isResembledOnRelease(UserMail userMail, PendingTradeEntity row) {
+        if (row.getMovementReason() != null) {
+            return false;
+        }
         Optional<TransactionEntity> resembled = heldTradeService.resembled(userMail, row);
         resembled.ifPresent(found -> heldTradeService.holdOnRelease(row.getId(), found));
         return resembled.isPresent();
@@ -304,8 +330,7 @@ public class PendingTradeRelease {
     }
 
     private Optional<String> resolveUnknownInstrument(PendingTradeEntity row) {
-        BrokerName aliasBroker = row.getInstrumentKind().isBrokersOwn() ? row.getBrokerName() : null;
-        return instrumentAliasService.stockCodeOf(row.getInstrumentKind(), aliasBroker, row.getStockCode());
+        return instrumentAliasService.stockCodeOf(row.getInstrumentKind(), row.getBrokerName(), row.getStockCode());
     }
 
     private static boolean canRetry(PendingReasonCode reason) {
@@ -424,6 +449,14 @@ public class PendingTradeRelease {
 
     private void recordRow(UserMail userMail, PendingTradeEntity row, PendingTradeResolutionRequest request,
                            CorporateActionEntity action) {
+        if (row.getMovementReason() != null) {
+            recordCredit(userMail, row, request);
+            return;
+        }
+        if (row.getReasonCode() == PendingReasonCode.UNKNOWN_INSTRUMENT && row.getSettlement() == TradeSettlement.BUYBACK) {
+            throw pendingRefusal(row, "it is a buyback, so it is not recorded as a market sale; record the company's buyback and release"
+                    + " it, or answer NOT_A_TRADE");
+        }
         AssetRequest assetRequest = HeldTradeService.asRequest(row);
         if (request.quantity() != null) {
             assetRequest.setQuantity(request.quantity());
@@ -459,7 +492,21 @@ public class PendingTradeRelease {
         return new BadRequestException(capitalized(HeldTradeService.describe(row)) + " not recorded: " + detail + "; it stays pending");
     }
 
+    private void recordCredit(UserMail userMail, PendingTradeEntity row, PendingTradeResolutionRequest request) {
+        if (request.resolution() != PendingTradeResolution.RECORD) {
+            throw pendingRefusal(row, "shares credited without a trade are recorded as the file states them; answer RECORD or NOT_A_TRADE");
+        }
+        try {
+            recordUnchanged(userMail, row);
+        } catch (IllegalArgumentException refused) {
+            throw pendingRefusal(row, refused.getMessage());
+        }
+    }
+
     private HeldTradeAttempt recordUnchanged(UserMail userMail, PendingTradeEntity row) {
+        if (row.getMovementReason() != null) {
+            return tradeCollisionRetry.attempt(() -> brokerCreditImport.recordHeld(userMail, row));
+        }
         AssetRequest assetRequest = HeldTradeService.asRequest(row);
         HeldTradeAttempt attempt = tradeCollisionRetry.recordHeldTrade(userMail, row, assetRequest);
         attempt.shortfall().ifPresent(shortage -> heldTradeService.restateExceedingSale(row, shortage));

@@ -10,7 +10,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
@@ -152,9 +151,9 @@ class ChargeInstrumentResolverTest {
     }
 
     @Test
-    void resolve_whenNoProfileCarriesTheCodeButOneCarriesARegisteredIsin_findsItByTheIsin() {
-        // Given — the person holds the fund under a code of their own; the registry names its ISIN (W-452)
-        givenProfiles();
+    void resolve_whenAProfileCarriesTheInstrumentsIsin_takesItOverOneSharingTheCode() {
+        // Given — the person's own code is also another scheme's shipped code; the registry names the ISIN (W-452, W-650f)
+        lenient().when(chargeInstrumentRepository.findCandidates(STOCK_CODE, TRADE_DATE)).thenReturn(List.of(profile("another", TRADE_DATE)));
         when(instrumentAliasService.isinOn(STOCK_CODE, TRADE_DATE)).thenReturn(Optional.of("INF000A01AB1"));
         when(chargeInstrumentRepository.findCandidatesByIsin(List.of("INF000A01AB1"), TRADE_DATE))
                 .thenReturn(List.of(profileWithIsin("shipped", "INF000A01AB1")));
@@ -164,15 +163,13 @@ class ChargeInstrumentResolverTest {
     }
 
     @Test
-    void resolve_whenAProfileCarriesTheCode_neverAsksTheRegistry() {
-        // Given
+    void resolve_whenNoProfileCarriesTheIsin_takesTheOneCarryingTheCode() {
+        // Given — a profile entered by hand without an ISIN
         givenProfiles(profile("by-code", TRADE_DATE));
+        when(instrumentAliasService.isinOn(STOCK_CODE, TRADE_DATE)).thenReturn(Optional.of("INF000A01AB1"));
 
-        // When
-        resolver.resolve(trade());
-
-        // Then — the code's own profile wins; the registry is the fallback (D-1186 C1a)
-        verifyNoInteractions(instrumentAliasService);
+        // When / Then
+        assertThat(resolver.resolve(trade())).get().extracting(ChargeInstrumentEntity::getId).isEqualTo("by-code");
     }
 
     @Test
@@ -189,7 +186,6 @@ class ChargeInstrumentResolverTest {
     @Test
     void resolve_whenTheRegistryRefusesTwoIsinsInForce_passesTheRefusalOn() {
         // Given — a code whose two ISINs the owner has not yet dated (runbook §1.38): pricing either would be a guess
-        givenProfiles();
         when(instrumentAliasService.isinOn(STOCK_CODE, TRADE_DATE))
                 .thenThrow(new BadRequestException("ISINs INF000A01AB1, INF000B01AB2 are each " + STOCK_CODE + "'s"));
 

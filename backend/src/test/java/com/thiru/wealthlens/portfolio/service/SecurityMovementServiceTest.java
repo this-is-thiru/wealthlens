@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -107,7 +108,7 @@ class SecurityMovementServiceTest {
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
                 portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, deliveryTradeCorrection, userChargeService,
-                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher);
+                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher, mock(InstrumentService.class));
         holder.setId("own-id");
         holder.setEmail(EMAIL);
     }

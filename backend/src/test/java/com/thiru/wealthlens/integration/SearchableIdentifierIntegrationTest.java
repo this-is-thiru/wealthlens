@@ -41,7 +41,7 @@ class SearchableIdentifierIntegrationTest extends AbstractIntegrationTest {
         asset.setStockCode("INFY");
         asset.setBrokerName(BrokerName.ZERODHA);
         asset.setTransactionDate(BOUGHT);
-        portfolioRepository.save(asset);
+        portfolioRepository.save(onFile(asset));
     }
 
     @Test

@@ -23,7 +23,6 @@ import com.thiru.wealthlens.corporate.service.HeldInstrumentsLookup.HeldInstrume
 import com.thiru.wealthlens.corporate.service.parser.BseCorporateActionCsvParser;
 import com.thiru.wealthlens.corporate.service.parser.ExchangeCorporateActionParser;
 import com.thiru.wealthlens.corporate.service.parser.NseCorporateActionCsvParser;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
@@ -87,8 +86,12 @@ class StagedCorporateActionServiceTest {
         when(instrumentAliasService.registeredAliases()).thenReturn(RegisteredAliases.of(List.of(aliases)));
     }
 
-    private static InstrumentAliasEntity scripCode(String value, String stockCode) {
-        return new InstrumentAliasEntity(null, InstrumentAliasKind.SCRIP_CODE, BrokerName.UPSTOX, value, stockCode, null, null, null);
+    private static InstrumentAliasEntity bseNumber(String value, String stockCode) {
+        return new InstrumentAliasEntity(null, InstrumentAliasKind.BSE_NUMBER, null, value, stockCode, null, null, null);
+    }
+
+    private static InstrumentAliasEntity nseSymbol(String value, String stockCode) {
+        return new InstrumentAliasEntity(null, InstrumentAliasKind.NSE_SYMBOL, null, value, stockCode, null, null, null);
     }
 
     private static InstrumentAliasEntity isin(String value, String stockCode) {
@@ -106,7 +109,7 @@ class StagedCorporateActionServiceTest {
         StagedCorporateActionEntity row = new StagedCorporateActionEntity();
         row.setId(STAGED_ID);
         row.setSourceExchange("NSE");
-        row.setStockCode("ACME");
+        row.setExchangeCode("ACME");
         row.setCompanyName("Acme Ltd");
         row.setRawPurpose("Bonus 1:1");
         row.setExDate(EX_DATE);
@@ -132,6 +135,7 @@ class StagedCorporateActionServiceTest {
         // Given — an earlier action of another type shares the stock's date
         StagedCorporateActionEntity staged = pendingRow();
         CorporateActionDto reviewed = bonus();
+        registered(nseSymbol("ACME", "ACME"));
         when(stagedCorporateActionRepository.findForDecision(STAGED_ID)).thenReturn(Optional.of(staged));
         when(corporateActionService.addCorporateAction(reviewed)).thenReturn("Corporate action: BONUS added successfully");
         CorporateActionEntity other = new CorporateActionEntity();
@@ -164,6 +168,7 @@ class StagedCorporateActionServiceTest {
         // Given
         StagedCorporateActionEntity staged = pendingRow();
         CorporateActionDto reviewed = bonus();
+        registered(nseSymbol("ACME", "ACME"));
         when(stagedCorporateActionRepository.findForDecision(STAGED_ID)).thenReturn(Optional.of(staged));
         when(corporateActionService.addCorporateAction(reviewed)).thenThrow(new IllegalArgumentException("Record date is invalid"));
 
@@ -206,6 +211,7 @@ class StagedCorporateActionServiceTest {
     @Test
     void reject_whenRowIsPending_marksItRejectedWithTheReviewNote() {
         // Given
+        registered();
         StagedCorporateActionEntity staged = pendingRow();
         when(stagedCorporateActionRepository.findForDecision(STAGED_ID)).thenReturn(Optional.of(staged));
 
@@ -240,6 +246,7 @@ class StagedCorporateActionServiceTest {
     @Test
     void staged_whenStatusIsGiven_queriesThatStatusNewestExDateFirst() {
         // Given
+        registered(nseSymbol("ACME", "ACMENEW"));
         StagedCorporateActionEntity staged = pendingRow();
         when(stagedCorporateActionRepository.findByStatus(eq(StagedCorporateActionStatus.PENDING_REVIEW), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(staged)));
@@ -251,6 +258,8 @@ class StagedCorporateActionServiceTest {
         assertThat(answer.getContent()).singleElement().satisfies(row -> {
             assertThat(row.id()).isEqualTo(STAGED_ID);
             assertThat(row.status()).isEqualTo(StagedCorporateActionStatus.PENDING_REVIEW);
+            assertThat(row.exchangeCode()).isEqualTo("ACME");
+            assertThat(row.stockCode()).isEqualTo("ACMENEW");
         });
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(stagedCorporateActionRepository).findByStatus(eq(StagedCorporateActionStatus.PENDING_REVIEW), pageable.capture());
@@ -263,6 +272,7 @@ class StagedCorporateActionServiceTest {
     @Test
     void staged_whenStatusIsAbsent_queriesEveryStatusNewestExDateFirst() {
         // Given
+        registered();
         StagedCorporateActionEntity staged = pendingRow();
         when(stagedCorporateActionRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(staged)));
 
@@ -270,7 +280,7 @@ class StagedCorporateActionServiceTest {
         var answer = service.staged(null, PageRequest.of(0, 50));
 
         // Then
-        assertThat(answer.getContent()).hasSize(1);
+        assertThat(answer.getContent()).singleElement().satisfies(row -> assertThat(row.stockCode()).isNull());
         verify(stagedCorporateActionRepository).findAll(any(Pageable.class));
         verify(stagedCorporateActionRepository, never()).findByStatus(any(), any());
     }
@@ -297,7 +307,7 @@ class StagedCorporateActionServiceTest {
         assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 1, 1, 1, List.of("BETA")));
         StagedCorporateActionEntity saved = onlySavedRow();
         assertThat(saved.getSourceExchange()).isEqualTo("NSE");
-        assertThat(saved.getStockCode()).isEqualTo("ACME");
+        assertThat(saved.getExchangeCode()).isEqualTo("ACME");
         assertThat(saved.getCompanyName()).isEqualTo("Acme Ltd");
         assertThat(saved.getRawPurpose()).isEqualTo("Bonus 1:1");
         assertThat(saved.getExDate()).isEqualTo(LocalDate.of(2025, 5, 10));
@@ -308,14 +318,14 @@ class StagedCorporateActionServiceTest {
     }
 
     @Test
-    void importCsv_whenBseSecurityCodeResolvesThroughAliasToHeldCode_stagesTheResolvedCode() {
-        // Given — BSE code 500209 is an alias of held stock INFY, with its ISIN resolved from the registry
+    void importCsv_whenBseNumberIsAHeldStocks_stagesTheRowUnderBsesNumber() {
+        // Given — 500209 is BSE's number of held stock INFY
         String csv = """
                 Security Code,Security Name,Purpose,Ex Date,Record Date
                 500209,Infosys Ltd,Bonus 1:1,10-May-2025,11-May-2025
                 """;
         when(heldInstrumentsLookup.held()).thenReturn(new HeldInstruments(Set.of("INFY"), Set.of()));
-        registered(scripCode("500209", "INFY"), isin("INE009A01021", "INFY"));
+        registered(bseNumber("500209", "INFY"), isin("INE009A01021", "INFY"));
 
         // When
         StagedCorporateActionImportResult result = service.importCsv("BSE", file(csv), true);
@@ -324,8 +334,8 @@ class StagedCorporateActionServiceTest {
         assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 0, List.of()));
         StagedCorporateActionEntity saved = onlySavedRow();
         assertThat(saved.getSourceExchange()).isEqualTo("BSE");
-        assertThat(saved.getStockCode()).isEqualTo("INFY");
-        assertThat(saved.getIsin()).isEqualTo("INE009A01021");
+        assertThat(saved.getExchangeCode()).isEqualTo("500209");
+        assertThat(saved.getIsin()).isNull();
     }
 
     @Test
@@ -344,7 +354,7 @@ class StagedCorporateActionServiceTest {
         // Then
         assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 0, List.of()));
         StagedCorporateActionEntity saved = onlySavedRow();
-        assertThat(saved.getStockCode()).isEqualTo("XNSE");
+        assertThat(saved.getExchangeCode()).isEqualTo("XNSE");
         assertThat(saved.getIsin()).isEqualTo("INE000A01011");
     }
 
@@ -365,14 +375,14 @@ class StagedCorporateActionServiceTest {
         // Then
         assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 1, List.of()));
         StagedCorporateActionEntity saved = onlySavedRow();
-        assertThat(saved.getStockCode()).isEqualTo("ZZZ");
+        assertThat(saved.getExchangeCode()).isEqualTo("ZZZ");
         assertThat(saved.getIsin()).isNull();
         assertThat(saved.getProposedType()).isEqualTo(CorporateActionType.BONUS);
     }
 
     @Test
-    void importCsv_whenBseCodeHasNoAliasButHeldStockMatchesItsSymbol_stagesUnderTheHeldCode() {
-        // Given — BSE code 500100 has no alias; its trading symbol ACME is the held stock
+    void importCsv_whenBseNumberIsNotOnFileButItsNameIsAHeldCode_stagesItAsUnknown() {
+        // Given — 500100 is not on file; BSE's name for it, ACME, may be the held stock's
         String csv = """
                 Security Code,Security Name,Company Name,Purpose,Ex Date,Record Date
                 500100,ACME,Acme Ltd,Bonus 1:1,18 Dec 2026,19 Dec 2026
@@ -386,9 +396,9 @@ class StagedCorporateActionServiceTest {
         // Then
         assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 0, List.of()));
         StagedCorporateActionEntity saved = onlySavedRow();
-        assertThat(saved.getStockCode()).isEqualTo("ACME");
+        assertThat(saved.getExchangeCode()).isEqualTo("500100");
         assertThat(saved.getCompanyName()).isEqualTo("Acme Ltd");
-        assertThat(saved.getIsin()).isEqualTo("INE000A01011");
+        assertThat(saved.getIsin()).isNull();
     }
 
     @Test
@@ -410,19 +420,33 @@ class StagedCorporateActionServiceTest {
     }
 
     @Test
-    void importCsv_whenCodeHasTwoIsinsOnTheDay_refusesNamingBothAndSavesNothing() {
-        // Given — the BSE list names no ISIN, and two undated ones are registered to the held code
-        String csv = """
-                Security Code,Security Name,Purpose,Ex Date,Record Date
-                500209,Infosys Ltd,Bonus 1:1,10-May-2025,11-May-2025
-                """;
-        when(heldInstrumentsLookup.held()).thenReturn(new HeldInstruments(Set.of("INFY"), Set.of()));
-        registered(scripCode("500209", "INFY"), isin("INE009A01021", "INFY"), isin("INE009A01013", "INFY"));
+    void promote_whenTheStockIsUnknownOrAnother_refusesAndRecordsNothing() {
+        // Given — BSE's 500100; not on file, then registered as BETA while the reviewer names ACME
+        StagedCorporateActionEntity staged = pendingRow();
+        staged.setSourceExchange("BSE");
+        staged.setExchangeCode("500100");
+        when(stagedCorporateActionRepository.findForDecision(STAGED_ID)).thenReturn(Optional.of(staged));
 
         // When / Then
-        assertThatThrownBy(() -> service.importCsv("BSE", file(csv), true)).isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("INE009A01013, INE009A01021 are each INFY's on 2025-05-10");
-        verify(stagedCorporateActionRepository, never()).saveAll(any());
+        registered();
+        assertThatThrownBy(() -> service.promote(STAGED_ID, bonus())).isInstanceOf(BadRequestException.class)
+                .hasMessage("BSE's 500100 (Acme Ltd) is not on file; confirm the instrument with the exchange's list first");
+        registered(bseNumber("500100", "BETA"), nseSymbol("500100", "ACME"));
+        assertThatThrownBy(() -> service.promote(STAGED_ID, bonus())).isInstanceOf(BadRequestException.class)
+                .hasMessage("BSE's 500100 (Acme Ltd) is BETA, not ACME");
+        verifyNoInteractions(corporateActionService, corporateActionRepository);
+    }
+
+    @Test
+    void staged_whenTheRowStatesNoIsin_showsTheStocksOnlyWhenOneWasInForce() {
+        // Given
+        when(stagedCorporateActionRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(pendingRow())));
+
+        // When / Then — one, then two whose days are not set
+        registered(nseSymbol("ACME", "ACME"), isin("INE009A01021", "ACME"));
+        assertThat(service.staged(null, PageRequest.of(0, 50)).getContent().getFirst().isin()).isEqualTo("INE009A01021");
+        registered(nseSymbol("ACME", "ACME"), isin("INE009A01021", "ACME"), isin("INE009A01013", "ACME"));
+        assertThat(service.staged(null, PageRequest.of(0, 50)).getContent().getFirst().isin()).isNull();
     }
 
     @Test

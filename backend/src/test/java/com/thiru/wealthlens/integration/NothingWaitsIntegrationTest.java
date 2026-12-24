@@ -188,7 +188,7 @@ class NothingWaitsIntegrationTest extends AbstractIntegrationTest {
         TransactionEntity buy = transactionRepository.findByEmail(EMAIL).stream()
                 .filter(row -> row.getTransactionType() == TransactionType.BUY).findFirst().orElseThrow();
         buy.setTradeFlow(null);
-        transactionRepository.save(buy);
+        transactionRepository.save(onFile(buy));
     }
 
     private CorporateActionEntity split() {

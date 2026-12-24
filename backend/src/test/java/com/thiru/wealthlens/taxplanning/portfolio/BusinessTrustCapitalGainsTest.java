@@ -10,7 +10,7 @@ import static org.mockito.Mockito.when;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation.Basis;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
@@ -18,10 +18,8 @@ import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
-import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
-import com.thiru.wealthlens.portfolio.service.InstrumentBusinessTrustService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
-import com.thiru.wealthlens.portfolio.service.InstrumentMaturityService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.service.InstrumentValuationService;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
@@ -70,7 +68,7 @@ class BusinessTrustCapitalGainsTest {
         TradeOutcomeEntity sale = sale(300, 350, LocalDate.of(2024, 5, 10), LocalDate.of(2026, 8, 10), true);
 
         // When
-        CapitalGainsHead head = compute(2026, Optional.of(BusinessTrustKind.REIT), null, sale);
+        CapitalGainsHead head = compute(2026, Optional.of(InstrumentKind.REIT), null, sale);
 
         // Then
         assertThat(head.total()).isEqualTo(Money.of("500"));
@@ -93,7 +91,7 @@ class BusinessTrustCapitalGainsTest {
         TradeOutcomeEntity sale = sale(300, 350, LocalDate.of(2026, 1, 5), LocalDate.of(2026, 8, 10), true);
 
         // When
-        CapitalGainsHead head = compute(2026, Optional.of(BusinessTrustKind.INVIT), null, sale);
+        CapitalGainsHead head = compute(2026, Optional.of(InstrumentKind.INVIT), null, sale);
 
         // Then
         assertThat(head.total()).isEqualTo(Money.of("500"));
@@ -106,7 +104,7 @@ class BusinessTrustCapitalGainsTest {
         TradeOutcomeEntity sale = sale(300, 350, LocalDate.of(2024, 5, 10), LocalDate.of(2025, 8, 11), true);
 
         // When
-        CapitalGainsHead head = compute(2025, Optional.of(BusinessTrustKind.REIT), null, sale);
+        CapitalGainsHead head = compute(2025, Optional.of(InstrumentKind.REIT), null, sale);
 
         // Then
         assertThat(head.total()).isEqualTo(Money.of("500"));
@@ -121,7 +119,7 @@ class BusinessTrustCapitalGainsTest {
                 STOCK, GRANDFATHER_DATE, new BigDecimal("320"), Basis.QUOTED_HIGH, Optional.empty(), Optional.empty());
 
         // When
-        CapitalGainsHead head = compute(2026, Optional.of(BusinessTrustKind.REIT), valuation, sale);
+        CapitalGainsHead head = compute(2026, Optional.of(InstrumentKind.REIT), valuation, sale);
 
         // Then
         assertThat(head.total()).isEqualTo(Money.of("300"));
@@ -136,7 +134,7 @@ class BusinessTrustCapitalGainsTest {
         TradeOutcomeEntity sale = sale(300, 350, LocalDate.of(2024, 5, 10), LocalDate.of(2026, 8, 10), false);
 
         // When / Then
-        assertThatThrownBy(() -> compute(2026, Optional.of(BusinessTrustKind.REIT), null, sale))
+        assertThatThrownBy(() -> compute(2026, Optional.of(InstrumentKind.REIT), null, sale))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -154,7 +152,7 @@ class BusinessTrustCapitalGainsTest {
 
         // When / Then — salary of 20,00,000 after the standard deduction: 2,00,000 + 4 % = 2,08,000. Long-term:
         // (2,00,000 − 1,25,000) × 12.5 % = 9,375 + 4 % = 9,750. Short-term: 2,00,000 × 20 % = 40,000 + 4 % = 41,600
-        assertThat(bill(year, inputOf(year, Optional.of(BusinessTrustKind.REIT), null, sale))).isEqualTo(Money.of(bill));
+        assertThat(bill(year, inputOf(year, Optional.of(InstrumentKind.REIT), null, sale))).isEqualTo(Money.of(bill));
     }
 
     @ParameterizedTest(name = "TY {0}")
@@ -165,7 +163,7 @@ class BusinessTrustCapitalGainsTest {
         sale.setSellExchangeName(null);
 
         // When / Then
-        assertThatThrownBy(() -> compute(year, Optional.of(BusinessTrustKind.REIT), null, sale))
+        assertThatThrownBy(() -> compute(year, Optional.of(InstrumentKind.REIT), null, sale))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no row of RS-CG-TERM");
     }
@@ -178,7 +176,7 @@ class BusinessTrustCapitalGainsTest {
         sale.setSellSegment(null);
 
         // When / Then
-        assertThatThrownBy(() -> compute(year, Optional.of(BusinessTrustKind.REIT), null, sale))
+        assertThatThrownBy(() -> compute(year, Optional.of(InstrumentKind.REIT), null, sale))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no row of RS-CG-PART")
                 .hasMessageContaining("transfer=UNKNOWN");
@@ -223,22 +221,22 @@ class BusinessTrustCapitalGainsTest {
         return row;
     }
 
-    private static CapitalGainsHead compute(int year, Optional<BusinessTrustKind> trustKind, InstrumentValuation valuation,
+    private static CapitalGainsHead compute(int year, Optional<InstrumentKind> trustKind, InstrumentValuation valuation,
                                             TradeOutcomeEntity sale) {
         return (CapitalGainsHead) CapitalGainsHarness.run(year, inputOf(year, trustKind, valuation, sale)).value();
     }
 
-    private static CapitalGainsInput inputOf(int year, Optional<BusinessTrustKind> trustKind, InstrumentValuation valuation,
+    private static CapitalGainsInput inputOf(int year, Optional<InstrumentKind> trustKind, InstrumentValuation valuation,
                                              TradeOutcomeEntity sale) {
         TradeOutcomeRepository rows = mock(TradeOutcomeRepository.class);
         when(rows.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(sale));
-        InstrumentBusinessTrustService trusts = mock(InstrumentBusinessTrustService.class);
-        when(trusts.kindFor(STOCK)).thenReturn(trustKind);
+        InstrumentService trusts = mock(InstrumentService.class);
+        when(trusts.kindsOf(Set.of(STOCK))).thenReturn(trustKind.map(kind -> Map.of(STOCK, kind)).orElse(Map.of()));
         InstrumentValuationService valuations = mock(InstrumentValuationService.class);
         when(valuations.forStocks(Set.of(STOCK)))
                 .thenReturn(valuation == null ? Map.of() : Map.of(STOCK, List.of(valuation)));
         CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, mock(InstrumentFundSharesService.class),
-                mock(InstrumentBondFactsService.class), trusts, mock(InstrumentMaturityService.class), Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
+                trusts, Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
         return new CapitalGainsAdapter(summary, mock(HeldTradeService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
     }

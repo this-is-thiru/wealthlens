@@ -31,6 +31,9 @@ class InstrumentFundSharesServiceTest {
     @Mock
     private InstrumentFundSharesRepository instrumentFundSharesRepository;
 
+    @Mock
+    private InstrumentService instrumentService;
+
     @InjectMocks
     private InstrumentFundSharesService service;
 

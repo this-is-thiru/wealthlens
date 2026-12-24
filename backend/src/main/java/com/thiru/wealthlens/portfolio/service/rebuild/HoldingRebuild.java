@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.HoldingCorrectionService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun.FamilyReplay;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -56,6 +57,7 @@ public class HoldingRebuild {
     private final ProfitAndLossService profitAndLossService;
     private final HoldingCorrectionService holdingCorrectionService;
     private final HoldingKeyLock holdingKeyLock;
+    private final InstrumentService instrumentService;
 
     /**
      * Rebuilds the key under its own lock and then every other key of its family, re-read once the locks are held (W-540m): an
@@ -202,6 +204,7 @@ public class HoldingRebuild {
         tradeOutcomeRepository.deleteAll(family.storedRows());
         portfolioRepository.deleteAll(family.storedLots());
         portfolioRepository.flush();
+        instrumentService.requireTypes(lots);
         portfolioRepository.saveAll(lots);
         tradeOutcomeRepository.saveAll(rows);
         portfolioRepository.flush();

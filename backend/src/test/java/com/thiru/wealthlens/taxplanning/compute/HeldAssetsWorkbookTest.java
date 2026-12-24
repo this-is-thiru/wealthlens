@@ -25,8 +25,11 @@ class HeldAssetsWorkbookTest {
         // Given
         HeldAssetsView view = new HeldAssetsView(LocalDate.of(2026, 11, 6), List.of(
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 10, LocalDate.of(2025, 6, 1), "LONG_TERM", "CG-TERM-LISTED-SECURITY",
-                        12, LocalDate.of(2026, 6, 2), null),
-                new HeldAssetsView.Lot("HELD", null, null, 2, LocalDate.of(2025, 1, 1), null, null, null, null, "No row covers this lot")),
+                        12, LocalDate.of(2026, 6, 2), null, "2025-2026", new HeldAssetsView.SaleRoutes(
+                                new HeldAssetsView.RouteTerm("LONG_TERM", "CG-TERM-GOLD-BOND-LISTED", 12, LocalDate.of(2026, 6, 2), null),
+                                new HeldAssetsView.RouteTerm("SHORT_TERM", "CG-TERM-GOLD-BOND-OTHER", 24, LocalDate.of(2027, 6, 2), null))),
+                new HeldAssetsView.Lot("HELD", null, null, 2, LocalDate.of(2025, 1, 1), null, null, null, null, "No row covers this lot",
+                        null, null)),
                 List.of(new HeldAssetsView.StockTotal("HELD", 10, 0, 2)));
 
         // When
@@ -34,7 +37,8 @@ class HeldAssetsWorkbookTest {
             // Then
             Sheet lots = workbook.getSheet("LOTS");
             assertThat(headings(lots)).containsExactly("STOCK CODE", "BROKER", "ACCOUNT HOLDER", "QUANTITY", "ACQUIRED ON", "TERM",
-                    "RULE ROW", "HOLDING PERIOD (MONTHS)", "LONG TERM FROM", "NOTE");
+                    "RULE ROW", "HOLDING PERIOD (MONTHS)", "LONG TERM FROM", "NOTE", "ESTIMATED FROM YEAR", "LONG TERM FROM (SOLD ON EXCHANGE)",
+                    "LONG TERM FROM (OFF EXCHANGE)");
             assertThat(lots.getLastRowNum()).isEqualTo(2);
             Row first = lots.getRow(1);
             assertThat(first.getCell(0).getStringCellValue()).isEqualTo("HELD");
@@ -44,6 +48,9 @@ class HeldAssetsWorkbookTest {
             assertThat(first.getCell(5).getStringCellValue()).isEqualTo("LONG_TERM");
             assertThat(first.getCell(7).getNumericCellValue()).isEqualTo(12.0);
             assertThat(first.getCell(8).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 6, 2));
+            assertThat(first.getCell(10).getStringCellValue()).isEqualTo("2025-2026");
+            assertThat(first.getCell(11).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2026, 6, 2));
+            assertThat(first.getCell(12).getLocalDateTimeCellValue().toLocalDate()).isEqualTo(LocalDate.of(2027, 6, 2));
             assertThat(lots.getRow(2).getCell(9).getStringCellValue()).isEqualTo("No row covers this lot");
 
             Sheet totals = workbook.getSheet("TOTALS");

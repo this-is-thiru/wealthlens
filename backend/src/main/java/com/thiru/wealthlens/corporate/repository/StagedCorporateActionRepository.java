@@ -23,7 +23,7 @@ public interface StagedCorporateActionRepository extends JpaRepository<StagedCor
     Optional<StagedCorporateActionEntity> findForDecision(@Param("id") String id);
 
     /** Every row of an exchange already staged, promoted and rejected ones included, in one read (W-540q7). */
-    @Query("SELECT new com.thiru.wealthlens.corporate.dto.StagedSourceKey(s.stockCode, s.exDate, s.rawPurpose)"
+    @Query("SELECT new com.thiru.wealthlens.corporate.dto.StagedSourceKey(s.exchangeCode, s.exDate, s.rawPurpose)"
             + " FROM StagedCorporateActionEntity s WHERE s.sourceExchange = :sourceExchange")
     List<StagedSourceKey> findSourceKeys(@Param("sourceExchange") String sourceExchange);
 }

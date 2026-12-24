@@ -11,6 +11,7 @@ Start here. Every kept doc is listed with what it is for. Anything removed is in
 | [`CHECKPOINT.md`](taxplanning-build/CHECKPOINT.md) | where the work stands now — read first when resuming |
 | [`DECISIONS.md`](taxplanning-build/DECISIONS.md) | every decision (D-001 …) and blocker (B-001 – B-004); the code cites these rows |
 | [`BACKLOG.md`](taxplanning-build/BACKLOG.md) | every open item with its status, phase and, if parked, its gate; an item not in it is finished (W-435). The old board, work items and parked register are in tag `docs-history-m5` |
+| [`ui-changes-W-650.md`](taxplanning-build/ui-changes-W-650.md) | the routes and fields W-650 changes, for the front end's session; delete once the UI is released with it |
 | [`plans/`](taxplanning-build/plans/) | plans of items not yet finished (and two the rule packs cite) |
 | [`01-PRD.md`](taxplanning-build/01-PRD.md), [`02-TECH-SPEC.md`](taxplanning-build/02-TECH-SPEC.md) | product requirements and the tax-planning technical spec |
 | [`04-PROMPTS.md`](taxplanning-build/04-PROMPTS.md) | the session prompts |

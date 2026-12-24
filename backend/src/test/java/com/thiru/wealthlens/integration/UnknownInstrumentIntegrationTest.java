@@ -130,8 +130,7 @@ class UnknownInstrumentIntegrationTest extends AbstractIntegrationTest {
 
     @SafeVarargs
     private void registerAliases(Map<String, Object>... aliases) {
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(aliases))).post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(aliases));
     }
 
     /** Sent through {@link HttpClient}: a RestAssured call other than POST throws inside its Groovy dispatch in this suite. */

@@ -73,7 +73,8 @@ public final class CapitalGainsTerm {
         Optional<RuleRow> row = ctx.optionalRuleOf(HOLDING_PERIOD, new ItemFacts(Map.of(ASSET, facts.assetKind(),
                 TRANSFER_EXCHANGE, exchange), countsOf(facts), Map.of(ACQUIRED_ON, heldSince)));
         if (row.isEmpty()) {
-            throw new IllegalArgumentException("Capital gains of " + gain + " (" + facts + ") fall in no row"
+            throw new IllegalArgumentException("No rule on file says how long " + facts.assetKind() + " sold at " + exchange + " is held before"
+                    + " it is long-term, so its gain is not computed. Capital gains of " + gain + " (" + facts + ") fall in no row"
                     + " of " + HOLDING_PERIOD + " for " + ctx.pack().taxYear().label() + ", so how long a holding is"
                     + " short-term is not known for them");
         }

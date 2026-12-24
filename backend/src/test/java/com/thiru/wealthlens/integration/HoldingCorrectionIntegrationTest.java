@@ -48,7 +48,7 @@ class HoldingCorrectionIntegrationTest extends AbstractIntegrationTest {
         trade("SELL", 4, 1200, "2024-03-01");
         TradeOutcomeEntity altered = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
         altered.setNetProfit(altered.getNetProfit() + 1);
-        tradeOutcomeRepository.save(altered);
+        tradeOutcomeRepository.save(onFile(altered));
 
         // When
         assertThat(ok(rebuild()).get("status").asString()).isEqualTo("REBUILT");
@@ -93,7 +93,7 @@ class HoldingCorrectionIntegrationTest extends AbstractIntegrationTest {
         TransactionEntity buy = transactionRepository.findByEmail(EMAIL).stream()
                 .filter(row -> row.getTransactionType() == TransactionType.BUY).findFirst().orElseThrow();
         buy.setTradeFlow(null);
-        transactionRepository.save(buy);
+        transactionRepository.save(onFile(buy));
 
         // When
         JsonNode result = ok(rebuild());

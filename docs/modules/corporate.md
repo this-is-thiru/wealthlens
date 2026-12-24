@@ -35,8 +35,8 @@ redrive until W-540m removes it.
 | `GET /api/v1/me/corporate-actions?ids=…` | me | → a page of `CorporateActionResponse`, latest record date first | `CorporateActionController.java:29` – `:35`; `CorporateActionService.java:118` – `:122` |
 | `PUT /api/v1/me/corporate-actions/perform?allBrokers=` | me | `CorporateActionPerformDto` (`month`, `year`, `brokerName`) → `CorporateActionPerformResult`: each action considered, its `outcome` (`PERFORMED`, `ALREADY_PERFORMED`, or `SKIPPED` with its `reason`), and the keys it rebuilt with each key's `status` (W-540d3b) | `controller/UserCorporateActionController.java:21` – `:26`; `CorporateActionService.java:207` – `:225` |
 | `POST /api/v1/admin/corporate-actions/staged/import` | admin | `multipart/form-data`: `exchange` (`NSE` or `BSE`), `file` (CSV), `heldOnly` (default `true`) → `StagedCorporateActionImportResult` counts `staged`, `skippedDuplicate`, `skippedNotHeld`, `skippedNonStructural` (W-540q2) | `controller/StagedCorporateActionController.java:33` – `:40`; `service/StagedCorporateActionService.java:63` – `:94` |
-| `GET /api/v1/admin/corporate-actions/staged?status=…` | admin | → a page of `StagedCorporateActionResponse`, optionally narrowed by `status` (`PENDING_REVIEW`, `PROMOTED`, `REJECTED`), newest ex-date first then id (W-540q1) | `controller/StagedCorporateActionController.java:42` – `:47`; `service/StagedCorporateActionService.java:52` – `:61` |
-| `POST /api/v1/admin/corporate-actions/staged/{id}/promote` | admin | reviewed `CorporateActionDto` → `StagedCorporateActionResponse` with status `PROMOTED` and `promotedActionId`; records the action, never performs it (W-540q1) | `StagedCorporateActionController.java:49` – `:53`; `StagedCorporateActionService.java:96` – `:110` |
+| `GET /api/v1/admin/corporate-actions/staged?status=…` | admin | → a page of `StagedCorporateActionResponse` (`exchangeCode` as the exchange names the stock, and `stockCode`, the stock on file that is, null while none is registered to it, W-650e), optionally narrowed by `status` (`PENDING_REVIEW`, `PROMOTED`, `REJECTED`), newest ex-date first then id (W-540q1) | `controller/StagedCorporateActionController.java:42` – `:47`; `service/StagedCorporateActionService.java:52` – `:61` |
+| `POST /api/v1/admin/corporate-actions/staged/{id}/promote` | admin | reviewed `CorporateActionDto` → `StagedCorporateActionResponse` with status `PROMOTED` and `promotedActionId`; records the action, never performs it (W-540q1); refused while the row's stock is not on file, or for another stock than the row's (W-650e) | `StagedCorporateActionController.java:49` – `:53`; `StagedCorporateActionService.java:96` – `:110` |
 | `POST /api/v1/admin/corporate-actions/staged/{id}/reject` | admin | `StagedCorporateActionRejectRequest` (`reviewNote`) → `StagedCorporateActionResponse` with status `REJECTED` (W-540q1) | `StagedCorporateActionController.java:55` – `:60`; `StagedCorporateActionService.java:112` – `:120` |
 
 The admin routes also carry `@PreAuthorize` for `SUPER_USER`, on top of the zone's rule (`CorporateActionAdminController.java:27`, `:35`,
@@ -60,6 +60,7 @@ The admin routes also carry `@PreAuthorize` for `SUPER_USER`, on top of the zone
 | Perform: a bonus with no allotment date | "The bonus on … has no allotment date; a bonus share's holding period runs from its allotment (…)" | `:273` – `:278` |
 | A rename with no new code or no new name, at entry or at perform | "A name or symbol change names the stock's new code, but none was given" (or "… new name …") | `:663` |
 | Admin perform: no action has the id | "No corporate action found with id: …" | `getCorporateActionDetails` |
+| Perform of a demerger that gives a stock not on file, or one of another type (W-650g) | "GHOSTCO is not on file; confirm the instrument at …"; no lot has moved | `CorporateActionService.java` (`requireStocksOf`) |
 | Admin perform of a bonus, split or demerger; of anything else | "A STOCK_SPLIT applies per user and broker, through PUT /api/v1/me/corporate-actions/perform"; "A RIGHTS_ISSUANCE is recorded, not performed" | `:245` |
 | Admin perform of a rename whose old and new code both hold fund shares for one tax year, bond facts, or a charge profile starting on one day | "BARBEQUE cannot become UFBL: both have fund shares for [2025-26], and one would be lost; remove one before renaming" (and alike) | `portfolio/service/StockRenameService.java`, `brokercharges/service/ChargeStockRenameService.java` |
 | A caller without `SUPER_USER` on an admin route | 403 | the zone; `CorporateActionGapAuditIntegrationTest` |
@@ -88,10 +89,10 @@ Every email in it is an actor's, inside `AuditColumns`.
 A performed action is also copied into each lot's `corporate_actions` and each touched transaction's (`portfolio`).
 
 **`staged_corporate_actions`** (`entity/StagedCorporateActionEntity.java:29` – `:87`; Flyway `db/migration/corporate/V59__staged_corporate_actions.sql:2` – `:23`) holds exchange corporate-action rows waiting for or decided by review (W-540q1):
-- **Plain columns:** `source_exchange`, `stock_code`, `isin`, `company_name`, `raw_purpose`, `ex_date`, `record_date`, `proposed_type` (nullable, `@Enumerated(EnumType.STRING)`), `proposed_payload_json`, `promoted_action_id`, `review_note`.
+- **Plain columns:** `source_exchange`, `exchange_code` (as the exchange names the stock, never the app's code), `isin` (only what the row states), `company_name`, `raw_purpose`, `ex_date`, `record_date`, `proposed_type` (nullable, `@Enumerated(EnumType.STRING)`), `proposed_payload_json`, `promoted_action_id`, `review_note`.
 - **`status`:** `PENDING_REVIEW`, `PROMOTED` or `REJECTED`, `@Enumerated(EnumType.STRING)` (`:68` – `:70`).
 - **`created_by`, `updated_by`, `created_at`, `updated_at`** (`AuditColumns`, `:78` – `:80`).
-- **Unique index:** `staged_corporate_actions_source_key_idx (source_exchange, stock_code, ex_date, raw_purpose) NULLS NOT DISTINCT` (`V59__staged_corporate_actions.sql:22` – `:23`), so an overlapping upload cannot stage the same source row again — including when `ex_date` is absent or the earlier row was rejected. A row leaves `PENDING_REVIEW` once; its id is a caller-assigned `VARCHAR(255)` with a `@PrePersist` UUID default (`:82` – `:87`).
+- **Unique index:** `staged_corporate_actions_source_key_idx (source_exchange, exchange_code, ex_date, raw_purpose) NULLS NOT DISTINCT` (V59; V77 renamed `stock_code` to `exchange_code`, W-650e), so an overlapping upload cannot stage the same source row again — including when `ex_date` is absent or the earlier row was rejected. A row leaves `PENDING_REVIEW` once; its id is a caller-assigned `VARCHAR(255)` with a `@PrePersist` UUID default (`:82` – `:87`).
 
 ## 5. Behaviour
 
@@ -104,9 +105,9 @@ read dates as `yyyy-MM-dd`, `dd-MM-yyyy`, `dd/MM/yyyy` or `dd-MMM-yyyy` (`servic
 is proposed with `proposed_type` and a payload `{"type":"…"}` plus `"ratio":"new:old"` only when the purpose states one explicit ratio;
 a pure `DIVIDEND` / `AGM` / `EGM` / `INTEREST` purpose is skipped and counted, and an unknown or conflicting purpose stages with
 `proposed_type = null` for review — ratios are never guessed (`:161` – `:198`, `:200` – `:207`). The held filter uses
-`HeldInstrumentsLookup.held` over every user's lots, trades and movements (`HeldInstrumentsLookup.java:23` – `:46`); a row's stock code
-is kept when held, else resolved through `InstrumentAliasService.stockCodeOfValue` (`StagedCorporateActionService.java:134` – `:139`), and
-its ISIN comes from the CSV's optional `ISIN` column or the registry's ISIN in force on its ex-date/record-date (`:141` – `:147`).
+`HeldInstrumentsLookup.held` over every user's lots, trades and movements (`HeldInstrumentsLookup.java:23` – `:46`); a row's stock
+is the one its ISIN, else its exchange's symbol or number, is registered to (W-650e), worked out again whenever the row is shown. A row
+not on file whose name is a held code is staged as unknown for the reviewer rather than dropped.
 `heldOnly=false` stages all structural rows. Promote requires a `PENDING_REVIEW` row (`:97`, `:164` – `:172`), calls
 `CorporateActionService.addCorporateAction(reviewedAction)` (`:99`) so all the action rules above apply, reads back the action just
 recorded by stock code, record date and type (`:100` – `:104`), then sets `PROMOTED` and `promoted_action_id` (`:105` – `:109`). It never

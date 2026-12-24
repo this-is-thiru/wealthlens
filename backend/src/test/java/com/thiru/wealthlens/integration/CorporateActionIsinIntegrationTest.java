@@ -214,7 +214,6 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         alias.put("brokerName", null);
         alias.put("value", isin);
         alias.put("stockCode", stockCode);
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias))).post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(alias));
     }
 }

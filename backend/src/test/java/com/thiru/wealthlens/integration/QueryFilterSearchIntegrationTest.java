@@ -45,7 +45,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn.setTransactionType(TransactionType.BUY);
         txn.setTransactionDate(LocalDate.of(2024, 1, 15));
         txn.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn);
+        transactionRepository.save(onFile(txn));
 
         // Use ArrayList instead of List.of() because QueryFilter modifies the list
         // Use stock_code (snake_case) as per ALLOWED_FIELDS in AssetEntity
@@ -100,7 +100,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn1.setTransactionType(TransactionType.BUY);
         txn1.setTransactionDate(LocalDate.now());
         txn1.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn1);
+        transactionRepository.save(onFile(txn1));
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email2);
@@ -112,7 +112,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn2.setTransactionType(TransactionType.BUY);
         txn2.setTransactionDate(LocalDate.now());
         txn2.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn2);
+        transactionRepository.save(onFile(txn2));
 
         // WHEN
         List<TransactionEntity> email1Results = search(email1, new ArrayList<>());
@@ -143,7 +143,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn1.setTransactionType(TransactionType.BUY);
         txn1.setTransactionDate(LocalDate.of(2024, 1, 15));
         txn1.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn1);
+        transactionRepository.save(onFile(txn1));
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email);
@@ -155,7 +155,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn2.setTransactionType(TransactionType.BUY);
         txn2.setTransactionDate(LocalDate.of(2024, 2, 20));
         txn2.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn2);
+        transactionRepository.save(onFile(txn2));
 
         // WHEN
         List<TransactionEntity> results = search(email, new ArrayList<>());
@@ -218,7 +218,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn.setTransactionType(TransactionType.BUY);
         txn.setTransactionDate(LocalDate.of(2024, 1, 15));
         txn.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn);
+        transactionRepository.save(onFile(txn));
     }
 
     private static List<QueryFilter> startsWith(String prefix) {

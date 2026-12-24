@@ -1,7 +1,7 @@
 {
   "ruleId": "CG-SPECULATIVE",
   "ruleSet": "RS-CG-NOT-COMPUTED",
-  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: Equity sold intraday is outside the capital-gains head: a speculative transaction, business income, which this engine does not compute, so a bucket it reaches is refused (W-160a, D-363). TY 2026-27: Income-tax Act, 2025 s.66(31), \"“speculative transaction” means a transaction in which a contract for the purchase or sale of any commodity, including stocks and shares, is periodically or ultimately settled otherwise than by the actual delivery or transfer of the commodity or scrips\" (p.103), for Part D of Chapter IV (profits and gains of business). TY 2025-26: Income-tax Act, 1961 s.43(5), the same words (thc p.236), unamended in that part to AY 2026-27. Reached by capitalgains.asset = EQUITY and trade.transfer.segment = INTRADAY, the reach portfolio's TradeClassifier gave intraday (W-160a C3a). Conditions only. Every regime. Sources: docs/taxplanning-build/sources/2026-10-24-speculative-transaction.md S1, S3.",
+  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: Equity, or a unit of a fund or business trust, sold intraday is outside the capital-gains head: a speculative transaction, business income, which this engine does not compute, so a bucket it reaches is refused (W-160a, D-363). TY 2026-27: Income-tax Act, 2025 s.66(31), \"“speculative transaction” means a transaction in which a contract for the purchase or sale of any commodity, including stocks and shares, is periodically or ultimately settled otherwise than by the actual delivery or transfer of the commodity or scrips\" (p.103), for Part D of Chapter IV (profits and gains of business). TY 2025-26: Income-tax Act, 1961 s.43(5), the same words (thc p.236), unamended in that part to AY 2026-27. Reached by trade.transfer.segment = INTRADAY and capitalgains.asset = EQUITY, the reach portfolio's TradeClassifier gave intraday (W-160a C3a), and since W-650h (D-1632) a unit of a fund or of a business trust, which trades on an exchange as a share does and is settled, or not, by delivery like one: both definitions take \"any commodity, including stocks and shares\" and \"scrips\", not shares alone. Conditions only. Every regime. Sources: docs/taxplanning-build/sources/2026-10-24-speculative-transaction.md S1, S3.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -26,9 +26,24 @@
       },
       "conditions": [
         {
-          "type": "ItemFactIs",
-          "fact": "capitalgains.asset",
-          "code": "EQUITY"
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "EQUITY"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "MUTUAL_FUND"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "BUSINESS_TRUST"
+            }
+          ]
         },
         {
           "type": "ItemFactIs",
@@ -74,9 +89,24 @@
       },
       "conditions": [
         {
-          "type": "ItemFactIs",
-          "fact": "capitalgains.asset",
-          "code": "EQUITY"
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "EQUITY"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "MUTUAL_FUND"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "BUSINESS_TRUST"
+            }
+          ]
         },
         {
           "type": "ItemFactIs",

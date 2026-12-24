@@ -2,15 +2,18 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.portfolio.dto.InstrumentFundSharesRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
 import io.restassured.RestAssured;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.List;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
@@ -48,6 +51,9 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private TaxpayerProfileRepository profiles;
 
+    @Autowired
+    private InstrumentFundSharesService instrumentFundSharesService;
+
     private <T> ResponseEntity<T> get(String path, Class<T> as) {
         RestTemplate client = new RestTemplate();
         client.setErrorHandler(new DefaultResponseErrorHandler() {
@@ -84,6 +90,19 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
         lot.setBrokerName(BrokerName.ZERODHA);
         lot.setAccountHolderId(holderId(OWNER, "Asha"));
         lot.setQuantity(quantity);
+        lot.setPrice(100);
+        lot.setTransactionDate(LocalDate.parse(acquiredOn));
+        saveAsset(lot);
+    }
+
+    private void lotOf(String stockCode, AssetType assetType, String acquiredOn) {
+        AssetEntity lot = new AssetEntity();
+        lot.setEmail(OWNER);
+        lot.setStockCode(stockCode);
+        lot.setAssetType(assetType);
+        lot.setBrokerName(BrokerName.UPSTOX);
+        lot.setAccountHolderId(holderId(OWNER, "Asha"));
+        lot.setQuantity(4.0);
         lot.setPrice(100);
         lot.setTransactionDate(LocalDate.parse(acquiredOn));
         saveAsset(lot);
@@ -152,6 +171,46 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
         assertThat(total.get("longTermQuantity").asDouble()).isEqualTo(10.0);
         assertThat(total.get("shortTermQuantity").asDouble()).isEqualTo(8.0);
         assertThat(total.get("quantityWithoutTerm").asDouble()).isEqualTo(2.0);
+    }
+
+    /**
+     * W-650a. Bought 1 February 2025: twelve months end 1 February 2026, so sold on an exchange it is long-term from 2 February 2026;
+     * twenty-four end 1 February 2027, so redeemed it is long-term from 2 February 2027 (D-303, D-1086).
+     */
+    @Test
+    void heldAssets_whenAGoldBondIsHeld_givesItsTermSoldOnAnExchangeAndOffOne() {
+        // Given
+        String id = profile(true);
+        lotOf("GOLDBOND-X", AssetType.GOLD_BOND, "2025-02-01");
+
+        // When
+        JsonNode lot = lotAcquired(JSON.readTree(get("/profiles/" + id + "/held-assets?asOf=2026-11-06", String.class).getBody()), "2025-02-01");
+
+        // Then
+        assertThat(lot.at("/saleRoutes/onExchange/term").asString()).isEqualTo("LONG_TERM");
+        assertThat(lot.at("/saleRoutes/onExchange/termRow").asString()).isEqualTo("CG-TERM-GOLD-BOND-LISTED");
+        assertThat(lot.at("/saleRoutes/onExchange/longTermFrom").asString()).isEqualTo("2026-02-02");
+        assertThat(lot.at("/saleRoutes/offExchange/term").asString()).isEqualTo("SHORT_TERM");
+        assertThat(lot.at("/saleRoutes/offExchange/termRow").asString()).isEqualTo("CG-TERM-GOLD-BOND-OTHER");
+        assertThat(lot.at("/saleRoutes/offExchange/longTermFrom").asString()).isEqualTo("2027-02-02");
+    }
+
+    /** W-650a: 96.5% listed equity in 2025-26, so read as equity-oriented: twelve months from 1 June 2025 end 1 June 2026. */
+    @Test
+    void heldAssets_whenOnlyLastYearsFundSharesAreRegistered_givesTheTermAndNamesThatYear() {
+        // Given
+        String id = profile(true);
+        lotOf("FUND-X", AssetType.MUTUAL_FUND, "2025-06-01");
+        instrumentFundSharesService.register(List.of(new InstrumentFundSharesRequest("FUND-X", "2025-2026", 9_650, 350, 0, 0, 0)));
+
+        // When
+        JsonNode lot = lotAcquired(JSON.readTree(get("/profiles/" + id + "/held-assets?asOf=2026-11-06", String.class).getBody()), "2025-06-01");
+
+        // Then
+        assertThat(lot.get("term").asString()).isEqualTo("LONG_TERM");
+        assertThat(lot.get("termRow").asString()).isEqualTo("CG-TERM-UNIT-EQUITY-ORIENTED");
+        assertThat(lot.get("longTermFrom").asString()).isEqualTo("2026-06-02");
+        assertThat(lot.get("estimatedFromYear").asString()).isEqualTo("2025-2026");
     }
 
     @Test

@@ -15,6 +15,7 @@ import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
@@ -231,12 +232,36 @@ public abstract class AbstractIntegrationTest {
         return "IN" + String.format("%09d", Math.floorMod(key.hashCode(), 1_000_000_000)) + "0";
     }
 
+    /** Puts a fixture's instrument on file under its type, as every stored record's is (W-650g). */
+    protected void putOnFile(String stockCode, AssetType assetType) {
+        if (stockCode != null && assetType != null && assetType != AssetType.LAND_OR_BUILDING) {
+            new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.instruments (stock_code, asset_type) VALUES (?, ?)"
+                    + " ON CONFLICT (stock_code) DO UPDATE SET asset_type = COALESCE(instruments.asset_type, EXCLUDED.asset_type)", stockCode,
+                    assetType.name());
+        }
+    }
+
+    protected AssetEntity onFile(AssetEntity asset) {
+        putOnFile(asset.getStockCode(), asset.getAssetType());
+        return asset;
+    }
+
+    protected TransactionEntity onFile(TransactionEntity transaction) {
+        putOnFile(transaction.getStockCode(), transaction.getAssetType());
+        return transaction;
+    }
+
+    protected TradeOutcomeEntity onFile(TradeOutcomeEntity outcome) {
+        putOnFile(outcome.getStockCode(), outcome.getAssetType());
+        return outcome;
+    }
+
     /** Saves a fixture {@link AssetEntity}, filling a deterministic ISIN on security rows when absent (W-524). */
     protected AssetEntity saveAsset(AssetEntity asset) {
         if (asset.getIsin() == null && asset.getAssetType() != null && asset.getAssetType().hasIsin()) {
             asset.setIsin(isinFor(asset.getStockCode()));
         }
-        return portfolioRepository.save(asset);
+        return portfolioRepository.save(onFile(asset));
     }
 
     /** Saves a fixture {@link TransactionEntity}, filling a deterministic ISIN on security rows when absent (W-524). */
@@ -244,7 +269,7 @@ public abstract class AbstractIntegrationTest {
         if (transaction.getIsin() == null && transaction.getAssetType() != null && transaction.getAssetType().hasIsin()) {
             transaction.setIsin(isinFor(transaction.getStockCode()));
         }
-        return transactionRepository.save(transaction);
+        return transactionRepository.save(onFile(transaction));
     }
 
     /** Records a fixture corporate action as applied in {@code corporate.applied_corporate_actions} (W-540c1). */
@@ -292,7 +317,7 @@ public abstract class AbstractIntegrationTest {
         if (outcome.getIsin() == null && outcome.getAssetType() != null && outcome.getAssetType().hasIsin()) {
             outcome.setIsin(isinFor(outcome.getStockCode()));
         }
-        return tradeOutcomeRepository.save(outcome);
+        return tradeOutcomeRepository.save(onFile(outcome));
     }
 
     /**
@@ -302,6 +327,18 @@ public abstract class AbstractIntegrationTest {
     protected void registerIsins(String... stockCodes) {
         instrumentAliasService.register(Arrays.stream(stockCodes).map(code -> new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null,
                 isinFor(code), code, null, null)).toList());
+    }
+
+    /** Puts on file what names each instrument, each entry written with the keys of {@link InstrumentAliasRequest}. */
+    protected void putOnFile(List<? extends Map<String, ?>> aliases) {
+        instrumentAliasService.register(aliases.stream().map(alias -> new InstrumentAliasRequest(
+                InstrumentAliasKind.valueOf((String) alias.get("kind")),
+                alias.get("brokerName") == null ? null : BrokerName.valueOf((String) alias.get("brokerName")), (String) alias.get("value"),
+                (String) alias.get("stockCode"), day(alias.get("validFrom")), day(alias.get("validTo")))).toList());
+    }
+
+    private static LocalDate day(Object written) {
+        return written == null ? null : LocalDate.parse((String) written);
     }
 
     /** The login's own account holder's id, made on first use (W-502a). */
