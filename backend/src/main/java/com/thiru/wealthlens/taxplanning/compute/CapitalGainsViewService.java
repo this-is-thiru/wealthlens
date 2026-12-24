@@ -43,8 +43,7 @@ public class CapitalGainsViewService {
         // The realised gains are the year's: nothing this view returns depends on today, so it reads on the year's last day (W-396c)
         LocalDate readOn = year.endsOn();
         CapitalGainsAdapter.PortfolioGains gains = capitalGainsAdapter.gainsFor(email, holder, year);
-        List<ComputedTax.Bucket> realised = taxCalculator.compute(assembler.forCapitalGains(profile, year, regime, readOn,
-                gains.input())).workings().capitalGainsBuckets();
+        List<ComputedTax.Bucket> realised = taxCalculator.gains(assembler.forCapitalGains(profile, year, regime, readOn, gains.input()));
         List<CapitalGainsView.HeldLot> held = heldAsOf
                 .map(date -> heldAssetsViewService.lots(email, profile, holder, date).stream().map(CapitalGainsViewService::heldLot).toList())
                 .orElseGet(List::of);

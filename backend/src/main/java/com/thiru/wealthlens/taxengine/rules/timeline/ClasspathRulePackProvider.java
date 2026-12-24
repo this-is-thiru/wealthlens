@@ -89,9 +89,18 @@ public final class ClasspathRulePackProvider implements RulePackProvider {
                             years.stream().map(TaxYearId::label).toList()));
         }
         RulePackLock lock = lock(root, year);
-        CompiledPack compiled = RulePackCompiler.compile(timeline(), year);
+        return assembled(lock, RulePackCompiler.compile(timeline(), year));
+    }
+
+    /** The pack of a year declared for capital gains only, verified against its lock like any other (W-636). */
+    RulePack loadGainsOnly(TaxYearId year) {
+        RulePackLock lock = lock(root, year);
+        return assembled(lock, RulePackCompiler.compileGainsOnly(timeline(), year));
+    }
+
+    private RulePack assembled(RulePackLock lock, CompiledPack compiled) {
         lock.verify(compiled);
-        return assembler.assemble(year, lock.layers(), compiled.files());
+        return assembler.assemble(lock.taxYear(), lock.layers(), compiled.files());
     }
 
     private Timeline timeline() {
@@ -142,6 +151,15 @@ public final class ClasspathRulePackProvider implements RulePackProvider {
      * to load (D-210, D-268). Each is written as its label, as the locks name it.
      */
     public static Set<TaxYearId> shippedYears(String root) {
+        return declaredYears(root, "taxYears");
+    }
+
+    /** The years the same manifest declares for capital gains only: a gain and its term, never a tax (W-636, D-1610). */
+    public static Set<TaxYearId> gainsOnlyYears(String root) {
+        return declaredYears(root, "gainsOnlyYears");
+    }
+
+    private static Set<TaxYearId> declaredYears(String root, String field) {
         String path = root + "/shipped-years.json";
         JsonNode manifest;
         try {
@@ -150,7 +168,7 @@ public final class ClasspathRulePackProvider implements RulePackProvider {
             throw new PackValidationException(path + ": not well-formed JSON — " + e.getOriginalMessage(), e);
         }
         Set<TaxYearId> years = new LinkedHashSet<>();
-        for (PackJson.Element label : PackJson.array(manifest, "taxYears", path, element -> element)) {
+        for (PackJson.Element label : PackJson.array(manifest, field, path, element -> element)) {
             TaxYearId year = taxYear(label.node().asString(), label.path());
             if (!years.add(year)) {
                 throw new PackValidationException(label.path() + ": " + year.label() + " is listed twice");

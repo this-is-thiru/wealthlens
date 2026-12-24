@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.node;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
+import java.util.Map;
 
 /** Facts a rule can test about the disposal itself. */
 final class DisposalActionFacts {
@@ -10,11 +11,12 @@ final class DisposalActionFacts {
 
     private DisposalActionFacts() { }
 
-    static String actionOf(CapitalGainsInput.Bucket bucket) {
-        return bucket.facts().disposalAction().orElse("NONE");
+    static String actionOf(CapitalGainsInput.BucketFacts facts) {
+        return facts.disposalAction().orElse("NONE");
     }
 
     static ItemFacts of(CapitalGainsInput.Bucket bucket) {
-        return ItemFacts.of(ACTION, actionOf(bucket));
+        return new ItemFacts(Map.of(ACTION, actionOf(bucket.facts())), Map.of(),
+                Map.of(CapitalGainsTerm.TRANSFERRED_ON, bucket.facts().transferredOn()));
     }
 }

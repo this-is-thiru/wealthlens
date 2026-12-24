@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxengine.config;
 
+import com.thiru.wealthlens.taxengine.node.CapitalGainsNode;
 import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import org.springframework.context.annotation.Bean;
@@ -26,7 +27,8 @@ public class TaxEngineConfig {
 
     @Bean
     public ShippedRulePacks shippedRulePacks() {
-        ShippedRulePacks packs = ShippedRulePacks.compile(ROOT, ClasspathRulePackProvider.shippedYears(ROOT));
+        ShippedRulePacks packs = ShippedRulePacks.compile(ROOT, ClasspathRulePackProvider.shippedYears(ROOT))
+                .withGainsOnly(ROOT, ClasspathRulePackProvider.gainsOnlyYears(ROOT), new CapitalGainsNode().ruleSets());
         packs.availableYears().forEach(year -> FormCellVocabulary.check(packs.load(year)));
         return packs;
     }

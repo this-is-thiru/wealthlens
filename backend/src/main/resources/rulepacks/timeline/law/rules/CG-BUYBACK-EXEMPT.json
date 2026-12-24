@@ -1,0 +1,63 @@
+{
+  "ruleId": "CG-BUYBACK-EXEMPT",
+  "ruleSet": "RS-CG-EXEMPT-INCOME",
+  "_note": "A shareholder's income from a company's buy-back before 1-10-2024 is exempt, the company paying the tax of s.115QA, so the bucket is left out of the head with a nil line (W-636, D-1610). TY 2024-25 only: from 1-10-2024 CG-BUYBACK-NIL applies. Not reached: a buy-back announced on or before 5-7-2019, which s.115QA's proviso leaves out; none can fall in this year's records without its announcement date, which no record holds.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.10(34A)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "presence": "ABSENT_IN_THIS_ACT"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.disposal.action",
+          "code": "BUYBACK"
+        },
+        {
+          "type": "ItemDateBefore",
+          "fact": "capitalgains.transferred.on",
+          "date": "2024-10-01"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 (43 of 1961), s.10(34A), as in the thc.nic.in consolidation",
+        "gazetteRef": "Act 43 of 1961 (assent 13-9-1961), the date the repo's other as-enacted rows carry; the clause's later insertion as in the thc.nic.in consolidation, p.105, and its extension to listed shares by the Finance (No. 2) Act, 2019 s.6(V) (w.e.f. 5-7-2019); the Gazette issue not read",
+        "notifiedOn": "1961-09-13",
+        "effectiveFrom": "1962-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in, s.10(34A), p.105, \"any income arising to an assessee, being a shareholder, on account of buy back of shares … by the company as referred to in section 115QA\"; extended to listed shares by the Finance (No. 2) Act, 2019 s.6(V), p.11, and ended for a buy-back on or after 1-10-2024 by the Finance (No. 2) Act, 2024 s.4(d), p.19 (docs/taxplanning-build/sources/2026-12-11-tender-events.md Q6)",
+        "accessedOn": "2026-12-24",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+    "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in, s.10(34A), p.105, \"any income arising to an assessee, being a shareholder, on account of buy back of shares … by the company as referred to in section 115QA\"; extended to listed shares by the Finance (No. 2) Act, 2019 s.6(V), p.11, and ended for a buy-back on or after 1-10-2024 by the Finance (No. 2) Act, 2024 s.4(d), p.19 (docs/taxplanning-build/sources/2026-12-11-tender-events.md Q6)",
+    "accessedOn": "2026-12-24",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

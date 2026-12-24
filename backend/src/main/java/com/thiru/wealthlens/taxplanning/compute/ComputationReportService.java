@@ -97,7 +97,7 @@ public class ComputationReportService {
 
     private Optional<String> packNote(ComputedTax tax, TaxYearId year, Map<String, String> words) {
         List<String> current = taxLaw.packVersions(year).orElseThrow(
-                () -> new IllegalArgumentException("No rule pack ships for " + year.label()));
+                () -> new IllegalArgumentException("Tax rules for " + year.label() + " are not available yet"));
         if (current.equals(tax.provenance().lawAndExec())) {
             return Optional.empty();
         }

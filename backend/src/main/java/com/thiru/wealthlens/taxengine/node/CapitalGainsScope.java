@@ -38,6 +38,9 @@ final class CapitalGainsScope {
 
     static final RuleSetId NOT_TRANSFER = RuleSetIds.RS_CG_NOT_TRANSFER;
 
+    /** Whether the Act exempts the bucket's income, such as a buy-back the company paid the tax on (W-636). */
+    static final RuleSetId EXEMPT_INCOME = RuleSetIds.RS_CG_EXEMPT_INCOME;
+
     private static final String UNRECORDED = "UNRECORDED";
 
     private static final ItemFactId ASSET = new ItemFactId("capitalgains.asset");
@@ -82,6 +85,12 @@ final class CapitalGainsScope {
                     .withReason(new Reason(ReasonCodes.CG_NOT_A_TRANSFER, Map.of())));
             return notTransfer.map(RuleRow::id);
         }
+        Optional<RuleRow> exempt = ctx.optionalRuleOf(EXEMPT_INCOME, item);
+        if (exempt.isPresent()) {
+            lines.add(ctx.traceLine(lines.size() + 1, exempt.get().id(), StepKind.MEASURE, gain, Money.ZERO)
+                    .withLimitedBy("left out of the head: " + exempt.get().id() + " — exempt income"));
+            return exempt.map(RuleRow::id);
+        }
         Optional<RuleRow> elsewhere = ctx.optionalRuleOf(ELSEWHERE, item);
         elsewhere.ifPresent(row -> lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE,
                         gain, Money.ZERO)
@@ -97,6 +106,7 @@ final class CapitalGainsScope {
         return new ItemFacts(Map.of(ASSET, facts.assetKind(), ACQUISITION, facts.acquisitionMode(),
                 TRANSFER_SEGMENT, facts.transferVenue().segment().orElse(UNRECORDED),
                 TRANSFER_EXCHANGE, facts.transferVenue().exchange().orElse(UNRECORDED),
-                ACQUISITION_EXCHANGE, facts.acquisitionVenue().exchange().orElse(UNRECORDED)), Map.of(), dates);
+                ACQUISITION_EXCHANGE, facts.acquisitionVenue().exchange().orElse(UNRECORDED),
+                DisposalActionFacts.ACTION, DisposalActionFacts.actionOf(facts)), Map.of(), dates);
     }
 }

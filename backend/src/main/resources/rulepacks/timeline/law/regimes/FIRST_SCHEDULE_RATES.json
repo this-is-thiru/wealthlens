@@ -22,7 +22,7 @@
     {
       "validity": {
         "type": "Between",
-        "from": "2025-04-01",
+        "from": "2024-04-01",
         "to": "2026-03-31"
       },
       "protocol": {

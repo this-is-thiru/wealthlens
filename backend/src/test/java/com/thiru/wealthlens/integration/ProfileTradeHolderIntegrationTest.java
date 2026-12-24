@@ -69,13 +69,17 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
 
     /** A listed share bought 1-4-2024 for 50,000 and sold on NSE on 1-9-2026 for 1,00,000: a 50,000 gain. */
     private void sale(String id, String holder) {
+        sale(id, holder, LocalDate.of(2024, 4, 1), LocalDate.of(2026, 9, 1));
+    }
+
+    private void sale(String id, String holder, LocalDate bought, LocalDate sold) {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId(id);
         row.setEmail(OWNER);
         row.setStockCode("INFY");
         row.setAssetType(AssetType.EQUITY);
-        row.setBuyDate(LocalDate.of(2024, 4, 1));
-        row.setSellDate(LocalDate.of(2026, 9, 1));
+        row.setBuyDate(bought);
+        row.setSellDate(sold);
         row.setBuyQuantity(1.0);
         row.setSellQuantity(1.0);
         row.setCorporateActionAdjustedBuyPrice(50000);
@@ -96,6 +100,24 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         JsonNode realised = JsonMapper.builder().build().readTree(view.getBody()).at("/realised");
         return StreamSupport.stream(realised.spliterator(), false).map(bucket -> bucket.at("/gain/amountInRupees").decimalValue())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    @Test
+    void capitalGains_whenTheYearIsHeldForGainsOnly_showsTheGainAndItsTerm() {
+        // Given — TY 2024-25 (W-636): held 1-6-2023 to 10-7-2024, thirteen months, more than a listed share's twelve
+        String self = idOf(profile("Self", "ABCDE1234F", quoted(ownHolderId(OWNER))));
+        sale("t-2024", null, LocalDate.of(2023, 6, 1), LocalDate.of(2024, 7, 10));
+
+        // When
+        ResponseEntity<String> view = call(HttpMethod.GET, "/profiles/" + self + "/capital-gains/2024", null);
+
+        // Then
+        assertThat(view.getStatusCode()).as(view.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode realised = JsonMapper.builder().build().readTree(view.getBody()).at("/realised");
+        assertThat(realised).hasSize(1);
+        assertThat(realised.at("/0/gain/amountInRupees").decimalValue()).isEqualByComparingTo("50000");
+        assertThat(realised.at("/0/term").asString()).isEqualTo("LONG_TERM");
+        assertThat(realised.at("/0/termRow").asString()).isEqualTo("CG-TERM-LISTED-SECURITY");
     }
 
     @Test

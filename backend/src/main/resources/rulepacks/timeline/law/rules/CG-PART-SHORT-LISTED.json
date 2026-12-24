@@ -8,6 +8,178 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.111A(1)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.196(1)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "BucketPart",
+        "part": "SHORT_TERM_LISTED_EQUITY"
+      },
+      "conditions": [
+        {
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "SHORT_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "EQUITY"
+                },
+                {
+                  "type": "AnyOf",
+                  "any": [
+                    {
+                      "type": "ItemFactIs",
+                      "fact": "capitalgains.stt.transfer",
+                      "code": "PAID"
+                    },
+                    {
+                      "type": "ItemFactIs",
+                      "fact": "capitalgains.stt.transfer",
+                      "code": "CHARGEABLE"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "SHORT_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "MUTUAL_FUND"
+                },
+                {
+                  "type": "AnyOf",
+                  "any": [
+                    {
+                      "type": "Not",
+                      "condition": {
+                        "type": "ItemFactAtMost",
+                        "fact": "capitalgains.fund.equity.listed",
+                        "limit": 6499
+                      }
+                    },
+                    {
+                      "type": "AllOf",
+                      "all": [
+                        {
+                          "type": "Not",
+                          "condition": {
+                            "type": "ItemFactAtMost",
+                            "fact": "capitalgains.fund.etf.units",
+                            "limit": 8999
+                          }
+                        },
+                        {
+                          "type": "Not",
+                          "condition": {
+                            "type": "ItemFactAtMost",
+                            "fact": "capitalgains.fund.etf.equity.listed",
+                            "limit": 8999
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "AnyOf",
+                  "any": [
+                    {
+                      "type": "ItemFactIs",
+                      "fact": "capitalgains.stt.transfer",
+                      "code": "PAID"
+                    },
+                    {
+                      "type": "ItemFactIs",
+                      "fact": "capitalgains.stt.transfer",
+                      "code": "CHARGEABLE"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "SHORT_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "BUSINESS_TRUST"
+                },
+                {
+                  "type": "AnyOf",
+                  "any": [
+                    {
+                      "type": "ItemFactIs",
+                      "fact": "capitalgains.stt.transfer",
+                      "code": "PAID"
+                    },
+                    {
+                      "type": "ItemFactIs",
+                      "fact": "capitalgains.stt.transfer",
+                      "code": "CHARGEABLE"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance (No. 2) Act, 2024 (15 of 2024), s.29 — Income-tax Act, 1961 s.111A(1)(i) (fifteen per cent. before 23-7-2024, twenty per cent. on or after), deemed substituted w.e.f. 23-7-2024",
+        "gazetteRef": "CG-DL-E-16082024-256436",
+        "notifiedOn": "2024-08-16",
+        "effectiveFrom": "2024-07-23",
+        "retrospective": true,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "sourceDescription": "Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 s.29, p.26; Income-tax Act, 1961 s.111A, thc.nic.in copy pp.461; no later amendment of s.111A in the Acts of 2025–2026 (operative words searched; docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md row 9); TY 2024-25 (W-636): for a transfer before 23-7-2024 the 1961 Act reads the same on what this row states, the amendment changing rates and other assets' periods (docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md rows 8, 19; docs/taxplanning-build/sources/2026-10-21-holding-period.md rows 1, 2)",
+        "accessedOn": "2026-10-18",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

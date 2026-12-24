@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.timeline;
 
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
+import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
@@ -26,8 +27,12 @@ public final class ShippedRulePacks implements RulePackProvider {
     private final Map<TaxYearId, RulePack> packs;
     private final Map<TaxYearId, Map<RuleId, String>> ruleChecksums;
 
-    private ShippedRulePacks(Map<TaxYearId, RulePack> packs, Map<TaxYearId, Map<RuleId, String>> ruleChecksums) {
+    private final Map<TaxYearId, RulePack> gainsOnlyPacks;
+
+    private ShippedRulePacks(Map<TaxYearId, RulePack> packs, Map<TaxYearId, Map<RuleId, String>> ruleChecksums,
+            Map<TaxYearId, RulePack> gainsOnlyPacks) {
         this.packs = Map.copyOf(packs);
+        this.gainsOnlyPacks = Map.copyOf(gainsOnlyPacks);
         this.ruleChecksums = Map.copyOf(ruleChecksums);
     }
 
@@ -51,7 +56,38 @@ public final class ShippedRulePacks implements RulePackProvider {
             packs.put(year, pack);
             ruleChecksums.put(year, lock.ruleChecksums());
         }
-        return new ShippedRulePacks(packs, ruleChecksums);
+        return new ShippedRulePacks(packs, ruleChecksums, Map.of());
+    }
+
+    /**
+     * These packs with {@code years} beside them for capital gains only, each verified against its lock and holding what
+     * a gain needs (W-636).
+     *
+     * @param gainsRuleSets the rule sets the capital-gains step reads: such a year holds rows of these and no others
+     */
+    public ShippedRulePacks withGainsOnly(String root, Set<TaxYearId> years, Set<RuleSetId> gainsRuleSets) {
+        Map<TaxYearId, RulePack> gainsOnly = new HashMap<>();
+        for (TaxYearId year : years) {
+            if (packs.containsKey(year)) {
+                throw new PackValidationException(year.label() + " ships whole, so it cannot ship for capital gains only");
+            }
+            JsonPackAssembler assembler = new JsonPackAssembler(ClasspathRulePackProvider.lock(root, year).instruments());
+            RulePack pack = new ClasspathRulePackProvider(root, Set.of(year), assembler).loadGainsOnly(year);
+            PackValidator.validateGainsOnly(pack, gainsRuleSets);
+            gainsOnly.put(year, pack);
+        }
+        return new ShippedRulePacks(packs, ruleChecksums, gainsOnly);
+    }
+
+    @Override
+    public Set<TaxYearId> gainsOnlyYears() {
+        return gainsOnlyPacks.keySet();
+    }
+
+    @Override
+    public RulePack loadForGains(TaxYearId year) {
+        RulePack gainsOnly = year == null ? null : gainsOnlyPacks.get(year);
+        return gainsOnly == null ? load(year) : gainsOnly;
     }
 
     @Override

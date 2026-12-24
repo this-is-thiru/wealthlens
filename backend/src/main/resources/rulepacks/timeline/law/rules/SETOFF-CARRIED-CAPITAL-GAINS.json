@@ -8,6 +8,50 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.74(1), (2), with s.80",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.111, with s.121",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "LossCarryForward",
+        "absorbedBy": "CAPITAL_GAINS",
+        "succeedingYears": 8,
+        "requiresReturnFiledInTime": true
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2002 (20 of 2002), s.29 — Income-tax Act, 1961 s.74(1) substituted w.e.f. 1-4-2003",
+        "gazetteRef": "Gazette of India, Extraordinary, Part II, Section 1, 13-5-2002 — as stated in its reprint, Official Gazette, Government of Goa, Series I No. 36, 4-12-2003 (assent 11-5-2002)",
+        "notifiedOn": "2002-05-13",
+        "effectiveFrom": "2003-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://goaprintingpress.gov.in/downloads/0304/0304-36-SI-OG.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 s.74(1), (2) p.325 and s.80 p.327, thc.nic.in copy (current to Act 7 of 2019); the Finance Act, 2002 s.29 (Goa reprint, Series I No. 36, 4-12-2003, PDF p.17); no amendment of s.74 or s.80 in the Acts of 2019–2026 (their egazette texts searched); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "accessedOn": "2026-10-18",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

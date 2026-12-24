@@ -47,4 +47,18 @@ public interface RulePackProvider {
      *     malformed, or does not match the checksums its own manifest declares
      */
     RulePack load(TaxYearId year);
+
+    /** The years held for capital gains only, none of them in {@link #availableYears} (W-636). */
+    default Set<TaxYearId> gainsOnlyYears() {
+        return Set.of();
+    }
+
+    /**
+     * The pack to read a year's gains and terms from: a whole year's, or a gains-only year's.
+     *
+     * @throws PackValidationException if this source has neither
+     */
+    default RulePack loadForGains(TaxYearId year) {
+        return load(year);
+    }
 }

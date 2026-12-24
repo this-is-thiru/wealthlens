@@ -140,6 +140,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-EXEMPT-INCOME",
+      "_note": "Buckets whose income the Act exempts: CG-BUYBACK-EXEMPT (1961 s.10(34A), a buy-back before 1-10-2024), conditions only; a bucket a row reaches is left out of the head with a nil line, tested before RS-CG-TERM (W-636, D-1610)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-ELSEWHERE",
       "_note": "Buckets another head charges, entered there: CG-DEPOSIT (2025 s.92(1); 1961 s.56(1); OS-INTEREST), conditions only; a bucket a row reaches is left out of the head with a nil line, tested before RS-CG-TERM (W-160a, D-363)",
       "selection": "AT_MOST_ONE",

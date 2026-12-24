@@ -8,6 +8,92 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.54F(2)–(4)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.86(4), (6), (7)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "ChargeBackPeriods",
+        "periods": [
+          {
+            "event": "OTHER_HOUSE_PURCHASED",
+            "from": "ORIGINAL_TRANSFER",
+            "months": 24
+          },
+          {
+            "event": "OTHER_HOUSE_CONSTRUCTED",
+            "from": "ORIGINAL_TRANSFER",
+            "months": 36
+          },
+          {
+            "event": "NEW_HOUSE_TRANSFERRED",
+            "from": "NEW_HOUSE",
+            "months": 36
+          },
+          {
+            "event": "DEPOSIT_PERIOD_ENDED",
+            "from": "ORIGINAL_TRANSFER",
+            "months": 36
+          }
+        ]
+      },
+      "conditions": [
+        {
+          "type": "HasPersonType",
+          "types": [
+            "INDIVIDUAL",
+            "HUF"
+          ]
+        },
+        {
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "EQUITY"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "LAND_OR_BUILDING"
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 (43 of 1961), s.54F(2), (3), as in the thc.nic.in consolidation — s.54F ins. by Act 14 of 1982, s.12 (w.e.f. 1-4-1983); in sub-s.(2) \"two years\" subs. for \"one year\" by Act 11 of 1987, s.23 (w.e.f. 1-4-1988)",
+        "gazetteRef": "Act 43 of 1961 (assent 13-9-1961), the date the repo's other as-enacted rows carry; the section's later insertion and substitutions as in the thc.nic.in consolidation (p.293 footnote 2); the Gazette issue not read",
+        "notifiedOn": "1961-09-13",
+        "effectiveFrom": "1988-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961, thc.nic.in copy (current to Act 7 of 2019, sha256 f008674f…a4fd) s.54F(2), (3), p.293; no amendment of s.54F(2), (3) in the Acts of 2019–2026 searched — the Finance Act, 2023 s.30 amends s.54F(1) and (4) only (docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 3–5, 9–10); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },
