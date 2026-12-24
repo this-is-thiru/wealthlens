@@ -1,0 +1,15 @@
+{
+  "code": "CG_PROPERTY_SHORT_TOTAL",
+  "_note": "W-634 (D-1606): Schedule CG item A1e over every property, which item 9 (ITR-3: 10) adds.",
+  "label": "Total short-term capital gains on all immovable properties",
+  "source": {
+    "type": "FromCapitalGainsBuckets",
+    "parts": [
+      "SHORT_TERM_SLAB"
+    ],
+    "figure": "gainAfterExemption",
+    "termRows": [
+      "CG-TERM-LAND-BUILDING"
+    ]
+  }
+}

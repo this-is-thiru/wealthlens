@@ -548,7 +548,7 @@ class ItrFormChoiceTest {
 
     @Test
     void schedules_whenShipped_readOnlyKindsAndItemFiguresTheEngineReports() {
-        // Given — the kinds OtherSourcesHead reports, and the figures each house property carries (D-658)
+        // Given — the kinds OtherSourcesHead reports, and the figures each house property (D-658) and each sale (W-634) carries
         Set<String> kinds = new HashSet<>(Arrays.stream(
                 OtherSourceKind.values()).map(Enum::name).toList());
         kinds.addAll(Set.of("PROVIDENT_FUND_INTEREST", "GIFTS", "BUSINESS_TRUST", "LIFE_POLICY"));
@@ -556,6 +556,8 @@ class ItrFormChoiceTest {
                 HousePropertyHead.PropertyFigures.class.getRecordComponents())
                 .map(RecordComponent::getName).filter(name -> !name.equals("position"))
                 .collect(Collectors.toSet());
+        Set<String> saleFigures = Set.of("received", "stampDutyValue", "consideration", "costOfAcquisition", "costOfImprovement",
+                "transferExpenditure", "gain", "exemption", "gainAfterExemption");
         var forms = ShippedRulePacks.compile("rulepacks", Set.of(TY_2025_26)).load(TY_2025_26).itrForms().values();
         List<FieldSource> sources = forms.stream().flatMap(form -> form.schedules().stream())
                 .flatMap(schedule -> Stream.concat(schedule.fields().stream(),
@@ -566,9 +568,11 @@ class ItrFormChoiceTest {
         assertThat(sources.stream().filter(FieldSource.FromOtherSourceKinds.class::isInstance)
                 .map(FieldSource.FromOtherSourceKinds.class::cast).flatMap(source -> source.kinds().stream()))
                 .isNotEmpty().allMatch(kinds::contains);
-        assertThat(sources.stream().filter(FieldSource.FromItemFigure.class::isInstance)
-                .map(FieldSource.FromItemFigure.class::cast).map(FieldSource.FromItemFigure::figure))
-                .isNotEmpty().allMatch(figures::contains);
+        assertThat(forms.stream().flatMap(form -> form.schedules().stream()).flatMap(schedule -> schedule.groups().stream()))
+                .isNotEmpty().allSatisfy(group -> assertThat(group.fields().stream().map(field -> field.cell().source())
+                        .filter(FieldSource.FromItemFigure.class::isInstance).map(FieldSource.FromItemFigure.class::cast)
+                        .map(FieldSource.FromItemFigure::figure)).isNotEmpty()
+                        .isSubsetOf(group.item().equals("HOUSE_PROPERTY") ? figures : saleFigures));
     }
     /** Anand in TY 2025-26 under the old regime, filing on {@code furnishedOn} for a due date of 31 July 2026. */
     private static EngineInputs anandOldRegimeFiling(LocalDate furnishedOn) {

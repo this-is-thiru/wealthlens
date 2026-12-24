@@ -1,0 +1,15 @@
+{
+  "code": "CG_PROPERTY_LONG_TOTAL",
+  "_note": "W-634 (D-1606): Schedule CG item B1g.",
+  "label": "Total long-term capital gains on all immovable properties",
+  "source": {
+    "type": "FromCapitalGainsBuckets",
+    "parts": [
+      "LONG_TERM_OTHER"
+    ],
+    "figure": "gainAfterExemption",
+    "termRows": [
+      "CG-TERM-LAND-BUILDING"
+    ]
+  }
+}

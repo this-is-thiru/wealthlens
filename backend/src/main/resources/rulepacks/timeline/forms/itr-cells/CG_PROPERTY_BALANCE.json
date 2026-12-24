@@ -1,0 +1,12 @@
+{
+  "code": "CG_PROPERTY_BALANCE",
+  "_note": "W-634 (D-1606): Schedule CG A1 and B1, land or building, each property (Gazette 2026/271436 pp.43 – 45, 98 – 102). Item c.",
+  "label": "Balance (property)",
+  "source": {
+    "type": "SumOf",
+    "cells": [
+      "CG_PROPERTY_CONSIDERATION",
+      "-CG_PROPERTY_DEDUCTIONS"
+    ]
+  }
+}

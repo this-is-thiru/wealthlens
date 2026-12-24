@@ -1,0 +1,9 @@
+{
+  "code": "CG_PROPERTY_54B",
+  "_note": "W-634 (D-1606): Schedule CG item A1d.",
+  "label": "Deduction under section 54B (property)",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "A deduction u/s 54B is not computed; enter it here if you claim one, and lower the gain by it"
+  }
+}

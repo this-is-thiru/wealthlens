@@ -1,0 +1,9 @@
+{
+  "code": "CG_PROPERTY_DATES",
+  "_note": "W-634 (D-1606): Schedule CG A1 and B1, land or building, each property (Gazette 2026/271436 pp.43 – 45, 98 – 102). A cell holds an amount only.",
+  "label": "Dates of purchase and sale of the property",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "Enter the date of purchase or acquisition and the date of sale of this property"
+  }
+}

@@ -152,7 +152,8 @@ public sealed interface FieldSource {
      * securities apart, a cell names the holding-period rows that tell the kinds apart (W-632).
      *
      * @param parts the parts
-     * @param figure {@code consideration}, {@code costOfAcquisition}, {@code costOfImprovement}, {@code transferExpenditure} or {@code gain}
+     * @param figure {@code consideration}, {@code costOfAcquisition}, {@code costOfImprovement}, {@code transferExpenditure},
+     *     {@code gain}, {@code exemption} or {@code gainAfterExemption}
      * @param termRows only the buckets whose term one of these {@code RS-CG-TERM} rows decided; empty for every bucket
      * @param exceptTermRows every bucket but those whose term one of these rows decided; empty for none left out
      */

@@ -1,0 +1,17 @@
+{
+  "code": "CG_LISTED_54F",
+  "_note": "W-634 (D-1606): Schedule CG, listed securities, item d (ITR-2 B2, ITR-3 B3): the exemption the engine computes (C1a).",
+  "label": "Deduction under section 54F (long-term, listed securities)",
+  "source": {
+    "type": "FromCapitalGainsBuckets",
+    "parts": [
+      "LONG_TERM_OTHER"
+    ],
+    "figure": "exemption",
+    "termRows": [
+      "CG-TERM-BOND-LISTED",
+      "CG-TERM-GOLD-BOND-LISTED",
+      "CG-TERM-LISTED-SECURITY"
+    ]
+  }
+}

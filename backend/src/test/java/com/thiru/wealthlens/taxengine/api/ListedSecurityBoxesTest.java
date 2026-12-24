@@ -56,9 +56,8 @@ class ListedSecurityBoxesTest {
         "ITR-2, SHARE, B2.a=300000 B2.b.i=240000 B2.e=60000 B3.c=0 B8.a.iii=0 B8.e=0 B12=60000, 2b=7500",
         // a gold bond sold on NSE, 80,000 − 50,000 = 30,000 (C1a): 12.5 % is 3,750
         "ITR-2, GOLD_BOND, B2.a=80000 B2.b.i=50000 B2.e=30000 B8.a.iii=0 B8.e=0 B12=30000, 2b=3750",
-        // a plot, 50,00,000 − 20,00,000 − 10,00,000 of improvement = 20,00,000 (C2a): 12.5 % is 2,50,000
-        "ITR-2, PLOT, B2.a=0 B2.e=0 B8.a.iii=5000000 B8.b.i=2000000 B8.b.ii=1000000 B8.b.iv=3000000 B8.c=2000000 B8.e=2000000"
-                + " B12=2000000, 2b=250000"})
+        // a plot, 50,00,000 − 20,00,000 − 10,00,000 of improvement = 20,00,000, is in neither (W-634): 12.5 % is 2,50,000
+        "ITR-2, PLOT, B1.g=2000000 B2.a=0 B2.e=0 B8.a.iii=0 B8.b.i=0 B8.b.ii=0 B8.b.iv=0 B8.e=0 B12=2000000, 2b=250000"})
     void chooseForm_whenALongTermGainIsChargedUnderSection112_putsItInItsOwnSection(String form, String sold, String gains, String tax) {
         // When
         ItrFormChoice choice = CALCULATOR.chooseForm(inputs(Stream.of(sold.split(" ")).map(ListedSecurityBoxesTest::sale).toList(),
