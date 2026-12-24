@@ -3,6 +3,7 @@ package com.thiru.wealthlens.corporate.service;
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.corporate.dto.StagedCorporateActionResponse;
+import com.thiru.wealthlens.corporate.dto.StagedSourceKey;
 import com.thiru.wealthlens.corporate.dto.enums.StagedCorporateActionStatus;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.StagedCorporateActionEntity;
@@ -13,11 +14,14 @@ import com.thiru.wealthlens.corporate.service.parser.ExchangeCorporateActionPars
 import com.thiru.wealthlens.corporate.service.parser.ExchangeCorporateActionParser.ParsedCsv;
 import com.thiru.wealthlens.corporate.service.parser.ExchangeCorporateActionParser.ParsedRow;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.service.RegisteredAliases;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -63,7 +67,10 @@ public class StagedCorporateActionService {
         return rows.map(StagedCorporateActionResponse::from);
     }
 
-    /** Parses one exchange CSV and stages the new held (or all) structural rows; counts every skip. */
+    /**
+     * Parses one exchange CSV and stages the new held (or all) structural rows; counts every skip. What the rows are checked
+     * against is read once, and they are saved together, so a long list costs no trip to the database per row (W-540q7).
+     */
     public StagedCorporateActionImportResult importCsv(String exchange, MultipartFile file, boolean heldOnly) {
         String normalized = exchange == null ? "" : exchange.strip().toUpperCase(Locale.ROOT);
         if (normalized.isEmpty()) {
@@ -74,28 +81,30 @@ public class StagedCorporateActionService {
                         + supportedExchanges()));
         ParsedCsv csv = parse(parser, file);
         HeldInstruments held = heldInstrumentsLookup.held();
-        int staged = 0;
+        RegisteredAliases aliases = instrumentAliasService.registeredAliases();
+        Set<StagedSourceKey> known = new HashSet<>(stagedCorporateActionRepository.findSourceKeys(normalized));
+        List<StagedCorporateActionEntity> staged = new ArrayList<>();
         int skippedDuplicate = 0;
         int skippedNotHeld = 0;
         Set<String> notHeldCodes = new LinkedHashSet<>();
         for (ParsedRow row : csv.rows()) {
-            String stockCode = resolveStockCode(row, held);
-            String isin = resolveIsin(row, stockCode);
+            String stockCode = resolveStockCode(row, held, aliases);
+            String isin = resolveIsin(row, stockCode, aliases);
             if (heldOnly && !held.holds(stockCode, isin)) {
                 skippedNotHeld++;
                 notHeldCodes.add(stockCode);
                 continue;
             }
-            if (stagedCorporateActionRepository.existsSource(normalized, stockCode, row.exDate(), row.rawPurpose())) {
+            if (!known.add(new StagedSourceKey(stockCode, row.exDate(), row.rawPurpose()))) {
                 skippedDuplicate++;
                 continue;
             }
-            stagedCorporateActionRepository.save(stagedRow(normalized, stockCode, isin, row));
-            staged++;
+            staged.add(stagedRow(normalized, stockCode, isin, row));
         }
+        stagedCorporateActionRepository.saveAll(staged);
         log.info("Imported {} corporate-action rows from {}: {} staged, {} duplicate, {} not held, {} non-structural",
-                csv.rows().size(), normalized, staged, skippedDuplicate, skippedNotHeld, csv.skippedNonStructural());
-        return new StagedCorporateActionImportResult(staged, skippedDuplicate, skippedNotHeld, csv.skippedNonStructural(),
+                csv.rows().size(), normalized, staged.size(), skippedDuplicate, skippedNotHeld, csv.skippedNonStructural());
+        return new StagedCorporateActionImportResult(staged.size(), skippedDuplicate, skippedNotHeld, csv.skippedNonStructural(),
                 List.copyOf(notHeldCodes));
     }
 
@@ -137,12 +146,12 @@ public class StagedCorporateActionService {
         }
     }
 
-    private String resolveStockCode(ParsedRow row, HeldInstruments held) {
+    private static String resolveStockCode(ParsedRow row, HeldInstruments held, RegisteredAliases aliases) {
         String rawCode = row.stockCode();
         if (held.stockCodes().contains(rawCode)) {
             return rawCode;
         }
-        Optional<String> aliased = instrumentAliasService.stockCodeOfValue(rawCode);
+        Optional<String> aliased = aliases.stockCodeOfValue(rawCode);
         if (aliased.isPresent()) {
             return aliased.get();
         }
@@ -152,12 +161,12 @@ public class StagedCorporateActionService {
         return rawCode;
     }
 
-    private String resolveIsin(ParsedRow row, String stockCode) {
+    private static String resolveIsin(ParsedRow row, String stockCode, RegisteredAliases aliases) {
         if (row.rawIsin() != null) {
             return row.rawIsin();
         }
         LocalDate day = row.exDate() != null ? row.exDate() : row.recordDate();
-        return day == null ? null : instrumentAliasService.isinOn(stockCode, day).orElse(null);
+        return day == null ? null : aliases.isinOn(stockCode, day).orElse(null);
     }
 
     private static StagedCorporateActionEntity stagedRow(String exchange, String stockCode, String isin, ParsedRow row) {

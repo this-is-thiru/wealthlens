@@ -14,10 +14,15 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import io.restassured.RestAssured;
+import jakarta.persistence.EntityManagerFactory;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
@@ -41,6 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
 class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest {
 
     private static final String ADMIN = "staged-import-admin@example.com";
+    private static final int LONG_LIST_ROWS = 200;
+    private static final long LONG_LIST_STATEMENTS = 30;
     private static final String HOLDER = "staged-import-holder@example.com";
     private static final String ROUTE = "/api/v1/admin/corporate-actions/staged/import";
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -50,6 +57,9 @@ class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest
 
     @Autowired
     private InstrumentAliasService instrumentAliasService;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     @Test
     void importCsv_whenNseFileHasHeldAndUnheldRows_stagesHeldRowsAndDeduplicatesReupload() {
@@ -200,6 +210,46 @@ class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest
     }
 
     @Test
+    void importCsv_whenARowIsRepeatedInOneFile_stagesItOnce() {
+        // Given — two rows, one of them without an ex-date, each written twice
+        registerIsins("ACME");
+        hold("ACME", isinFor("ACME"));
+        String csv = """
+                SYMBOL,COMPANY NAME,PURPOSE,EX-DATE,RECORD-DATE
+                ACME,Acme Ltd,Bonus 1:1,10-May-2025,11-May-2025
+                ACME,Acme Ltd,Bonus 1:1,10-May-2025,11-May-2025
+                ACME,Acme Ltd,Stock Split 2:1,,02-Jun-2025
+                ACME,Acme Ltd,Stock Split 2:1,,02-Jun-2025
+                """;
+
+        // When
+        ResponseEntity<String> response = upload("NSE", true, csv, "SUPER_USER");
+
+        // Then
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+        JsonNode counts = JSON.readTree(response.getBody());
+        assertThat(counts.get("staged").asInt()).isEqualTo(2);
+        assertThat(counts.get("skippedDuplicate").asInt()).isEqualTo(2);
+        assertThat(stagedCorporateActionRepository.findAll()).hasSize(2);
+    }
+
+    @Test
+    void importCsv_whenTheListIsLong_asksTheDatabaseNoMoreForMoreRows() {
+        // Given — BSE rows, which need a code and an ISIN looked up as well as the duplicate check
+        String csv = "Security Code,Security Name,Purpose,Ex Date,Record Date\n" + IntStream.range(0, LONG_LIST_ROWS)
+                .mapToObj(row -> (600000 + row) + ",Company " + row + ",Bonus 1:1,10-May-2025,11-May-2025\n")
+                .collect(Collectors.joining());
+
+        // When
+        long firstLoad = statementsOf(csv, "staged");
+        long secondLoad = statementsOf(csv, "skippedDuplicate");
+
+        // Then
+        assertThat(firstLoad).as("statements to stage the list").isLessThanOrEqualTo(LONG_LIST_STATEMENTS);
+        assertThat(secondLoad).as("statements to skip the list").isLessThanOrEqualTo(LONG_LIST_STATEMENTS);
+    }
+
+    @Test
     void importCsv_whenExchangeIsUnknown_answers400NamingSupportedExchanges() {
         // When
         ResponseEntity<String> response = upload("LSE", true,
@@ -228,6 +278,21 @@ class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest
 
         // Then
         assertThat(response.getStatusCode().value()).isEqualTo(403);
+    }
+
+    /** Loads the list, checks that every row was counted under {@code count}, and answers the statements it prepared. */
+    private long statementsOf(String csv, String count) {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+            ResponseEntity<String> response = upload("BSE", false, csv, "SUPER_USER");
+            assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+            assertThat(JSON.readTree(response.getBody()).get(count).asInt()).isEqualTo(LONG_LIST_ROWS);
+            return statistics.getPrepareStatementCount();
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
     }
 
     private void hold(String stockCode, String isin) {
