@@ -45,7 +45,7 @@ public class InstrumentAliasService {
     /** Two letters, nine letters or digits, a digit: all twelve ISINs of the owner's Zerodha equity and fund tradebooks. */
     private static final Pattern ISIN = Pattern.compile("[A-Z]{2}[A-Z0-9]{9}[0-9]");
 
-    private static final String VALIDITY_ROUTE = "PUT /api/v1/admin/portfolio/instrument-aliases/isins/%s/validity";
+    static final String VALIDITY_ROUTE = "PUT /api/v1/admin/portfolio/instrument-aliases/isins/%s/validity";
 
     private final InstrumentAliasRepository instrumentAliasRepository;
     private final ImportFileReads importFileReads;
@@ -112,10 +112,13 @@ public class InstrumentAliasService {
      */
     @Transactional(readOnly = true)
     public Optional<String> stockCodeOfValue(String value) {
-        List<String> codes = instrumentAliasRepository.findByValue(value).stream()
-                .filter(alias -> alias.getKind() != InstrumentAliasKind.ISIN)
-                .map(InstrumentAliasEntity::getStockCode).distinct().toList();
-        return codes.size() == 1 ? Optional.of(codes.getFirst()) : Optional.empty();
+        return RegisteredAliases.of(instrumentAliasRepository.findByValue(value)).stockCodeOfValue(value);
+    }
+
+    /** The whole registry in one read, for a caller with a list to resolve (W-540q7). */
+    @Transactional(readOnly = true)
+    public RegisteredAliases registeredAliases() {
+        return RegisteredAliases.of(instrumentAliasRepository.findAll());
     }
 
     /**
@@ -144,15 +147,8 @@ public class InstrumentAliasService {
      */
     @Transactional(readOnly = true)
     public Optional<String> isinOn(String stockCode, LocalDate day) {
-        List<String> inForce = importFileReads.isinAliases(stockCode,
-                () -> instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, stockCode)).stream()
-                .filter(isin -> IsinDays.of(isin).contains(day))
-                .map(InstrumentAliasEntity::getValue).sorted().toList();
-        if (inForce.size() > 1) {
-            throw new BadRequestException("ISINs " + String.join(", ", inForce) + " are each " + stockCode + "'s on " + day
-                    + "; set their days at " + VALIDITY_ROUTE.formatted("<isin>"));
-        }
-        return inForce.stream().findFirst();
+        return RegisteredAliases.of(importFileReads.isinAliases(stockCode,
+                () -> instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, stockCode))).isinOn(stockCode, day);
     }
 
     /**
@@ -304,7 +300,7 @@ public class InstrumentAliasService {
     }
 
     /** The days an ISIN was its code's, both inclusive; a null end is open (W-521, C1a). Every other kind has none. */
-    private record IsinDays(LocalDate from, LocalDate to) {
+    record IsinDays(LocalDate from, LocalDate to) {
 
         static IsinDays of(InstrumentAliasEntity alias) {
             return new IsinDays(alias.getValidFrom(), alias.getValidTo());
