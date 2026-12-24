@@ -881,6 +881,26 @@ class HoldingReplayTest {
     }
 
     @Test
+    void replay_whenMergedSharesAreMadeOfSeveralLotsParts_keepsTheWholeCost() {
+        // Given — 4 at ₹100, 1 at ₹80 and 4 at ₹120 = ₹960, one new for every three held (W-540q5)
+        List<TransactionEntity> buys = List.of(
+                stock(trade("buy-a", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO"),
+                stock(trade("buy-b", TransactionType.BUY, 1, 80, JAN_1, TradeSegment.DELIVERY), "OLDCO"),
+                stock(trade("buy-c", TransactionType.BUY, 4, 120, JAN_15, TradeSegment.DELIVERY), "OLDCO"));
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(buys, Map.of(),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:3", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — 1 at ₹300, then 2 for 100 + 80 + 480 = ₹660, ₹330 each: 300 + 660 = ₹960
+        assertMoney(300.00, lotNamed(replayed, "merger merger-1 0").getPrice());
+        assertMoney(330.00, lotNamed(replayed, "merger merger-1 1").getPrice());
+        assertMoney(2.0, lotNamed(replayed, "merger merger-1 1").getQuantity());
+    }
+
+    @Test
     void replay_whenTwoLotsOfFiveMergeTwoForOne_givesFiveShares() {
         // Given — two lots of 5 @ ₹100 merge two old for one new: rounding on the running total earns 2 + 3, not 2 + 2 (W-573)
         TransactionEntity first = stock(trade("buy-a", TransactionType.BUY, 5, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO");
