@@ -50,6 +50,7 @@ public class StockRenameService {
     private final PendingTradeRepository pendingTradeRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final InstrumentAliasRepository instrumentAliasRepository;
+    private final InstrumentService instrumentService;
     private final InstrumentFundSharesRepository instrumentFundSharesRepository;
     private final InstrumentBondFactsRepository instrumentBondFactsRepository;
     private final InstrumentMaturityRepository instrumentMaturityRepository;
@@ -73,6 +74,7 @@ public class StockRenameService {
             refuseFactClash(stockCode, toStockCode);
             chargeStockRenameService.refuseClash(stockCode, toStockCode);
         }
+        instrumentService.openFor(stockCode, toStockCode, toStockName);
 
         List<AssetEntity> lots = portfolioRepository.findByStockCode(stockCode);
         lots.forEach(lot -> {
@@ -101,6 +103,9 @@ public class StockRenameService {
 
         int outcomes = tradeOutcomeRepository.renameStock(stockCode, toStockCode, toStockName);
         int aliases = instrumentAliasRepository.renameStock(stockCode, toStockCode);
+        if (!stockCode.equals(toStockCode)) {
+            instrumentService.close(stockCode);
+        }
         int fundShares = instrumentFundSharesRepository.renameStock(stockCode, toStockCode);
         int bondFacts = instrumentBondFactsRepository.renameStock(stockCode, toStockCode);
         int maturities = instrumentMaturityRepository.renameStock(stockCode, toStockCode);

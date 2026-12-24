@@ -250,6 +250,28 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
+### 1.90 W-650b (D-1631) — the instruments, filled from what is stored · owner · **every database · with the release that brings V75**
+
+**Why.** V75 adds `portfolio.instruments`, one row per code, and fills it from the trades, lots, sales, movements, transfers, identifiers
+and registered facts on file. It runs by itself at the start and nothing in it is confirmed: a code's type is the one most of its records
+carry, its name its latest record's. Each identifier then references its instrument.
+
+**Before (read-only, `PSQL`, §0.2; back up first, §0.1).** Codes recorded under two types; each is one wrong entry to correct before the start:
+
+```zsh
+PSQL <<< "SELECT stock_code, asset_type, count(*) FROM portfolio.transactions WHERE stock_code IN (SELECT stock_code FROM portfolio.transactions GROUP BY stock_code HAVING count(DISTINCT asset_type) > 1) GROUP BY 1, 2 ORDER BY 1, 2;"
+```
+
+**After (read-only).** Every identifier's code is on file, and no trade is of another type than its instrument (both 0):
+
+```zsh
+PSQL <<< "SELECT count(*) FROM portfolio.instrument_aliases a LEFT JOIN portfolio.instruments i USING (stock_code) WHERE i.stock_code IS NULL;"
+PSQL <<< "SELECT count(*) FROM portfolio.transactions t JOIN portfolio.instruments i USING (stock_code) WHERE i.asset_type IS DISTINCT FROM t.asset_type;"
+```
+
+**A second run is safe:** Flyway applies V75 once; a start that fails part-way leaves nothing of it. **Way back:** restore the backup: an older
+release starts on this schema, but it adds no instrument, so registering an identifier of a new code would fail.
+
 ### 1.79 W-540q12 (D-1628, D-1629) — the day a gold bond matures: the owner's bonds · owner · **every database · for each new gold bond**
 
 **Why.** V74 (`portfolio.instrument_maturities`) ran with `m1.70` on dev, staging and prod, and the one bond held was registered (run log,

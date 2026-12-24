@@ -48,6 +48,7 @@ public class InstrumentAliasService {
     static final String VALIDITY_ROUTE = "PUT /api/v1/admin/portfolio/instrument-aliases/isins/%s/validity";
 
     private final InstrumentAliasRepository instrumentAliasRepository;
+    private final InstrumentService instrumentService;
     private final ImportFileReads importFileReads;
     private final ApplicationEventPublisher applicationEventPublisher;
 
@@ -81,6 +82,7 @@ public class InstrumentAliasService {
             }
         }
         requireOneIsinPerDay(toWrite);
+        instrumentService.addMissing(toWrite.stream().map(InstrumentAliasEntity::getStockCode).toList());
         instrumentAliasRepository.saveAll(toWrite);
         if (!toWrite.isEmpty()) {
             applicationEventPublisher.publishEvent(new InstrumentAliasesRegistered());
@@ -223,6 +225,7 @@ public class InstrumentAliasService {
         if (closed != null) {
             instrumentAliasRepository.save(closed);
         }
+        instrumentService.addMissing(List.of(stockCode));
         instrumentAliasRepository.save(new InstrumentAliasEntity(null, InstrumentAliasKind.ISIN, null, toIsin, stockCode,
                 effectiveDate, null, null));
         applicationEventPublisher.publishEvent(new InstrumentAliasesRegistered());

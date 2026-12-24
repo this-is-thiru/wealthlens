@@ -36,8 +36,9 @@ class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
         // tenth is V35's account_holders (W-502a), eleventh is V48's pending_trades (W-540b1), twelfth is V51's holding_corrections
         // (W-540d2b), thirteenth is V55's trade_amendments (W-540k), fifteenth and sixteenth are V60's custody_transfers and
         // custody_transfer_lots (W-525a); corporate's fourth is V49's applied_corporate_actions (W-540c1), fifth is V50's
-        // corporate_action_legs (W-540c2), sixth is V59's staged_corporate_actions (W-540q1)
-        assertThat(tablesBySchema).isEqualTo(Map.of("auth", 3, "portfolio", 20, "brokercharges", 8, "corporate", 6, "shared", 7,
+        // corporate_action_legs (W-540c2), sixth is V59's staged_corporate_actions (W-540q1); portfolio's twenty-first is V75's
+        // instruments (W-650b)
+        assertThat(tablesBySchema).isEqualTo(Map.of("auth", 3, "portfolio", 21, "brokercharges", 8, "corporate", 6, "shared", 7,
                 "taxplanning", 26, "wealthlens", 1));
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema = 'wealthlens'", String.class))
                 .containsExactly("flyway_schema_history");
@@ -51,6 +52,7 @@ class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
 
         // When — a write to portfolio and one to taxplanning, then a failure, all in one transaction
         assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+            jdbc.update("INSERT INTO portfolio.instruments (stock_code) VALUES ('ACME')");
             jdbc.update("INSERT INTO portfolio.instrument_aliases (id, kind, value, stock_code) VALUES ('a1', 'ISIN', 'INE000A01011', 'ACME')");
             jdbc.update("INSERT INTO taxplanning.tax_gazette_cursor (id, year, last_number) VALUES ('c1', 2026, 1)");
             throw new IllegalStateException("fails after both writes");

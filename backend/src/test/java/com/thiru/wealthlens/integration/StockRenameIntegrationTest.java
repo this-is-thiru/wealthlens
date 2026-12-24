@@ -17,6 +17,7 @@ import com.thiru.wealthlens.portfolio.entity.InstrumentFundSharesEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
+import com.thiru.wealthlens.portfolio.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
@@ -59,6 +60,9 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private InstrumentAliasRepository instrumentAliasRepository;
+
+    @Autowired
+    private InstrumentRepository instrumentRepository;
 
     @Autowired
     private InstrumentFundSharesRepository instrumentFundSharesRepository;
@@ -310,6 +314,22 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         CorporateActionEntity rename = corporateActionRepository.findById(renameId()).orElseThrow();
         assertThat(rename.getStockCode()).isEqualTo("BARBEQUE");
         assertThat(rename.getToStockCode()).isEqualTo("UFBL");
+    }
+
+    @Test
+    void perform_whenARenameIsRecorded_leavesOneInstrumentUnderTheNewCodeAndName() {
+        // Given
+        buy(OWNER, 10, "2024-01-10");
+        recordRename(Map.of());
+
+        // When
+        perform(renameId());
+
+        // Then
+        assertThat(instrumentRepository.findAll()).singleElement().satisfies(instrument -> {
+            assertThat(instrument.getStockCode()).isEqualTo("UFBL");
+            assertThat(instrument.getName()).isEqualTo("United Foodbrands");
+        });
     }
 
     @Test

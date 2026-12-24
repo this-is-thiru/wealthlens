@@ -44,6 +44,9 @@ class InstrumentAliasServiceTest {
     private InstrumentAliasRepository instrumentAliasRepository;
 
     @Mock
+    private InstrumentService instrumentService;
+
+    @Mock
     private ApplicationEventPublisher applicationEventPublisher;
 
     @Spy
