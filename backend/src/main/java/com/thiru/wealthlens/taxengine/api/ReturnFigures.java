@@ -13,6 +13,7 @@ import com.thiru.wealthlens.taxengine.pipeline.SetOffRows;
 import com.thiru.wealthlens.taxengine.pipeline.TaxByBasis;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.condition.ReturnFacts;
+import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.filing.FieldSource;
 import com.thiru.wealthlens.taxengine.rules.filing.ScheduleMapper;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
@@ -113,11 +114,16 @@ final class ReturnFigures {
         Map<String, List<Map<String, Money>>> items = new HashMap<>();
         ((CapitalGainsHead) run.valueOf(NodeIds.CAPITALGAINS_INCOME)).bucketOutcomes().stream()
                 .filter(outcome -> outcome.part().isPresent())
-                .forEach(outcome -> items.computeIfAbsent(
-                        FieldSource.FromCapitalGainsBuckets.itemKindOf(outcome.part().get()), kind -> new ArrayList<>())
-                        .add(Map.of("consideration", outcome.consideration(), "costOfAcquisition", outcome.costOfAcquisition(),
-                                "costOfImprovement", outcome.costOfImprovement(),
-                                "transferExpenditure", outcome.transferExpenditure(), "gain", outcome.gain())));
+                .forEach(outcome -> {
+                    Map<String, Money> figures = Map.of("consideration", outcome.consideration(),
+                            "costOfAcquisition", outcome.costOfAcquisition(), "costOfImprovement", outcome.costOfImprovement(),
+                            "transferExpenditure", outcome.transferExpenditure(), "gain", outcome.gain());
+                    CapitalGainsPart part = outcome.part().get();
+                    RuleId termRow = outcome.term().orElseThrow().row();
+                    items.computeIfAbsent(FieldSource.FromCapitalGainsBuckets.itemKindOf(part), kind -> new ArrayList<>()).add(figures);
+                    items.computeIfAbsent(FieldSource.FromCapitalGainsBuckets.itemKindOf(part, termRow), kind -> new ArrayList<>())
+                            .add(figures);
+                });
         HousePropertyHead head = (HousePropertyHead) run.valueOf(NodeIds.HOUSEPROPERTY_INCOME);
         items.put("HOUSE_PROPERTY", head.properties().stream().map(property -> Map.of(
                 "gross", property.gross(), "unrealisedRent", property.unrealisedRent(),

@@ -13,6 +13,7 @@ import java.time.MonthDay;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * I21 (DR 21 I8; W-092, D-654) — every cell a form's schedules place reads what the year's pack holds: each rule of a
@@ -67,9 +68,8 @@ final class ItrScheduleReferences {
             case FieldSource.FromTaxBasis basis -> {
                 // a special rate is a run's code, checked as the packs load (FormCellVocabulary, W-489a3)
             }
-            case FieldSource.FromCapitalGainsBuckets buckets -> buckets.parts().stream().filter(part -> !declared.contains(part))
-                    .forEach(part -> problems.add(reader + " (" + cell.code() + ") reads capital-gains part " + part
-                            + ", which the year's CapitalGainsParts does not declare (I21)"));
+            case FieldSource.FromCapitalGainsBuckets buckets -> checkBuckets(pack, declared, reader + " (" + cell.code() + ")", buckets,
+                    problems);
             case FieldSource.FromSetOff _, FieldSource.FromItemFigure _, FieldSource.FromOtherSourceKinds _ -> {
                 // set-off rows and columns and other-source kinds are the computation's, checked as the packs load
                 // (FormCellVocabulary, W-489a3); an item's figure names by the persona tests
@@ -81,6 +81,16 @@ final class ItrScheduleReferences {
                 // reads nothing
             }
         }
+    }
+
+    /** A cell of capital-gains buckets reads the year's parts, and names term rows that are rules of the year (W-632). */
+    private static void checkBuckets(RulePack pack, Set<CapitalGainsPart> declared, String reader,
+            FieldSource.FromCapitalGainsBuckets buckets, List<String> problems) {
+        buckets.parts().stream().filter(part -> !declared.contains(part)).forEach(part -> problems.add(reader
+                + " reads capital-gains part " + part + ", which the year's CapitalGainsParts does not declare (I21)"));
+        Stream.concat(buckets.termRows().stream(), buckets.exceptTermRows().stream())
+                .filter(row -> !pack.rules().containsKey(row)).forEach(row -> problems.add(reader + " names term row " + row
+                        + ", which is not a rule of " + pack.taxYear().label() + " (I21)"));
     }
 
     /** An accrual cell's parts are the year's, and its period runs forward within the financial year (W-323). */

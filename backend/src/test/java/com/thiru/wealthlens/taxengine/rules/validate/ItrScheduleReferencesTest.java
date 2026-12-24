@@ -111,6 +111,21 @@ class ItrScheduleReferencesTest {
     }
 
     @Test
+    void check_whenABucketCellNamesATermRowTheYearLacks_namesIt() {
+        // When — W-632: a row read and a row left out, each beside one the year has
+        List<CapitalGainsPart> parts = List.of(new CapitalGainsPart("LONG_TERM_OTHER"));
+        List<RuleId> rows = List.of(new RuleId("CG-TERM-BOND-LISTED"), new RuleId("SYN-NOT-A-RULE"));
+        List<String> problems = problems(
+                cell("SYN_ONLY", new FieldSource.FromCapitalGainsBuckets(parts, "gain", rows, List.of())),
+                cell("SYN_BUT", new FieldSource.FromCapitalGainsBuckets(parts, "gain", List.of(), rows)));
+
+        // Then
+        assertThat(problems).containsExactly(
+                "form SYN-1 S SYN_ONLY (SYN_ONLY) names term row SYN-NOT-A-RULE, which is not a rule of 2025-26 (I21)",
+                "form SYN-1 S SYN_BUT (SYN_BUT) names term row SYN-NOT-A-RULE, which is not a rule of 2025-26 (I21)");
+    }
+
+    @Test
     void check_whenAnItemFigureIsPlacedOutsideAGroup_refusesIt() {
         // When
         List<String> problems = problems(cell("SYN_AV", new FieldSource.FromItemFigure("annualValue")));

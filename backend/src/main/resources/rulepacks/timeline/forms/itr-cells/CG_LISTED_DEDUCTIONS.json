@@ -1,0 +1,13 @@
+{
+  "code": "CG_LISTED_DEDUCTIONS",
+  "_note": "W-632 (D-1605): Schedule CG, listed securities other than a unit (s.112(1)); ITR-2 B2, ITR-3 B3, Gazette 2026/271436 pp.45 – 46, 102 – 103.",
+  "label": "Total deductions under section 48 (long-term, listed securities)",
+  "source": {
+    "type": "SumOf",
+    "cells": [
+      "CG_LISTED_COST",
+      "CG_LISTED_IMPROVEMENT",
+      "CG_LISTED_EXPENDITURE"
+    ]
+  }
+}
