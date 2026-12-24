@@ -147,7 +147,7 @@
     },
     {
       "id": "RS-STT-CHARGEABLE",
-      "_note": "Whether a side of an equity or business-trust unit disposal whose STT no breakdown records was chargeable to securities transaction tax (Finance (No. 2) Act, 2004, Chapter VII, s.98 Sl. 1-3; D-298), asked only for a side whose evidence is UNKNOWN; a side no row covers keeps its evidence. Facts: stt.side, capitalgains.asset, trade.exchange and trade.segment (UNRECORDED where absent). s.113A (the NPS Trust; an IFSC exchange with foreign-currency consideration) has no row yet: no IFSC exchange is on the recognised list, and no record holds the currency (D-298 C2)",
+      "_note": "Whether a side of an equity, business-trust unit or equity-oriented fund unit disposal whose STT no breakdown records, or records as nil, was chargeable to securities transaction tax (Finance (No. 2) Act, 2004, Chapter VII, s.98 Sl. 1-3, 2A and 5; D-298, D-1633), asked only for a side whose evidence is UNKNOWN or LEVIED_NIL; an unknown side no row covers stays unknown, a nil one is not paid. Facts: stt.side, capitalgains.asset, a fund's shares, trade.exchange and trade.segment (UNRECORDED where absent). s.113A (the NPS Trust; an IFSC exchange with foreign-currency consideration) has no row yet: no IFSC exchange is on the recognised list, and no record holds the currency (D-298 C2)",
       "selection": "AT_MOST_ONE",
       "ground": "REGIME_AND_CONDITIONS"
     },

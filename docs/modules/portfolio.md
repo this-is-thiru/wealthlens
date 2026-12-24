@@ -372,7 +372,7 @@ anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).
 - **Rows:** those sold within the year (by sell date), grouped into buckets of equal asset type, sub-class, STT evidence on each side,
   venue on each side, acquisition, buy date and sell date.
 - **What a bucket publishes:** consideration, cost and each side's charges by code plus misc, never a gain.
-- **STT evidence:** `PAID` when the breakdown has STT, `NOT_PAID` when the breakdown has none, `UNKNOWN` when there is no breakdown.
+- **STT evidence:** `PAID` when the breakdown has STT above nil, `LEVIED_NIL` when its line is ₹0 (a small trade's tax rounds to nothing, D-1633), `NOT_PAID` when it has no line, `UNKNOWN` when there is no breakdown or a fund unit's has no line. The tax side asks the law about a nil or unknown side.
 - **Refusal:** a year with a disposal that bore broker charges but kept no breakdown is refused.
 
 **Analytics** (`AnalyticsService.java:49` – `:283`), from the stored rows, held trades left out:

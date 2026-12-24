@@ -360,7 +360,7 @@ public record CapitalGainsInput(
      *
      * @param assetKind the kind of asset, such as {@code EQUITY}
      * @param sttOnAcquisition what the records say of securities transaction tax on the buy, such as {@code PAID},
-     *     {@code NOT_PAID} or {@code UNKNOWN}
+     *     {@code LEVIED_NIL}, {@code NOT_PAID} or {@code UNKNOWN}
      * @param sttOnTransfer what they say of it on the sale
      * @param acquisitionMode how the lot was acquired, such as {@code PURCHASE} or {@code CORPORATE_ACTION}
      * @param corporateAction the corporate action that created the lot; present exactly when the mode is

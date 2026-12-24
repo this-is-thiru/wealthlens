@@ -57,6 +57,9 @@ Those rest on the pre-2019 text (row 1): REPORTED (1a, 1b, alike) and corroborat
 |---|---|---|---|
 | 8 | Does a side that is a taxable securities transaction under s.98 Sl. 1 or Sl. 2 — *"entered into in a recognised stock exchange"* and *"settled by the actual delivery or transfer"* — meet S2 s.198(1)(c)(i) / 1961 s.112A(1)(iii)(a)'s STT *"has … been paid"* when no breakdown records it? | Owner ruling (AskUserQuestion, 2026-10-20) | **Yes.** s.100(1): every recognised stock exchange *"shall collect"* STT from every purchaser or seller *"who enters into a taxable securities transaction in that stock exchange"*. s.100(4): an exchange that fails to collect *"shall, notwithstanding such failure, be liable to pay the tax to the credit of the Central Government"*. So STT on such a transaction is always paid. A reading, not a text that says so — every trace using it names this ruling. Exceptions to keep in data: s.113A (NPS Trust; an IFSC exchange with foreign-currency consideration, row 1f) and S2 s.196(3) |
 
+**Extended (D-1633, owner, 2026-12-24):** the same reading holds for a unit of an equity-oriented fund, sold on a recognised exchange (Sl. 2A)
+or to the Mutual Fund (Sl. 5, s.100(2)), and for a tax that rounds to nil: a chargeable sale counts as "paid". No text saying so was found.
+
 **For W-088j2c:**
 - A side is chargeable when it is a purchase (Sl. 1) or a sale (Sl. 2) of an equity share entered into in a
   recognised stock exchange and settled by delivery.

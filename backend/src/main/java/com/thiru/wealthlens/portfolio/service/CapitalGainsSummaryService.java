@@ -358,8 +358,8 @@ public class CapitalGainsSummaryService {
                     PropertyValuation.storedOn(row),
                     Optional.ofNullable(row.getPreviousOwner()),
                     Optional.ofNullable(row.getTaxedOnReceipt()),
-                    sttEvidenceOf(row.getBuyChargeBreakup()),
-                    sttEvidenceOf(row.getSellChargeBreakup()),
+                    sttEvidenceOf(row.getAssetType(), row.getBuyChargeBreakup()),
+                    sttEvidenceOf(row.getAssetType(), row.getSellChargeBreakup()),
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
                     Acquisition.stored(row.getAcquisitionMode(), row.getAcquisitionCorporateAction()),
@@ -394,13 +394,18 @@ public class CapitalGainsSummaryService {
     /**
      * What a side's breakdown says of securities transaction tax — the condition S2 ss.196 and 198 turn on (D-241). The
      * charge engine writes a line for each charge it levied, so a breakdown without one records none; no breakdown
-     * records nothing (D-292).
+     * records nothing (D-292). A fund's card skips the line when the scheme has no charge profile, so there its absence records
+     * nothing either (D-1633).
      */
-    private static SttEvidence sttEvidenceOf(Map<String, Double> breakup) {
+    private static SttEvidence sttEvidenceOf(AssetType assetType, Map<String, Double> breakup) {
         if (breakup == null || breakup.isEmpty()) {
             return SttEvidence.UNKNOWN;
         }
-        return breakup.getOrDefault(STT, 0.0) > 0 ? SttEvidence.PAID : SttEvidence.NOT_PAID;
+        Double levied = breakup.get(STT);
+        if (levied == null) {
+            return assetType == AssetType.MUTUAL_FUND ? SttEvidence.UNKNOWN : SttEvidence.NOT_PAID;
+        }
+        return levied > 0 ? SttEvidence.PAID : SttEvidence.LEVIED_NIL;
     }
 
     /** {@code trade_outcomes:} and a digest of the rows read, so a later read of changed rows names another run. */

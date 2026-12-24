@@ -281,6 +281,32 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
+    void summaryFor_whenTheSttLineIsNil_recordsItAsLeviedNil() {
+        // Given — a sale of ₹120 bears 0.1% = ₹0.12, which rounds to ₹0 (D-1633)
+        TradeOutcomeEntity small = row("N", AssetType.EQUITY, 120, 100, 1);
+        small.setSellChargeBreakup(Map.of("BROKERAGE", 0.0, "STT", 0.0));
+
+        // When
+        CapitalGainsBucket only = summaryOf(List.of(small)).buckets().getFirst();
+
+        // Then
+        assertThat(only.sttOnTransfer()).isEqualTo(SttEvidence.LEVIED_NIL);
+    }
+
+    @Test
+    void summaryFor_whenAFundUnitsBreakdownHasNoSttLine_recordsItAsUnknown() {
+        // Given — the fund card skips the line when the scheme has no charge profile (D-1633)
+        TradeOutcomeEntity unit = row("F", AssetType.MUTUAL_FUND, 120, 100, 1);
+        unit.setSellChargeBreakup(Map.of("BROKERAGE", 0.0));
+
+        // When
+        CapitalGainsBucket only = summaryOf(List.of(unit)).buckets().getFirst();
+
+        // Then
+        assertThat(only.sttOnTransfer()).isEqualTo(SttEvidence.UNKNOWN);
+    }
+
+    @Test
     void summaryFor_whenOnlyTheBuyHasNoBreakdown_recordsEachSideAsItStands() {
         // Given — the buy predates the charge engine; the sale's breakdown levied STT
         TradeOutcomeEntity row = soldWithStt(row("W", AssetType.EQUITY, 120, 100, 1));
