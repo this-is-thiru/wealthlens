@@ -6,6 +6,7 @@ import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.input.Individual;
 import com.thiru.wealthlens.taxengine.pipeline.AdvanceTaxPosition;
+import com.thiru.wealthlens.taxengine.pipeline.BusinessHead;
 import com.thiru.wealthlens.taxengine.pipeline.InterestAndFees;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
@@ -88,7 +89,7 @@ class AdvanceTaxAndInterestTest {
 
     private static NodeResult advance(int year, String bill, String businessIncome, EngineInputs inputs) {
         return NodeHarness.with(pack(year)).regime(REGIME).inputs(inputs).given(NodeIds.TAX_NETPAYABLE, Money.of(bill))
-                .given(NodeIds.BUSINESS_INCOME, Money.of(businessIncome)).run(new AdvanceTaxNode());
+                .given(NodeIds.BUSINESS_INCOME, new BusinessHead(Money.of(businessIncome), Money.ZERO)).run(new AdvanceTaxNode());
     }
 
     private static NodeResult owed(int year, String bill, String totalIncome, EngineInputs inputs) {

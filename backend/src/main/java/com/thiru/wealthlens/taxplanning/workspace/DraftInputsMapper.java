@@ -112,20 +112,21 @@ final class DraftInputsMapper {
      * A draft stored before W-089a has no {@code additionalSalaryShares}, one stored before W-089a1 no
      * {@code lumpSumReceipts}, and one stored before W-088i3 no {@code houseReinvestmentChargeBacks}; one stored before W-620
      * has no {@code speculationLossCarriedForward} in {@code brought}, and one stored before W-460 no
-     * {@code providentFundPayouts}; one stored before W-082e has no {@code regimeOptionsExercised} in {@code brought}. The engine's records refuse a missing part. It held none,
+     * {@code providentFundPayouts}; one stored before W-082e has no {@code regimeOptionsExercised} in {@code brought}; one stored
+     * before W-622a has no {@code derivativeResults}, and no {@code businessLossCarriedForward} in {@code brought}. The engine's records refuse a missing part. It held none,
      * so it reads as holding none, and a patch can add the first entry to it.
      */
     private static JsonNode withPartsAddedSince(JsonNode stored) {
         if (stored.get("entered") instanceof ObjectNode entered) {
             for (String list : List.of("additionalSalaryShares", "lumpSumReceipts", "houseReinvestmentChargeBacks",
-                    "providentFundPayouts")) {
+                    "providentFundPayouts", "derivativeResults")) {
                 if (!entered.has(list)) {
                     entered.putArray(list);
                 }
             }
         }
         if (stored.get("brought") instanceof ObjectNode brought) {
-            for (String map : List.of("speculationLossCarriedForward", "regimeOptionsExercised")) {
+            for (String map : List.of("speculationLossCarriedForward", "businessLossCarriedForward", "regimeOptionsExercised")) {
                 if (!brought.has(map)) {
                     brought.putObject(map);
                 }

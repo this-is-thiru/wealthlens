@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.api;
 import com.thiru.wealthlens.taxengine.input.Declaration;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
+import com.thiru.wealthlens.taxengine.pipeline.BusinessHead;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead;
@@ -156,20 +157,20 @@ final class ReturnFigures {
     static Map<NodeId, Money> computedAmounts(PipelineRunner.Result run) {
         return run.values().entrySet().stream()
                 .filter(entry -> entry.getValue() instanceof MoneyValue || entry.getValue() instanceof HousePropertyHead
-                        || entry.getValue() instanceof OtherSourcesHead)
+                        || entry.getValue() instanceof OtherSourcesHead || entry.getValue() instanceof BusinessHead)
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().asMoney()));
     }
 
     /**
      * The heads the return computed a figure under, income or loss — a loss is still income under the head — and the business
-     * head for any intraday trade, even where the year's trades net to nil, as the regimes offered count it (W-090c3 C3a).
+     * head for any business income, even where the year's trades net to nil, as the regimes offered count it (W-090c3 C3a).
      */
     static Set<HeadCode> headsWithIncome(ReturnFacts returned, EngineInputs inputs) {
         Set<HeadCode> heads = returned.incomeByHead().entrySet().stream()
                 .filter(entry -> entry.getValue().isGreaterThan(Money.ZERO) || entry.getValue().isLessThan(Money.ZERO))
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toCollection(HashSet::new));
-        if (!inputs.capitalGains().intradayTrades().isEmpty()) {
+        if (inputs.hasBusinessIncome()) {
             heads.add(HeadCode.BUSINESS_OR_PROFESSION);
         }
         return heads;

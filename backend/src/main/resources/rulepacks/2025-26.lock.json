@@ -3,20 +3,20 @@
   "taxYear": "2025-26",
   "layers": {
     "law": {
-      "version": "2025-26.law.171",
-      "checksum": "sha256:587efeca4864730176e4ae9f3f2bda1ad81f03f43e4f0aeeedc65b40f6482d96"
+      "version": "2025-26.law.172",
+      "checksum": "sha256:c00997a3c007a1b1341942175ad5d163c2cabc22533a692ea3f092e97d8b0da5"
     },
     "exec": {
-      "version": "2025-26.exec.41",
-      "checksum": "sha256:bfda8c5c70af1936ed1a998e5b95ea2cd8d947e8fd7739f4a360c23288d6914e"
+      "version": "2025-26.exec.42",
+      "checksum": "sha256:ffabc39142e81e351d1ba7b2ca7127dc558fdd20046fe570e5ba0ff25d7ae698"
     },
     "forms": {
       "version": "2025-26.forms.18",
       "checksum": "sha256:9d41a8efb9623c3b276b5c451fa02b7000cc49b88fffa0fcadbf70db741bc8b4"
     },
     "content": {
-      "version": "2025-26.content.60",
-      "checksum": "sha256:b7f8c2dd9f21a49c9ddf172795e320de7defedece0b83f4b1221b2ab271d2341"
+      "version": "2025-26.content.61",
+      "checksum": "sha256:b3f9744e2464f6e8693a5c9c2ae78ea586cb2458a82d71fc152337209cc978ba"
     }
   },
   "rules": {
@@ -25,6 +25,7 @@
     "BUS-CHARGE-EXPENSE": "sha256:172fe115093136805648205c159fe998d6d6fb1aa3bb618b3d132c107e7b578e",
     "BUS-CHARGE-MISC": "sha256:00b0ace95a0b18e1038299d874b6b608d9328f9b4fb8bf56b40572baefffbbc6",
     "BUS-CHARGE-STT": "sha256:ac460c04b5047d11ede8f28979126ddbd4c659ff5595e816ef6ea8b8c00c90ce",
+    "BUS-DERIVATIVE": "sha256:5df1166146d9803b2b5aced453d79ce0b7712c89650422185648b2028511f112",
     "BUS-SPECULATION": "sha256:2bb88bcc4e59ed0699a03160da7810c0b485ea84fbe9618efe46bbb4094bde39",
     "CG-BUYBACK-NIL": "sha256:252b5a818ceb3df512b5559858c1472fd68243d907b5aa5d15e9b393106d9162",
     "CG-CHARGE-COST": "sha256:f1271b62052597ccccdd8ec8905a36b78ba1e145333d9ef52d61c8ed1c0200a5",
@@ -290,6 +291,8 @@
     "SAL-STANDARD-DEDUCTION-NEW-TAX-REGIME": "sha256:8b84f600aea194d1a0a552362deb20bb25c5f1dd9ce844aee60b4845d2594271",
     "SAL-TAX-ON-EMPLOYMENT": "sha256:fcbba4e455ffdcf0270c9101de03ac3cebc1ba980323abe012dc41e3e8be8a15",
     "SETOFF-ACROSS-HEADS": "sha256:4d31153ed4468fb2ddf358e9b0c8e5ec04ce5e5069e34d1ee28957f13564c8c9",
+    "SETOFF-BUSINESS": "sha256:22c1c194bfb9c29a090311a954adb9b9a0b0cb4f710e201e1a57a1e35f4c97db",
+    "SETOFF-CARRIED-BUSINESS": "sha256:0d712889e992bfb60478df2e4a0f2931e1f802397e4e32628a380712456c6c81",
     "SETOFF-CARRIED-CAPITAL-GAINS": "sha256:566748c7f55d1b0faa884f5aea90595ea359e354deeaa088995b50b9d88e2e6c",
     "SETOFF-CARRIED-DISALLOWED-PART": "sha256:758f988ce9e94357a823faed43e23a924c5c615fe17fcb2cf2c940ef83e4dd8b",
     "SETOFF-CARRIED-HOUSE-PROPERTY": "sha256:576e47e81027b2f86cbf9de2e4f05f3e8ba70fa7c20a0a8eab207ca231c945f2",

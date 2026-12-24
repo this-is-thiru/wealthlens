@@ -232,6 +232,6 @@ class EmployerViewTest {
                 List.of(mock(GiftReceived.class)), List.of(mock(BusinessTrustUnits.class)),
                 List.of(mock(LifePolicyReceipt.class)), List.of(), Optional.empty(), List.of(mock(HouseReinvestment.class)),
                 List.of(mock(AdditionalSalaryShare.class)), List.of(mock(LumpSumReceipt.class)),
-                List.of(mock(HouseReinvestmentChargeBack.class)), List.of());
+                List.of(mock(HouseReinvestmentChargeBack.class)), List.of(), List.of());
     }
 }

@@ -5,6 +5,7 @@ import com.thiru.wealthlens.taxengine.node.CarriedLossSetOff.CarriedLoss;
 import com.thiru.wealthlens.taxengine.node.CarriedLossSetOff.CarriedLossTexts;
 import com.thiru.wealthlens.taxengine.node.CarriedLossSetOff.CarriedLosses;
 import com.thiru.wealthlens.taxengine.node.CarriedLossSetOff.Portion;
+import com.thiru.wealthlens.taxengine.pipeline.BusinessHead;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.ComputationNode;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
@@ -29,6 +30,7 @@ import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.taxengine.rules.id.BaseId;
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
+import com.thiru.wealthlens.taxengine.rules.id.ReasonCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
@@ -64,6 +66,11 @@ import java.util.function.Function;
  * s.71(2); D-243), and lend none: their own loss stays in their head ({@link CapitalGainsNode}). The value is the heads'
  * income after set-off — what gross total income adds up — with each capital-gains part, which is taxed on its own
  * basis.
+ *
+ * <p>The business head is set off in two parts ({@link BusinessHead}, W-622a). A speculation loss meets no other income and is
+ * carried on its own (S2 s.113; 1961 s.73). Any other business's loss meets the speculation profit first, within the head (S2
+ * s.108(1); 1961 s.70(1)), then the heads {@code SETOFF-BUSINESS} lets it reach, never salaries (S2 s.109(1)(a); 1961
+ * s.71(2A)), and the rest is carried forward (S2 s.112; 1961 s.72).
  *
  * <p>Then the losses carried in from earlier years ({@link LedgerSnapshot}), each ledger stated as portions and set off
  * by {@link CarriedLossSetOff} under its row's span, head and return condition (D-263). First the house-property loss,
@@ -101,7 +108,8 @@ public final class SetOffNode implements ComputationNode {
     public Set<RuleSetId> ruleSets() {
         return Set.of(RuleSetIds.RS_SETOFF_ACROSS_HEADS, RuleSetIds.RS_SETOFF_HOUSE_PROPERTY, RuleSetIds.RS_SETOFF_CARRIED_HOUSE_PROPERTY,
                 RuleSetIds.RS_SETOFF_CARRIED_DISALLOWED_PART, RuleSetIds.RS_SETOFF_WITHIN_CAPITAL_GAINS,
-                RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS, RuleSetIds.RS_SETOFF_CARRIED_SPECULATION, DeclaredCapitalGainsParts.PARTS);
+                RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS, RuleSetIds.RS_SETOFF_CARRIED_SPECULATION, RuleSetIds.RS_SETOFF_BUSINESS,
+                RuleSetIds.RS_SETOFF_CARRIED_BUSINESS, DeclaredCapitalGainsParts.PARTS);
     }
 
     @Override
@@ -115,8 +123,11 @@ public final class SetOffNode implements ComputationNode {
         Map<CapitalGainsPart, Money> parts = new HashMap<>(capitalGains.parts());
         Map<CapitalGainsPart, List<IndexedGain>> indexedGains = new HashMap<>(capitalGains.indexedGains());
         heads.put(HeadCode.CAPITAL_GAINS, capitalGains.total());
+        List<TraceLine> lines = new ArrayList<>();
+        BusinessHead businessHead = withinTheHead(ctx, ctx.get(NodeIds.BUSINESS_INCOME, BusinessHead.class), lines);
+        BusinessProfits business = new BusinessProfits(businessHead);
         if (hasBusinessHead(ctx)) {
-            heads.put(HeadCode.BUSINESS_OR_PROFESSION, ctx.get(NodeIds.BUSINESS_INCOME, MoneyValue.class).asMoney());
+            heads.put(HeadCode.BUSINESS_OR_PROFESSION, business.total());
         }
         AbsorptionOrder declared = among(heads.keySet(), RuleDefinitions.require(
                 version(ctx, t, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS)).definition(),
@@ -130,57 +141,101 @@ public final class SetOffNode implements ComputationNode {
                         CapitalGainsAbsorptionOrder.class, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_WITHIN_CAPITAL_GAINS)));
         Map<HeadCode, Money> income = new EnumMap<>(HeadCode.class);
         heads.forEach((head, amount) -> income.put(head, Money.max(amount, Money.ZERO)));
-        List<TraceLine> lines = new ArrayList<>();
         Map<HeadCode, Money> incomeBefore = new EnumMap<>(income);
         Map<CapitalGainsPart, Money> partsBefore = new HashMap<>(parts);
         SetOffContext run = new SetOffContext(ctx, order, income,
-                new CapitalGainsAbsorption(order.capitalGainsOrder(), parts, indexedGains), lines, new EnumMap<>(HeadCode.class));
-        Map<HeadCode, Money> currentYearLoss = new EnumMap<>(HeadCode.class);
-        Map<HeadCode, Money> currentYearLossLeft = new EnumMap<>(HeadCode.class);
-        Map<HeadCode, Money> broughtForward = nilUnder(heads.keySet());
-        Map<HeadCode, Money> toCarryForward = nilUnder(heads.keySet());
-        Map<HeadCode, Money> lapsed = nilUnder(heads.keySet());
-        leaveTheYear(ctx, HeadCode.CAPITAL_GAINS, capitalGains.shortTermLossLeft().plus(capitalGains.longTermLossLeft()), toCarryForward, lapsed);
+                new CapitalGainsAbsorption(order.capitalGainsOrder(), parts, indexedGains), business, lines, new EnumMap<>(HeadCode.class));
+        YearLosses losses = new YearLosses(new EnumMap<>(HeadCode.class), new EnumMap<>(HeadCode.class), nilUnder(heads.keySet()),
+                nilUnder(heads.keySet()));
+        leaveTheYear(ctx, HeadCode.CAPITAL_GAINS, Optional.of(RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS),
+                capitalGains.shortTermLossLeft().plus(capitalGains.longTermLossLeft()), losses);
         for (HeadCode lossHead : order.order().heads()) {
-            Money loss = Money.ZERO.minus(heads.getOrDefault(lossHead, Money.ZERO));
-            if (loss.isGreaterThan(Money.ZERO)) {
-                Money left = setOff(run, lossHead, loss);
-                currentYearLoss.put(lossHead, loss);
-                currentYearLossLeft.put(lossHead, left);
-                leaveTheYear(ctx, lossHead, left, toCarryForward, lapsed);
+            if (lossHead == HeadCode.BUSINESS_OR_PROFESSION) {
+                setOffBusinessLosses(run, businessHead, losses);
+            } else {
+                setOffHeadLoss(run, lossHead, Money.ZERO.minus(heads.getOrDefault(lossHead, Money.ZERO)), losses);
             }
         }
+        Map<HeadCode, Money> broughtForward = nilUnder(heads.keySet());
         Map<HeadCode, Money> incomeAfterCurrentYear = new EnumMap<>(income);
         Map<CapitalGainsPart, Money> partsAfterCurrentYear = new HashMap<>(parts);
         for (CarriedLosses ledger : List.of(carriedHousePropertyLosses(ctx, t), carriedCapitalLosses(ctx, t,
-                order.capitalGainsOrder(), DeclaredCapitalGainsParts.of(ctx)), carriedSpeculationLosses(ctx, t))) {
-            CarriedLossSetOff.LedgerTotals totals = CarriedLossSetOff.apply(ctx, ledger, income, run.parts(), lines);
+                order.capitalGainsOrder(), DeclaredCapitalGainsParts.of(ctx)), carriedSpeculationLosses(ctx, t), carriedBusinessLosses(ctx, t))) {
+            CarriedLossSetOff.LedgerTotals totals = CarriedLossSetOff.apply(ctx, ledger, income, run.parts(), business, lines);
             broughtForward.merge(ledger.carry().absorbedBy(), totals.broughtForward(), Money::plus);
-            toCarryForward.merge(ledger.carry().absorbedBy(), totals.stillCarried(), Money::plus);
+            losses.toCarryForward().merge(ledger.carry().absorbedBy(), totals.stillCarried(), Money::plus);
         }
         Money total = income.values().stream().reduce(Money.ZERO, Money::plus);
         return new NodeResult(new HeadsAfterSetOff(total, parts, indexedGains,
-                new LossesAcrossYears(broughtForward, toCarryForward, lapsed),
+                new LossesAcrossYears(broughtForward, losses.toCarryForward(), losses.lapsed()),
                 rows(run, new Snapshot(incomeBefore, partsBefore), new Snapshot(incomeAfterCurrentYear, partsAfterCurrentYear),
-                        new Snapshot(income, parts), currentYearLoss, currentYearLossLeft)), lines);
+                        new Snapshot(income, parts), losses.arisen(), losses.left())), lines);
     }
 
-    /** The year's loss left under a head, to carry forward or, on a late return, lapsed where its row needs one filed in time (W-630). */
-    private static void leaveTheYear(NodeContext ctx, HeadCode lossHead, Money left, Map<HeadCode, Money> toCarryForward,
+    /**
+     * The year's losses as they are set off, by head, the business head's two together.
+     *
+     * @param arisen the loss before it met another head
+     * @param left what no other head took
+     * @param toCarryForward what of that is carried forward
+     * @param lapsed what of that a late return ends (W-630)
+     */
+    private record YearLosses(Map<HeadCode, Money> arisen, Map<HeadCode, Money> left, Map<HeadCode, Money> toCarryForward,
             Map<HeadCode, Money> lapsed) {
-        boolean ends = left.isGreaterThan(Money.ZERO) && carriedBy(lossHead)
-                .flatMap(row -> LossOfTheYear.lapsed(ctx, row, left, 1)).isPresent();
-        (ends ? lapsed : toCarryForward).merge(lossHead, left, Money::plus);
     }
 
-    /** The row that carries a head's loss of the year; none for other sources, whose loss nothing carries. */
-    private static Optional<RuleSetId> carriedBy(HeadCode lossHead) {
-        return switch (lossHead) {
-            case HOUSE_PROPERTY -> Optional.of(RuleSetIds.RS_SETOFF_CARRIED_HOUSE_PROPERTY);
-            case CAPITAL_GAINS -> Optional.of(RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS);
-            case BUSINESS_OR_PROFESSION -> Optional.of(RuleSetIds.RS_SETOFF_CARRIED_SPECULATION);
-            case SALARIES, OTHER_SOURCES -> Optional.empty();
-        };
+    /**
+     * The business head after its own set-off: a loss of any other business is met first by the speculation profit, both being
+     * sources under one head (S2 s.108(1); 1961 s.70(1)). A speculation loss is not set off here: S2 s.113 and 1961 s.73 bar it.
+     */
+    private static BusinessHead withinTheHead(NodeContext ctx, BusinessHead head, List<TraceLine> lines) {
+        Money taken = Money.min(Money.max(Money.ZERO.minus(head.otherBusiness()), Money.ZERO), Money.max(head.speculation(), Money.ZERO));
+        if (!taken.isGreaterThan(Money.ZERO)) {
+            return head;
+        }
+        lines.add(ctx.traceLine(lines.size() + 1, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_BUSINESS), StepKind.SET_OFF, head.speculation(), taken)
+                .withLimitedBy("futures and options loss against intraday profit, within the business head before any other head"
+                        + " (S2 s.108(1); 1961 s.70(1))")
+                .withReason(new Reason(ReasonCodes.BUSINESS_LOSS_AGAINST_INTRADAY_PROFIT, Map.of())));
+        return new BusinessHead(head.speculation().minus(taken), head.otherBusiness().plus(taken));
+    }
+
+    /** The year's two business losses, each under its own rows: the speculation loss kept apart, any other set off across the heads. */
+    private static void setOffBusinessLosses(SetOffContext run, BusinessHead head, YearLosses losses) {
+        Money speculationLoss = Money.max(Money.ZERO.minus(head.speculation()), Money.ZERO);
+        Money otherLoss = Money.max(Money.ZERO.minus(head.otherBusiness()), Money.ZERO);
+        if (speculationLoss.isGreaterThan(Money.ZERO)) {
+            keepSpeculationLoss(run, speculationLoss);
+            addLoss(run.ctx(), HeadCode.BUSINESS_OR_PROFESSION, Optional.of(RuleSetIds.RS_SETOFF_CARRIED_SPECULATION), speculationLoss,
+                    speculationLoss, losses);
+        }
+        if (otherLoss.isGreaterThan(Money.ZERO)) {
+            addLoss(run.ctx(), HeadCode.BUSINESS_OR_PROFESSION, Optional.of(RuleSetIds.RS_SETOFF_CARRIED_BUSINESS), otherLoss,
+                    setOff(run, HeadCode.BUSINESS_OR_PROFESSION, otherLoss), losses);
+        }
+    }
+
+    private static void setOffHeadLoss(SetOffContext run, HeadCode lossHead, Money loss, YearLosses losses) {
+        if (loss.isGreaterThan(Money.ZERO)) {
+            Optional<RuleSetId> carriedBy = lossHead == HeadCode.HOUSE_PROPERTY
+                    ? Optional.of(RuleSetIds.RS_SETOFF_CARRIED_HOUSE_PROPERTY) : Optional.empty();
+            addLoss(run.ctx(), lossHead, carriedBy, loss, setOff(run, lossHead, loss), losses);
+        }
+    }
+
+    private static void addLoss(NodeContext ctx, HeadCode lossHead, Optional<RuleSetId> carriedBy, Money loss, Money left, YearLosses losses) {
+        losses.arisen().merge(lossHead, loss, Money::plus);
+        losses.left().merge(lossHead, left, Money::plus);
+        leaveTheYear(ctx, lossHead, carriedBy, left, losses);
+    }
+
+    /**
+     * The year's loss left under a head, to carry forward or, on a late return, lapsed where the row that carries it needs one
+     * filed in time (W-630). {@code carriedBy} is empty for other sources, whose loss nothing carries.
+     */
+    private static void leaveTheYear(NodeContext ctx, HeadCode lossHead, Optional<RuleSetId> carriedBy, Money left, YearLosses losses) {
+        boolean ends = left.isGreaterThan(Money.ZERO) && carriedBy.flatMap(row -> LossOfTheYear.lapsed(ctx, row, left, 1)).isPresent();
+        (ends ? losses.lapsed() : losses.toCarryForward()).merge(lossHead, left, Money::plus);
     }
 
     private static Map<HeadCode, Money> nilUnder(Set<HeadCode> heads) {
@@ -189,25 +244,42 @@ public final class SetOffNode implements ComputationNode {
         return nil;
     }
 
+    /** The line of an intraday loss, which no other income may take: carried forward whole, or ended by a late return. */
+    private static void keepSpeculationLoss(SetOffContext run, Money loss) {
+        run.lines().add(leavingLine(run, RuleSetIds.RS_SETOFF_CARRIED_SPECULATION, loss, loss,
+                "intraday loss kept from every other head: carried forward against intraday profit (S2 s.113; 1961 s.73)",
+                ReasonCodes.LOSS_CARRIED_FORWARD_SPECULATION));
+    }
+
+    /** What is left of a loss a return filed in time carries forward, or the line saying a late one ends it (W-630). */
+    private static TraceLine leavingLine(SetOffContext run, RuleSetId carriedBy, Money loss, Money left, String text, ReasonCode reason) {
+        NodeContext ctx = run.ctx();
+        int sequence = run.lines().size() + 1;
+        return LossOfTheYear.lapsed(ctx, carriedBy, left, sequence).orElseGet(() -> ctx
+                .traceLine(sequence, ctx.ruleIdOf(carriedBy), StepKind.MEASURE, loss, left)
+                .withLimitedBy(text).withReason(new Reason(reason, Map.of())));
+    }
+
+    /** The row a head's loss is set off under; the business head's is that of any business but speculation. */
+    private static RuleId setOffRow(NodeContext ctx, HeadCode lossHead) {
+        return ctx.ruleIdOf(switch (lossHead) {
+            case HOUSE_PROPERTY -> RuleSetIds.RS_SETOFF_HOUSE_PROPERTY;
+            case BUSINESS_OR_PROFESSION -> RuleSetIds.RS_SETOFF_BUSINESS;
+            case SALARIES, CAPITAL_GAINS, OTHER_SOURCES -> RuleSetIds.RS_SETOFF_ACROSS_HEADS;
+        });
+    }
+
     /**
-     * One head's loss: what may be set off, set off against the others in order, and what is left. Returns what is
-     * carried forward — a house-property loss's rest, where the regime allows its set-off, and the whole of an intraday loss,
-     * which no other head may take; otherwise nil.
+     * One head's loss: what may be set off, set off against the others in order, and what is left. Returns what no other head
+     * took of a loss the law carries forward — a house-property loss, where the regime allows its set-off, and a loss of any
+     * business but speculation; otherwise nil.
      */
     private static Money setOff(SetOffContext run, HeadCode lossHead, Money loss) {
         NodeContext ctx = run.ctx();
         TemporalContext t = ctx.inputs().temporal();
         List<TraceLine> lines = run.lines();
-        if (lossHead == HeadCode.BUSINESS_OR_PROFESSION) {
-            RuleSetId carriedBy = RuleSetIds.RS_SETOFF_CARRIED_SPECULATION;
-            lines.add(LossOfTheYear.lapsed(ctx, carriedBy, loss, lines.size() + 1).orElseGet(() -> ctx
-                    .traceLine(lines.size() + 1, ctx.ruleIdOf(carriedBy), StepKind.MEASURE, loss, loss)
-                    .withLimitedBy("intraday loss kept from every other head: carried forward against intraday profit (S2 s.113; 1961 s.73)")
-                    .withReason(new Reason(ReasonCodes.LOSS_CARRIED_FORWARD_SPECULATION, Map.of()))));
-            return loss;
-        }
         boolean houseProperty = lossHead == HeadCode.HOUSE_PROPERTY;
-        RuleId row = houseProperty ? ctx.ruleIdOf(RuleSetIds.RS_SETOFF_HOUSE_PROPERTY) : ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS);
+        RuleId row = setOffRow(ctx, lossHead);
         RuleVersion version = version(ctx, t, row);
         RegimeVerdict verdict = ctx.inRegime(row, version);
         if (!verdict.applies()) {
@@ -228,6 +300,13 @@ public final class SetOffNode implements ComputationNode {
         }
         Money setOff = absorb(run, lossHead, allowed, row);
         Money left = loss.minus(setOff);
+        if (lossHead == HeadCode.BUSINESS_OR_PROFESSION) {
+            if (left.isGreaterThan(Money.ZERO)) {
+                lines.add(leavingLine(run, RuleSetIds.RS_SETOFF_CARRIED_BUSINESS, loss, left,
+                        "not set off: carried forward against business income (S2 s.112; 1961 s.72)", ReasonCodes.LOSS_CARRIED_FORWARD_BUSINESS));
+            }
+            return left;
+        }
         if (left.isGreaterThan(Money.ZERO)) {
             lines.add(ctx.traceLine(lines.size() + 1, row, StepKind.MEASURE, loss, left).withLimitedBy(houseProperty
                     ? "not set off: carried forward against income from house property (S2 s.110; 1961 s.71B) — W-081b"
@@ -239,11 +318,11 @@ public final class SetOffNode implements ComputationNode {
     }
 
     /**
-     * What one run's set-offs share: the order in use, and the heads' income and capital-gains parts, both lowered in
+     * What one run's set-offs share: the order in use, and the heads' income, capital-gains parts and business profits, lowered in
      * place as each loss is absorbed, with the lines written so far (D-263).
      */
     private record SetOffContext(NodeContext ctx, OrderInUse order, Map<HeadCode, Money> income,
-            CapitalGainsAbsorption parts, List<TraceLine> lines, Map<HeadCode, Map<String, Money>> takenBy) {
+            CapitalGainsAbsorption parts, BusinessProfits business, List<TraceLine> lines, Map<HeadCode, Map<String, Money>> takenBy) {
 
         /** Records what the loss took from the part, and returns its line. */
         TraceLine tookAndTraced(HeadCode lossHead, CapitalGainsPart part, Money taken, TraceLine line) {
@@ -291,8 +370,9 @@ public final class SetOffNode implements ComputationNode {
     private static Money absorb(SetOffContext run, HeadCode lossHead, Money allowed, RuleId row) {
         OrderInUse order = run.order();
         List<TraceLine> lines = run.lines();
+        Set<HeadCode> reached = reachedBy(run.ctx(), lossHead);
         Money remaining = allowed;
-        for (HeadCode head : order.order().heads()) {
+        for (HeadCode head : order.order().heads().stream().filter(reached::contains).toList()) {
             Money available = run.income().getOrDefault(head, Money.ZERO);
             if (head == lossHead || !remaining.isGreaterThan(Money.ZERO) || !available.isGreaterThan(Money.ZERO)) {
                 continue;
@@ -301,6 +381,9 @@ public final class SetOffNode implements ComputationNode {
                     ? absorbCapitalGains(run, lossHead, remaining, row)
                     : Money.min(remaining, available);
             run.income().put(head, available.minus(taken));
+            if (head == HeadCode.BUSINESS_OR_PROFESSION) {
+                run.business().take(taken, Set.of(BusinessProfits.Business.values()));
+            }
             remaining = remaining.minus(taken);
             if (head != HeadCode.CAPITAL_GAINS) {
                 run.took(lossHead, head.name(), taken);
@@ -312,6 +395,15 @@ public final class SetOffNode implements ComputationNode {
             }
         }
         return allowed.minus(remaining);
+    }
+
+    /** The heads a loss may be set off against: for a business loss those {@code SETOFF-BUSINESS} names, otherwise every one. */
+    private static Set<HeadCode> reachedBy(NodeContext ctx, HeadCode lossHead) {
+        if (lossHead != HeadCode.BUSINESS_OR_PROFESSION) {
+            return Set.of(HeadCode.values());
+        }
+        RuleId row = ctx.ruleIdOf(RuleSetIds.RS_SETOFF_BUSINESS);
+        return Set.copyOf(RuleDefinitions.require(version(ctx, ctx.inputs().temporal(), row).definition(), AbsorptionOrder.class, row).heads());
     }
 
     /** The capital-gains parts absorb up to {@code loss}, in their order, a line each; returns how much they took. */
@@ -352,7 +444,7 @@ public final class SetOffNode implements ComputationNode {
                     new Portion(remaining.minus(attributable), row, part -> true, text))));
         });
         return new CarriedLosses(row, carry, new CarriedLossTexts("house-property loss", "S2 s.110(2); 1961 s.71B",
-                "S2 s.110; 1961 s.71B", Optional.empty()), years);
+                "S2 s.110; 1961 s.71B", Optional.empty()), Set.of(), years);
     }
 
     /**
@@ -377,7 +469,7 @@ public final class SetOffNode implements ComputationNode {
                                 capitalLossText("short", arose, order))))));
         return new CarriedLosses(row, carry, new CarriedLossTexts("capital loss",
                 "S2 s.111(2), s.536(2)(n); 1961 s.74(2)", "S2 s.111(1)(b); 1961 s.74(1)(c)",
-                Optional.of("S2 s.121; 1961 s.80")), years);
+                Optional.of("S2 s.121; 1961 s.80")), Set.of(), years);
     }
 
     /** The ledger's losses from intraday trades, which only the business head's intraday profit may take (S2 s.113; 1961 s.73; W-620). */
@@ -390,7 +482,24 @@ public final class SetOffNode implements ComputationNode {
                         absorber -> "intraday loss of " + arose.label() + " against " + absorber + "; order: this year's set-off first,"
                                 + " then the oldest year — the declared default, the Acts prescribing none (D-1554)")))));
         return new CarriedLosses(row, carry, new CarriedLossTexts("intraday loss", "S2 s.113(3); 1961 s.73(4)",
-                "S2 s.113(2); 1961 s.73(2)", Optional.of("S2 s.121; 1961 s.80")), years);
+                "S2 s.113(2); 1961 s.73(2)", Optional.of("S2 s.121; 1961 s.80")), Set.of(BusinessProfits.Business.SPECULATION), years);
+    }
+
+    /**
+     * The ledger's losses of any business but speculation, which the profit of any business may take (S2 s.112; 1961 s.72; W-622a).
+     * They come after the intraday losses, which can meet intraday profit only.
+     */
+    private static CarriedLosses carriedBusinessLosses(NodeContext ctx, TemporalContext t) {
+        RuleId row = ctx.ruleIdOf(RuleSetIds.RS_SETOFF_CARRIED_BUSINESS);
+        LossCarryForward carry = RuleDefinitions.require(version(ctx, t, row).definition(), LossCarryForward.class, row);
+        List<CarriedLoss> years = new ArrayList<>();
+        ctx.inputs().ledgers().businessLossCarriedForward().forEach((arose, carried) -> years.add(new CarriedLoss(arose,
+                Optional.of(carried.determinedInReturnFiledInTime()), List.of(new Portion(carried.remaining(), row, part -> true,
+                        absorber -> "business loss of " + arose.label() + " against " + absorber + "; order: this year's set-off first,"
+                                + " then earlier intraday losses, then the oldest year, against futures and options before intraday"
+                                + " profit — the declared default, the Acts prescribing none (W-622a)")))));
+        return new CarriedLosses(row, carry, new CarriedLossTexts("business loss", "S2 s.112(2); 1961 s.72(3)",
+                "S2 s.112(1); 1961 s.72(1)", Optional.of("S2 s.121; 1961 s.80")), Set.of(BusinessProfits.Business.values()), years);
     }
 
     private static Function<String, String> capitalLossText(String term, TaxYearId arose,
@@ -400,9 +509,9 @@ public final class SetOffNode implements ComputationNode {
                 + " declared default, the Acts prescribing none (D-247)";
     }
 
-    /** Whether the year has the business head: only intraday share trades bring it in (W-448). */
+    /** Whether the year has the business head: a year without one is set off, and elects, without it (W-448). */
     public static boolean hasBusinessHead(NodeContext ctx) {
-        return !ctx.inputs().capitalGains().intradayTrades().isEmpty();
+        return ctx.inputs().hasBusinessIncome();
     }
 
     /** The declared order without a head the year does not have, so a year with no business is set off, and elects, as before. */

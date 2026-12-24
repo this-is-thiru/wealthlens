@@ -20,6 +20,7 @@ public final class RuleIds {
     public static final RuleId BUS_CHARGE_EXPENSE = new RuleId("BUS-CHARGE-EXPENSE");
     public static final RuleId BUS_CHARGE_MISC = new RuleId("BUS-CHARGE-MISC");
     public static final RuleId BUS_CHARGE_STT = new RuleId("BUS-CHARGE-STT");
+    public static final RuleId BUS_DERIVATIVE = new RuleId("BUS-DERIVATIVE");
     public static final RuleId BUS_SPECULATION = new RuleId("BUS-SPECULATION");
     public static final RuleId CG_BUYBACK_NIL = new RuleId("CG-BUYBACK-NIL");
     public static final RuleId CG_BUYBACK_PROMOTER = new RuleId("CG-BUYBACK-PROMOTER");
@@ -291,6 +292,8 @@ public final class RuleIds {
     public static final RuleId SAL_STANDARD_DEDUCTION_NEW_TAX_REGIME = new RuleId("SAL-STANDARD-DEDUCTION-NEW-TAX-REGIME");
     public static final RuleId SAL_TAX_ON_EMPLOYMENT = new RuleId("SAL-TAX-ON-EMPLOYMENT");
     public static final RuleId SETOFF_ACROSS_HEADS = new RuleId("SETOFF-ACROSS-HEADS");
+    public static final RuleId SETOFF_BUSINESS = new RuleId("SETOFF-BUSINESS");
+    public static final RuleId SETOFF_CARRIED_BUSINESS = new RuleId("SETOFF-CARRIED-BUSINESS");
     public static final RuleId SETOFF_CARRIED_CAPITAL_GAINS = new RuleId("SETOFF-CARRIED-CAPITAL-GAINS");
     public static final RuleId SETOFF_CARRIED_DISALLOWED_PART = new RuleId("SETOFF-CARRIED-DISALLOWED-PART");
     public static final RuleId SETOFF_CARRIED_HOUSE_PROPERTY = new RuleId("SETOFF-CARRIED-HOUSE-PROPERTY");

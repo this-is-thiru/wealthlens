@@ -667,6 +667,14 @@
       "why": "It cannot reduce any other income. It is carried to later years, to be set only against intraday profit, if your return is filed in time."
     },
     {
+      "code": "LOSS_CARRIED_FORWARD_BUSINESS",
+      "why": "It cannot reduce your salary. The rest is carried to later years, to be set against business income, if your return is filed in time."
+    },
+    {
+      "code": "BUSINESS_LOSS_AGAINST_INTRADAY_PROFIT",
+      "why": "Your futures and options loss is set against your intraday profit first, since both are business income."
+    },
+    {
       "code": "LOSS_CARRIED_FORWARD_HOUSE_PROPERTY",
       "why": "The rest is carried forward, to be set against income from house property in later years."
     },
@@ -916,15 +924,19 @@
     },
     {
       "rule": "BUS-CHARGE-EXPENSE",
-      "what": "Of the {in} of this charge on your intraday trades, {out} is deducted from the profit."
+      "what": "Of the {in} of this charge on your trades, {out} is deducted from the profit."
     },
     {
       "rule": "BUS-CHARGE-MISC",
-      "what": "Of the {in} of other charges on your intraday trades, {out} is deducted from the profit."
+      "what": "Of the {in} of other charges on your trades, {out} is deducted from the profit."
     },
     {
       "rule": "BUS-CHARGE-STT",
-      "what": "Of the {in} of securities transaction tax on your intraday trades, {out} is deducted from the profit."
+      "what": "Of the {in} of securities transaction tax on your trades, {out} is deducted from the profit."
+    },
+    {
+      "rule": "BUS-DERIVATIVE",
+      "what": "Your futures and options made {out} before charges, which is business income and not a capital gain."
     },
     {
       "rule": "BUS-SPECULATION",
@@ -1944,6 +1956,14 @@
     {
       "rule": "SETOFF-ACROSS-HEADS",
       "what": "This line sets a loss under one head against your income under the other heads."
+    },
+    {
+      "rule": "SETOFF-BUSINESS",
+      "what": "This line sets a futures and options loss against your other income, which the law allows for any income but salary."
+    },
+    {
+      "rule": "SETOFF-CARRIED-BUSINESS",
+      "what": "This line follows a futures and options loss, which is carried forward and set against business income."
     },
     {
       "rule": "SETOFF-CARRIED-SPECULATION",

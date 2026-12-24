@@ -340,8 +340,8 @@ public final class InterestAndFeeNode implements ComputationNode {
         void dueDate() {
             RuleRow row = ctx.ruleOf(RuleSetIds.RS_RETURN_DUE_DATE);
             ReturnDueDates rule = definition(ctx, RuleSetIds.RS_RETURN_DUE_DATE, ReturnDueDates.class);
-            ConditionContext facts = ctx.conditions().having(Map.of(), ctx.inputs().capitalGains().intradayTrades().isEmpty()
-                    ? Set.of() : Set.of(HeadCode.BUSINESS_OR_PROFESSION));
+            ConditionContext facts = ctx.conditions().having(Map.of(), ctx.inputs().hasBusinessIncome()
+                    ? Set.of(HeadCode.BUSINESS_OR_PROFESSION) : Set.of());
             List<LocalDate> lawful = rule.openTo(facts).stream()
                     .map(day -> AdvanceTaxNode.inFinancialYear(ctx, day.dueOn()).plusYears(1)).sorted().toList();
             if (lawful.equals(List.of(filing.dueDate()))) {

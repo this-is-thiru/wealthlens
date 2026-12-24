@@ -176,6 +176,34 @@ class DraftInputsMapperTest {
     }
 
     @Test
+    void read_whenADraftWasStoredBeforeDerivatives_holdsNoneAndTakesAResultAndALoss() {
+        // Given
+        ObjectNode stored = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) stored.get("entered")).remove("derivativeResults");
+        ((ObjectNode) stored.get("brought")).remove("businessLossCarriedForward");
+        ObjectNode opened = (ObjectNode) DraftInputsMapper.tree(DraftInputsMapper.text(stored));
+
+        // When
+        DraftInputs before = DraftInputsMapper.read(DraftInputsMapper.text(opened));
+        ((ObjectNode) opened.get("entered")).set("derivativeResults", DraftInputsMapper.MAPPER.readTree("""
+                [{"broker": "ZERODHA", "resultBeforeCharges": {"amountInRupees": -290000},
+                  "chargesByCode": {"STT": {"amountInRupees": 6000}}}]"""));
+        ((ObjectNode) opened.get("brought")).set("businessLossCarriedForward", DraftInputsMapper.MAPPER.readTree("""
+                {"2025": {"loss": {"amountInRupees": 131000}, "absorbedSince": {"amountInRupees": 1000},
+                  "determinedInReturnFiledInTime": true}}"""));
+        DraftInputs after = DraftInputsMapper.read(DraftInputsMapper.text(opened));
+
+        // Then
+        assertThat(before.entered().derivativeResults()).isEmpty();
+        assertThat(before.brought().businessLossCarriedForward()).isEmpty();
+        assertThat(after.entered().derivativeResults()).singleElement().satisfies(result -> {
+            assertThat(result.resultBeforeCharges()).isEqualTo(Money.of("-290000"));
+            assertThat(result.chargesByCode()).containsEntry("STT", Money.of("6000"));
+        });
+        assertThat(after.brought().businessLossCarriedForward().get(TaxYearId.of(2025)).remaining()).isEqualTo(Money.of("130000"));
+    }
+
+    @Test
     void read_whenADraftWasStoredBeforeRegimeOptions_holdsNoneAndTakesOne() {
         // Given
         ObjectNode stored = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());

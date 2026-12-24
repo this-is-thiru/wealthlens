@@ -198,7 +198,7 @@ class ItrFormChoiceTest {
                 e.disabledDependantSupport(), e.specifiedDiseaseTreatment(), e.educationLoanInterest(),
                 e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), List.of(home),
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
-                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), List.of(), e.lumpSumReceipts(), List.of(), List.of());
+                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), List.of(), e.lumpSumReceipts(), List.of(), List.of(), List.of());
         LedgerSnapshot l = base.ledgers();
         LedgerSnapshot withLoss = new LedgerSnapshot(
                 l.leaveTravelByBlock(), l.deductionAllowedIn(), l.retirementAllowedBefore(),
@@ -615,7 +615,7 @@ class ItrFormChoiceTest {
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
                 e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(),
                 List.of(new AdditionalSalaryShare(TaxYearId.of(2023),
-                        Money.of("200000"), Money.ZERO, Money.ZERO)), e.lumpSumReceipts(), List.of(), List.of());
+                        Money.of("200000"), Money.ZERO, Money.ZERO)), e.lumpSumReceipts(), List.of(), List.of(), List.of());
         EngineInputs inputs = new EngineInputs(base.taxYear(), base.regime(), base.temporal(), withArrears, base.assessee(),
                 base.family(), base.ledgers(), base.elections(), base.capitalGains(), base.filing());
 

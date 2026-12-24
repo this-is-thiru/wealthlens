@@ -128,12 +128,12 @@ public final class RegimeOffers {
     }
 
     /**
-     * What an election's conditions read: the person's facts, and the business head where the year has intraday trades, whether
-     * they made a profit or a loss (W-448). Known from the inputs, so a regime is offered before anything is computed.
+     * What an election's conditions read: the person's facts, and the business head where the year has business income, whether
+     * it is a profit or a loss (W-448). Known from the inputs, so a regime is offered before anything is computed.
      */
     public static ConditionContext factsOf(RegimeSpec regime, RulePack pack, EngineInputs inputs) {
         return NodeContext.forRun(pack, regime, inputs).conditions().having(Map.of(),
-                inputs.capitalGains().intradayTrades().isEmpty() ? Set.of() : Set.of(HeadCode.BUSINESS_OR_PROFESSION));
+                inputs.hasBusinessIncome() ? Set.of(HeadCode.BUSINESS_OR_PROFESSION) : Set.of());
     }
 
     private static void requireEarlierOptionsFit(RulePack pack, EngineInputs inputs) {

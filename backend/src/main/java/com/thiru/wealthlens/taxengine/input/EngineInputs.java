@@ -102,6 +102,14 @@ public record EngineInputs(
         return new EngineInputs(taxYear, other, temporal, entered, assessee, family, ledgers, elections, capitalGains, filing);
     }
 
+    /**
+     * Whether the year has income of a business, profit or loss, even where it nets to nil: intraday share trades (W-448) or
+     * futures and options (W-622a). Known before anything is computed, so a regime, a form or a due date can turn on it.
+     */
+    public boolean hasBusinessIncome() {
+        return !capitalGains.intradayTrades().isEmpty() || !entered.derivativeResults().isEmpty();
+    }
+
     /** The as-of date, which the engine reads instead of a clock. */
     public LocalDate asOfDate() {
         return temporal.asOfDate();

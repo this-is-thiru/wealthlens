@@ -1,0 +1,28 @@
+package com.thiru.wealthlens.taxengine.input;
+
+import com.thiru.wealthlens.taxengine.rules.money.Money;
+
+/**
+ * A business loss other than a speculation loss, carried forward from the tax year it arose, as earlier years left it
+ * (2025 s.112; 1961 s.72; W-622a). Consumed, never remaining, as {@link CarriedSpeculationLoss} is.
+ *
+ * @param loss the loss carried forward from that year
+ * @param absorbedSince how much of it later years have already set off
+ * @param determinedInReturnFiledInTime whether the loss was determined in a return filed in time; a loss that was not is
+ *     not carried forward at all (2025 s.121; 1961 s.80)
+ */
+public record CarriedBusinessLoss(Money loss, Money absorbedSince, boolean determinedInReturnFiledInTime) {
+
+    public CarriedBusinessLoss {
+        if (loss == null || absorbedSince == null || loss.isLessThan(Money.ZERO) || absorbedSince.isLessThan(Money.ZERO)
+                || absorbedSince.isGreaterThan(loss)) {
+            throw new IllegalArgumentException("A carried business loss needs the loss and what later years set off of it, neither"
+                    + " negative and the second at most the first; enter 0 where nil, but was " + loss + " and " + absorbedSince);
+        }
+    }
+
+    /** The loss still to be set off. */
+    public Money remaining() {
+        return loss.minus(absorbedSince);
+    }
+}

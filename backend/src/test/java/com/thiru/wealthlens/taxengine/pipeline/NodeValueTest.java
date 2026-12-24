@@ -145,6 +145,19 @@ class NodeValueTest {
         }
 
         @Test
+        void businessHead_whenAnAmountIsMissing_isRefused() {
+            Assertions.assertThatThrownBy(() -> new BusinessHead(null, Money.ZERO)).hasMessageContaining("needs both its amounts");
+            Assertions.assertThatThrownBy(() -> new BusinessHead(Money.ZERO, null)).hasMessageContaining("needs both its amounts");
+        }
+
+        @Test
+        void businessHeadTotal_whenOnlySpeculationLoses_leavesTheOtherProfitWhole() {
+            assertThat(new BusinessHead(Money.of("-40000"), Money.of("280000")).total()).isEqualTo(Money.of("280000"));
+            assertThat(new BusinessHead(Money.of("49000"), Money.of("-300000")).total()).isEqualTo(Money.of("-251000"));
+            assertThat(new BusinessHead(Money.of("-49000"), Money.ZERO).total()).isEqualTo(Money.of("-49000"));
+        }
+
+        @Test
         void everyNodeValueIsAccountedFor() {
             List<NodeValue> all = List.of(
                     MoneyValue.of(Money.of("1")), TaxByBasis.atSlabRatesOnly(Money.of("1")),
@@ -152,24 +165,26 @@ class NodeValueTest {
                     new HeadsAfterSetOff(Money.of("1"), Map.of()),
                     new AdvanceTaxPosition(false, Money.of("1"), List.of()),
                     new InterestAndFees(List.of(), Optional.empty()), new HousePropertyHead(Money.of("1"), List.of()),
-                    new OtherSourcesHead(Money.of("1"), Map.of()));
+                    new OtherSourcesHead(Money.of("1"), Map.of()), new BusinessHead(Money.of("1"), Money.ZERO));
 
-            for (NodeValue value : all) {
-                String kind = switch (value) {
-                    case MoneyValue ignored -> "amount";
-                    case TaxByBasis ignored -> "tax by basis";
-                    case ComponentSet ignored -> "components by head";
-                    case SalaryBases ignored -> "salary bases by employment";
-                    case CapitalGainsHead ignored -> "capital gains by part";
-                    case HeadsAfterSetOff ignored -> "heads after set-off";
-                    case AdvanceTaxPosition ignored -> "advance tax and its instalments";
-                    case InterestAndFees ignored -> "interest and fees by row";
-                    case HousePropertyHead ignored -> "house property by property";
-                    case OtherSourcesHead ignored -> "other sources by kind";
-                };
-                assertThat(kind).isNotBlank();
-            }
-            assertThat(all).hasSize(10);
+            assertThat(all).allSatisfy(value -> assertThat(kindOf(value)).isNotBlank());
+            assertThat(all).hasSize(11);
+        }
+
+        private static String kindOf(NodeValue value) {
+            return switch (value) {
+                case MoneyValue ignored -> "amount";
+                case TaxByBasis ignored -> "tax by basis";
+                case ComponentSet ignored -> "components by head";
+                case SalaryBases ignored -> "salary bases by employment";
+                case CapitalGainsHead ignored -> "capital gains by part";
+                case HeadsAfterSetOff ignored -> "heads after set-off";
+                case AdvanceTaxPosition ignored -> "advance tax and its instalments";
+                case InterestAndFees ignored -> "interest and fees by row";
+                case HousePropertyHead ignored -> "house property by property";
+                case OtherSourcesHead ignored -> "other sources by kind";
+                case BusinessHead ignored -> "speculation and other business";
+            };
         }
     }
 
