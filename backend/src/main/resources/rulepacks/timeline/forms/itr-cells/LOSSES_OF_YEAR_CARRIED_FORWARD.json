@@ -1,11 +1,12 @@
 {
   "code": "LOSSES_OF_YEAR_CARRIED_FORWARD",
-  "_note": "W-627b (D-1604): ITR-3 for TY 2025-26, Gazette 2026/271436, Part B-TI item 18, p.131: the total of row xix of Schedule CFL.",
+  "_note": "W-627b (D-1604): ITR-3 for TY 2025-26, Gazette 2026/271436, Part B-TI item 18, p.131: the total of row xix of Schedule CFL. W-622b (D-1608): the business loss too.",
   "label": "Losses of current year to be carried forward",
   "source": {
     "type": "SumOf",
     "cells": [
       "CFL_CURRENT_HP",
+      "CFL_CURRENT_BUSINESS",
       "CFL_CURRENT_SPECULATIVE",
       "CFL_CURRENT_STCL",
       "CFL_CURRENT_LTCL"

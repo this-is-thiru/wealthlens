@@ -1,11 +1,11 @@
 {
   "code": "BP_SPECULATIVE_AFTER_SETOFF",
-  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP table E row ii column 3, p.95: no other business loss is computed, so nothing is set off within the head.",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP table E row ii column 3, p.95: no other business loss is computed, so nothing is set off within the head. W-622b (D-1608): the speculation row alone.",
   "label": "Income from speculative business remaining after set off",
   "source": {
     "type": "FromSetOff",
     "rows": [
-      "BUSINESS_OR_PROFESSION"
+      "SPECULATION_BUSINESS"
     ],
     "column": "income"
   }

@@ -21,6 +21,7 @@ import com.thiru.wealthlens.taxengine.pipeline.LossesAcrossYears;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
 import com.thiru.wealthlens.taxengine.pipeline.OtherSourcesHead;
+import com.thiru.wealthlens.taxengine.pipeline.SetOffRows;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsParts;
@@ -220,6 +221,37 @@ class SetOffNodeTest {
         assertThat(heads.total()).isEqualTo(Money.of("1000000"));
         assertThat(heads.capitalGains(LONG_TERM_LISTED_EQUITY)).isEqualTo(Money.ZERO);
         assertThat(heads.losses().toCarryForward().get(HeadCode.BUSINESS_OR_PROFESSION)).isEqualTo(Money.of("30000"));
+        assertThat(rowOf(heads, "HOUSE_PROPERTY").businessLossSetOff()).isEqualTo(Money.of("50000"));
+        assertThat(rowOf(heads, LONG_TERM_LISTED_EQUITY.value()).businessLossSetOff()).isEqualTo(Money.of("120000"));
+        assertThat(rowOf(heads, "SALARIES").businessLossSetOff()).isEqualTo(Money.ZERO);
+    }
+
+    private static SetOffRows.Row rowOf(HeadsAfterSetOff heads, String name) {
+        return heads.rows().rows().stream().filter(row -> row.row().equals(name)).findFirst().orElseThrow();
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void evaluate_whenAHouseLossMeetsBothBusinesses_takesDerivativesBeforeIntraday(int year) {
+        // Given — a house loss of 1,49,000 beside 1,00,000 from futures and options and 60,000 from intraday trades
+        TaxYearId taxYear = TaxYearId.of(year);
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        EngineInputs inputs = new EngineInputs(taxYear, OLD, TemporalContext.forTaxYear(taxYear, LocalDate.of(year, 9, 21)),
+                Fixtures.withDerivatives(plain.entered(), new DerivativeResult("ZERODHA", Money.of("100000"), Map.of())),
+                plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(), plain.filing());
+
+        // When
+        HeadsAfterSetOff heads = (HeadsAfterSetOff) NodeHarness.with(pack(year)).regime(OLD).inputs(inputs)
+                .given(NodeIds.SALARY_INCOME, Money.ZERO)
+                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of("-149000"), List.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
+                .given(NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none())
+                .given(NodeIds.BUSINESS_INCOME, new BusinessHead(Money.of("60000"), Money.of("100000"))).run(new SetOffNode()).value();
+
+        // Then — 1,00,000 whole, then 49,000 of 60,000
+        assertThat(rowOf(heads, "BUSINESS_OR_PROFESSION").housePropertyLossSetOff()).isEqualTo(Money.of("100000"));
+        assertThat(rowOf(heads, "SPECULATION_BUSINESS").housePropertyLossSetOff()).isEqualTo(Money.of("49000"));
+        assertThat(rowOf(heads, "SPECULATION_BUSINESS").afterCurrentYear()).isEqualTo(Money.of("11000"));
     }
 
     @ParameterizedTest(name = "TY {0}")

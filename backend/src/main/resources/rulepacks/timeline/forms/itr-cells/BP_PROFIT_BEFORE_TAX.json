@@ -1,11 +1,12 @@
 {
   "code": "BP_PROFIT_BEFORE_TAX",
-  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP item A1, p.93. Intraday trades are the only business computed (W-622).",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP item A1, p.93. Intraday trades are the only business computed (W-622). W-622b (D-1608): both businesses.",
   "label": "Profit before tax as per profit and loss account",
   "source": {
-    "type": "FromNodes",
-    "nodes": [
-      "business.income"
+    "type": "SumOf",
+    "cells": [
+      "BP_SPECULATIVE_IN_PROFIT",
+      "BP_OTHER_BUSINESS_RESULT"
     ]
   }
 }

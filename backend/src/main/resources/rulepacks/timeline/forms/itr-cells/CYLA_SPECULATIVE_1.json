@@ -1,11 +1,11 @@
 {
   "code": "CYLA_SPECULATIVE_1",
-  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CYLA row v column 1, p.114.",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CYLA row v column 1, p.114. W-622b (D-1608): the speculation row alone.",
   "label": "Income of current year — Speculative income",
   "source": {
     "type": "FromSetOff",
     "rows": [
-      "BUSINESS_OR_PROFESSION"
+      "SPECULATION_BUSINESS"
     ],
     "column": "income"
   }

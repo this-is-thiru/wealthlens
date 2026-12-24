@@ -1,10 +1,14 @@
 package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.pipeline.BusinessHead;
+import com.thiru.wealthlens.taxengine.pipeline.SetOffRows;
+import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The business head's profits while losses are set off against them, the speculation business apart from any other, since a
@@ -18,8 +22,19 @@ final class BusinessProfits {
      * Speculation profit is taken last, because a speculation loss can meet nothing else.
      */
     enum Business {
-        OTHER,
-        SPECULATION
+        OTHER(HeadCode.BUSINESS_OR_PROFESSION.name()),
+        SPECULATION(SetOffRows.SPECULATION_BUSINESS);
+
+        private final String row;
+
+        Business(String row) {
+            this.row = row;
+        }
+
+        /** Its row in {@link SetOffRows}. */
+        String row() {
+            return row;
+        }
     }
 
     private final Map<Business, Money> profits = new EnumMap<>(Business.class);
@@ -39,18 +54,26 @@ final class BusinessProfits {
         return of(Set.of(Business.values()));
     }
 
-    /** Takes {@code amount}, which is at most what they hold, from the profits of {@code reached}. */
-    void take(Money amount, Set<Business> reached) {
+    /** What is left of each now, by its row. */
+    Map<String, Money> byRow() {
+        return profits.entrySet().stream().collect(Collectors.toMap(entry -> entry.getKey().row(), Map.Entry::getValue));
+    }
+
+    /** Takes {@code amount}, which is at most what they hold, from the profits of {@code reached}; returns what each gave, by its row. */
+    Map<String, Money> take(Money amount, Set<Business> reached) {
         Money remaining = amount;
+        Map<String, Money> takenByRow = new HashMap<>();
         for (Business business : Business.values()) {
             if (reached.contains(business)) {
                 Money taken = Money.min(remaining, profits.get(business));
                 profits.put(business, profits.get(business).minus(taken));
+                takenByRow.put(business.row(), taken);
                 remaining = remaining.minus(taken);
             }
         }
         if (remaining.isGreaterThan(Money.ZERO)) {
             throw new IllegalArgumentException("A set-off of " + amount + " is more than the business profits it may reach hold");
         }
+        return takenByRow;
     }
 }

@@ -1,0 +1,12 @@
+{
+  "code": "CFL_CURRENT_BUSINESS",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CFL row xix column 5c, p.116; nil where the return is late (W-630).",
+  "label": "Loss from business other than speculative and specified business of the current year carried forward",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "BUSINESS_LOSS_LEFT"
+    ],
+    "column": "businessLoss"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "code": "BFLA_BUSINESS_2",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BFLA row iii column 2, p.114.",
+  "label": "Brought forward loss set off — Income from business other than speculative and specified business",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "BUSINESS_OR_PROFESSION"
+    ],
+    "column": "broughtForwardSetOff"
+  }
+}

@@ -1,11 +1,12 @@
 {
   "code": "BP_SPECULATIVE_PER_ACCOUNTS",
-  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP item B39, p.95.",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP item B39, p.95. W-622b (D-1608): the speculation business alone.",
   "label": "Net profit or loss from speculative business as per profit or loss account",
   "source": {
-    "type": "FromNodes",
-    "nodes": [
-      "business.income"
-    ]
+    "type": "FromSetOff",
+    "rows": [
+      "BUSINESS_RESULT"
+    ],
+    "column": "speculation"
   }
 }

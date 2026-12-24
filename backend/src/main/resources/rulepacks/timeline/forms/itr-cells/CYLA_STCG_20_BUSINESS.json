@@ -1,0 +1,12 @@
+{
+  "code": "CYLA_STCG_20_BUSINESS",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CYLA row vii column 3, p.114.",
+  "label": "Business loss of the current year set off — Short-term capital gain taxable @ 20%",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "SHORT_TERM_LISTED_EQUITY"
+    ],
+    "column": "businessLossSetOff"
+  }
+}

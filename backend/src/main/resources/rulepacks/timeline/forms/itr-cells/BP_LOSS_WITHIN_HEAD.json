@@ -1,0 +1,12 @@
+{
+  "code": "BP_LOSS_WITHIN_HEAD",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP Table E ii(2) and iv, p.95.",
+  "label": "Business loss set off against speculative income within the head",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "BUSINESS_RESULT"
+    ],
+    "column": "setOffWithinHead"
+  }
+}

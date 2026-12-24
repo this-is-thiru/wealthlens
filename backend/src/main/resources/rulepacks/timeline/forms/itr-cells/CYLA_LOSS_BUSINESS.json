@@ -1,0 +1,12 @@
+{
+  "code": "CYLA_LOSS_BUSINESS",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CYLA row i column 3, p.114, which is Schedule BP Table E 2v.",
+  "label": "Business loss to be set off",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "CURRENT_YEAR_LOSS"
+    ],
+    "column": "businessLoss"
+  }
+}

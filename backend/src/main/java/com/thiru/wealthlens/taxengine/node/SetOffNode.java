@@ -141,8 +141,7 @@ public final class SetOffNode implements ComputationNode {
                         CapitalGainsAbsorptionOrder.class, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_WITHIN_CAPITAL_GAINS)));
         Map<HeadCode, Money> income = new EnumMap<>(HeadCode.class);
         heads.forEach((head, amount) -> income.put(head, Money.max(amount, Money.ZERO)));
-        Map<HeadCode, Money> incomeBefore = new EnumMap<>(income);
-        Map<CapitalGainsPart, Money> partsBefore = new HashMap<>(parts);
+        Snapshot before = Snapshot.capture(income, parts, business);
         SetOffContext run = new SetOffContext(ctx, order, income,
                 new CapitalGainsAbsorption(order.capitalGainsOrder(), parts, indexedGains), business, lines, new EnumMap<>(HeadCode.class));
         YearLosses losses = new YearLosses(new EnumMap<>(HeadCode.class), new EnumMap<>(HeadCode.class), nilUnder(heads.keySet()),
@@ -157,8 +156,7 @@ public final class SetOffNode implements ComputationNode {
             }
         }
         Map<HeadCode, Money> broughtForward = nilUnder(heads.keySet());
-        Map<HeadCode, Money> incomeAfterCurrentYear = new EnumMap<>(income);
-        Map<CapitalGainsPart, Money> partsAfterCurrentYear = new HashMap<>(parts);
+        Snapshot afterCurrentYear = Snapshot.capture(income, parts, business);
         for (CarriedLosses ledger : List.of(carriedHousePropertyLosses(ctx, t), carriedCapitalLosses(ctx, t,
                 order.capitalGainsOrder(), DeclaredCapitalGainsParts.of(ctx)), carriedSpeculationLosses(ctx, t), carriedBusinessLosses(ctx, t))) {
             CarriedLossSetOff.LedgerTotals totals = CarriedLossSetOff.apply(ctx, ledger, income, run.parts(), business, lines);
@@ -168,8 +166,7 @@ public final class SetOffNode implements ComputationNode {
         Money total = income.values().stream().reduce(Money.ZERO, Money::plus);
         return new NodeResult(new HeadsAfterSetOff(total, parts, indexedGains,
                 new LossesAcrossYears(broughtForward, losses.toCarryForward(), losses.lapsed()),
-                rows(run, new Snapshot(incomeBefore, partsBefore), new Snapshot(incomeAfterCurrentYear, partsAfterCurrentYear),
-                        new Snapshot(income, parts), losses.arisen(), losses.left())), lines);
+                rows(run, before, afterCurrentYear, Snapshot.capture(income, parts, business), losses)), lines);
     }
 
     /**
@@ -336,11 +333,27 @@ public final class SetOffNode implements ComputationNode {
         }
     }
 
-    /** Each head's income and each part's gain at one point of set-off. */
-    private record Snapshot(Map<HeadCode, Money> heads, Map<CapitalGainsPart, Money> parts) {
+    /** The income of each row of {@link SetOffRows} at one point of set-off: the heads', the businesses' and the parts'. */
+    private record Snapshot(List<String> rows, Map<String, Money> income) {
+
+        static Snapshot capture(Map<HeadCode, Money> heads, Map<CapitalGainsPart, Money> parts, BusinessProfits business) {
+            Map<String, Money> income = new HashMap<>();
+            List<String> rows = new ArrayList<>();
+            heads.keySet().stream().filter(head -> head != HeadCode.CAPITAL_GAINS).forEach(head -> {
+                rows.add(head.name());
+                income.put(head.name(), heads.get(head));
+            });
+            if (heads.containsKey(HeadCode.BUSINESS_OR_PROFESSION)) {
+                rows.add(SetOffRows.SPECULATION_BUSINESS);
+                income.putAll(business.byRow());
+            }
+            parts.keySet().stream().map(CapitalGainsPart::value).sorted().forEach(rows::add);
+            parts.forEach((part, gain) -> income.put(part.value(), gain));
+            return new Snapshot(rows, income);
+        }
+
         Money of(String row) {
-            return heads.entrySet().stream().filter(entry -> entry.getKey().name().equals(row)).map(Map.Entry::getValue)
-                    .findFirst().orElseGet(() -> parts.getOrDefault(new CapitalGainsPart(row), Money.ZERO));
+            return income.getOrDefault(row, Money.ZERO);
         }
     }
 
@@ -349,17 +362,15 @@ public final class SetOffNode implements ComputationNode {
      * each with what the year's losses and the brought-forward losses took from it.
      */
     private static SetOffRows rows(SetOffContext run, Snapshot before, Snapshot afterCurrentYear, Snapshot after,
-            Map<HeadCode, Money> currentYearLoss, Map<HeadCode, Money> currentYearLossLeft) {
-        List<String> names = new ArrayList<>();
-        before.heads().keySet().stream().filter(head -> head != HeadCode.CAPITAL_GAINS).map(HeadCode::name).forEach(names::add);
-        before.parts().keySet().stream().map(CapitalGainsPart::value).sorted().forEach(names::add);
+            YearLosses losses) {
+        List<String> names = before.rows();
         List<SetOffRows.Row> rows = new ArrayList<>();
         for (String name : names) {
             Money remaining = afterCurrentYear.of(name);
             rows.add(new SetOffRows.Row(name, before.of(name), takenBy(run, HeadCode.HOUSE_PROPERTY, name),
-                    takenBy(run, HeadCode.OTHER_SOURCES, name), remaining, remaining.minus(after.of(name)), after.of(name)));
+                    takenBy(run, HeadCode.OTHER_SOURCES, name), takenBy(run, HeadCode.BUSINESS_OR_PROFESSION, name), remaining, remaining.minus(after.of(name)), after.of(name)));
         }
-        return new SetOffRows(rows, currentYearLoss, currentYearLossLeft);
+        return new SetOffRows(rows, losses.arisen(), losses.left());
     }
 
     private static Money takenBy(SetOffContext run, HeadCode lossHead, String row) {
@@ -381,12 +392,10 @@ public final class SetOffNode implements ComputationNode {
                     ? absorbCapitalGains(run, lossHead, remaining, row)
                     : Money.min(remaining, available);
             run.income().put(head, available.minus(taken));
-            if (head == HeadCode.BUSINESS_OR_PROFESSION) {
-                run.business().take(taken, Set.of(BusinessProfits.Business.values()));
-            }
             remaining = remaining.minus(taken);
             if (head != HeadCode.CAPITAL_GAINS) {
-                run.took(lossHead, head.name(), taken);
+                (head == HeadCode.BUSINESS_OR_PROFESSION ? run.business().take(taken, Set.of(BusinessProfits.Business.values()))
+                        : Map.of(head.name(), taken)).forEach((name, amount) -> run.took(lossHead, name, amount));
                 lines.add(run.ctx().traceLine(lines.size() + 1, row, StepKind.SET_OFF, available, taken)
                         .withLimitedBy(lossHead
                         + " loss against " + head + "; order " + order.order().heads() + ", " + order.basis())
