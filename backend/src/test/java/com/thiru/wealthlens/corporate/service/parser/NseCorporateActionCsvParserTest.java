@@ -49,7 +49,7 @@ class NseCorporateActionCsvParserTest {
         assertThat(parsed.skippedNonStructural()).isEqualTo(4);
         assertThat(parsed.rows()).hasSize(7);
         ParsedRow bonus = parsed.rows().get(0);
-        assertThat(bonus.stockCode()).isEqualTo("ACME");
+        assertThat(bonus.exchangeCode()).isEqualTo("ACME");
         assertThat(bonus.companyName()).isEqualTo("Acme Ltd");
         assertThat(bonus.rawPurpose()).isEqualTo("Bonus 1:1");
         assertThat(bonus.exDate()).isEqualTo(LocalDate.of(2025, 5, 10));
@@ -63,7 +63,7 @@ class NseCorporateActionCsvParserTest {
         assertThat(parsed.rows().get(1).proposal().type()).isEqualTo(CorporateActionType.STOCK_SPLIT);
         assertThat(JSON.readTree(parsed.rows().get(1).proposal().payloadJson()).get("ratio").asString()).isEqualTo("2:1");
         ParsedRow buyback = parsed.rows().get(2);
-        assertThat(buyback.stockCode()).isEqualTo("GAMMA");
+        assertThat(buyback.exchangeCode()).isEqualTo("GAMMA");
         assertThat(buyback.proposal().type()).isEqualTo(CorporateActionType.BUYBACK);
         assertThat(JSON.readTree(buyback.proposal().payloadJson()).has("ratio")).isFalse();
         assertThat(parsed.rows().get(3).proposal().type()).isEqualTo(CorporateActionType.DEMERGER);
@@ -91,7 +91,7 @@ class NseCorporateActionCsvParserTest {
         // Then
         assertThat(parsed.skippedNonStructural()).isZero();
         assertThat(parsed.rows()).singleElement().satisfies(row -> {
-            assertThat(row.stockCode()).isEqualTo("ACME");
+            assertThat(row.exchangeCode()).isEqualTo("ACME");
             assertThat(row.companyName()).isEqualTo("Acme Ltd");
             assertThat(row.exDate()).isEqualTo(LocalDate.of(2025, 5, 10));
             assertThat(row.recordDate()).isEqualTo(LocalDate.of(2025, 5, 11));
@@ -181,7 +181,7 @@ class NseCorporateActionCsvParserTest {
 
         // Then
         assertThat(parsed.skippedNonStructural()).isEqualTo(2);
-        assertThat(parsed.rows()).extracting(ParsedRow::stockCode).containsExactly("GAMMA");
+        assertThat(parsed.rows()).extracting(ParsedRow::exchangeCode).containsExactly("GAMMA");
     }
 
     @Test
@@ -202,7 +202,7 @@ class NseCorporateActionCsvParserTest {
         assertThat(parsed.skippedNonStructural()).isEqualTo(2);
         assertThat(parsed.rows()).hasSize(2);
         ParsedRow bonus = parsed.rows().get(0);
-        assertThat(bonus.stockCode()).isEqualTo("ACME");
+        assertThat(bonus.exchangeCode()).isEqualTo("ACME");
         assertThat(bonus.companyName()).isEqualTo("Acme Ltd");
         assertThat(bonus.exDate()).isEqualTo(LocalDate.of(2026, 12, 20));
         assertThat(bonus.recordDate()).isEqualTo(LocalDate.of(2026, 12, 21));

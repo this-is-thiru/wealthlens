@@ -113,14 +113,6 @@ public class InstrumentAliasService {
                 .collect(Collectors.toMap(InstrumentAliasEntity::getValue, InstrumentAliasEntity::getStockCode));
     }
 
-    /**
-     * The stock code a scrip code or broker symbol names, when every non-ISIN alias carrying that value names one code
-     * (W-540q2); empty when none is registered or brokers disagree.
-     */
-    @Transactional(readOnly = true)
-    public Optional<String> stockCodeOfValue(String value) {
-        return RegisteredAliases.of(instrumentAliasRepository.findByValue(value)).stockCodeOfValue(value);
-    }
 
     /** The whole registry in one read, for a caller with a list to resolve (W-540q7). */
     @Transactional(readOnly = true)

@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.corporate.service.parser;
 
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,11 @@ public final class NseCorporateActionCsvParser implements ExchangeCorporateActio
     @Override
     public String exchange() {
         return EXCHANGE;
+    }
+
+    @Override
+    public InstrumentAliasKind identifierKind() {
+        return InstrumentAliasKind.NSE_SYMBOL;
     }
 
     @Override

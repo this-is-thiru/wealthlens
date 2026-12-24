@@ -15,39 +15,44 @@ import java.util.stream.Collectors;
  */
 public final class RegisteredAliases {
 
-    private final Map<String, List<InstrumentAliasEntity>> namesByValue;
+    private final Map<Name, String> stockCodesByName;
     private final Map<String, List<InstrumentAliasEntity>> isinsByStockCode;
 
-    private RegisteredAliases(Map<String, List<InstrumentAliasEntity>> namesByValue,
-            Map<String, List<InstrumentAliasEntity>> isinsByStockCode) {
-        this.namesByValue = namesByValue;
+    private RegisteredAliases(Map<Name, String> stockCodesByName, Map<String, List<InstrumentAliasEntity>> isinsByStockCode) {
+        this.stockCodesByName = stockCodesByName;
         this.isinsByStockCode = isinsByStockCode;
+    }
+
+    private record Name(InstrumentAliasKind kind, String value) {
     }
 
     public static RegisteredAliases of(List<InstrumentAliasEntity> aliases) {
         return new RegisteredAliases(
-                aliases.stream().filter(alias -> alias.getKind() != InstrumentAliasKind.ISIN)
-                        .collect(Collectors.groupingBy(InstrumentAliasEntity::getValue)),
+                aliases.stream().filter(alias -> !alias.getKind().isBrokersOwn()).collect(Collectors.toMap(
+                        alias -> new Name(alias.getKind(), alias.getValue()), InstrumentAliasEntity::getStockCode)),
                 aliases.stream().filter(alias -> alias.getKind() == InstrumentAliasKind.ISIN)
                         .collect(Collectors.groupingBy(InstrumentAliasEntity::getStockCode)));
     }
 
-    /** The stock code a scrip code or broker symbol names; empty when none is registered or brokers disagree (W-540q2). */
-    public Optional<String> stockCodeOfValue(String value) {
-        List<String> codes = namesByValue.getOrDefault(value, List.of()).stream()
-                .map(InstrumentAliasEntity::getStockCode).distinct().toList();
-        return codes.size() == 1 ? Optional.of(codes.getFirst()) : Optional.empty();
+    /** The stock an ISIN or an exchange's own name is registered to; a broker's name is asked with its broker, not here. */
+    public Optional<String> stockCodeOf(InstrumentAliasKind kind, String value) {
+        return Optional.ofNullable(stockCodesByName.get(new Name(kind, value)));
     }
 
     /** The ISIN that was the code's on the day (W-521); empty when none was, refused naming both when two were. */
     public Optional<String> isinOn(String stockCode, LocalDate day) {
-        List<String> inForce = isinsByStockCode.getOrDefault(stockCode, List.of()).stream()
-                .filter(isin -> InstrumentAliasService.IsinDays.of(isin).contains(day))
-                .map(InstrumentAliasEntity::getValue).sorted().toList();
+        List<String> inForce = isinsOn(stockCode, day);
         if (inForce.size() > 1) {
             throw new BadRequestException("ISINs " + String.join(", ", inForce) + " are each " + stockCode + "'s on " + day
                     + "; set their days at " + InstrumentAliasService.VALIDITY_ROUTE.formatted("<isin>"));
         }
         return inForce.stream().findFirst();
+    }
+
+    /** Every ISIN registered as the code's on the day, in order; more than one while their days are not set. */
+    public List<String> isinsOn(String stockCode, LocalDate day) {
+        return isinsByStockCode.getOrDefault(stockCode, List.of()).stream()
+                .filter(isin -> InstrumentAliasService.IsinDays.of(isin).contains(day))
+                .map(InstrumentAliasEntity::getValue).sorted().toList();
     }
 }

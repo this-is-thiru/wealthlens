@@ -25,9 +25,6 @@ public interface InstrumentAliasRepository extends JpaRepository<InstrumentAlias
 
     List<InstrumentAliasEntity> findByStockCodeIn(Collection<String> stockCodes);
 
-    /** Every alias carrying a value, across brokers and kinds (W-540q2). */
-    List<InstrumentAliasEntity> findByValue(String value);
-
     /** A name or symbol change moves every row of the old code to the new one (W-356, D-1174). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE InstrumentAliasEntity r SET r.stockCode = :toStockCode WHERE r.stockCode = :stockCode")

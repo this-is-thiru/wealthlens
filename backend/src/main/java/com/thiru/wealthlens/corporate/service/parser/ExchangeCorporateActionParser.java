@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.corporate.service.parser;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.util.List;
@@ -9,6 +10,9 @@ import java.util.List;
 public interface ExchangeCorporateActionParser {
 
     String exchange();
+
+    /** What the exchange names a stock by in its list. */
+    InstrumentAliasKind identifierKind();
 
     ParsedCsv parse(InputStream csv);
 
@@ -28,7 +32,7 @@ public interface ExchangeCorporateActionParser {
     }
 
     /** One parsed exchange row: the source facts plus the proposal a reviewer confirms or corrects. */
-    record ParsedRow(String stockCode, String symbol, String companyName, String rawPurpose, LocalDate exDate,
+    record ParsedRow(String exchangeCode, String symbol, String companyName, String rawPurpose, LocalDate exDate,
                      LocalDate recordDate, String rawIsin, Proposal proposal) {
     }
 

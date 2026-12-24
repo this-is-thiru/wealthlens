@@ -284,6 +284,17 @@ jq '{instruments: .proposals}' proposals.json > confirmations.json
 curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @confirmations.json "$BASE/api/v1/admin/portfolio/instruments/confirmations"
 ```
 
+**Give each staged BSE event its number back (after the confirmations; W-650e).** V77 keeps what an exchange calls the stock; a BSE row staged
+before took the stock's code instead. Checked on the 2026-12-24 dumps against the uploaded lists: 47 such rows on dev, 94 on staging, 95 on
+prod, each stock with one number. Before: how many; after: 0, but for a stock BSE's list no longer names.
+
+```zsh
+PSQL <<< "SELECT exchange_code, count(*) FROM corporate.staged_corporate_actions WHERE source_exchange = 'BSE' AND exchange_code !~ '^[0-9]+$' GROUP BY 1 ORDER BY 1;"
+PSQL <<< "UPDATE corporate.staged_corporate_actions s SET exchange_code = a.value FROM portfolio.instrument_aliases a WHERE s.source_exchange = 'BSE' AND s.exchange_code !~ '^[0-9]+$' AND a.kind = 'BSE_NUMBER' AND a.stock_code = s.exchange_code;"
+```
+
+Uploading the same BSE file again then stages nothing. **A second run is safe:** it finds no such row.
+
 **A second run is safe:** the lists then propose nothing for what is confirmed, and a confirmation sent twice changes only its time. A
 refusal (400) confirms nothing and names the code. **Way back:** the backup; a wrong kind is corrected by confirming again.
 

@@ -40,8 +40,9 @@ public class StagedCorporateActionEntity {
     @Column(name = "source_exchange", nullable = false)
     private String sourceExchange;
 
-    @Column(name = "stock_code", nullable = false)
-    private String stockCode;
+    /** What the exchange calls the stock, NSE's symbol or BSE's number: never a code of the app's own (W-650e). */
+    @Column(name = "exchange_code", nullable = false)
+    private String exchangeCode;
 
     @Column(name = "isin")
     private String isin;
