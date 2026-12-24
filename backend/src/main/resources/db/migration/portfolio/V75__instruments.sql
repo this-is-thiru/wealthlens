@@ -5,6 +5,7 @@ CREATE TABLE portfolio.instruments (
     name         TEXT,
     asset_type   TEXT,
     kind         TEXT,
+    category     TEXT,
     confirmed_at TIMESTAMP(6),
     created_by   TEXT,
     updated_by   TEXT,

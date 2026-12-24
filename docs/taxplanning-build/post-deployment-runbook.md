@@ -272,6 +272,19 @@ PSQL <<< "SELECT count(*) FROM portfolio.transactions t JOIN portfolio.instrumen
 **A second run is safe:** Flyway applies V75 once; a start that fails part-way leaves nothing of it. **Way back:** restore the backup: an older
 release starts on this schema, but it adds no instrument, so registering an identifier of a new code would fail.
 
+**Confirm what each one is (after the start; `$BASE`, `$ADMIN_TOKEN` as in §1.3; W-650c).** Download into a folder of your own NSE's lists of
+shares, REITs, InvITs and exchange-traded funds, BSE's daily prices and AMFI's `NAVAll.txt`; the app knows each by its header. The first
+call stores nothing; read `proposals` and `unsettled`, then send back the proposals you accept:
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -F files=@EQUITY_L.csv -F files=@REITS_L.csv -F files=@INVITS_L.csv -F files=@eq_etfseclist.csv -F files=@bse.csv -F files=@NAVAll.txt "$BASE/api/v1/admin/portfolio/instruments/proposals" > proposals.json
+jq '{instruments: .proposals}' proposals.json > confirmations.json
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @confirmations.json "$BASE/api/v1/admin/portfolio/instruments/confirmations"
+```
+
+**A second run is safe:** the lists then propose nothing for what is confirmed, and a confirmation sent twice changes only its time. A
+refusal (400) confirms nothing and names the code. **Way back:** the backup; a wrong kind is corrected by confirming again.
+
 ### 1.79 W-540q12 (D-1628, D-1629) — the day a gold bond matures: the owner's bonds · owner · **every database · for each new gold bond**
 
 **Why.** V74 (`portfolio.instrument_maturities`) ran with `m1.70` on dev, staging and prod, and the one bond held was registered (run log,

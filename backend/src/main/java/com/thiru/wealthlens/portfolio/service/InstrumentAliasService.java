@@ -251,14 +251,14 @@ public class InstrumentAliasService {
         if (alias.kind().isBrokersOwn() && alias.brokerName() == null) {
             throw new BadRequestException("A " + alias.kind() + " is the broker's own, so it needs a broker: " + alias.value());
         }
-        if (alias.kind() == InstrumentAliasKind.ISIN && alias.brokerName() != null) {
-            throw new BadRequestException("An ISIN is the instrument's at every broker, so it names no broker: " + alias.value());
+        if (!alias.kind().isBrokersOwn() && alias.brokerName() != null) {
+            throw new BadRequestException("An " + alias.kind() + " is the instrument's at every broker, so it names no broker: " + alias.value());
         }
         if (alias.kind() == InstrumentAliasKind.ISIN && !ISIN.matcher(alias.value()).matches()) {
             throw new BadRequestException("Not an ISIN (two capital letters, nine capital letters or digits, a digit): " + alias.value());
         }
         if (alias.kind() != InstrumentAliasKind.ISIN && (alias.validFrom() != null || alias.validTo() != null)) {
-            throw new BadRequestException("Only an ISIN has days; a " + alias.kind() + " is the broker's for as long as it writes it: "
+            throw new BadRequestException("Only an ISIN has days; a " + alias.kind() + " is the instrument's for as long as it is written: "
                     + alias.value());
         }
         IsinDays.of(alias).requireInOrder(alias.value());

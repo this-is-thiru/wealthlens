@@ -49,6 +49,10 @@ public class InstrumentEntity {
     @Enumerated(EnumType.STRING)
     private InstrumentKind kind;
 
+    /** What a fund or an exchange-traded fund invests in, in its list's own words (NSE's "COMMODITY", AMFI's "Index Funds - Debt Funds"). */
+    @Column(name = "category")
+    private String category;
+
     /** When the owner confirmed the name and kind; null until then. */
     @Column(name = "confirmed_at")
     private LocalDateTime confirmedAt;

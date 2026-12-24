@@ -5,16 +5,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.dto.InstrumentConfirmationRequest;
+import com.thiru.wealthlens.portfolio.dto.InstrumentConfirmationRequest.Identifier;
+import com.thiru.wealthlens.portfolio.dto.InstrumentProposals;
+import com.thiru.wealthlens.portfolio.dto.InstrumentProposals.Unsettled;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
-import com.thiru.wealthlens.portfolio.service.InstrumentService;
+import com.thiru.wealthlens.portfolio.service.InstrumentConfirmationService;
+import com.thiru.wealthlens.portfolio.service.InstrumentProposalService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -29,8 +35,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -44,7 +52,13 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     private InstrumentAliasService instrumentAliasService;
 
     @Autowired
-    private InstrumentService instrumentService;
+    private InstrumentConfirmationService instrumentConfirmationService;
+
+    @Autowired
+    private InstrumentProposalService instrumentProposalService;
+
+    @Autowired
+    private InstrumentRepository instrumentRepository;
 
     private ResponseEntity<String> call(HttpMethod method, String path, String role, String body) {
         RestTemplate client = new RestTemplate();
@@ -81,50 +95,130 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
                 .containsExactlyInAnyOrder(isinFor("ACME"), "500001");
     }
 
+    private static InstrumentConfirmationRequest confirmation(String stockCode, String name, InstrumentKind kind, Identifier... identifiers) {
+        return new InstrumentConfirmationRequest(stockCode, name, kind, null, List.of(identifiers));
+    }
+
     @Test
     void confirm_whenTheKindIsAReit_storesItAsEquityAndConfirmed() {
         // Given
         registerIsins("ACME");
 
         // When
-        ResponseEntity<String> confirmed = call(HttpMethod.PUT, "/ACME/confirmation", "SUPER_USER", """
-                {"name": "Acme Office Trust", "kind": "REIT"}""");
+        ResponseEntity<String> confirmed = call(HttpMethod.POST, "/confirmations", "SUPER_USER", """
+                {"instruments": [{"stockCode": "ACME", "name": "Acme Office Trust", "kind": "REIT",
+                  "identifiers": [{"kind": "NSE_SYMBOL", "value": "ACMEREIT"}, {"kind": "BSE_NUMBER", "value": "500001"}]}]}""");
 
         // Then
         assertThat(confirmed.getStatusCode()).as(confirmed.getBody()).isEqualTo(HttpStatus.OK);
-        JsonNode acme = JSON.readTree(confirmed.getBody());
+        JsonNode acme = JSON.readTree(confirmed.getBody()).get(0);
         assertThat(acme.get("name").asString()).isEqualTo("Acme Office Trust");
         assertThat(acme.get("assetType").asString()).isEqualTo("EQUITY");
         assertThat(acme.get("kind").asString()).isEqualTo("REIT");
         assertThat(acme.get("confirmedAt").isNull()).isFalse();
+        assertThat(acme.get("aliases")).extracting(alias -> alias.get("value").asString())
+                .containsExactlyInAnyOrder(isinFor("ACME"), "ACMEREIT", "500001");
     }
 
     @Test
     void confirm_whenTheCallerIsNotTheOwner_isForbidden() {
+        // When / Then
+        assertThat(call(HttpMethod.POST, "/confirmations", "USER", """
+                {"instruments": [{"stockCode": "ACME", "name": "Acme", "kind": "REIT", "identifiers": []}]}""").getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void confirm_whenOneOfTwoIsOfAnotherAssetTypeThanItsTrades_confirmsNeither() {
+        // Given — trades of ACME are kept as EQUITY
+        new JdbcTemplate(postgresDataSource).update(
+                "INSERT INTO portfolio.instruments (stock_code, asset_type) VALUES ('ACME', 'EQUITY'), ('OTHER', 'EQUITY')");
+
+        // When / Then
+        assertThatThrownBy(() -> instrumentConfirmationService.confirm(List.of(confirmation("OTHER", "Other", InstrumentKind.COMPANY_SHARE),
+                confirmation("ACME", "Acme", InstrumentKind.MUTUAL_FUND)))).isInstanceOf(BadRequestException.class)
+                .hasMessage("ACME's trades are recorded as EQUITY, but a MUTUAL_FUND is MUTUAL_FUND; correct the trades first."
+                        + " Nothing was confirmed");
+        assertThat(instrumentRepository.findAll()).allSatisfy(instrument -> assertThat(instrument.getConfirmedAt()).isNull());
+    }
+
+    @Test
+    void confirm_whenTheCodeIsNew_entersItWithItsIsinAndRefusesItWithout() {
+        // When / Then
+        assertThatThrownBy(() -> instrumentConfirmationService.confirm(List.of(confirmation("ACME", "Acme", InstrumentKind.BOND))))
+                .isInstanceOf(BadRequestException.class).hasMessage("ACME is not on file, so it needs its ISIN; nothing was confirmed");
+        assertThat(instrumentConfirmationService.confirm(List.of(confirmation("ACME", "Acme", InstrumentKind.BOND,
+                new Identifier(InstrumentAliasKind.ISIN, null, isinFor("ACME"), null, null))))).singleElement()
+                .satisfies(acme -> assertThat(acme.kind()).isEqualTo(InstrumentKind.BOND));
+    }
+
+    @Test
+    void confirm_whenACodeIsListedTwice_refuses() {
         // Given
         registerIsins("ACME");
+        InstrumentConfirmationRequest once = confirmation("ACME", "Acme", InstrumentKind.BOND);
 
         // When / Then
-        assertThat(call(HttpMethod.PUT, "/ACME/confirmation", "USER", """
-                {"name": "Acme", "kind": "REIT"}""").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThatThrownBy(() -> instrumentConfirmationService.confirm(List.of(once, once))).isInstanceOf(BadRequestException.class)
+                .hasMessage("A stock code is listed twice; nothing was confirmed");
     }
 
+    /**
+     * By hand: SHARE is on NSE's and BSE's lists, so it is a company's share with NSE's name, symbol and BSE's number; SILVER is an
+     * exchange-traded fund to both NSE and AMFI, with AMFI's name and NSE's category; FUND is AMFI's alone; ONLYBSE has no kind there, but a
+     * gold bond's type gave GBOND its own; CLASH trades as a fund; GONE is in no list.
+     */
     @Test
-    void confirm_whenTheKindIsOfAnotherAssetTypeThanItsTrades_refusesNamingBoth() {
-        // Given — trades of it are kept as EQUITY
-        new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.instruments (stock_code, asset_type) VALUES ('ACME', 'EQUITY')");
+    void propose_whenTheListsNameInstrumentsOnFile_answersWhatToConfirmAndASecondRunAnswersNothing() {
+        // Given
+        registerIsins("SHARE", "SILVER", "FUND", "ONLYBSE", "GBOND", "CLASH", "GONE");
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        jdbc.update("UPDATE portfolio.instruments SET name = 'My gold bond', asset_type = 'GOLD_BOND', kind = 'GOLD_BOND' WHERE stock_code = 'GBOND'");
+        jdbc.update("UPDATE portfolio.instruments SET asset_type = 'MUTUAL_FUND' WHERE stock_code = 'CLASH'");
+        List<MultipartFile> lists = List.of(
+                list("SYMBOL,NAME OF COMPANY, SERIES, ISIN NUMBER\nSHR,Share Limited,EQ,%s\nCLS,Clash Limited,EQ,%s\n", "SHARE", "CLASH"),
+                list("Symbol,SecurityName,ISINNumber,ETF Underlying\nSLV,ACMESLV,%s,COMMODITY\n", "SILVER"),
+                list("Src,FinInstrmId,ISIN,FinInstrmNm\nBSE,500001,%s,SHARE LTD\nBSE,500002,%s,ONLY\nBSE,800001,%s,SOVEREIGN GO\n", "SHARE",
+                        "ONLYBSE", "GBOND"),
+                list("Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option\n"
+                        + "Open Ended Schemes(Other Scheme - Other  ETFs)\n1;%s;-;Acme Silver ETF;;\n"
+                        + "Open Ended Schemes(Index Funds - Equity Funds)\n2;%s;-;Acme Index Fund;Direct Plan;Growth\n", "SILVER", "FUND"));
 
-        // When / Then
-        assertThatThrownBy(() -> instrumentService.confirm("ACME", new InstrumentConfirmationRequest("Acme", InstrumentKind.MUTUAL_FUND)))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessage("ACME's trades are recorded as EQUITY, but a MUTUAL_FUND is MUTUAL_FUND; correct the trades first");
+        // When
+        InstrumentProposals first = instrumentProposalService.propose(lists);
+
+        // Then
+        assertThat(first.proposals()).containsExactly(
+                new InstrumentConfirmationRequest("FUND", "Acme Index Fund - Direct Plan - Growth", InstrumentKind.MUTUAL_FUND,
+                        "Index Funds - Equity Funds", List.of()),
+                new InstrumentConfirmationRequest("GBOND", "My gold bond", InstrumentKind.GOLD_BOND, null, List.of(bse("800001"))),
+                new InstrumentConfirmationRequest("SHARE", "Share Limited", InstrumentKind.COMPANY_SHARE, null, List.of(nse("SHR"), bse("500001"))),
+                new InstrumentConfirmationRequest("SILVER", "Acme Silver ETF", InstrumentKind.EXCHANGE_TRADED_FUND, "COMMODITY", List.of(nse("SLV"))));
+        assertThat(first.unsettled()).containsExactly(
+                new Unsettled("CLASH", "Its trades are recorded as MUTUAL_FUND, but the lists say COMPANY_SHARE"),
+                new Unsettled("GONE", "None of its ISINs is in the lists sent"),
+                new Unsettled("ONLYBSE", "Only a list that does not say its kind names it"));
+
+        // When — the owner confirms them all, and sends the lists again
+        instrumentConfirmationService.confirm(first.proposals());
+        InstrumentProposals second = instrumentProposalService.propose(lists);
+
+        // Then
+        assertThat(second.proposals()).isEmpty();
+        assertThat(second.unchanged()).isEqualTo(4);
     }
 
-    @Test
-    void confirm_whenTheCodeIsNotOnFile_refuses() {
-        // When / Then
-        assertThatThrownBy(() -> instrumentService.confirm("NOWHERE", new InstrumentConfirmationRequest("Nowhere", InstrumentKind.BOND)))
-                .isInstanceOf(BadRequestException.class).hasMessageStartingWith("NOWHERE is not an instrument on file");
+    private static MultipartFile list(String text, String... stockCodes) {
+        Object[] isins = Arrays.stream(stockCodes).map(AbstractIntegrationTest::isinFor).toArray();
+        return new MockMultipartFile("files", "list.csv", "text/csv", text.formatted(isins).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static Identifier nse(String symbol) {
+        return new Identifier(InstrumentAliasKind.NSE_SYMBOL, null, symbol, null, null);
+    }
+
+    private static Identifier bse(String number) {
+        return new Identifier(InstrumentAliasKind.BSE_NUMBER, null, number, null, null);
     }
 
     @Test
