@@ -298,6 +298,7 @@ class CapitalGainsSummaryServiceTest {
         // Given — the fund card skips the line when the scheme has no charge profile (D-1633)
         TradeOutcomeEntity unit = row("F", AssetType.MUTUAL_FUND, 120, 100, 1);
         unit.setSellChargeBreakup(Map.of("BROKERAGE", 0.0));
+        when(instrumentFundSharesService.sharesFor(anyString(), any())).thenReturn(Optional.of(new FundShares(9_650, 120, 0, 0, 0)));
 
         // When
         CapitalGainsBucket only = summaryOf(List.of(unit)).buckets().getFirst();

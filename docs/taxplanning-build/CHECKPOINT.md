@@ -5,7 +5,7 @@
 ```
 Item            : W-650, one instrument record (plans/W-650.md, D-1631), ten parts on m1.73. Built: W-650a, W-650b, W-650c, W-650d, W-650e, W-650f, W-650g, W-650h, W-650i, W-650j.
 Stage           : Not released: W-622a, W-622b (PR #166) and W-540q7 (PR #167), on master; W-650 goes with them in one release.
-Last item commit: "taxengine W-650j: read an equity fund unit's sale, and a tax that rounds to nil, as chargeable to STT — one ₹0 line refused a whole year's gains (D-1633)"
+Last item commit: "taxengine W-650j: give the fund unit's STT test its holdings shares, and tell the UI of the nil state — the pipeline was red (D-1633)"
 Branch / PR     : m1.73, from master at b2aadaef; PR #169 for all ten parts. Session B holds m1.72 (PR #168, W-635) and m1.74 on.
 Current position: m1.70 (master at a9b54367) on dev, staging, prod, at Flyway V74. Session A uses W-650 – W-659, D-1634 on, runbook §1.90 on, Flyway V75 on; B has W-636 – W-649, D-1610 – D-1619, runbook §1.81 – §1.89.
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
