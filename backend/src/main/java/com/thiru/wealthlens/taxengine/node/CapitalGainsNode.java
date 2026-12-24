@@ -10,8 +10,6 @@ import com.thiru.wealthlens.taxengine.pipeline.ComputationNode;
 import com.thiru.wealthlens.taxengine.pipeline.IndexedGain;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
-import com.thiru.wealthlens.taxengine.rules.cap.LeastOf;
-import com.thiru.wealthlens.taxengine.rules.cap.PercentOfBase;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.taxengine.rules.definition.BucketPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsAbsorptionOrder;
@@ -28,7 +26,6 @@ import com.thiru.wealthlens.taxengine.rules.id.ReasonCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
-import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
@@ -142,13 +139,14 @@ public final class CapitalGainsNode implements ComputationNode {
             Money chargeable = exempted.gain();
             CapitalGainsPart part = partOf(ctx, entry.bucket(), chargeable, entry.term(),
                     CapitalGainsStt.of(ctx, entry.bucket(), chargeable, entry.term(), lines));
-            placedBuckets.put(entry.bucket(), new Placed(part, exempted.exempt()));
             net.merge(part, chargeable, Money::plus);
-            Optional<Money> indexed = CapitalGainsIndexation.indexedGainOf(ctx, entry.bucket(), entry.gain(), lines).map(exempted::indexedAfter);
+            Optional<CapitalGainsIndexation.Indexed> measured = CapitalGainsIndexation.indexedOf(ctx, entry.bucket(), entry.gain(), lines);
+            placedBuckets.put(entry.bucket(), Placed.of(ctx, part, exempted, measured));
             if (chargeable.isGreaterThan(Money.ZERO)) {
                 gaining.merge(part, chargeable, Money::plus);
-                indexed.ifPresent(measure -> qualifying.computeIfAbsent(part, held -> new ArrayList<>())
-                        .add(new IndexedGain(chargeable, measureOf(ctx, row.id(), part, measure, lines))));
+                measured.map(costs -> exempted.indexedAfter(costs.gain()))
+                        .ifPresent(measure -> qualifying.computeIfAbsent(part, held -> new ArrayList<>())
+                                .add(new IndexedGain(chargeable, measureOf(ctx, row.id(), part, measure, lines))));
             }
         }
         ReinvestmentChargeBack.addTo(ctx, net, gaining, lines);
@@ -179,9 +177,8 @@ public final class CapitalGainsNode implements ComputationNode {
         CapitalGainsAbsorption parts = new CapitalGainsAbsorption(order, available, indexed);
         Money longTermLeft = setOff(ctx, parts, longTermLoss, true, declared, lines);
         Money shortTermLeft = setOff(ctx, parts, shortTermLoss, false, declared, lines);
-        CapitalGainsHead head = new CapitalGainsHead(available, indexed, shortTermLeft, longTermLeft,
-                withParts(outcomes, outcomeBuckets, placedBuckets));
-        return new NodeResult(head, lines, annotations);
+        return new NodeResult(new CapitalGainsHead(available, indexed, shortTermLeft, longTermLeft,
+                withParts(outcomes, outcomeBuckets, placedBuckets)), lines, annotations);
     }
 
     /** A qualifying gain's indexed measure, nil rather than negative — a measure a cost that rose has already emptied. */
@@ -190,21 +187,12 @@ public final class CapitalGainsNode implements ComputationNode {
         if (!measure.isLessThan(Money.ZERO)) {
             return measure;
         }
-        String indexedRate = indexedRateOf(ctx, part).map(rate -> " at " + rate.asPercentLabel()).orElse("");
+        String indexedRate = CapitalGainsIndexation.limbRateOf(ctx, part, TaxByBasisNode.INDEXED_SPECIAL_RATE_GAINS)
+                .map(rate -> " at " + rate.asPercentLabel()).orElse("");
         lines.add(ctx.traceLine(lines.size() + 1, row, StepKind.MEASURE, measure, Money.ZERO)
                 .withLimitedBy(part + ": indexed cost above the consideration, so the indexed measure"
                         + indexedRate + " is nil").withReason(ofPart(ReasonCodes.CG_INDEXED_MEASURE_NIL, part)));
         return Money.ZERO;
-    }
-
-    private static Optional<Rate> indexedRateOf(NodeContext ctx, CapitalGainsPart part) {
-        return TaxByBasisNode.specialRate(ctx, part)
-                .flatMap(row -> TemporallyApportionedCap.governingVersion(row, ctx.inputs().temporal()).cap())
-                .filter(LeastOf.class::isInstance).map(LeastOf.class::cast).stream()
-                .flatMap(cap -> cap.limbs().stream()).map(LeastOf.Limb::shape)
-                .filter(PercentOfBase.class::isInstance).map(PercentOfBase.class::cast)
-                .filter(limb -> limb.base().equals(TaxByBasisNode.INDEXED_SPECIAL_RATE_GAINS))
-                .map(PercentOfBase::percent).findFirst();
     }
 
     /**
@@ -316,11 +304,17 @@ public final class CapitalGainsNode implements ComputationNode {
                 gain.costOfAcquisition(),
                 CapitalGainsImprovement.costOf(gain.improvements()),
                 CapitalGainsCharges.chargesUnder(ctx, bucket, ChargeDeductionLimb.TRANSFER_EXPENDITURE), Optional.empty(),
-                new BucketOutcome.SaleValue(bucket.consideration(), gain.value().stampDutyValue()), Money.ZERO);
+                new BucketOutcome.SaleValue(bucket.consideration(), gain.value().stampDutyValue()), Money.ZERO, Optional.empty());
     }
 
-    /** Where a taken bucket's gain went, and how much of it a reinvestment exempted. */
-    private record Placed(CapitalGainsPart part, Money exemption) {
+    /** Where a taken bucket's gain went, how much of it a reinvestment exempted, and the working of the cap on its tax. */
+    private record Placed(CapitalGainsPart part, Money exemption, Optional<BucketOutcome.IndexedMeasure> indexed) {
+
+        static Placed of(NodeContext ctx, CapitalGainsPart part, ReinvestmentExemption.Chargeable exempted,
+                Optional<CapitalGainsIndexation.Indexed> measured) {
+            return new Placed(part, exempted.exempt(),
+                    measured.flatMap(costs -> costs.measureOf(ctx, part, exempted.gain(), exempted.exempt())));
+        }
     }
 
     /** Each outcome with the part its bucket's gain went to and what was exempted, where it was taken. */
@@ -333,7 +327,7 @@ public final class CapitalGainsNode implements ComputationNode {
             placed.add(new BucketOutcome(outcome.facts(), outcome.gain(), outcome.charges(), outcome.term(),
                     outcome.leftOutBy(), outcome.consideration(), outcome.costOfAcquisition(), outcome.costOfImprovement(),
                     outcome.transferExpenditure(), place.map(Placed::part), outcome.saleValue(),
-                    place.map(Placed::exemption).orElse(Money.ZERO)));
+                    place.map(Placed::exemption).orElse(Money.ZERO), place.flatMap(Placed::indexed)));
         }
         return placed;
     }

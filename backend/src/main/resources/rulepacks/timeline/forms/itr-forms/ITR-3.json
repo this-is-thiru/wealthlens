@@ -474,6 +474,10 @@
               "cell": "CG_PROPERTY_LONG_TOTAL"
             },
             {
+              "path": "CG.B1.h",
+              "cell": "CG_PROPERTY_EXCESS_TAX_TOTAL"
+            },
+            {
               "path": "CG.B3.a",
               "cell": "CG_LISTED_CONSIDERATION"
             },
@@ -754,8 +758,44 @@
                   "cell": "CG_PROPERTY_LONG_GAIN"
                 },
                 {
-                  "path": "b.iia-e.ii",
-                  "cell": "CG_PROPERTY_INDEXED"
+                  "path": "b.iia",
+                  "cell": "CG_PROPERTY_INDEXED_COST"
+                },
+                {
+                  "path": "b.iib.b",
+                  "cell": "CG_PROPERTY_IMPROVEMENT_YEAR"
+                },
+                {
+                  "path": "b.iib.c",
+                  "cell": "CG_PROPERTY_INDEXED_IMPROVEMENT"
+                },
+                {
+                  "path": "b.iva",
+                  "cell": "CG_PROPERTY_INDEXED_DEDUCTIONS"
+                },
+                {
+                  "path": "ca",
+                  "cell": "CG_PROPERTY_INDEXED_BALANCE"
+                },
+                {
+                  "path": "ea",
+                  "cell": "CG_PROPERTY_INDEXED_GAIN"
+                },
+                {
+                  "path": "e.i.A",
+                  "cell": "CG_PROPERTY_TAX_ON_GAIN"
+                },
+                {
+                  "path": "e.i.B",
+                  "cell": "CG_PROPERTY_TAX_ON_INDEXED_GAIN"
+                },
+                {
+                  "path": "e.ii",
+                  "cell": "CG_PROPERTY_EXCESS_TAX"
+                },
+                {
+                  "path": "e.ii.note",
+                  "cell": "CG_PROPERTY_CAP_NOTE"
                 },
                 {
                   "path": "f",

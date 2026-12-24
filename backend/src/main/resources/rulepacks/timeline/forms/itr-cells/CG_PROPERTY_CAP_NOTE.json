@@ -1,0 +1,9 @@
+{
+  "code": "CG_PROPERTY_CAP_NOTE",
+  "_note": "W-635 (D-1609): Schedule CG item B1 eii: where the form and the tax computed can differ (C1a; D-431, D-1208), each property (Gazette 2026/271436 pp.44 – 45, 101 – 102).",
+  "label": "Check the excess tax against the tax computed (property)",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "If part of this gain went into a new house, or a loss was set off against it, the form's tax on it can differ from the tax computed here, which follows the Act. Compare the two before you file"
+  }
+}

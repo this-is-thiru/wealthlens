@@ -1,0 +1,9 @@
+{
+  "code": "CG_PROPERTY_EXCESS_TAX",
+  "_note": "W-635 (D-1609): Schedule CG item B1 eii, nil where there is no excess or the cap does not reach the sale, each property (Gazette 2026/271436 pp.44 – 45, 101 – 102).",
+  "label": "Excess tax to be ignored (property)",
+  "source": {
+    "type": "FromItemFigure",
+    "figure": "excessTax"
+  }
+}

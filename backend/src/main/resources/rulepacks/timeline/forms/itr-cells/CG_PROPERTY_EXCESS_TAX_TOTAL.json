@@ -1,0 +1,15 @@
+{
+  "code": "CG_PROPERTY_EXCESS_TAX_TOTAL",
+  "_note": "W-635 (D-1609): Schedule CG item B1 h, the sum of eii, each property (Gazette 2026/271436 pp.44 – 45, 101 – 102).",
+  "label": "Total excess tax to be ignored",
+  "source": {
+    "type": "FromCapitalGainsBuckets",
+    "parts": [
+      "LONG_TERM_OTHER"
+    ],
+    "figure": "excessTax",
+    "termRows": [
+      "CG-TERM-LAND-BUILDING"
+    ]
+  }
+}

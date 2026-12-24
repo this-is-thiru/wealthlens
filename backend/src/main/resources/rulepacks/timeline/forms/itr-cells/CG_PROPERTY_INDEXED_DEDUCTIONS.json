@@ -1,0 +1,13 @@
+{
+  "code": "CG_PROPERTY_INDEXED_DEDUCTIONS",
+  "_note": "W-635 (D-1609): Schedule CG item B1 b.iva, each property (Gazette 2026/271436 pp.44 – 45, 101 – 102).",
+  "label": "Total deductions with indexation (property)",
+  "source": {
+    "type": "SumOf",
+    "cells": [
+      "CG_PROPERTY_INDEXED_COST",
+      "CG_PROPERTY_INDEXED_IMPROVEMENT",
+      "CG_PROPERTY_EXPENDITURE"
+    ]
+  }
+}

@@ -128,7 +128,7 @@ class ItrScheduleReferencesTest {
     @Test
     void check_whenAnItemFigureIsPlacedOutsideAGroup_refusesIt() {
         // When
-        List<String> problems = problems(cell("SYN_AV", new FieldSource.FromItemFigure("annualValue")));
+        List<String> problems = problems(cell("SYN_AV", new FieldSource.FromItemFigure("annualValue", Optional.empty())));
 
         // Then
         assertThat(problems).containsExactly(

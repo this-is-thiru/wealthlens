@@ -81,7 +81,8 @@ public final class ItrFormJson {
             case "FromSetOff" -> PackJson.construct(path, () -> new FieldSource.FromSetOff(
                     PackJson.array(node, "rows", path, e -> e.node().asString()), PackJson.text(node, "column", path)));
             case "FromItemFigure" -> PackJson.construct(path,
-                    () -> new FieldSource.FromItemFigure(PackJson.text(node, "figure", path)));
+                    () -> new FieldSource.FromItemFigure(PackJson.text(node, "figure", path),
+                            PackJson.optionalText(node, "ifNone", path)));
             case "FromOtherSourceKinds" -> PackJson.construct(path, () -> new FieldSource.FromOtherSourceKinds(
                     PackJson.array(node, "kinds", path, e -> e.node().asString())));
             case "FromNodes" -> PackJson.construct(path, () -> new FieldSource.FromNodes(PackJson.array(node, "nodes", path,

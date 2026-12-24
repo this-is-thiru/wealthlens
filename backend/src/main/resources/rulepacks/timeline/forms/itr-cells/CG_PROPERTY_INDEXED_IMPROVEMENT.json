@@ -1,0 +1,10 @@
+{
+  "code": "CG_PROPERTY_INDEXED_IMPROVEMENT",
+  "_note": "W-635 (D-1609): Schedule CG item B1 b.iib(c), every improvement together, each property (Gazette 2026/271436 pp.44 – 45, 101 – 102).",
+  "label": "Cost of improvement with indexation (property)",
+  "source": {
+    "type": "FromItemFigure",
+    "figure": "indexedImprovement",
+    "ifNone": "The cap on the tax does not reach this sale: it is for land or a building a resident acquired before 23 July 2024"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "code": "CG_PROPERTY_INDEXED_BALANCE",
+  "_note": "W-635 (D-1609): Schedule CG item B1 ca, nil if negative, each property (Gazette 2026/271436 pp.44 – 45, 101 – 102).",
+  "label": "Balance with indexation (property)",
+  "source": {
+    "type": "SumOf",
+    "cells": [
+      "CG_PROPERTY_CONSIDERATION",
+      "-CG_PROPERTY_INDEXED_DEDUCTIONS"
+    ]
+  },
+  "sign": "POSITIVE_PART"
+}
