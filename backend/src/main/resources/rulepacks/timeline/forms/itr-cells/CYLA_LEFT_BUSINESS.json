@@ -1,0 +1,12 @@
+{
+  "code": "CYLA_LEFT_BUSINESS",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CYLA row xvii column 3, p.114.",
+  "label": "Business loss remaining after set-off",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "CURRENT_YEAR_LOSS_LEFT"
+    ],
+    "column": "businessLoss"
+  }
+}

@@ -87,6 +87,7 @@ final class FormCellVocabulary {
             Map<String, Set<String>> rows = new HashMap<>(SetOffRows.TOTALS_ROWS);
             Arrays.stream(HeadCode.values()).filter(head -> head != HeadCode.CAPITAL_GAINS)
                     .forEach(head -> rows.put(head.name(), headColumns));
+            rows.put(SetOffRows.SPECULATION_BUSINESS, headColumns);
             PackValidator.declaredParts(pack).forEach(part -> rows.put(part.value(), headColumns));
             Set<String> kinds = new HashSet<>(OtherSourcesHead.SUMS_APART_FROM_ITEMS);
             Arrays.stream(OtherSourceKind.values()).map(OtherSourceKind::name).forEach(kinds::add);

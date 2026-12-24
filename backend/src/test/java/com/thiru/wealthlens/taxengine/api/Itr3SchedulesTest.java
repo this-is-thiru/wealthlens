@@ -191,7 +191,7 @@ class Itr3SchedulesTest {
         LedgerSnapshot ledgers = new LedgerSnapshot(none.leaveTravelByBlock(), none.deductionAllowedIn(),
                 none.retirementAllowedBefore(), none.housePropertyLossCarriedForward(), none.educationLoanInterestFirstYear(),
                 none.capitalLossCarriedForward(),
-                Map.of(TaxYearId.of(2024), new CarriedSpeculationLoss(Money.of(broughtIn), Money.ZERO, true)), Map.of());
+                Map.of(TaxYearId.of(2024), new CarriedSpeculationLoss(Money.of(broughtIn), Money.ZERO, true)), Map.of(), Map.of());
         Map<DeclarationCode, Declaration> answers = new HashMap<>();
         LAW.declarations(YEAR).forEach(question -> answers.put(new DeclarationCode(question.code()),
                 "AMOUNT".equals(question.answerKind()) ? new Declaration.Amount(Money.ZERO) : new Declaration.YesNo(false)));

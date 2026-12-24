@@ -72,7 +72,8 @@ final class CapitalGainsScope {
         if (notComputed.isPresent()) {
             throw new IllegalArgumentException("Capital gains of " + gain + " (" + facts + ") are reached by "
                     + notComputed.get().id() + " in TY " + ctx.pack().taxYear().label() + ": income of a head this"
-                    + " engine does not compute, so they cannot be taxed here");
+                    + " engine does not compute, so they cannot be taxed here. Where they are futures or options, enter the year's result from the"
+                    + " broker's tax report with the draft instead");
         }
         Optional<RuleRow> notTransfer = ctx.optionalRuleOf(NOT_TRANSFER, item);
         if (notTransfer.isPresent()) {

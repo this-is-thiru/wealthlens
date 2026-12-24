@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxengine.result;
 
+import com.thiru.wealthlens.taxengine.pipeline.BusinessHead;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead;
@@ -49,7 +50,8 @@ final class ReturnFactsProjection {
 
     private static Money money(PipelineRunner.Result run, NodeId node) {
         NodeValue value = run.valueOf(node);
-        if (!(value instanceof MoneyValue) && !(value instanceof HousePropertyHead) && !(value instanceof OtherSourcesHead)) {
+        if (!(value instanceof MoneyValue) && !(value instanceof HousePropertyHead) && !(value instanceof OtherSourcesHead)
+                && !(value instanceof BusinessHead)) {
             throw new IllegalArgumentException(node + " holds a " + value.getClass().getSimpleName() + ", not an amount");
         }
         return value.asMoney();

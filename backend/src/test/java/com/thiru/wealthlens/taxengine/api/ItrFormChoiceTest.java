@@ -198,7 +198,7 @@ class ItrFormChoiceTest {
                 e.disabledDependantSupport(), e.specifiedDiseaseTreatment(), e.educationLoanInterest(),
                 e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), List.of(home),
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
-                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), List.of(), e.lumpSumReceipts(), List.of(), List.of());
+                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), List.of(), e.lumpSumReceipts(), List.of(), List.of(), List.of());
         LedgerSnapshot l = base.ledgers();
         LedgerSnapshot withLoss = new LedgerSnapshot(
                 l.leaveTravelByBlock(), l.deductionAllowedIn(), l.retirementAllowedBefore(),
@@ -251,7 +251,7 @@ class ItrFormChoiceTest {
         // B-TI 6 reads the SET_OFF lines only: the row's MEASURE line for the amount allowed is the same 2,00,000 (D-658);
         // nothing brought forward is set off, the capital loss having no gain to absorb it
         assertThat(cell(choice, "SETOFF_BROUGHT_FORWARD").unavailableBecause()).contains("None of"
-                + " [SETOFF-CARRIED-CAPITAL-GAINS, SETOFF-CARRIED-HOUSE-PROPERTY, SETOFF-CARRIED-SPECULATION] (SET_OFF lines) applied in this run");
+                + " [SETOFF-CARRIED-BUSINESS, SETOFF-CARRIED-CAPITAL-GAINS, SETOFF-CARRIED-HOUSE-PROPERTY, SETOFF-CARRIED-SPECULATION] (SET_OFF lines) applied in this run");
     }
 
     /** A listed equity share sold on NSE on 1 November 2025, STT paid both sides, no charges entered. */
@@ -615,7 +615,7 @@ class ItrFormChoiceTest {
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
                 e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(),
                 List.of(new AdditionalSalaryShare(TaxYearId.of(2023),
-                        Money.of("200000"), Money.ZERO, Money.ZERO)), e.lumpSumReceipts(), List.of(), List.of());
+                        Money.of("200000"), Money.ZERO, Money.ZERO)), e.lumpSumReceipts(), List.of(), List.of(), List.of());
         EngineInputs inputs = new EngineInputs(base.taxYear(), base.regime(), base.temporal(), withArrears, base.assessee(),
                 base.family(), base.ledgers(), base.elections(), base.capitalGains(), base.filing());
 

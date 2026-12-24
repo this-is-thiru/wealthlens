@@ -1,0 +1,39 @@
+{
+  "_note": "Section catalogue entry (D-042, D-060). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
+  "_sources": "provisions: MODELLED for futures and options only (W-622a). summary: 1961 s.71(2A), s.72(1), (3), s.80; 2025 s.109(1)(a), s.112(1), (2), s.121 (docs/taxplanning-build/sources/2026-12-24-business-loss.md). routes[0], disqualifiers: SETOFF-CARRIED-BUSINESS.",
+  "key": "SEC-BUSINESS-LOSS-CARRIED",
+  "provision1961": {
+    "instrument": "Income-tax Act, 1961",
+    "reference": "s.72",
+    "presence": "PRESENT"
+  },
+  "provision2025": {
+    "instrument": "Income-tax Act, 2025",
+    "reference": "s.112",
+    "presence": "PRESENT"
+  },
+  "plainName": "Carrying forward a business loss",
+  "summary": "A loss from futures and options reduces other income of the year but never salary. What is left is carried to later years and set only against business income, for a limited number of years, after which it lapses.",
+  "routes": [
+    {
+      "name": "The carried loss against later business income",
+      "description": "The oldest year's loss is used first; the order is stated, because the law does not fix one.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "SETOFF-CARRIED-BUSINESS"
+        }
+      ]
+    }
+  ],
+  "disqualifiers": [
+    {
+      "kind": "PROCESS_MISSED",
+      "description": "A loss not worked out in a return filed in time is not carried forward.",
+      "enforcedBy": {
+        "type": "ByRule",
+        "rule": "SETOFF-CARRIED-BUSINESS"
+      }
+    }
+  ]
+}

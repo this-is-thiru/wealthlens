@@ -17,6 +17,7 @@ public final class RuleSetIds {
 
     public static final RuleSetId RS_ADV_INSTALMENTS = new RuleSetId("RS-ADV-INSTALMENTS");
     public static final RuleSetId RS_ADV_LIABILITY = new RuleSetId("RS-ADV-LIABILITY");
+    public static final RuleSetId RS_BUS_DERIVATIVE = new RuleSetId("RS-BUS-DERIVATIVE");
     public static final RuleSetId RS_BUS_SPECULATION = new RuleSetId("RS-BUS-SPECULATION");
     public static final RuleSetId RS_BUS_SPECULATION_CHARGE = new RuleSetId("RS-BUS-SPECULATION-CHARGE");
     public static final RuleSetId RS_CG_BUYBACK = new RuleSetId("RS-CG-BUYBACK");
@@ -197,6 +198,8 @@ public final class RuleSetIds {
     public static final RuleSetId RS_SAL_STANDARD_DEDUCTION = new RuleSetId("RS-SAL-STANDARD-DEDUCTION");
     public static final RuleSetId RS_SAL_TAX_ON_EMPLOYMENT = new RuleSetId("RS-SAL-TAX-ON-EMPLOYMENT");
     public static final RuleSetId RS_SETOFF_ACROSS_HEADS = new RuleSetId("RS-SETOFF-ACROSS-HEADS");
+    public static final RuleSetId RS_SETOFF_BUSINESS = new RuleSetId("RS-SETOFF-BUSINESS");
+    public static final RuleSetId RS_SETOFF_CARRIED_BUSINESS = new RuleSetId("RS-SETOFF-CARRIED-BUSINESS");
     public static final RuleSetId RS_SETOFF_CARRIED_CAPITAL_GAINS = new RuleSetId("RS-SETOFF-CARRIED-CAPITAL-GAINS");
     public static final RuleSetId RS_SETOFF_CARRIED_DISALLOWED_PART = new RuleSetId("RS-SETOFF-CARRIED-DISALLOWED-PART");
     public static final RuleSetId RS_SETOFF_CARRIED_HOUSE_PROPERTY = new RuleSetId("RS-SETOFF-CARRIED-HOUSE-PROPERTY");

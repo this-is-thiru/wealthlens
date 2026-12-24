@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
 import com.thiru.wealthlens.taxengine.input.OtherSourceKind;
+import com.thiru.wealthlens.taxengine.pipeline.BusinessHead;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead;
@@ -51,6 +52,7 @@ class ReturnFiguresBuybackTest {
                 List.of(new OtherSourcesHead.DerivedReceipt(0, derived)), List.of(ordinary.includingTax(Money.of("500"))));
         PipelineRunner.Result run = new PipelineRunner.Result(List.of(), Map.of(
                 NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none(),
+                NodeIds.BUSINESS_INCOME, BusinessHead.NONE,
                 NodeIds.OTHERSOURCES_INCOME, other,
                 NodeIds.SETOFF, new HeadsAfterSetOff(Money.ZERO, Map.of()),
                 NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.ZERO, List.of())), List.of(), List.of(), null, Map.of());

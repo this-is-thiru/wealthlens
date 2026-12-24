@@ -1,7 +1,7 @@
 {
   "code": "ACCOUNTS_AUDIT_REQUIRED",
-  "_note": "W-090c3 (D-1560). Read by the return's due date (RETURN-DUE-DATE, W-628) and by ITR-3's furnishing: r.164(12) Table Sl. 2, \"Any person whose accounts are required to be audited under section 63\"; for TY 2025-26 r.12(3) Table Sl. 1(a), s.44AB. The limits are 1 crore rupees of turnover, or 10 crore where cash is at most 5 % (2025 s.63(1), Gazette 265620 p.97). Neither Act text read defines the turnover of intraday trades, so the person answers it. The question's wording is drafted by Claude, to be adopted by the owner; it names no section, so one wording serves both years.",
-  "question": "Must the accounts of your business, including intraday share trading, be audited for the tax year?",
+  "_note": "W-090c3 (D-1560). Read by the return's due date (RETURN-DUE-DATE, W-628) and by ITR-3's furnishing: r.164(12) Table Sl. 2, \"Any person whose accounts are required to be audited under section 63\"; for TY 2025-26 r.12(3) Table Sl. 1(a), s.44AB. The limits are 1 crore rupees of turnover, or 10 crore where cash is at most 5 % (2025 s.63(1), Gazette 265620 p.97). Neither Act text read defines the turnover of intraday trades, or of futures and options, so the person answers it. The question's wording is drafted by Claude, to be adopted by the owner; it names no section, so one wording serves both years.",
+  "question": "Must the accounts of your business, including intraday share trading and futures and options, be audited for the tax year?",
   "answerKind": "YES_NO",
   "validity": {
     "from": "2025-04-01",

@@ -1,0 +1,12 @@
+{
+  "code": "BP_OTHER_BUSINESS_RESULT",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP, pp.93 – 95 items A6, A10, A13, A34, A36 and A37: the same amount at each, nothing computed being added or deducted between them.",
+  "label": "Net profit or loss from business other than speculative and specified business",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "BUSINESS_RESULT"
+    ],
+    "column": "otherBusiness"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "_note": "Section catalogue entry (D-042, D-060). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
-  "_sources": "provisions: MODELLED for the charges on intraday trades only (W-448, D-1553). summary: 1961 s.37(1); 2025 s.34(1) (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md). routes[0]: BUS-CHARGE-EXPENSE. disqualifiers[0]: BUS-CHARGE-MISC, a product choice.",
+  "_sources": "provisions: MODELLED for the charges on intraday trades (W-448, D-1553) and on futures and options (W-622a) only. summary: 1961 s.37(1); 2025 s.34(1) (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md). routes[0]: BUS-CHARGE-EXPENSE. disqualifiers[0]: BUS-CHARGE-MISC, a product choice.",
   "key": "SEC-BUSINESS-EXPENSES",
   "provision1961": {
     "instrument": "Income-tax Act, 1961",
@@ -16,7 +16,7 @@
   "summary": "What is spent wholly and only for a business is deducted from its income, unless it is capital or personal.",
   "routes": [
     {
-      "name": "Charges on intraday trades",
+      "name": "Charges on intraday trades, futures and options",
       "description": "Brokerage, exchange and regulator fees, stamp duty and the tax on them, paid on the trades, are deducted.",
       "conditions": [
         {

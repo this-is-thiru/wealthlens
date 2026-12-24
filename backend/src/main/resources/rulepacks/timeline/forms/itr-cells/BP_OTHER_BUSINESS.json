@@ -1,9 +1,9 @@
 {
   "code": "BP_OTHER_BUSINESS",
-  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, the lines of any other business, which the engine refuses (W-622).",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, the lines of any other business, which the engine refuses (W-622). W-622b (D-1608): futures and options are computed.",
   "label": "Any other business or profession",
   "source": {
     "type": "ManualEntry",
-    "guidance": "Only intraday share trades are computed, and a year with any other business is not; leave these lines blank"
+    "guidance": "Only intraday share trades and futures and options are computed, and a year with any other business is not; leave these lines blank"
   }
 }

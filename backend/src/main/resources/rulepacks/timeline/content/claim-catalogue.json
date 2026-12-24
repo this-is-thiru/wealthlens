@@ -1138,6 +1138,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "BUS-DERIVATIVE",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "BUS-SPECULATION",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
@@ -1894,6 +1898,14 @@
     },
     {
       "rule": "SETOFF-ACROSS-HEADS",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "SETOFF-BUSINESS",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "SETOFF-CARRIED-BUSINESS",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {

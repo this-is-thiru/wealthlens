@@ -1,0 +1,9 @@
+{
+  "code": "DERIVATIVES_TURNOVER",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, p.83 item 12c and p.86 item 64(i)a. The form does not define the turnover, and no Gazette text read does (W-627a C1a).",
+  "label": "Turnover from futures and options trading",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "The form does not say how the turnover of futures and options is measured, so it is not computed; enter it from your records, at item 12c of the Trading Account if you keep regular books of account, otherwise in the gross receipts at item 64(i)(a) of the Profit and Loss Account"
+  }
+}

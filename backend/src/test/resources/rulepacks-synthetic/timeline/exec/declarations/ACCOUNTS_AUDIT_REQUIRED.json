@@ -1,7 +1,7 @@
 {
   "code": "ACCOUNTS_AUDIT_REQUIRED",
   "_note": "Copied from the shipped ACCOUNTS_AUDIT_REQUIRED declaration for the W-146 synthetic pack because the copied RETURN-DUE-DATE row reads it (W-628); not law, never shipped.",
-  "question": "Must the accounts of your business, including intraday share trading, be audited for the tax year?",
+  "question": "Must the accounts of your business, including intraday share trading and futures and options, be audited for the tax year?",
   "answerKind": "YES_NO",
   "validity": {
     "from": "2099-04-01"

@@ -1,0 +1,13 @@
+{
+  "code": "SETOFF_CURRENT_YEAR_WITH_BUSINESS",
+  "_note": "W-622b (D-1608): ITR-3 for TY 2025-26, Gazette 2026/271436, Part B-TI item 7, p.130: \"total of 2xvi, 3xvi and 4xvi of Schedule CYLA\". Not the lines of SETOFF-BUSINESS, which also hold the set-off within the business head.",
+  "label": "Losses of current year set off",
+  "source": {
+    "type": "SumOf",
+    "cells": [
+      "CYLA_TOTAL_2",
+      "CYLA_TOTAL_BUSINESS",
+      "CYLA_TOTAL_3"
+    ]
+  }
+}

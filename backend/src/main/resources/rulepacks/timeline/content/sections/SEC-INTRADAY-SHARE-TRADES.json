@@ -1,6 +1,6 @@
 {
   "_note": "Section catalogue entry (D-042, D-060). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
-  "_sources": "provisions: MODELLED for intraday share trades only (W-448, D-1553). summary: 1961 s.28 Explanation 2, s.43(5); 2025 s.26(3), s.66(31) (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md). routes[0]: BUS-SPECULATION.",
+  "_sources": "provisions: MODELLED for intraday share trades (W-448, D-1553) and futures and options (W-622a) only. summary: 1961 s.28 Explanation 2, s.43(5); 2025 s.26(3), s.66(31) (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md). routes[0]: BUS-SPECULATION. routes[1]: BUS-DERIVATIVE (docs/taxplanning-build/sources/2026-12-24-business-loss.md).",
   "key": "SEC-INTRADAY-SHARE-TRADES",
   "provision1961": {
     "instrument": "Income-tax Act, 1961",
@@ -12,8 +12,8 @@
     "reference": "s.26",
     "presence": "PRESENT"
   },
-  "plainName": "Profit from intraday share trades",
-  "summary": "Shares bought and sold on the same day without delivery are not a capital gain. Their profit is business income, taxed at the ordinary rates.",
+  "plainName": "Profit from intraday share trades, and from futures and options",
+  "summary": "Shares bought and sold on the same day without delivery are not a capital gain, nor are futures and options. Their profit is business income, taxed at the ordinary rates.",
   "routes": [
     {
       "name": "Intraday share trades",
@@ -22,6 +22,16 @@
         {
           "type": "ByRule",
           "rule": "BUS-SPECULATION"
+        }
+      ]
+    },
+    {
+      "name": "Futures and options",
+      "description": "The profit or loss each broker's report states, less the charges paid on the trades.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "BUS-DERIVATIVE"
         }
       ]
     }

@@ -1,0 +1,102 @@
+{
+  "ruleId": "SETOFF-CARRIED-BUSINESS",
+  "ruleSet": "RS-SETOFF-CARRIED-BUSINESS",
+  "_note": "A business loss, not from speculation, that its own year could not set off is carried for eight years against the profit of any business: 2025 s.112(1), (2); 1961 s.72(1), (3) (W-622a). LossCarryForward(BUSINESS_OR_PROFESSION, 8, true). It may meet speculation profit, where a speculation loss may meet nothing else (SETOFF-CARRIED-SPECULATION). Not carried unless determined in a return filed in time (2025 s.121; 1961 s.80, which names s.72(1)). A loss from before 1-4-2026 continues in the manner of 1961 s.72 (2025 s.536(2)(m), Table Sl. 2). The order is declared, the Acts prescribing none: this year first, then earlier intraday losses, then the oldest year, against futures and options before intraday profit. It is not attributable to a deduction the new regime disallows, so it carries in both regimes.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.72(1), (3), with s.80",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.112, with s.121",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "LossCarryForward",
+        "absorbedBy": "BUSINESS_OR_PROFESSION",
+        "succeedingYears": 8,
+        "requiresReturnFiledInTime": true
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 (43 of 1961), s.72; sub-section (1) substituted by Act 20 of 1962, s.6, w.e.f. 1-4-1962, as the thc copy's footnote states",
+        "gazetteRef": "Act 43 of 1961 (assent 13-9-1961), the date the repo's other as-enacted rows carry; the Gazette issue, and Act 20 of 1962, not read",
+        "notifiedOn": "1961-09-13",
+        "effectiveFrom": "1962-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.72(1), (3) pp.319 – 320, s.80 p.327 (docs/taxplanning-build/sources/2026-12-24-business-loss.md)",
+        "accessedOn": "2026-12-24",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.72(1), (3), with s.80",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.112, with s.121 and s.536(2)(m)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "LossCarryForward",
+        "absorbedBy": "BUSINESS_OR_PROFESSION",
+        "succeedingYears": 8,
+        "requiresReturnFiledInTime": true
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.112, s.121, s.536(2)(m)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.112(1), (2) pp.148 – 149, s.121 p.158, s.536(2)(m) p.493 (docs/taxplanning-build/sources/2026-12-24-business-loss.md)",
+        "accessedOn": "2026-12-24",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.112(1), (2) pp.148 – 149, s.121 p.158, s.536(2)(m) p.493 (docs/taxplanning-build/sources/2026-12-24-business-loss.md)",
+    "accessedOn": "2026-12-24",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

@@ -60,14 +60,14 @@ class IntradayRegimeChoiceTest {
                 List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), loans, List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of());
+                Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         List<IntradayTrade> trades = soldFor == null ? List.of() : List.of(new IntradayTrade("RELIANCE", LocalDate.of(year, 8, 3),
                 Money.of(soldFor), Money.of("1000000"), List.of(new Charge(ChargeSide.TRANSFER, "BROKERAGE", Money.of("1000")))));
         LedgerSnapshot none = LedgerSnapshot.empty();
         return new EngineInputs(taxYear, new RegimeCode(NEW), TemporalContext.forTaxYear(taxYear, taxYear.startsOn()), entered,
                 plain.assessee(), plain.family(), new LedgerSnapshot(none.leaveTravelByBlock(), none.deductionAllowedIn(),
                         none.retirementAllowedBefore(), none.housePropertyLossCarriedForward(), none.educationLoanInterestFirstYear(),
-                        none.capitalLossCarriedForward(), none.speculationLossCarriedForward(), options),
+                        none.capitalLossCarriedForward(), none.speculationLossCarriedForward(), Map.of(), options),
                 plain.elections(), new CapitalGainsInput(List.of(), Instant.parse("2026-04-15T10:00:00Z"), "run-1", Map.of(), List.of(), trades),
                 FilingFacts.notYetFurnished(LocalDate.of(year + 1, 7, 31)));
     }

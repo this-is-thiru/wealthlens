@@ -257,7 +257,7 @@ class DraftCalendarServiceTest {
                 List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), loans, List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of());
+                Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         return new EngineInputs(TY_2026_27, new RegimeCode(regime), TemporalContext.forTaxYear(TY_2026_27, DUE), entered,
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
                 new FilingFacts(DUE, Optional.empty(), List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty(), Optional.empty()));
@@ -292,7 +292,7 @@ class DraftCalendarServiceTest {
         EngineInputs continuing = new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(), plain.entered(), plain.assessee(),
                 plain.family(), new LedgerSnapshot(none.leaveTravelByBlock(), none.deductionAllowedIn(), none.retirementAllowedBefore(),
                         none.housePropertyLossCarriedForward(), none.educationLoanInterestFirstYear(), none.capitalLossCarriedForward(),
-                        none.speculationLossCarriedForward(), Map.of(new RegimeCode("FIRST_SCHEDULE_RATES"),
+                        none.speculationLossCarriedForward(), Map.of(), Map.of(new RegimeCode("FIRST_SCHEDULE_RATES"),
                                 new ExercisedRegimeOption(TaxYearId.of(2024), Optional.empty()))),
                 plain.elections(), traded, plain.filing());
 
