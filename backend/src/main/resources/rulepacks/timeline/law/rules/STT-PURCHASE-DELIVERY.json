@@ -8,7 +8,7 @@
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {
@@ -91,7 +91,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Finance%20Act%2C%202013.pdf",
-        "sourceDescription": "Finance (No. 2) Act, 2004 s.98 Table as REPORTED and accepted (D-294; docs/taxplanning-build/sources/2026-10-20-securities-transaction-tax.md rows 1a, 1b, 8); Finance Act, 2013 s.135 (row 1d); unamended for Sl. 1–3 by the Acts of 2019–2026 (rows 2–7); the recognised stock exchanges NSE and BSE on SEBI's list, accepted for both years (D-297; docs/taxplanning-build/sources/2026-10-20-recognised-exchanges.md row 2); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "sourceDescription": "Finance (No. 2) Act, 2004 s.98 Table as REPORTED and accepted (D-294; docs/taxplanning-build/sources/2026-10-20-securities-transaction-tax.md rows 1a, 1b, 8); Finance Act, 2013 s.135 (row 1d); unamended for Sl. 1–3 by the Acts of 2019–2026 (rows 2–7); the recognised stock exchanges NSE and BSE on SEBI's list, accepted for both years (D-297; docs/taxplanning-build/sources/2026-10-20-recognised-exchanges.md row 2); TY 2023-24 and 2024-25 (W-636, W-637): in force for AY 2024-25 and AY 2025-26, unchanged in both",
         "accessedOn": "2026-10-20",
         "verificationLevel": "SOURCE_CHECKED"
       }

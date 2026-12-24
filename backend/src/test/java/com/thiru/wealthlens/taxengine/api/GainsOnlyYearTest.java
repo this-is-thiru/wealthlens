@@ -6,10 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.node.CapitalGainsNode;
+import com.thiru.wealthlens.taxengine.rules.definition.IndexByYear;
+import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
@@ -26,7 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * TY 2024-25, held for capital gains only (W-636): the periods of 1961 s.2(42A) before and from 23-7-2024, s.50AA with the
+ * TY 2023-24 and TY 2024-25, held for capital gains only (W-636, W-637): the periods of 1961 s.2(42A) before and from 23-7-2024, s.50AA with the
  * fund test of the Finance Act, 2023, and buy-backs before and from 1-10-2024. Every term is counted by hand from the dates.
  */
 class GainsOnlyYearTest {
@@ -34,7 +37,8 @@ class GainsOnlyYearTest {
     private static final ShippedRulePacks WHOLE = ShippedRulePacks.compile("rulepacks", Set.of(TaxYearId.of(2025)));
     private static final Set<TaxYearId> TY_2024 = Set.of(TaxYearId.of(2024));
     private static final TaxCalculator CALCULATOR =
-            new TaxCalculator(new TaxLaw(WHOLE.withGainsOnly("rulepacks", TY_2024, new CapitalGainsNode().ruleSets())));
+            new TaxCalculator(new TaxLaw(WHOLE.withGainsOnly("rulepacks", Set.of(TaxYearId.of(2023), TaxYearId.of(2024)),
+                    new CapitalGainsNode().ruleSets())));
 
     private static CapitalGainsInput.Bucket sale(String asset, LocalDate bought, LocalDate sold, String exchange,
             Map<String, Long> counts, Optional<String> action) {
@@ -126,6 +130,64 @@ class GainsOnlyYearTest {
             assertThat(gain.term()).contains(term);
             assertThat(gain.termRow()).contains(row);
         });
+    }
+
+    @ParameterizedTest(name = "TY 2023-24: {0} {1}, {3} to {4} is {5}")
+    @CsvSource({
+        // 36 months to the day is not more than 36; one day longer is, all year
+        "MUTUAL_FUND, 4000, OFF_EXCHANGE, 2021-01-01, 2024-01-01, SHORT_TERM, CG-TERM-UNIT-OTHER-EARLIER",
+        "MUTUAL_FUND, 4000, OFF_EXCHANGE, 2021-01-01, 2024-01-02, LONG_TERM, CG-TERM-UNIT-OTHER-EARLIER",
+        "BUSINESS_TRUST, 0, NSE, 2020-06-01, 2023-06-01, SHORT_TERM, CG-TERM-TRUST-UNIT-EARLIER",
+        "BUSINESS_TRUST, 0, NSE, 2020-06-01, 2023-06-02, LONG_TERM, CG-TERM-TRUST-UNIT-EARLIER",
+        // bought on the first day of s.50AA with no more than 35% in shares: deemed short-term
+        "MUTUAL_FUND, 3500, OFF_EXCHANGE, 2023-04-01, 2024-03-31, SHORT_TERM, CG-TERM-UNIT-SPECIFIED",
+        // twelve months for an equity-oriented fund's unit and a listed share
+        "MUTUAL_FUND, 6500, OFF_EXCHANGE, 2022-07-01, 2023-07-01, SHORT_TERM, CG-TERM-UNIT-EQUITY-ORIENTED",
+        "MUTUAL_FUND, 6500, OFF_EXCHANGE, 2022-07-01, 2023-07-02, LONG_TERM, CG-TERM-UNIT-EQUITY-ORIENTED",
+        "EQUITY, 0, NSE, 2022-06-10, 2023-06-10, SHORT_TERM, CG-TERM-LISTED-SECURITY",
+        "EQUITY, 0, NSE, 2022-06-10, 2023-06-11, LONG_TERM, CG-TERM-LISTED-SECURITY"
+    })
+    void gains_whenSoldIn2023_readsThePeriodsBeforeJuly2024(String asset, long equity, String exchange, LocalDate bought, LocalDate sold,
+            String term, String row) {
+        // Given
+        Map<String, Long> counts = "MUTUAL_FUND".equals(asset) ? fundWithEquity(equity) : Map.of();
+
+        // When
+        List<ComputedTax.Bucket> gains = CALCULATOR.gains(inputs(2023, sale(asset, bought, sold, exchange, counts, Optional.empty())));
+
+        // Then
+        assertThat(gains).singleElement().satisfies(gain -> {
+            assertThat(gain.term()).contains(term);
+            assertThat(gain.termRow()).contains(row);
+        });
+    }
+
+    @Test
+    void loadForGains_whenTheYearIs2023_holdsItsOwnIndexAndNoRuleOfTheNextYear() {
+        // Given
+        ShippedRulePacks packs = WHOLE.withGainsOnly("rulepacks", Set.of(TaxYearId.of(2023)), new CapitalGainsNode().ruleSets());
+
+        // When
+        RulePack pack = packs.loadForGains(TaxYearId.of(2023));
+
+        // Then — S.O. 2571(E) of 12-6-2023: 348; the 2024-25 index was notified on 24-5-2024
+        IndexByYear index = (IndexByYear) pack.rule(RuleIds.RATE_CG_COST_INFLATION_INDEX)
+                .versionAt(TemporalContext.forTaxYear(TaxYearId.of(2023), LocalDate.of(2024, 3, 31))).definition().orElseThrow();
+        assertThat(index.of(TaxYearId.of(2023))).isEqualTo(348);
+        assertThat(index.indexByYear()).doesNotContainKey(TaxYearId.of(2024));
+        // periods from 23-7-2024 and the nil buy-back from 1-10-2024
+        assertThat(pack.rules().keySet()).doesNotContain(RuleIds.CG_TERM_UNIT_OTHER, RuleIds.CG_TERM_GOLD_BOND_OTHER,
+                RuleIds.CG_TERM_BOND_UNLISTED, RuleIds.CG_BUYBACK_NIL);
+    }
+
+    @Test
+    void gains_whenABuybackIsIn2023_leavesItOutAsExempt() {
+        // When
+        List<ComputedTax.Bucket> gains = CALCULATOR.gains(inputs(2023, sale("EQUITY", LocalDate.of(2022, 1, 3), LocalDate.of(2024, 3, 28),
+                "NSE", Map.of(), Optional.of("BUYBACK"))));
+
+        // Then
+        assertThat(gains).singleElement().satisfies(gain -> assertThat(gain.leftOutBy()).contains("CG-BUYBACK-EXEMPT"));
     }
 
     @Test

@@ -8,7 +8,7 @@
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {
@@ -64,7 +64,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
-        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.43(5) and its provisos and Explanation 1, pp.236–237; the amending Acts from the Finance (No. 2) Act, 2019 to the Finance Act, 2026 searched for s.43 — only the Finance Act, 2020 s.21 touches clause (5), proviso (e) and Explanation 2 (Gazette CG-DL-E-27032020-218938, p.23) (docs/taxplanning-build/sources/2026-10-24-speculative-transaction.md); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.43(5) and its provisos and Explanation 1, pp.236–237; the amending Acts from the Finance (No. 2) Act, 2019 to the Finance Act, 2026 searched for s.43 — only the Finance Act, 2020 s.21 touches clause (5), proviso (e) and Explanation 2 (Gazette CG-DL-E-27032020-218938, p.23) (docs/taxplanning-build/sources/2026-10-24-speculative-transaction.md); TY 2023-24 and 2024-25 (W-636, W-637): in force for AY 2024-25 and AY 2025-26, unchanged in both",
         "accessedOn": "2026-10-24",
         "verificationLevel": "SOURCE_CHECKED"
       }

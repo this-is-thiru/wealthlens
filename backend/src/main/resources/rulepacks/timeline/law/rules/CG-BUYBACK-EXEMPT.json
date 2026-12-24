@@ -1,14 +1,14 @@
 {
   "ruleId": "CG-BUYBACK-EXEMPT",
   "ruleSet": "RS-CG-EXEMPT-INCOME",
-  "_note": "A shareholder's income from a company's buy-back before 1-10-2024 is exempt, the company paying the tax of s.115QA, so the bucket is left out of the head with a nil line (W-636, D-1610). TY 2024-25 only: from 1-10-2024 CG-BUYBACK-NIL applies. Not reached: a buy-back announced on or before 5-7-2019, which s.115QA's proviso leaves out; none can fall in this year's records without its announcement date, which no record holds.",
+  "_note": "A shareholder's income from a company's buy-back before 1-10-2024 is exempt, the company paying the tax of s.115QA, so the bucket is left out of the head with a nil line (W-636, D-1610). TY 2023-24 and 2024-25 only (W-637, D-1611): from 1-10-2024 CG-BUYBACK-NIL applies. Not reached: a buy-back announced on or before 5-7-2019, which s.115QA's proviso leaves out; none can fall in these years' records without its announcement date, which no record holds.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {

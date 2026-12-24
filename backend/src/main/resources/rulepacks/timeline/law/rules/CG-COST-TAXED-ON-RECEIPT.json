@@ -8,7 +8,7 @@
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {
@@ -41,7 +41,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
-        "sourceDescription": "Finance (No. 2) Act, 2009 s.23(b) (Goa Official Gazette Series I No. 5, 29-4-2010, 1011-5-SI-OG.pdf pp. 88, 103, D-184 reprint); Finance Act, 2017 s.25(d) (egazette 2017/175141 p.15); Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.49(4) and its footnotes 2, 7, 8, p.275; amendments to s.49 after it (Finance Act, 2020 s.25; Finance Act, 2021 s.19; Finance Act, 2023 s.23) touch none of sub-section (4) (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 30, 34, 34a, 35); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "sourceDescription": "Finance (No. 2) Act, 2009 s.23(b) (Goa Official Gazette Series I No. 5, 29-4-2010, 1011-5-SI-OG.pdf pp. 88, 103, D-184 reprint); Finance Act, 2017 s.25(d) (egazette 2017/175141 p.15); Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.49(4) and its footnotes 2, 7, 8, p.275; amendments to s.49 after it (Finance Act, 2020 s.25; Finance Act, 2021 s.19; Finance Act, 2023 s.23) touch none of sub-section (4) (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 30, 34, 34a, 35); TY 2023-24 and 2024-25 (W-636, W-637): in force for AY 2024-25 and AY 2025-26, unchanged in both",
         "accessedOn": "2026-12-15",
         "verificationLevel": "SOURCE_CHECKED"
       }

@@ -8,7 +8,7 @@
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {
@@ -98,7 +98,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://egazette.gov.in/WriteReadData/2023/244830.pdf",
-        "sourceDescription": "Gazette CG-DL-E-31032023-244830, Finance Act, 2023 s.30, p.28 (s.54F(1)'s second proviso and s.54F(4)); Income-tax Act, 1961 s.54F(1)–(4), thc.nic.in copy pp.292–293 (current to Act 7 of 2019, so the 2023 proviso is not in it); no other amendment of s.54F in the Acts of 2019–2026 searched (docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 2–5); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "sourceDescription": "Gazette CG-DL-E-31032023-244830, Finance Act, 2023 s.30, p.28 (s.54F(1)'s second proviso and s.54F(4)); Income-tax Act, 1961 s.54F(1)–(4), thc.nic.in copy pp.292–293 (current to Act 7 of 2019, so the 2023 proviso is not in it); no other amendment of s.54F in the Acts of 2019–2026 searched (docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 2–5); TY 2023-24 and 2024-25 (W-636, W-637): in force for AY 2024-25 and AY 2025-26, unchanged in both",
         "accessedOn": "2026-10-31",
         "verificationLevel": "SOURCE_CHECKED"
       }

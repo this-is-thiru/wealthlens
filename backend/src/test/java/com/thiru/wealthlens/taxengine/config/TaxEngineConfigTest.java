@@ -28,7 +28,7 @@ class TaxEngineConfigTest {
     void shippedRulePacks_whenTheContextStarts_servesEveryShippedYear(@Autowired ShippedRulePacks packs) {
         // Then
         assertThat(packs.availableYears()).containsExactlyInAnyOrder(TaxYearId.of(2025), TaxYearId.of(2026));
-        assertThat(packs.gainsOnlyYears()).containsExactly(TaxYearId.of(2024));
+        assertThat(packs.gainsOnlyYears()).containsExactlyInAnyOrder(TaxYearId.of(2023), TaxYearId.of(2024));
     }
 
     @Test

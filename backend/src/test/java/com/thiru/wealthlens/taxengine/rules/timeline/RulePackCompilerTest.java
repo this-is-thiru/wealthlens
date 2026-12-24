@@ -130,7 +130,7 @@ class RulePackCompilerTest {
 
     @Test
     void compile_whenARegimeHasNoElectionInTheYear_isRefused() throws IOException {
-        // Given — a regime in force from 2024-25 (D-133) whose first election starts a year late
+        // Given — a regime in force in 2024-25 (D-133) whose first election starts only in 2025-26
         Path root = timelineCopy();
         Path regimeFile = root.resolve("law/regimes/NEW_TAX_REGIME.json");
         ObjectNode regime = (ObjectNode) tree(regimeFile);

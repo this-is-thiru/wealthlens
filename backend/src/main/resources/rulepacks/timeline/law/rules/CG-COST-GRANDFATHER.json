@@ -8,7 +8,7 @@
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {
@@ -82,7 +82,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://egazette.gov.in/WriteReadData/2018/184302.pdf",
-        "sourceDescription": "Finance Act, 2018, s.22, pp.13–14; Finance (No. 2) Act, 2024, s.22; source sheet 2026-12-19 rows 2 and 4; TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "sourceDescription": "Finance Act, 2018, s.22, pp.13–14; Finance (No. 2) Act, 2024, s.22; source sheet 2026-12-19 rows 2 and 4; TY 2023-24 and 2024-25 (W-636, W-637): in force for AY 2024-25 and AY 2025-26, unchanged in both",
         "accessedOn": "2026-12-19",
         "verificationLevel": "SOURCE_CHECKED"
       }

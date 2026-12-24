@@ -8,7 +8,7 @@
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {
@@ -58,7 +58,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
-        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.49(1) and its Explanation, pp.273–274; s.2(42A) Explanation 1(i)(b), pp.49–50; amendments to s.49 after it (Finance Act, 2020 s.25; Finance Act, 2021 s.19; Finance Act, 2023 s.23) touch neither (ii) nor (iii)(a) (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 28–30); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.49(1) and its Explanation, pp.273–274; s.2(42A) Explanation 1(i)(b), pp.49–50; amendments to s.49 after it (Finance Act, 2020 s.25; Finance Act, 2021 s.19; Finance Act, 2023 s.23) touch neither (ii) nor (iii)(a) (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 28–30); TY 2023-24 and 2024-25 (W-636, W-637): in force for AY 2024-25 and AY 2025-26, unchanged in both",
         "accessedOn": "2026-12-04",
         "verificationLevel": "SOURCE_CHECKED"
       }
