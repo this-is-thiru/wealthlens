@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.90 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.91 for session A; §1.81 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -151,14 +151,31 @@ V71 ran on dev, staging and prod with `m1.39` (PR #135, merge `115627c2`) on 202
 D-1495) read 0 `previous_owner_acquisition` columns before and 3 of 3, all nullable, after on all three, and was removed (run log; its text is
 in git at `20837426`).
 
+V75 – V79 ran on dev, staging and prod with `m1.73` (PRs #166 to #169, merge `b0f2e9a7`) on 2026-12-24 via `deploy-m1.73.sh`, and §1.90
+(W-650) was read and removed (run log; its text is in git at `b0f2e9a7`): each instrument confirmed from the exchanges' lists, every staged
+BSE event given BSE's number, eight links on file, and prod's one ICICIBANK trade and lot corrected to a share. Its recurring step, confirming
+what a new instrument is, is now in §1.3.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
 **Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a
 row whose ISIN, scrip code or symbol it lacks. Nothing is seeded (C15a): the list is your holdings, so it is posted from your own
 files, never kept in the repo.
 
-**Register (any time; `$BASE`, `$ADMIN_TOKEN` as above).** §1.90's lists propose every instrument they name; one they do not is
-confirmed by hand (W-650f). One file `instruments.json` in a folder of your own, each value copied from your broker file exactly as it is
+**Confirm what each one is (any time; W-650c).** Download into a folder of your own NSE's lists of
+shares, REITs, InvITs and exchange-traded funds, BSE's daily prices and AMFI's `NAVAll.txt`; the app knows each by its header. The first
+call stores nothing; read `proposals` and `unsettled`, then send back the proposals you accept:
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -F files=@EQUITY_L.csv -F files=@REITS_L.csv -F files=@INVITS_L.csv -F files=@eq_etfseclist.csv -F files=@bse.csv -F files=@NAVAll.txt "$BASE/api/v1/admin/portfolio/instruments/proposals" > proposals.json
+jq '{instruments: .proposals}' proposals.json > confirmations.json
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @confirmations.json "$BASE/api/v1/admin/portfolio/instruments/confirmations"
+```
+
+**A second run is safe:** the lists then propose nothing for what is confirmed. A refusal (400) confirms nothing and names the code; a wrong
+kind is corrected by confirming again.
+
+**Register by hand (`$BASE`, `$ADMIN_TOKEN` as above).** One the lists do not name is confirmed by hand (W-650f). One file `instruments.json` in a folder of your own, each value copied from your broker file exactly as it is
 written (Fyers' `="…"` removed), the code the one your trades are stored under. An ISIN names no broker; `SCRIP_CODE` and
 `BROKER_SYMBOL` name one of `ZERODHA`, `FYERS`, `UPSTOX`:
 
@@ -231,77 +248,6 @@ sold (`PSQL`, §0.2): `SELECT DISTINCT stock_code FROM trade_outcomes WHERE asse
 **State them (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** The facts are the instrument's since V78 (W-650f): confirm the bond as
 in §1.3, adding `"bondFacts": {"listed": true, "marketLinked": false}` — `listed` true when it is listed on NSE or BSE, `marketLinked` true for a
 market-linked debenture. **A second run is safe.** **Way back:** confirm again with the right facts; the last ones stated stand.
-
-### 1.90 W-650b (D-1631) — the instruments, filled from what is stored · owner · **every database · with the release that brings V75**
-
-**Why.** V75 adds `portfolio.instruments`, one row per code, and fills it from the trades, lots, sales, movements, transfers, identifiers
-and registered facts on file. It runs by itself at the start and nothing in it is confirmed: a code's type is the one most of its records
-carry, its name its latest record's. Each identifier then references its instrument.
-
-**Before (read-only, `PSQL`, §0.2; back up first, §0.1).** Codes recorded under two types; each is one wrong entry to correct before the start:
-
-```zsh
-PSQL <<< "SELECT stock_code, asset_type, count(*) FROM portfolio.transactions WHERE stock_code IN (SELECT stock_code FROM portfolio.transactions GROUP BY stock_code HAVING count(DISTINCT asset_type) > 1) GROUP BY 1, 2 ORDER BY 1, 2;"
-```
-
-**After (read-only).** Every identifier's code is on file, and no trade is of another type than its instrument (both 0):
-
-```zsh
-PSQL <<< "SELECT count(*) FROM portfolio.instrument_aliases a LEFT JOIN portfolio.instruments i USING (stock_code) WHERE i.stock_code IS NULL;"
-PSQL <<< "SELECT count(*) FROM portfolio.transactions t JOIN portfolio.instruments i USING (stock_code) WHERE i.asset_type IS DISTINCT FROM t.asset_type;"
-```
-
-V76 (W-650d) runs with it: two empty columns on `portfolio.pending_trades`, nothing to check or fill. V78 (W-650f) moves each bond's facts and
-maturity and each trust's kind onto its instrument and drops the three tables they were in. **Before:** the first count; **after:** the second,
-the same number.
-
-```zsh
-PSQL <<< "SELECT table_name, (xpath('/row/rows/text()', query_to_xml('SELECT count(*) AS rows FROM portfolio.' || table_name, false, true, '')))[1] AS rows FROM information_schema.tables WHERE table_schema = 'portfolio' AND table_name IN ('instrument_bond_facts', 'instrument_maturities', 'instrument_business_trusts') ORDER BY 1;"
-PSQL <<< "SELECT count(listed) AS bonds, count(matures_on) AS maturities, count(*) FILTER (WHERE kind IN ('REIT', 'INVIT')) AS trusts FROM portfolio.instruments;"
-```
-
-V79 (W-650g) links every trade, lot, sale, movement and transfer to its instrument by code and type, and every registered fund figure and value by
-code. **A record of another type than its instrument stops the start there**, naming the code and type, with V75 – V78 already in: correct
-that record, after a backup, and start again. Prod has one, found on its 2026-12-24 copy: an ICICIBANK trade and its lot recorded as a mutual fund. **Before**, with the
-app stopped, the first statement of this entry must name nothing else; then:
-
-```zsh
-PSQL <<< "UPDATE portfolio.transactions SET asset_type = 'EQUITY' WHERE stock_code = 'ICICIBANK' AND asset_type = 'MUTUAL_FUND';"
-PSQL <<< "UPDATE portfolio.assets SET asset_type = 'EQUITY' WHERE stock_code = 'ICICIBANK' AND asset_type = 'MUTUAL_FUND';"
-```
-
-Each says 1 row on prod and 0 on the other two, and on a second run. **After:** the links on file, 8:
-
-```zsh
-PSQL <<< "SELECT conrelid::regclass, conname FROM pg_constraint WHERE contype = 'f' AND confrelid = 'portfolio.instruments'::regclass ORDER BY 1;"
-```
-
-**A second run is safe:** Flyway applies each once; a start that fails part-way leaves nothing of the step that failed. **Way back:** restore the backup: an older
-release starts on this schema, but it adds no instrument, so registering an identifier of a new code would fail.
-
-**Confirm what each one is (after the start; `$BASE`, `$ADMIN_TOKEN` as in §1.3; W-650c).** Download into a folder of your own NSE's lists of
-shares, REITs, InvITs and exchange-traded funds, BSE's daily prices and AMFI's `NAVAll.txt`; the app knows each by its header. The first
-call stores nothing; read `proposals` and `unsettled`, then send back the proposals you accept:
-
-```zsh
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -F files=@EQUITY_L.csv -F files=@REITS_L.csv -F files=@INVITS_L.csv -F files=@eq_etfseclist.csv -F files=@bse.csv -F files=@NAVAll.txt "$BASE/api/v1/admin/portfolio/instruments/proposals" > proposals.json
-jq '{instruments: .proposals}' proposals.json > confirmations.json
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @confirmations.json "$BASE/api/v1/admin/portfolio/instruments/confirmations"
-```
-
-**Give each staged BSE event its number back (after the confirmations; W-650e).** V77 keeps what an exchange calls the stock; a BSE row staged
-before took the stock's code instead. Checked on the 2026-12-24 dumps against the uploaded lists: 47 such rows on dev, 94 on staging, 95 on
-prod, each stock with one number. Before: how many; after: 0, but for a stock BSE's list no longer names.
-
-```zsh
-PSQL <<< "SELECT exchange_code, count(*) FROM corporate.staged_corporate_actions WHERE source_exchange = 'BSE' AND exchange_code !~ '^[0-9]+$' GROUP BY 1 ORDER BY 1;"
-PSQL <<< "UPDATE corporate.staged_corporate_actions s SET exchange_code = a.value FROM portfolio.instrument_aliases a WHERE s.source_exchange = 'BSE' AND s.exchange_code !~ '^[0-9]+$' AND a.kind = 'BSE_NUMBER' AND a.stock_code = s.exchange_code;"
-```
-
-Uploading the same BSE file again then stages nothing. **A second run is safe:** it finds no such row.
-
-**A second run is safe:** the lists then propose nothing for what is confirmed, and a confirmation sent twice changes only its time. A
-refusal (400) confirms nothing and names the code. **Way back:** the backup; a wrong kind is corrected by confirming again.
 
 ### 1.79 W-540q12 (D-1628, D-1629) — the day a gold bond matures: the owner's bonds · owner · **every database · for each new gold bond**
 
@@ -630,3 +576,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-24 | dev | start `m1.70` (a9b54367; PRs #163 to #165: W-634, W-540q11, W-540q12, records; V74), §1.79, `deploy-m1.70.sh` | owner (scripted) | dump `dev-pre-m1.70.dump` 1294590 B; v74 before and after, V74 having been applied by an earlier start of the same build; 0 failed; portfolio 20 tables, others unchanged; pending trades 0; §1.79: 1 created, then 0, the maturity on file; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.66), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-24 | staging | start `m1.70` (a9b54367; PRs #163 to #165: W-634, W-540q11, W-540q12, records; V74), §1.79, `deploy-m1.70.sh` | owner (scripted) | dump `staging-pre-m1.70.dump` 855199 B; v73 → v74, applied in 0.134 s; 0 failed; portfolio 20 tables, others unchanged; pending trades 0; §1.79: 1 created, then 0, the maturity on file; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.66), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-24 | prod | start `m1.70` (a9b54367; PRs #163 to #165: W-634, W-540q11, W-540q12, records; V74), §1.79, `deploy-m1.70.sh` | owner (scripted) | dump `prod-pre-m1.70.dump` 860587 B; v73 → v74, applied in 0.205 s; 0 failed; portfolio 20 tables, others unchanged; pending trades 0; one lot and its buy of the bond, entered by hand with eight years counted from the demat date, corrected from 2032-03-01 to 2032-02-21 (D-1629), copied first to `prod-gold-bond-assets-pre-m1.70.csv` and `prod-gold-bond-transactions-pre-m1.70.csv`; §1.79: 1 created, then 0, the maturity on file; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.66), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.70 now on every database |
+| 2026-12-24 | dev | start `m1.73` (b0f2e9a7; PRs #166 to #169: W-622a, W-622b, W-540q7, W-635, W-650; V75 – V79), §1.90, §1.5, `deploy-m1.73.sh` | session A, on the owner's word | dump `dev-pre-m1.73.dump` 1348833 B; v74 → v79, 0 failed; portfolio 18 tables, others unchanged; pending trades 0; 112 instruments confirmed from the lists, 3 test or old codes left unconfirmed, a second pass proposed 0; 47 staged BSE events given BSE's number, 0 left; 2025-26 holdings shares of 23 funds registered, then 0; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.70), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-24 | staging | start `m1.73` (b0f2e9a7; PRs #166 to #169: W-622a, W-622b, W-540q7, W-635, W-650; V75 – V79), §1.90, §1.5, `deploy-m1.73.sh` | session A, on the owner's word | dump `staging-pre-m1.73.dump` 858375 B; v74 → v79, 0 failed; portfolio 18 tables, others unchanged; pending trades 0; 115 instruments confirmed from the lists, 5 test or old codes left unconfirmed, a second pass proposed 0; 94 staged BSE events given BSE's number, 0 left; 2025-26 holdings shares of 27 funds registered, then 0; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.70), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-24 | prod | start `m1.73` (b0f2e9a7; PRs #166 to #169: W-622a, W-622b, W-540q7, W-635, W-650; V75 – V79), §1.90, §1.5, `deploy-m1.73.sh` | session A, on the owner's word | dump `prod-pre-m1.73.dump` 863675 B; v74 → v79, 0 failed; portfolio 18 tables, others unchanged; pending trades 0; one ICICIBANK trade and its lot corrected from a mutual fund to a share, copied first; 114 instruments confirmed from the lists, 1 test or old codes left unconfirmed, a second pass proposed 0; 95 staged BSE events given BSE's number, 0 left; 2025-26 holdings shares of 27 funds registered, then 0; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.70), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.73 now on every database |
