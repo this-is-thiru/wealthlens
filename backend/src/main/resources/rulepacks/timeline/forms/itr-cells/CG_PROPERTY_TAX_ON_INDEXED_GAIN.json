@@ -1,0 +1,10 @@
+{
+  "code": "CG_PROPERTY_TAX_ON_INDEXED_GAIN",
+  "_note": "W-635 (D-1609): Schedule CG item B1 ei(B), 1ea at the second rate of RATE-CG-LONG-OTHER, each property (Gazette 2026/271436 pp.44 – 45, 101 – 102).",
+  "label": "Tax for the second proviso to section 112(1)(a) (property)",
+  "source": {
+    "type": "FromItemFigure",
+    "figure": "taxOnIndexedGain",
+    "ifNone": "The cap on the tax does not reach this sale: it is for land or a building a resident acquired before 23 July 2024"
+  }
+}

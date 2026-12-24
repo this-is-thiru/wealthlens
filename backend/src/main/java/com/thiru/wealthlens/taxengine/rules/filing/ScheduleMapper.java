@@ -201,7 +201,7 @@ public final class ScheduleMapper {
         return item.flatMap(values -> Optional.ofNullable(values.get(figure.figure()))).map(Reading::of)
                 .orElseGet(() -> Reading.unavailable(item.isEmpty()
                         ? "The item figure " + figure.figure() + " is read outside a group"
-                        : "The item has no figure " + figure.figure()));
+                        : figure.ifNone().orElse("The item has no figure " + figure.figure())));
     }
 
     /** An accrual table's cell: the amounts that arose in its period, where every one can be placed in a period. */

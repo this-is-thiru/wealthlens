@@ -156,7 +156,9 @@ class ScheduleModelTest {
         assertThatThrownBy(() -> new ScheduleGroup("HOUSE_PROPERTY", " ", fields))
                 .hasMessage("A schedule group names the kind of item it repeats over and its path");
         assertThatThrownBy(() -> new ScheduleGroup("HOUSE_PROPERTY", "HP.1", List.of())).hasMessage("The group HP.1 repeats no cell");
-        assertThatThrownBy(() -> new FieldSource.FromItemFigure(" ")).hasMessage("FromItemFigure names the item's figure");
+        assertThatThrownBy(() -> new FieldSource.FromItemFigure(" ", Optional.empty())).hasMessage("FromItemFigure names the item's figure");
+        assertThatThrownBy(() -> new FieldSource.FromItemFigure("gain", Optional.of(" ")))
+                .hasMessage("FromItemFigure's ifNone is a sentence or absent");
         assertThatThrownBy(() -> new FieldSource.FromOtherSourceKinds(List.of()))
                 .hasMessage("FromOtherSourceKinds names at least one kind");
         assertThatThrownBy(() -> new ItrSchedule(SCHEDULE, "S", List.of(), null, SOURCE))

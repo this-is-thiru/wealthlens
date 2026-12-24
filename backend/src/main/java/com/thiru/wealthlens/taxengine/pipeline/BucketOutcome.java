@@ -27,17 +27,18 @@ import java.util.stream.Stream;
  * @param part the capital-gains part the bucket's gain went to; empty for a bucket left out
  * @param saleValue what the sale fetched, beside the stamp duty value compared with it (W-634)
  * @param exemption the part of the gain a reinvestment takes out of the charge; nil where none does (W-634)
+ * @param indexed the working of the cap on the tax, as Schedule CG asks for it; empty for a sale the cap does not reach (W-635)
  */
 public record BucketOutcome(BucketFacts facts, Money gain, List<ChargeOutcome> charges, Optional<TermDecision> term,
         Optional<RuleId> leftOutBy, Money consideration, Money costOfAcquisition, Money costOfImprovement,
         Money transferExpenditure,
-        Optional<CapitalGainsPart> part, SaleValue saleValue, Money exemption) {
+        Optional<CapitalGainsPart> part, SaleValue saleValue, Money exemption, Optional<IndexedMeasure> indexed) {
 
     public BucketOutcome {
-        if (Stream.of(consideration, costOfAcquisition, costOfImprovement, transferExpenditure, part, saleValue, exemption)
+        if (Stream.of(consideration, costOfAcquisition, costOfImprovement, transferExpenditure, part, saleValue, exemption, indexed)
                 .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A bucket's outcome states its consideration, costs and expenditure, its part or"
-                    + " none, its sale value and its exemption");
+                    + " none, its sale value, its exemption and its indexed measure or none");
         }
         if (facts == null || gain == null || charges == null || term == null || leftOutBy == null || term.isPresent() == leftOutBy.isPresent()) {
             throw new IllegalArgumentException("A bucket's outcome names its facts and gain, and either its term or the row"
@@ -57,6 +58,33 @@ public record BucketOutcome(BucketFacts facts, Money gain, List<ChargeOutcome> c
             if (received == null || stampDutyValue == null) {
                 throw new IllegalArgumentException("A sale value states what was received, and the stamp duty value or none");
             }
+        }
+    }
+
+    /**
+     * The gain with indexed cost and the two taxes the cap compares, worked out as Schedule CG B1 states them: before any loss,
+     * and with the whole exemption taken off the indexed gain. The tax charged takes the exemption in proportion (D-1208) and
+     * compares after losses (D-431), so the two can differ.
+     *
+     * @param costOfAcquisition the cost of acquisition, indexed
+     * @param costOfImprovement the improvements, each indexed from its own year
+     * @param gainAfterExemption the indexed gain less the exemption, nil where the exemption is more
+     * @param taxOnGain the tax on the gain after the exemption
+     * @param taxOnIndexedGain the tax on {@code gainAfterExemption} at the rate for an indexed gain
+     */
+    public record IndexedMeasure(Money costOfAcquisition, Money costOfImprovement, Money gainAfterExemption, Money taxOnGain,
+            Money taxOnIndexedGain) {
+
+        public IndexedMeasure {
+            if (Stream.of(costOfAcquisition, costOfImprovement, gainAfterExemption, taxOnGain, taxOnIndexedGain)
+                    .anyMatch(Objects::isNull)) {
+                throw new IllegalArgumentException("An indexed measure states both costs, the gain and both taxes");
+            }
+        }
+
+        /** The tax the cap leaves out: what the first tax is above the second, or nil. */
+        public Money excessTax() {
+            return taxOnGain.minus(taxOnIndexedGain).floorAtZero();
         }
     }
 

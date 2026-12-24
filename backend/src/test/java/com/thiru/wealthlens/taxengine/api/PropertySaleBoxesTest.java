@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.taxengine.input.Assessee;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Agreement;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
@@ -11,7 +12,9 @@ import com.thiru.wealthlens.taxengine.input.Declaration;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestment;
+import com.thiru.wealthlens.taxengine.input.Individual;
 import com.thiru.wealthlens.taxengine.input.IntradayTrade;
+import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.ReturnKind;
@@ -31,7 +34,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Schedule CG's property section, one entry for each sale, TY 2025-26 (W-634; Gazette 2026/271436 pp.43 – 45, 98 – 102). Every
- * figure is worked by hand in {@code docs/taxplanning-build/plans/W-634.md}: a salary of 20,00,000 after the standard
+ * figure is worked by hand in {@code docs/taxplanning-build/plans/W-634.md} and, for the indexed lines, {@code W-635.md}: a salary of 20,00,000 after the standard
  * deduction, everything sold on 1 November 2025.
  */
 class PropertySaleBoxesTest {
@@ -58,8 +61,80 @@ class PropertySaleBoxesTest {
                 + " CG.B1[1].b.iib.a=1000000 CG.B1[1].b.iii=0 CG.B1[1].b.iv=3000000 CG.B1[1].c=2600000 CG.B1[1].d=0"
                 + " CG.B1[1].e=2600000 CG.B1.g=2600000 CG.A1.total=0 CG.B8.a.iii=130000 CG.B8.b.ii=0 CG.B8.e=30000"
                 + " CG.B12=2630000 CG.C1=2630000 B-TI.3e=2630000 B-TTI.2b=328750 B-TTI.6=21150 B-TTI.7=549900");
-        assertThat(List.of("dates", "f", "b.iia-e.ii")).allSatisfy(field -> assertThat(at(choice, "CG.B1[1]." + field)
+        assertThat(List.of("dates", "f", "b.iib.b", "e.ii.note")).allSatisfy(field -> assertThat(at(choice, "CG.B1[1]." + field)
                 .unavailableBecause()).isPresent());
+    }
+
+    @Test
+    void chooseForm_whenTheCapLimitsTheTax_showsItsWorkingOnBothForms() {
+        // Given — bought on 1 June 2005 for 10,00,000, sold for 36,00,000: the index is 117, then 376
+        CapitalGainsInput.Bucket old = plot(LocalDate.of(2005, 6, 1), "3600000", "1000000", Optional.of("3600000"), Optional.empty(), List.of());
+
+        // When
+        ItrFormChoice onItr2 = choose(false, List.of(), old);
+        ItrFormChoice onItr3 = choose(true, List.of(), old);
+
+        // Then — 10,00,000 × 376/117 = 32,13,675.21; 36,00,000 less that is 3,86,324.79, at 20 % 77,264.96; 12.5 % of 26,00,000 is
+        // 3,25,000, and 3,25,000 − 77,264.96 = 2,47,735.04 is ignored, which leaves the tax charged at special rates
+        assertThat(onItr2.form()).contains("ITR-2");
+        assertThat(onItr3.form()).contains("ITR-3");
+        assertThat(List.of(onItr2, onItr3)).allSatisfy(choice -> assertBoxes(choice, "CG.B1[1].e=2600000 CG.B1[1].b.iia=3213675.21"
+                + " CG.B1[1].b.iib.c=0 CG.B1[1].b.iva=3213675.21 CG.B1[1].ca=386324.79 CG.B1[1].ea=386324.79 CG.B1[1].e.i.A=325000"
+                + " CG.B1[1].e.i.B=77264.96 CG.B1[1].e.ii=247735.04 CG.B1.h=247735.04 B-TTI.2b=77264.96"));
+    }
+
+    @Test
+    void chooseForm_whenTheCapDoesNotLimitTheTax_showsNoExcess() {
+        // When
+        ItrFormChoice choice = choose(false, List.of(), PLOT);
+
+        // Then — 20,00,000 × 376/331 = 22,71,903.32 and 10,00,000 × 376/348 = 10,80,459.77; 56,00,000 less both is 22,47,636.91,
+        // at 20 % 4,49,527.38, above 12.5 % of 26,00,000
+        assertBoxes(choice, "CG.B1[1].b.iia=2271903.32 CG.B1[1].b.iib.c=1080459.77 CG.B1[1].b.iva=3352363.09 CG.B1[1].ca=2247636.91"
+                + " CG.B1[1].ea=2247636.91 CG.B1[1].e.i.A=325000 CG.B1[1].e.i.B=449527.38 CG.B1[1].e.ii=0 CG.B1.h=0");
+    }
+
+    @Test
+    void chooseForm_whenTheCapLimitsTwoSales_addsTheirExcess() {
+        // Given
+        CapitalGainsInput.Bucket first = plot(LocalDate.of(2005, 6, 1), "3600000", "1000000", Optional.of("3600000"), Optional.empty(), List.of());
+        CapitalGainsInput.Bucket second = plot(LocalDate.of(2005, 6, 1), "1800000", "500000", Optional.of("1800000"), Optional.empty(), List.of());
+
+        // When
+        ItrFormChoice choice = choose(false, List.of(), first, second);
+
+        // Then — the second: 5,00,000 × 376/117 = 16,06,837.61; 1,93,162.39 at 20 % is 38,632.48; 1,62,500 − 38,632.48 = 1,23,867.52
+        assertBoxes(choice, "CG.B1[1].e.ii=247735.04 CG.B1[2].e.ii=123867.52 CG.B1.h=371602.56");
+    }
+
+    @Test
+    void chooseForm_whenACappedGainIsPartlyPutIntoANewHouse_takesTheWholeDeductionAsTheFormStates() {
+        // Given — 10,00,000 of 40,00,000 put into a house
+        CapitalGainsInput.Bucket old = plot(LocalDate.of(2005, 6, 1), "4000000", "1000000", Optional.of("4000000"), Optional.empty(), List.of());
+
+        // When
+        ItrFormChoice choice = choose(false, List.of(house("1000000")), old);
+
+        // Then — the form: 7,86,324.79 − 7,50,000 = 36,324.79, at 20 % 7,264.96; 2,81,250 − 7,264.96 = 2,73,985.04. The tax charged
+        // takes the exemption in proportion (D-1208): 7,86,324.79 × 30/40 = 5,89,743.59, at 20 % 1,17,948.72
+        assertBoxes(choice, "CG.B1[1].d=750000 CG.B1[1].e=2250000 CG.B1[1].ca=786324.79 CG.B1[1].ea=36324.79 CG.B1[1].e.i.A=281250"
+                + " CG.B1[1].e.i.B=7264.96 CG.B1[1].e.ii=273985.04 CG.B1.h=273985.04 B-TTI.2b=117948.72");
+        assertThat(at(choice, "CG.B1[1].e.ii.note").unavailableBecause().orElseThrow()).contains("new house");
+    }
+
+    @Test
+    void chooseForm_whenANonResidentSells_saysTheCapDoesNotReachTheSale() {
+        // Given
+        CapitalGainsInput.Bucket old = plot(LocalDate.of(2005, 6, 1), "3600000", "1000000", Optional.of("3600000"), Optional.empty(), List.of());
+        Individual person = new Individual(LocalDate.of(1985, 6, 1), ResidentialStatus.NON_RESIDENT, Optional.empty(), Optional.empty());
+
+        // When
+        ItrFormChoice choice = choose(person, false, List.of(), old);
+
+        // Then
+        assertBoxes(choice, "CG.B1[1].e=2600000 CG.B1[1].e.ii=0 CG.B1.h=0 B-TTI.2b=325000");
+        assertThat(at(choice, "CG.B1[1].b.iia").unavailableBecause()).contains("The cap on the tax does not reach this sale: it is"
+                + " for land or a building a resident acquired before 23 July 2024");
     }
 
     @Test
@@ -193,6 +268,10 @@ class PropertySaleBoxesTest {
 
     /** The year's return, its questions answered no or nil; {@code intraday} adds a trade netting to nil, which asks for ITR-3. */
     private static ItrFormChoice choose(boolean intraday, List<HouseReinvestment> houses, CapitalGainsInput.Bucket... sales) {
+        return choose(Fixtures.salaried("2075000", "0", List.of(), Optional.empty()).assessee(), intraday, houses, sales);
+    }
+
+    private static ItrFormChoice choose(Assessee person, boolean intraday, List<HouseReinvestment> houses, CapitalGainsInput.Bucket... sales) {
         EngineInputs plain = Fixtures.salaried("2075000", "0", List.of(), Optional.empty());
         List<IntradayTrade> trades = intraday
                 ? List.of(new IntradayTrade("RELIANCE", LocalDate.of(2025, 8, 4), Money.of("1000000"), Money.of("1000000"), List.of()))
@@ -204,7 +283,7 @@ class PropertySaleBoxesTest {
                 "AMOUNT".equals(question.answerKind()) ? new Declaration.Amount(Money.ZERO) : new Declaration.YesNo(false)));
         return CALCULATOR.chooseForm(new EngineInputs(YEAR, new RegimeCode("NEW_TAX_REGIME"),
                 TemporalContext.forTaxYear(YEAR, LocalDate.of(2026, 12, 23)), plain.entered().withHouseReinvestments(houses),
-                plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), gains,
+                person, plain.family(), plain.ledgers(), plain.elections(), gains,
                 new FilingFacts(DUE, Optional.of(DUE), List.of(), Money.ZERO, List.of(), answers, Optional.empty(), Optional.empty())),
                 new ReturnKind("S139_1"));
     }

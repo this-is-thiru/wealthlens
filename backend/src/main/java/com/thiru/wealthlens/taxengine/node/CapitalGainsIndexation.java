@@ -1,16 +1,22 @@
 package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
+import com.thiru.wealthlens.taxengine.pipeline.BucketOutcome;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
+import com.thiru.wealthlens.taxengine.rules.cap.LeastOf;
+import com.thiru.wealthlens.taxengine.rules.cap.PercentOfBase;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
+import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.IndexByYear;
 import com.thiru.wealthlens.taxengine.rules.definition.IndexedCost;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
+import com.thiru.wealthlens.taxengine.rules.id.BaseId;
 import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
@@ -62,11 +68,38 @@ final class CapitalGainsIndexation {
     private CapitalGainsIndexation() {
     }
 
+    /** A bucket's two costs indexed, and its gain measured with them, before any exemption. */
+    record Indexed(Money costOfAcquisition, Money costOfImprovement, Money gain) {
+
+        /**
+         * The working of the cap as Schedule CG B1 states it, at the two rates the part's own row compares; empty for a part no
+         * such row charges, as a short-term gain at slab rates.
+         */
+        Optional<BucketOutcome.IndexedMeasure> measureOf(NodeContext ctx, CapitalGainsPart part, Money chargeable, Money exempt) {
+            Optional<Rate> indexedRate = limbRateOf(ctx, part, TaxByBasisNode.INDEXED_SPECIAL_RATE_GAINS);
+            Money after = gain.floorAtZero().minus(exempt).floorAtZero();
+            return limbRateOf(ctx, part, TaxByBasisNode.SPECIAL_RATE_GAINS).flatMap(rate -> indexedRate.map(
+                    second -> new BucketOutcome.IndexedMeasure(costOfAcquisition, costOfImprovement, after,
+                            rate.of(chargeable.floorAtZero()), second.of(after))));
+        }
+    }
+
+    /** The rate the part's row, where it takes the least of several, applies to {@code base}. */
+    static Optional<Rate> limbRateOf(NodeContext ctx, CapitalGainsPart part, BaseId base) {
+        return TaxByBasisNode.specialRate(ctx, part)
+                .flatMap(row -> TemporallyApportionedCap.governingVersion(row, ctx.inputs().temporal()).cap())
+                .filter(LeastOf.class::isInstance).map(LeastOf.class::cast).stream()
+                .flatMap(cap -> cap.limbs().stream()).map(LeastOf.Limb::shape)
+                .filter(PercentOfBase.class::isInstance).map(PercentOfBase.class::cast)
+                .filter(limb -> limb.base().equals(base))
+                .map(PercentOfBase::percent).findFirst();
+    }
+
     /**
-     * The bucket's gain with its cost indexed, a measure line naming the row, both years and the indexed cost; empty
+     * The bucket's costs and gain with its cost indexed, a measure line naming the row, both years and the indexed cost; empty
      * where no row of {@link #QUALIFIER} meets the bucket.
      */
-    static Optional<Money> indexedGainOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, CapitalGainsCharges.Gain measured,
+    static Optional<Indexed> indexedOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, CapitalGainsCharges.Gain measured,
             List<TraceLine> lines) {
         Optional<RuleRow> qualifying = ctx.optionalRuleOf(QUALIFIER, factsOf(bucket, bucket.facts().acquiredOn()));
         if (qualifying.isEmpty()) {
@@ -92,7 +125,7 @@ final class CapitalGainsIndexation {
                 .withReason(new Reason(ReasonCodes.CG_COST_INDEXED, Map.of("cost", new ReasonFact.MoneyFact(cost),
                         "from", new ReasonFact.TaxYearFact(divisorYear), "to", new ReasonFact.TaxYearFact(saleYear),
                         "indexed", new ReasonFact.MoneyFact(indexedCost)))));
-        return Optional.of(indexedGain);
+        return Optional.of(new Indexed(indexedCost, indexedImprovementCost, indexedGain));
     }
 
     /** The cost of improvement and its indexed cost, each improvement from its own year; nothing where there is none. */

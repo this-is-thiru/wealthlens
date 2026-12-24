@@ -224,11 +224,11 @@ class ScheduleMapperTest {
     void fill_whenAGroupRepeatsOverItems_readsEachItemsFiguresAtItsNumberedPath() {
         // Given — Schedule HP item 1 for two properties, the head at HP.3 beside it
         ScheduleCell annualValue = new ScheduleCell(new CellCode("SYN_HP_AV"), "Annual value",
-                new FieldSource.FromItemFigure("annualValue"), ScheduleCell.Sign.AS_COMPUTED);
+                new FieldSource.FromItemFigure("annualValue", Optional.empty()), ScheduleCell.Sign.AS_COMPUTED);
         ScheduleCell income = new ScheduleCell(new CellCode("SYN_HP_INCOME"), "Income of the property",
-                new FieldSource.FromItemFigure("income"), ScheduleCell.Sign.AS_COMPUTED);
+                new FieldSource.FromItemFigure("income", Optional.empty()), ScheduleCell.Sign.AS_COMPUTED);
         ScheduleCell missing = new ScheduleCell(new CellCode("SYN_HP_MISSING"), "A figure no item has",
-                new FieldSource.FromItemFigure("rentalYield"), ScheduleCell.Sign.AS_COMPUTED);
+                new FieldSource.FromItemFigure("rentalYield", Optional.empty()), ScheduleCell.Sign.AS_COMPUTED);
         ItrSchedule hp = new ItrSchedule(new ScheduleCode("HP"), "Synthetic HP",
                 List.of(new ScheduleField("HP.3", GROSS)),
                 List.of(new ScheduleGroup("HOUSE_PROPERTY", "HP.1", List.of(new ScheduleField("e", annualValue),
@@ -258,7 +258,7 @@ class ScheduleMapperTest {
     void fill_whenAnItemFigureIsReadOutsideAGroup_saysThereIsNoItem() {
         // Given
         ScheduleCell outside = new ScheduleCell(new CellCode("SYN_OUTSIDE"), "Annual value",
-                new FieldSource.FromItemFigure("annualValue"), ScheduleCell.Sign.AS_COMPUTED);
+                new FieldSource.FromItemFigure("annualValue", Optional.empty()), ScheduleCell.Sign.AS_COMPUTED);
 
         // When
         List<FilledCell> cells = ScheduleMapper.fill(form("SYN-1", "B1.i", List.of(outside)), figures(Map.of()));

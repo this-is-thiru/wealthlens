@@ -63,7 +63,7 @@ import java.util.stream.Stream;
 public final class TaxByBasisNode implements ComputationNode {
 
     /** The gain a special-rate row's rate is taken of. */
-    private static final BaseId SPECIAL_RATE_GAINS = new BaseId("SPECIAL_RATE_GAINS");
+    static final BaseId SPECIAL_RATE_GAINS = new BaseId("SPECIAL_RATE_GAINS");
 
     /** The same gain with a qualifying cost indexed, which the cap on land or building compares a second rate against. */
     static final BaseId INDEXED_SPECIAL_RATE_GAINS = new BaseId("INDEXED_SPECIAL_RATE_GAINS");
