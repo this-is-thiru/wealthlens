@@ -90,7 +90,7 @@ class IntradayChargesIntegrationTest extends AbstractChargeAuditIntegrationTest 
         TransactionEntity sale = transactionRepository.findByEmail(EMAIL).stream()
                 .filter(trade -> trade.getTransactionType() == TransactionType.SELL).findFirst().orElseThrow();
         sale.setVoidedAt(LocalDateTime.of(2026, 6, 11, 0, 0));
-        transactionRepository.save(sale);
+        transactionRepository.save(onFile(sale));
 
         // When / Then -- the buy stands alone, never dropped
         assertThat(days()).singleElement().satisfies(day -> {

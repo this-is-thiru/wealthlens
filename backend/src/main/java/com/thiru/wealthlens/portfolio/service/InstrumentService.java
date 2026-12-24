@@ -2,8 +2,10 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.InstrumentResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentEntity;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
@@ -15,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -57,6 +61,44 @@ public class InstrumentService {
                 .findByStockCodeIn(page.map(InstrumentEntity::getStockCode).toList()).stream()
                 .collect(Collectors.groupingBy(InstrumentAliasEntity::getStockCode));
         return page.map(instrument -> InstrumentResponse.of(instrument, aliases.getOrDefault(instrument.getStockCode(), List.of())));
+    }
+
+    /**
+     * Refuses a record of another type than its instrument's, before the database does; an instrument whose type nobody has stated takes its
+     * first record's. A deposit or a policy, which no list names, goes on file with its first trade.
+     *
+     * @throws BadRequestException naming both types, or a security that is not on file
+     */
+    public void requireType(String stockCode, AssetType assetType) {
+        InstrumentEntity instrument = instrumentRepository.findById(stockCode).orElseGet(() -> {
+            if (assetType.hasIsin()) {
+                throw new BadRequestException(stockCode + " is not on file; confirm the instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE);
+            }
+            return InstrumentEntity.of(stockCode);
+        });
+        if (instrument.getAssetType() == null) {
+            instrument.setAssetType(assetType);
+            instrumentRepository.saveAndFlush(instrument);
+        } else if (instrument.getAssetType() != assetType) {
+            throw new BadRequestException(stockCode + " is on file as " + instrument.getAssetType() + ", so it cannot be recorded as " + assetType);
+        }
+    }
+
+    /** @throws BadRequestException naming every code not on file, so nothing is stated of a stock nobody holds a record of */
+    @Transactional(readOnly = true)
+    public void requireOnFile(Set<String> stockCodes) {
+        Set<String> unknown = new TreeSet<>(stockCodes);
+        instrumentRepository.findAllById(stockCodes).forEach(instrument -> unknown.remove(instrument.getStockCode()));
+        if (!unknown.isEmpty()) {
+            throw new BadRequestException("Not on file: " + String.join(", ", unknown) + "; confirm each at "
+                    + InstrumentAliasService.CONFIRMATION_ROUTE + ". Nothing was registered.");
+        }
+    }
+
+    /** {@link #requireType} for each stock the lots are of: an event can bring one its holder never traded. */
+    public void requireTypes(Collection<AssetEntity> lots) {
+        lots.stream().collect(Collectors.toMap(AssetEntity::getStockCode, AssetEntity::getAssetType, (first, _) -> first, TreeMap::new))
+                .forEach(this::requireType);
     }
 
     /** A bond's facts; empty when the owner has not stated them. */

@@ -133,7 +133,7 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
                 .filter(row -> row.getTransactionType() == TransactionType.BUY)
                 .findFirst().ifPresent(buy -> {
                     buy.setTradeFlow(null);
-                    transactionRepository.save(buy);
+                    transactionRepository.save(onFile(buy));
                 });
         byte[] statement = fyers("NSE:ACME-EQ,12.00,100.00,\"1,200.00\",0.00,0.00,0.00,0.00,INE000A01011");
 

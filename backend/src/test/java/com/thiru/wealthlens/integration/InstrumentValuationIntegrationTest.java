@@ -4,16 +4,24 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class InstrumentValuationIntegrationTest extends AbstractIntegrationTest {
 
     private static final String PATH = "/api/v1/admin/portfolio/instrument-valuations";
     private static final String ADMIN = "instrument-values-admin@example.com";
+
+    @BeforeEach
+    void setUp() {
+        Stream.of("INFY", "OTHER", "NEW").forEach(stock -> putOnFile(stock, AssetType.EQUITY));
+    }
 
     @Test
     void register_whenAnObservationRepeatsOrConflicts_skipsTheRepeatAndRefusesTheListOnConflict() {

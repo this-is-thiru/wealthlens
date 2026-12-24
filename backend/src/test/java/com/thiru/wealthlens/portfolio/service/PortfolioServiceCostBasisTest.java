@@ -60,6 +60,9 @@ class PortfolioServiceCostBasisTest {
     @Mock
     private CoveredPeriods coveredPeriods;
 
+    @Mock
+    private InstrumentService instrumentService;
+
     @InjectMocks
     private PortfolioService portfolioService;
 

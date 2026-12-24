@@ -10,6 +10,7 @@ import com.thiru.wealthlens.auth.dto.RegistrationRequest;
 import com.thiru.wealthlens.auth.entity.RefreshToken;
 import com.thiru.wealthlens.auth.entity.UserDetail;
 import com.thiru.wealthlens.auth.repository.RefreshTokenRepository;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.privacy.AccountErasureReceipt;
 import com.thiru.wealthlens.shared.privacy.AccountErasureRequest;
 import com.thiru.wealthlens.shared.privacy.AccountErasureRequestRepository;
@@ -268,6 +269,7 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                     jdbc.update("INSERT INTO corporate.applied_corporate_actions (id, corporate_action_id, email, stock_code, broker_name,"
                             + " applied_at) VALUES (?, ?, ?, 'ACME', 'ZERODHA', NOW())", UUID.randomUUID().toString(), caId, email);
                 } else if (ROW_SEEDS.containsKey(table)) {
+                    putOnFile("ACME", AssetType.EQUITY);
                     new JdbcTemplate(postgresDataSource).update(ROW_SEEDS.get(table), UUID.randomUUID().toString(), email);
                 } else if (HOLDER_TABLES.contains(table)) {
                     // A row names its account holder by id (W-502a); the id need not be a registered holder's here

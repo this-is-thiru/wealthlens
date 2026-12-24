@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.dto.InstrumentConfirmationRequest;
 import com.thiru.wealthlens.portfolio.dto.InstrumentConfirmationRequest.Identifier;
 import com.thiru.wealthlens.portfolio.dto.InstrumentProposals;
 import com.thiru.wealthlens.portfolio.dto.InstrumentProposals.Unsettled;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
@@ -16,18 +17,16 @@ import com.thiru.wealthlens.portfolio.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.service.InstrumentConfirmationService;
 import com.thiru.wealthlens.portfolio.service.InstrumentProposalService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import io.restassured.RestAssured;
-import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -61,6 +60,9 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private InstrumentRepository instrumentRepository;
+
+    @Autowired
+    private InstrumentService instrumentService;
 
     private ResponseEntity<String> call(HttpMethod method, String path, String role, String body) {
         RestTemplate client = new RestTemplate();
@@ -308,6 +310,45 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         return new Identifier(InstrumentAliasKind.BSE_NUMBER, null, number, null, null);
     }
 
+    /** The database refuses what the services would: a trade of no instrument, or of another type than its instrument's (W-650g). */
+    @Test
+    void links_whenARecordIsOfNoInstrumentOrOfAnotherType_refuseTheRow() {
+        // Given
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        putOnFile("ACME", AssetType.EQUITY);
+
+        // When / Then — a property's sale is under its own name, which is no instrument
+        assertThatThrownBy(() -> trade(jdbc, "t1", "NOWHERE", "Nowhere", "EQUITY", "2024-01-02")).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> trade(jdbc, "t2", "ACME", "Acme", "MUTUAL_FUND", "2024-01-02"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        trade(jdbc, "t3", "ACME", "Acme", "EQUITY", "2024-01-02");
+        assertThatThrownBy(() -> outcome(jdbc, "o1", "NOWHERE", "EQUITY")).isInstanceOf(DataIntegrityViolationException.class);
+        outcome(jdbc, "o2", "a plot", "LAND_OR_BUILDING");
+    }
+
+    private static void outcome(JdbcTemplate jdbc, String id, String stockCode, String assetType) {
+        jdbc.update("INSERT INTO portfolio.trade_outcomes (id, email, account_holder_id, stock_code, asset_type, sell_date)"
+                + " VALUES (?, 'e', 'h', ?, ?, DATE '2024-01-02')", id, stockCode, assetType);
+    }
+
+    @Test
+    void requireType_whenTheInstrumentsTypeIsUnknown_takesTheFirstRecordsAndRefusesAnother() {
+        // Given
+        registerIsins("ACME");
+
+        // When
+        instrumentService.requireType("ACME", AssetType.EQUITY);
+        instrumentService.requireType("MY-DEPOSIT", AssetType.FD);
+
+        // Then
+        assertThat(instrumentRepository.findById("ACME").orElseThrow().getAssetType()).isEqualTo(AssetType.EQUITY);
+        assertThat(instrumentRepository.findById("MY-DEPOSIT").orElseThrow().getAssetType()).isEqualTo(AssetType.FD);
+        assertThatThrownBy(() -> instrumentService.requireType("ACME", AssetType.MUTUAL_FUND)).isInstanceOf(BadRequestException.class)
+                .hasMessage("ACME is on file as EQUITY, so it cannot be recorded as MUTUAL_FUND");
+        assertThatThrownBy(() -> instrumentService.requireType("NOWHERE", AssetType.EQUITY)).isInstanceOf(BadRequestException.class)
+                .hasMessageStartingWith("NOWHERE is not on file");
+    }
+
     @Test
     void instrumentsTable_whenAnIdentifierNamesNoInstrumentOrAKindIsOfAnotherType_refusesTheRow() {
         // Given
@@ -318,49 +359,6 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
                 + " VALUES ('a1', 'ISIN', 'INE000A01011', 'NOWHERE')")).isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO portfolio.instruments (stock_code, asset_type, kind)"
                 + " VALUES ('ACME', 'MUTUAL_FUND', 'REIT')")).isInstanceOf(DataIntegrityViolationException.class);
-    }
-
-    /**
-     * V75's fill, by hand: ACME has two EQUITY trades and one MUTUAL_FUND, so EQUITY, named as its latest trade names it, its kind left to
-     * the owner; FUND's type settles its kind; TRUST is a registered REIT; ONLYISIN has no record, so nothing but its code; land is none.
-     * V78's, over the three tables it then drops: NCD's facts and day are its own; LATER is a trust registered since V75.
-     */
-    @Test
-    void fills_whenRecordsNameCodes_takeTheMostUsedTypeTheLatestNameAndTheRegisteredFacts() throws IOException {
-        // Given
-        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        jdbc.execute("CREATE TABLE portfolio.instrument_bond_facts (stock_code TEXT, listed BOOLEAN, market_linked BOOLEAN);"
-                + " CREATE TABLE portfolio.instrument_maturities (stock_code TEXT, matures_on DATE);"
-                + " CREATE TABLE portfolio.instrument_business_trusts (stock_code TEXT, kind TEXT);"
-                + " INSERT INTO portfolio.instrument_bond_facts VALUES ('NCD', TRUE, FALSE);"
-                + " INSERT INTO portfolio.instrument_maturities VALUES ('NCD', DATE '2032-02-28');"
-                + " INSERT INTO portfolio.instrument_business_trusts VALUES ('TRUST', 'REIT')");
-        trade(jdbc, "t1", "ACME", "Acme Old", "EQUITY", "2023-01-02");
-        trade(jdbc, "t2", "ACME", "Acme New", "EQUITY", "2025-01-02");
-        trade(jdbc, "t3", "ACME", "Acme Fund", "MUTUAL_FUND", "2024-01-02");
-        trade(jdbc, "t4", "FUND", "A Fund", "MUTUAL_FUND", "2024-01-02");
-        trade(jdbc, "t5", "TRUST", "A Trust", "EQUITY", "2024-01-02");
-        jdbc.update("INSERT INTO portfolio.instrument_valuations (id, stock_code, valued_on, basis) VALUES ('v1', 'ONLYISIN',"
-                + " DATE '2018-01-31', 'NOT_LISTED')");
-        jdbc.update("INSERT INTO portfolio.trade_outcomes (id, email, account_holder_id, stock_code, asset_type, sell_date)"
-                + " VALUES ('o1', 'e', 'h', 'a plot', 'LAND_OR_BUILDING', DATE '2024-01-02')");
-        String script = new ClassPathResource("db/migration/portfolio/V75__instruments.sql").getContentAsString(StandardCharsets.UTF_8);
-
-        // When
-        jdbc.execute(script.substring(script.indexOf("WITH records AS"), script.indexOf("-- An identifier names an instrument")));
-        jdbc.update("INSERT INTO portfolio.instrument_business_trusts VALUES ('LATER', 'INVIT')");
-        String facts = new ClassPathResource("db/migration/portfolio/V78__instrument_facts.sql").getContentAsString(StandardCharsets.UTF_8);
-        jdbc.execute(facts.substring(facts.indexOf("INSERT INTO portfolio.instruments")));
-
-        // Then
-        List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT stock_code, name, asset_type, kind, confirmed_at, listed, market_linked, matures_on FROM portfolio.instruments ORDER BY stock_code");
-        assertThat(rows).extracting(row -> row.get("stock_code") + "|" + row.get("name") + "|" + row.get("asset_type") + "|" + row.get("kind")
-                + "|" + row.get("confirmed_at")).containsExactly("ACME|Acme New|EQUITY|null|null", "FUND|A Fund|MUTUAL_FUND|MUTUAL_FUND|null",
-                        "LATER|null|EQUITY|INVIT|null", "NCD|null|null|null|null",
-                        "ONLYISIN|null|null|null|null", "TRUST|A Trust|EQUITY|REIT|null");
-        assertThat(rows).filteredOn(row -> row.get("stock_code").equals("NCD")).singleElement().satisfies(ncd -> assertThat(
-                ncd.get("listed") + "|" + ncd.get("market_linked") + "|" + ncd.get("matures_on")).isEqualTo("true|false|2032-02-28"));
     }
 
     private static void trade(JdbcTemplate jdbc, String id, String stockCode, String name, String assetType, String date) {

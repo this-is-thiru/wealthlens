@@ -86,7 +86,7 @@ class HoldingRebuildLateTradeIntegrationTest extends AbstractIntegrationTest {
         TransactionEntity buy = transactionRepository.findByEmail(EMAIL).stream()
                 .filter(row -> row.getTransactionType() == TransactionType.BUY).findFirst().orElseThrow();
         buy.setTradeFlow(null);
-        transactionRepository.save(buy);
+        transactionRepository.save(onFile(buy));
 
         // When: a late buy — its rebuild is refused by the writer (Q-d2c1 a)
         trade("BUY", 5, 900, "2024-03-01");

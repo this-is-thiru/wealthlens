@@ -256,11 +256,27 @@ maturity and each trust's kind onto its instrument and drops the three tables th
 the same number.
 
 ```zsh
-PSQL <<< "SELECT (SELECT count(*) FROM portfolio.instrument_bond_facts) AS bonds, (SELECT count(*) FROM portfolio.instrument_maturities) AS maturities, (SELECT count(*) FROM portfolio.instrument_business_trusts) AS trusts;"
+PSQL <<< "SELECT table_name, (xpath('/row/rows/text()', query_to_xml('SELECT count(*) AS rows FROM portfolio.' || table_name, false, true, '')))[1] AS rows FROM information_schema.tables WHERE table_schema = 'portfolio' AND table_name IN ('instrument_bond_facts', 'instrument_maturities', 'instrument_business_trusts') ORDER BY 1;"
 PSQL <<< "SELECT count(listed) AS bonds, count(matures_on) AS maturities, count(*) FILTER (WHERE kind IN ('REIT', 'INVIT')) AS trusts FROM portfolio.instruments;"
 ```
 
-**A second run is safe:** Flyway applies each once; a start that fails part-way leaves nothing of it. **Way back:** restore the backup: an older
+V79 (W-650g) links every trade, lot, sale, movement and transfer to its instrument by code and type, and every registered fund figure and value by
+code. **A record of another type than its instrument stops the start there**, naming the code and type, with V75 – V78 already in: correct
+that record, after a backup, and start again. Prod has one, found on its 2026-12-24 copy: an ICICIBANK trade and its lot recorded as a mutual fund. **Before**, with the
+app stopped, the first statement of this entry must name nothing else; then:
+
+```zsh
+PSQL <<< "UPDATE portfolio.transactions SET asset_type = 'EQUITY' WHERE stock_code = 'ICICIBANK' AND asset_type = 'MUTUAL_FUND';"
+PSQL <<< "UPDATE portfolio.assets SET asset_type = 'EQUITY' WHERE stock_code = 'ICICIBANK' AND asset_type = 'MUTUAL_FUND';"
+```
+
+Each says 1 row on prod and 0 on the other two, and on a second run. **After:** the links on file, 8:
+
+```zsh
+PSQL <<< "SELECT conrelid::regclass, conname FROM pg_constraint WHERE contype = 'f' AND confrelid = 'portfolio.instruments'::regclass ORDER BY 1;"
+```
+
+**A second run is safe:** Flyway applies each once; a start that fails part-way leaves nothing of the step that failed. **Way back:** restore the backup: an older
 release starts on this schema, but it adds no instrument, so registering an identifier of a new code would fail.
 
 **Confirm what each one is (after the start; `$BASE`, `$ADMIN_TOKEN` as in §1.3; W-650c).** Download into a folder of your own NSE's lists of

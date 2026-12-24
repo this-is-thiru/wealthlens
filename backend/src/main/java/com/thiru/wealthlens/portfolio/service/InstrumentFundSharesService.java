@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class InstrumentFundSharesService {
 
     private final InstrumentFundSharesRepository instrumentFundSharesRepository;
+    private final InstrumentService instrumentService;
 
     /** Writes each fund and year not on file and skips each on file with the same shares; any refusal refuses the whole list. */
     public FundSharesRegistration register(List<InstrumentFundSharesRequest> funds) {
@@ -56,6 +58,7 @@ public class InstrumentFundSharesService {
                         + ", so it cannot hold " + shares + "; nothing was registered.");
             }
         }
+        instrumentService.requireOnFile(toWrite.stream().map(InstrumentFundSharesEntity::getStockCode).collect(Collectors.toSet()));
         instrumentFundSharesRepository.saveAll(toWrite);
         log.info("Fund shares: {} registered, {} already on file", created.size(), skipped.size());
         return new FundSharesRegistration(created, skipped);

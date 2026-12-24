@@ -88,6 +88,7 @@ public class PortfolioService {
     private final ApplicationEventPublisher eventPublisher;
     private final CoveredPeriods coveredPeriods;
     private final BeforeOpening beforeOpening;
+    private final InstrumentService instrumentService;
 
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
@@ -576,6 +577,7 @@ public class PortfolioService {
     }
 
     public void saveCorporateActionProcessedStocks(List<AssetEntity> stocks) {
+        instrumentService.requireTypes(stocks);
         portfolioRepository.saveAll(stocks);
     }
 

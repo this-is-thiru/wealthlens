@@ -155,7 +155,7 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity old = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
         assertThat(old.getDisposalCorporateAction()).isEqualTo(CorporateActionType.BUYBACK);
         old.setDisposalCorporateAction(null);
-        tradeOutcomeRepository.saveAndFlush(old);
+        tradeOutcomeRepository.saveAndFlush(onFile(old));
         HoldingKey key = new HoldingKey(EMAIL, BAJAJ, BrokerName.ZERODHA, ownHolderId(EMAIL));
         assertThat(holdingRebuildDryRun.familyOf(EMAIL, key).orElseThrow().differences())
                 .anySatisfy(difference -> assertThat(difference.field()).isEqualTo("disposalCorporateAction"));
@@ -182,7 +182,7 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity old = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
         old.setDisposalCorporateAction(null);
         old.setSellDate(LocalDate.of(2025, 12, 20));
-        tradeOutcomeRepository.saveAndFlush(old);
+        tradeOutcomeRepository.saveAndFlush(onFile(old));
         assertThat(gain(taxInput2025())).isEqualTo(Money.of("40000"));
         String fill = new ClassPathResource("db/migration/portfolio/V65__buyback_outcome_disposal_action.sql")
                 .getContentAsString(StandardCharsets.UTF_8);

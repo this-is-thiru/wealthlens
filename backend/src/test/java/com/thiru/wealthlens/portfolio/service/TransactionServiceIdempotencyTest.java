@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -64,7 +65,7 @@ class TransactionServiceIdempotencyTest {
     @BeforeEach
     void setUp() {
         transactionService = new TransactionService(transactionRepository, new IdempotencyProperties(60),
-                chargeViewAssembler, intradayTradesService, accountHolders, CLOCK);
+                chargeViewAssembler, intradayTradesService, accountHolders, CLOCK, mock(InstrumentService.class));
         when(transactionRepository.save(any(TransactionEntity.class))).thenAnswer(invocation -> {
             TransactionEntity saved = invocation.getArgument(0);
             saved.setId("txn-new");
@@ -207,7 +208,7 @@ class TransactionServiceIdempotencyTest {
     void recordTransaction_whenTheWindowIsZero_skipsTheFingerprintLookup() {
         // Given
         transactionService = new TransactionService(transactionRepository, new IdempotencyProperties(0),
-                chargeViewAssembler, intradayTradesService, accountHolders, CLOCK);
+                chargeViewAssembler, intradayTradesService, accountHolders, CLOCK, mock(InstrumentService.class));
 
         // When
         TransactionRecord record = transactionService.recordTransaction(USER, trade(), TradeFlow.V2);

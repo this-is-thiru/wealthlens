@@ -79,10 +79,12 @@ public class CustodyTransferService {
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final DeliveryTradeCorrection deliveryTradeCorrection;
     private final HoldingRebuild holdingRebuild;
+    private final InstrumentService instrumentService;
 
     /** Records a transfer from one broker of the holder to another and moves the chosen lots atomically. */
     public CustodyTransferResponse record(UserMail userMail, CustodyTransferRequest request) {
         requireValidRequest(request);
+        instrumentService.requireType(request.stockCode(), request.assetType());
         String email = userMail.getEmail();
         AccountHolderEntity holder = accountHolders.resolve(email, Optional.ofNullable(request.accountHolderId()));
         HoldingKey fromKey = new HoldingKey(email, request.stockCode(), request.fromBroker(), holder.getId());

@@ -77,10 +77,10 @@ class CorporateActionEntitlementIntegrationTest extends AbstractChargeAuditInteg
         record("SELL", 1, "2024-02-06");
         TransactionEntity credit = credits().getFirst();
         credit.setQuantity(2.0);
-        transactionRepository.save(credit);
+        transactionRepository.save(onFile(credit));
         AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
         lot.setQuantity(1.0);
-        portfolioRepository.save(lot);
+        portfolioRepository.save(onFile(lot));
 
         // When
         PerformedAction repaired = perform(bonus);
@@ -121,7 +121,7 @@ class CorporateActionEntitlementIntegrationTest extends AbstractChargeAuditInteg
         TransactionEntity buy = transactionRepository.findByEmail(EMAIL).stream()
                 .filter(transaction -> transaction.getTransactionDate().isBefore(EX_DATE)).findFirst().orElseThrow();
         buy.setTradeFlow(null);
-        transactionRepository.save(buy);
+        transactionRepository.save(onFile(buy));
 
         // When
         PerformedAction refused = perform(bonus());

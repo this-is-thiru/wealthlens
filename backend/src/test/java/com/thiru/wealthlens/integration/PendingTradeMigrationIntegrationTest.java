@@ -2,6 +2,7 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
@@ -31,6 +32,7 @@ class PendingTradeMigrationIntegrationTest extends AbstractIntegrationTest {
         // Given — legacy rows in held_trades (HELD, WAITING, SAME_TRADE) and transactions (TEMPORARY + PROCESSED)
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
         String holderId = ownHolderId(USER);
+        putOnFile("RELIANCE", AssetType.EQUITY);
         jdbc.update("INSERT INTO portfolio.held_trades (id, email, status, source, trade_flow, reason, resembles_id,"
                 + " idempotency_key, stock_code, broker_name, account_holder_id, transaction_type, quantity, price,"
                 + " transaction_date, asset_request_json) VALUES"

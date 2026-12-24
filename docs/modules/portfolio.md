@@ -79,6 +79,7 @@ upload row and a redrive all meet them:
 | An upload while a trade set aside for a corporate action waits | "There are pending temporary transactions. Please redrive them before …" | `PortfolioService.java:263` – `:265` |
 | A body `email` other than the caller's | "Email does not match" | `:190` – `:193` |
 | No stock code, broker, side or date | "A trade must name its stock code" / "… its broker" / "… whether it is a BUY or a SELL" / "… carry its transaction date; it is not taken to be today" | `:240` – `:253` |
+| A security that is not on file, or a record of another type than its instrument's (W-650g); an instrument with no type yet takes its first record's, and a deposit or policy goes on file with its first trade | "GHOSTCO is not on file; confirm the instrument at …"; "ACME is on file as EQUITY, so it cannot be recorded as MUTUAL_FUND" | `service/InstrumentService.java` (`requireType`) |
 | A stock code a recorded rename retired, whatever the trade's date (W-356b) | "BARBEQUE was renamed UFBL (ex-date 2024-02-15); enter the trade under UFBL" (renames followed to the latest code); "The recorded renames of … form a loop (…); correct them before entering a trade"; "A recorded rename of … names no new code; correct it before entering a trade". The broker import checks every row first, so the file is refused before any row is recorded ("Row n: …") | `StockRenameService.java:103` |
 | Quantity absent or ≤ 0; price absent or negative | "Quantity must be greater than zero, but was: …"; "Price is required; it may be 0 for a free allotment"; "Price must not be negative, but was: …" | `:197` – `:207` |
 | A stock code with an outer space | "Stock code \"…\" has a leading or trailing space; …" | `:209` – `:214` |
@@ -217,6 +218,9 @@ it is refused when a later sale would no longer fit, and voiding twice changes n
 taken by that sale on the next rebuild. A recorded buyback sale is replayed as a sale, while a corporate-action acquisition credit is
 replayed through its action. The rebuild still refuses V1 or flowless sales and unrecorded lot-changing actions (W-540n2a0).
 Renames, folds and holder merges move `security_movements` and `custody_transfers` with their lots; a fold's answer counts both.
+Trades, lots, sales, movements and transfers link to `instruments` on code and type together, fund figures and values on code (V79, W-650g),
+and a rename or fold moves every table the database links there (`repository/InstrumentLinks.java`), so a new one needs no code; it is refused
+where both codes have a fund's figures for one year or a value for one day.
 
 **A gift or family transfer is a movement** (W-526). `GIFT` (code 92) and `FAMILY_TRANSFER` (code 89) are accepted reasons.
 An external giver's `CREDIT` requires the previous owner's `unitCost` or `totalCost` and `previousOwnerAcquisitionDate` (not after the

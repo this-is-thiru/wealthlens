@@ -19,5 +19,7 @@ public interface InstrumentValuationRepository extends JpaRepository<InstrumentV
 
     List<InstrumentValuationEntity> findByStockCodeInOrderByStockCodeAscValuedOnAsc(Set<String> stockCodes);
 
+    List<InstrumentValuationEntity> findByStockCode(String stockCode);
+
     List<InstrumentValuationEntity> findByValuedOnAndExchangeIsNull(LocalDate valuedOn);
 }

@@ -60,6 +60,7 @@ The admin routes also carry `@PreAuthorize` for `SUPER_USER`, on top of the zone
 | Perform: a bonus with no allotment date | "The bonus on … has no allotment date; a bonus share's holding period runs from its allotment (…)" | `:273` – `:278` |
 | A rename with no new code or no new name, at entry or at perform | "A name or symbol change names the stock's new code, but none was given" (or "… new name …") | `:663` |
 | Admin perform: no action has the id | "No corporate action found with id: …" | `getCorporateActionDetails` |
+| Perform of a demerger that gives a stock not on file, or one of another type (W-650g) | "GHOSTCO is not on file; confirm the instrument at …"; no lot has moved | `CorporateActionService.java` (`requireStocksOf`) |
 | Admin perform of a bonus, split or demerger; of anything else | "A STOCK_SPLIT applies per user and broker, through PUT /api/v1/me/corporate-actions/perform"; "A RIGHTS_ISSUANCE is recorded, not performed" | `:245` |
 | Admin perform of a rename whose old and new code both hold fund shares for one tax year, bond facts, or a charge profile starting on one day | "BARBEQUE cannot become UFBL: both have fund shares for [2025-26], and one would be lost; remove one before renaming" (and alike) | `portfolio/service/StockRenameService.java`, `brokercharges/service/ChargeStockRenameService.java` |
 | A caller without `SUPER_USER` on an admin route | 403 | the zone; `CorporateActionGapAuditIntegrationTest` |

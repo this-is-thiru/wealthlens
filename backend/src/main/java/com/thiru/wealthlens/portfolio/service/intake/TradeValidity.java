@@ -82,6 +82,7 @@ public class TradeValidity implements IntakeCheck {
         settleMaturity(assetRequest);
         checkExchange(assetRequest);
         settleIsin(assetRequest);
+        instrumentService.requireType(assetRequest.getStockCode(), assetRequest.getAssetType());
     }
 
     /**

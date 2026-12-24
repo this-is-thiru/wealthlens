@@ -164,7 +164,7 @@ class PortfolioServiceTest {
                 temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
                 tradeIntake, roundedUnitsSale, transactionRepository, holdingKeyLock, lateTradeRebuild,
                 new ImportFileReads(mock(CorporateActionRepository.class)), eventPublisher, mock(CoveredPeriods.class),
-                mock(BeforeOpening.class));
+                mock(BeforeOpening.class), mock(InstrumentService.class));
     }
 
     @Test

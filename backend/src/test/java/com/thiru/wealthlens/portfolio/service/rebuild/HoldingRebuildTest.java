@@ -17,6 +17,7 @@ import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.HoldingCorrectionService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun.FamilyReplay;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -57,6 +58,9 @@ class HoldingRebuildTest {
 
     @Mock
     private HoldingKeyLock holdingKeyLock;
+
+    @Mock
+    private InstrumentService instrumentService;
 
     @InjectMocks
     private HoldingRebuild holdingRebuild;

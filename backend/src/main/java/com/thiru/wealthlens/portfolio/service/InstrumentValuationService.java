@@ -28,6 +28,7 @@ public class InstrumentValuationService {
 
     private final InstrumentValuationRepository repository;
     private final TradeExchangeProperties tradeExchangeProperties;
+    private final InstrumentService instrumentService;
 
     /** Registers the complete list atomically, leaving an identical observation on file. */
     public Registration register(List<InstrumentValuation> valuations) {
@@ -54,6 +55,7 @@ public class InstrumentValuationService {
                 throw new BadRequestException("A different valuation of " + describe(key) + " is on file");
             }
         }
+        instrumentService.requireOnFile(created.stream().map(InstrumentValuation::stockCode).collect(Collectors.toSet()));
         repository.saveAll(created.stream().map(InstrumentValuationService::entityOf).toList());
         return new Registration(created, skipped);
     }

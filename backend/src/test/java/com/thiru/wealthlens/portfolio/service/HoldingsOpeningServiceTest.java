@@ -183,7 +183,7 @@ class HoldingsOpeningServiceTest {
         assertThat(response.openings()).isEmpty();
         assertThat(response.skipped()).singleElement().satisfies(skip -> {
             assertThat(skip.isin()).isEqualTo("INE999Z01019");
-            assertThat(skip.reason()).contains("not registered");
+            assertThat(skip.reason()).contains("INE999Z01019 is not on file");
         });
     }
 

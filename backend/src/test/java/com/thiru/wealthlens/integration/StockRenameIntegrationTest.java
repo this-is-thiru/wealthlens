@@ -18,6 +18,7 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentRepository;
+import com.thiru.wealthlens.portfolio.repository.InstrumentValuationRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
@@ -38,6 +39,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -63,6 +65,9 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private InstrumentRepository instrumentRepository;
+
+    @Autowired
+    private InstrumentValuationRepository instrumentValuationRepository;
 
     @Autowired
     private InstrumentFundSharesRepository instrumentFundSharesRepository;
@@ -154,11 +159,17 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void addFundShares(String stockCode, String taxYear) {
+        putOnFile(stockCode, AssetType.EQUITY);
         InstrumentFundSharesEntity shares = new InstrumentFundSharesEntity();
         shares.setStockCode(stockCode);
         shares.setTaxYear(taxYear);
         shares.setListedEquityBasisPoints(10_000);
         instrumentFundSharesRepository.save(shares);
+    }
+
+    private void addValue(String stockCode) {
+        new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.instrument_valuations (id, stock_code, valued_on, basis)"
+                + " VALUES (?, ?, DATE '2018-01-31', 'NOT_LISTED')", "value-" + stockCode, stockCode);
     }
 
     private void addGuard(CorporateActionEntity action) {
@@ -268,6 +279,7 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         buy(OTHER, 7, "2024-02-01");
         addTemporaryTrade();
         addFundShares("BARBEQUE", "2025-26");
+        addValue("BARBEQUE");
         ChargeInstrumentEntity profile = new ChargeInstrumentEntity();
         profile.setStockCode("BARBEQUE");
         profile.setStartDate(LocalDate.of(2025, 4, 1));
@@ -304,6 +316,7 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
                 .allSatisfy(charge -> assertThat(charge.getStockCode()).isEqualTo("UFBL"));
         assertThat(instrumentAliasRepository.findAll()).singleElement().satisfies(alias -> assertThat(alias.getStockCode()).isEqualTo("UFBL"));
         assertThat(instrumentFundSharesRepository.findByStockCode("UFBL")).hasSize(1);
+        assertThat(instrumentValuationRepository.findByStockCode("UFBL")).hasSize(1);
         assertThat(chargeInstrumentRepository.findByStockCode("UFBL")).hasSize(1);
         assertThat(corporateActionRepository.findById(split.getId()).orElseThrow().getStockCode()).isEqualTo("UFBL");
         assertThat(corporateActionRepository.findById(demerger.getId()).orElseThrow().getDemergerDetail().getDemergerStocks())
@@ -399,6 +412,25 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
                 + " remove one before renaming");
         assertThat(portfolioRepository.findByStockCode("BARBEQUE")).hasSize(1);
         assertThat(instrumentFundSharesRepository.findByStockCode("BARBEQUE")).hasSize(1);
+    }
+
+    @Test
+    void perform_whenBothCodesHaveAValueForADay_refusesAndMovesNothing() {
+        // Given
+        buy(OWNER, 10, "2024-01-10");
+        addValue("BARBEQUE");
+        putOnFile("UFBL", AssetType.EQUITY);
+        addValue("UFBL");
+        recordRename(Map.of());
+
+        // When
+        ResponseEntity<String> response = perform(renameId());
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(detail(response)).isEqualTo("BARBEQUE cannot become UFBL: both have a value for [2018-01-31], and one would be lost;"
+                + " remove one before renaming");
+        assertThat(portfolioRepository.findByStockCode("BARBEQUE")).hasSize(1);
     }
 
     @Test

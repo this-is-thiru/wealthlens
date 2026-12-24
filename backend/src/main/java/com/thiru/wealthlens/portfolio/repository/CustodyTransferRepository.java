@@ -23,13 +23,6 @@ public interface CustodyTransferRepository extends JpaRepository<CustodyTransfer
     List<CustodyTransferEntity> findLiveTouchingBroker(@Param("email") String email,
             @Param("accountHolderId") String accountHolderId, @Param("brokerName") BrokerName brokerName);
 
-    /** Moves every custody transfer naming an old code to the code that absorbed it (W-574). */
-    @Modifying
-    @Query("UPDATE CustodyTransferEntity t SET t.stockCode = :toStockCode, t.stockName = :toStockName"
-            + " WHERE t.stockCode = :stockCode")
-    int renameStock(@Param("stockCode") String stockCode, @Param("toStockCode") String toStockCode,
-            @Param("toStockName") String toStockName);
-
     /** Moves every custody transfer naming a merged holder to the holder it was merged into (W-574). */
     @Modifying
     @Query("UPDATE CustodyTransferEntity t SET t.accountHolderId = :toId"

@@ -7,23 +7,25 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.StockCodeFold;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentFundSharesEntity;
+import com.thiru.wealthlens.portfolio.entity.InstrumentValuationEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
-import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
+import com.thiru.wealthlens.portfolio.repository.InstrumentLinks;
+import com.thiru.wealthlens.portfolio.repository.InstrumentValuationRepository;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
-import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
-import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -32,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Moves an instrument to its new code and name everywhere the app looks it up (W-356, D-1174): lots, transactions and the
- * request a held trade is redriven through, held rows, sale outcomes, the instrument registry, the fund and bond facts and the
+ * request a held trade is redriven through, held rows, every table that links to the instrument ({@link InstrumentLinks}) and the
  * charge side — whatever their date, since after the change the old code names no other instrument. The old code stays as the
  * fact on the stored action and on the action's copy each lot and transaction carries. A fact that the new code already holds
  * for the same year or start date is refused before anything moves, since one of the two would be lost.
@@ -46,14 +48,12 @@ public class StockRenameService {
     private final PortfolioRepository portfolioRepository;
     private final TransactionRepository transactionRepository;
     private final PendingTradeRepository pendingTradeRepository;
-    private final TradeOutcomeRepository tradeOutcomeRepository;
-    private final InstrumentAliasRepository instrumentAliasRepository;
     private final InstrumentService instrumentService;
     private final InstrumentFundSharesRepository instrumentFundSharesRepository;
+    private final InstrumentValuationRepository instrumentValuationRepository;
+    private final InstrumentLinks instrumentLinks;
     private final ChargeStockRenameService chargeStockRenameService;
     private final ImportFileReads importFileReads;
-    private final SecurityMovementRepository securityMovementRepository;
-    private final CustodyTransferRepository custodyTransferRepository;
 
     public void rename(CorporateActionEntity rename) {
         move(rename.getStockCode(), rename.getToStockCode(), rename.getToStockName(), Optional.of(rename));
@@ -97,20 +97,16 @@ public class StockRenameService {
         });
         pendingTradeRepository.saveAll(held);
 
-        int outcomes = tradeOutcomeRepository.renameStock(stockCode, toStockCode, toStockName);
-        int aliases = instrumentAliasRepository.renameStock(stockCode, toStockCode);
+        Map<String, Integer> linked = instrumentLinks.move(stockCode, toStockCode, toStockName);
         if (!stockCode.equals(toStockCode)) {
             instrumentService.close(stockCode);
         }
-        int fundShares = instrumentFundSharesRepository.renameStock(stockCode, toStockCode);
-        int movements = securityMovementRepository.renameStock(stockCode, toStockCode, toStockName);
-        int transfers = custodyTransferRepository.renameStock(stockCode, toStockCode, toStockName);
         ChargeStockRenameService.Renamed charges = chargeStockRenameService.rename(stockCode, toStockCode);
-        log.info("Moved {} to {}: {} lots, {} transactions, {} held, {} outcomes, {} aliases, {} fund shares,"
-                        + " {} movements, {} custody transfers", stockCode, toStockCode, lots.size(), transactions.size(), held.size(),
-                outcomes, aliases, fundShares, movements, transfers);
-        return new StockCodeFold(lots.size(), transactions.size(), held.size(), outcomes, aliases, fundShares,
-                charges.profiles(), charges.charges(), 0, 0, movements, transfers);
+        log.info("Moved {} to {}: {} lots, {} transactions, {} held, and by link {}", stockCode, toStockCode, lots.size(),
+                transactions.size(), held.size(), linked);
+        return new StockCodeFold(lots.size(), transactions.size(), held.size(), linked.get("portfolio.trade_outcomes"),
+                linked.get("portfolio.instrument_aliases"), linked.get("portfolio.instrument_fund_shares"), charges.profiles(),
+                charges.charges(), 0, 0, linked.get("portfolio.security_movements"), linked.get("portfolio.custody_transfers"));
     }
 
     /**
@@ -167,6 +163,17 @@ public class StockRenameService {
             throw new IllegalArgumentException(stockCode + " cannot become " + toStockCode + ": both have fund shares for " + years
                     + ", and one would be lost; remove one before renaming");
         }
+        Set<LocalDate> days = valuedOn(stockCode);
+        days.retainAll(valuedOn(toStockCode));
+        if (!days.isEmpty()) {
+            throw new IllegalArgumentException(stockCode + " cannot become " + toStockCode + ": both have a value for " + days
+                    + ", and one would be lost; remove one before renaming");
+        }
+    }
+
+    private Set<LocalDate> valuedOn(String stockCode) {
+        return instrumentValuationRepository.findByStockCode(stockCode).stream().map(InstrumentValuationEntity::getValuedOn)
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private Set<String> taxYears(String stockCode) {

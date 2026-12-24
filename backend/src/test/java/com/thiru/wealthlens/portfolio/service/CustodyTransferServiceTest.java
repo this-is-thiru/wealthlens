@@ -101,6 +101,9 @@ class CustodyTransferServiceTest {
     @Mock
     private HoldingRebuild holdingRebuild;
 
+    @Mock
+    private InstrumentService instrumentService;
+
     @InjectMocks
     private CustodyTransferService service;
 
