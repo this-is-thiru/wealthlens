@@ -21,6 +21,7 @@ import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBusinessTrustService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.service.InstrumentMaturityService;
 import com.thiru.wealthlens.portfolio.service.InstrumentValuationService;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
@@ -237,7 +238,7 @@ class BusinessTrustCapitalGainsTest {
         when(valuations.forStocks(Set.of(STOCK)))
                 .thenReturn(valuation == null ? Map.of() : Map.of(STOCK, List.of(valuation)));
         CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, mock(InstrumentFundSharesService.class),
-                mock(InstrumentBondFactsService.class), trusts, Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
+                mock(InstrumentBondFactsService.class), trusts, mock(InstrumentMaturityService.class), Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
         return new CapitalGainsAdapter(summary, mock(HeldTradeService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
     }

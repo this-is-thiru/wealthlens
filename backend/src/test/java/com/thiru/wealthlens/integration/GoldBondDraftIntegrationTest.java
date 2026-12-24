@@ -176,6 +176,43 @@ class GoldBondDraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(sale.get("monthsRead").asInt()).isEqualTo(12);
     }
 
+    /** Posts to a route and answers its body, refusing any but a success. */
+    private String post(String token, String path, String body) {
+        ResponseEntity<String> answer = call(HttpMethod.POST, token, path, body);
+        assertThat(answer.getStatusCode().is2xxSuccessful()).as(answer.getBody()).isTrue();
+        return answer.getBody();
+    }
+
+    @Test
+    void compute_whenAnAllottedBondIsRedeemedAtItsRegisteredMaturity_chargesOnlyTheSale() {
+        // Given -- W-540q12: allotted by the issue, so no lot names a venue or a maturity; the registry holds the day, and the
+        // redemption is entered without it. The same figures as the subscribed bond's, so the same bill by hand
+        registerIsins("SGB-ALLOTTED");
+        String owner = generateToken(OWNER);
+        post(generateToken("gold-bond-admin@example.com", "SUPER_USER"), "/api/v1/admin/portfolio/instrument-maturities",
+                "{\"maturities\": [{\"stockCode\": \"SGB-ALLOTTED\", \"maturesOn\": \"2026-06-01\"}]}");
+        post(owner, "/api/v1/me/portfolio/movements", """
+                {"brokerName": "UPSTOX", "assetType": "GOLD_BOND", "stockCode": "SGB-ALLOTTED", "stockName": "SGB", "isin": "%s",
+                 "direction": "CREDIT", "reasonCode": "IPO_CREDIT", "quantity": 1, "movementDate": "2018-06-01",
+                 "unitCost": 300000}""".formatted(isinFor("SGB-ALLOTTED")));
+        assertThat(JSON.readTree(call(HttpMethod.GET, owner, "/api/v1/me/portfolio/stocks", null).getBody())
+                .get(0).get("maturityDate").asString()).isEqualTo("2026-06-01");
+        post(owner, "/api/v1/me/portfolio/transaction/v2", """
+                {"stockCode": "SGB-ALLOTTED", "stockName": "SGB", "exchangeName": "OFF_EXCHANGE", "brokerName": "UPSTOX",
+                 "assetType": "GOLD_BOND", "price": 700000, "quantity": 1, "transactionType": "SELL",
+                 "transactionDate": "2026-06-01"}""");
+        exchangeSale();
+        String draftId = draft();
+
+        // When
+        ResponseEntity<String> computed = compute(draftId);
+
+        // Then
+        assertThat(computed.getStatusCode()).as(computed.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(JSON.readTree(computed.getBody()).at("/tax/bill/amountInRupees").decimalValue())
+                .isEqualByComparingTo(new BigDecimal("91000"));
+    }
+
     @Test
     void compute_whenTheRedemptionsRowHasNoMaturity_expected400NamingTheFact() {
         // Given -- a row written before V19: whether the bond was held till maturity cannot be read

@@ -78,6 +78,7 @@ public class CapitalGainsSummaryService {
     private final InstrumentFundSharesService instrumentFundSharesService;
     private final InstrumentBondFactsService instrumentBondFactsService;
     private final InstrumentBusinessTrustService instrumentBusinessTrustService;
+    private final InstrumentMaturityService instrumentMaturityService;
     private final Clock clock;
     private final InstrumentValuationService instrumentValuationService;
     private final SecurityMovementRepository securityMovementRepository;
@@ -200,7 +201,7 @@ public class CapitalGainsSummaryService {
     private BucketKey keyOf(TradeOutcomeEntity row, Map<String, List<InstrumentValuation>> observations) {
         boolean individual = row.getAssetType() == AssetType.LAND_OR_BUILDING
                 || !SaleValuationBasis.observationsFor(row, observations).isEmpty();
-        return BucketKey.of(row, fundSharesOf(row), bondFactsOf(row), businessTrustKindOf(row),
+        return BucketKey.of(row, fundSharesOf(row), bondFactsOf(row), businessTrustKindOf(row), maturityOf(row),
                 individual ? Optional.of(row.getId()) : Optional.empty());
     }
 
@@ -231,6 +232,13 @@ public class CapitalGainsSummaryService {
                 new IllegalArgumentException("The bond " + row.getStockCode() + " was sold but its facts are not registered, so"
                         + " whether it is listed or a market-linked debenture is unknown; register them at"
                         + " POST /api/v1/admin/portfolio/instrument-bond-facts")));
+    }
+
+    /** A gold bond's maturity, from the registry where its lot recorded none, as an allotted one does (W-540q12); any other row's own. */
+    private Optional<LocalDate> maturityOf(TradeOutcomeEntity row) {
+        Optional<LocalDate> recorded = Optional.ofNullable(row.getMaturityDate());
+        return row.getAssetType() == AssetType.GOLD_BOND
+                ? instrumentMaturityService.maturityOf(row.getStockCode(), recorded) : recorded;
     }
 
     /** A registered business-trust unit's kind (REIT or InvIT; W-600, D-1501); empty for an unregistered instrument. */
@@ -302,7 +310,7 @@ public class CapitalGainsSummaryService {
             LocalDate transferredOn, Optional<LocalDate> maturesOn, Optional<CorporateActionType> disposalCorporateAction) {
 
         static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
-                            Optional<BusinessTrustKind> businessTrustKind, Optional<String> saleId) {
+                            Optional<BusinessTrustKind> businessTrustKind, Optional<LocalDate> maturesOn, Optional<String> saleId) {
             AcquisitionDateBound bound = row.getAcquisitionDateBound() == null
                     ? AcquisitionDateBound.EXACT : row.getAcquisitionDateBound();
             PreviousOwnerAcquisition previousOwnerAcquisition = row.getPreviousOwnerAcquisition() == null
@@ -320,7 +328,7 @@ public class CapitalGainsSummaryService {
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
                     Acquisition.stored(row.getAcquisitionMode(), row.getAcquisitionCorporateAction()),
-                    acquiredOnOf(row), bound, previousOwnerAcquisition, transferredOnOf(row), Optional.ofNullable(row.getMaturityDate()),
+                    acquiredOnOf(row), bound, previousOwnerAcquisition, transferredOnOf(row), maturesOn,
                     Optional.ofNullable(row.getDisposalCorporateAction()));
         }
 

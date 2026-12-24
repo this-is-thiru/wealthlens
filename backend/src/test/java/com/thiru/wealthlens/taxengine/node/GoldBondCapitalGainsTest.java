@@ -79,7 +79,12 @@ class GoldBondCapitalGainsTest {
 
     private static CapitalGainsInput.Bucket bond(String acquiredOn, String transferredOn, String bought, String sold,
             Optional<LocalDate> maturesOn) {
-        BucketFacts facts = new BucketFacts("GOLD_BOND", NOT_PAID, NOT_PAID, "PURCHASE", Optional.empty(), LocalDate.parse(acquiredOn),
+        return bond("PURCHASE", acquiredOn, transferredOn, bought, sold, maturesOn);
+    }
+
+    private static CapitalGainsInput.Bucket bond(String mode, String acquiredOn, String transferredOn, String bought, String sold,
+            Optional<LocalDate> maturesOn) {
+        BucketFacts facts = new BucketFacts("GOLD_BOND", NOT_PAID, NOT_PAID, mode, Optional.empty(), LocalDate.parse(acquiredOn),
                 LocalDate.parse(transferredOn), venue(bought), venue(sold), Map.of(), maturesOn, Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
@@ -167,6 +172,27 @@ class GoldBondCapitalGainsTest {
 
         // Then
         assertLeftOutByTheRedemptionRow(result);
+    }
+
+    @ParameterizedTest(name = "acquired by {0}, redeemed {1}: left out {2}")
+    @CsvSource({
+        "IPO, 2026-06-01, true",
+        "IPO, 2026-05-31, false",
+        "GIFT, 2026-06-01, false",
+        "INHERITANCE, 2026-06-01, false"
+    })
+    void evaluate_whenATy2026RedemptionsLotWasNotBought_isLeftOutOnlyWhenTheIssueAllottedItAndItMatured(String mode,
+            String transferredOn, boolean leftOut) {
+        // Given — W-540q12: an allotted lot names no venue; the issue itself credited it, so it is held from original issue
+        CapitalGainsInput.Bucket bucket = bond(mode, "2018-06-01", transferredOn, "-", OFF_EXCHANGE,
+                Optional.of(LocalDate.parse("2026-06-01")));
+
+        // When
+        NodeResult result = result(2026, bucket);
+
+        // Then
+        assertThat(outcome(result).leftOutBy().isPresent()).isEqualTo(leftOut);
+        assertThat(head(result).total()).isEqualTo(leftOut ? Money.ZERO : Money.of("1000"));
     }
 
     @ParameterizedTest(name = "bought on {0}, sold {1}")

@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.79; §1.81 on is session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.90 for session A; §1.81 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -248,6 +248,37 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 ```zsh
 PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
+```
+
+### 1.79 W-540q12 (D-1628) — the day a gold bond matures: V74, and the owner's bonds · owner · **every database · with the next release, and for each new gold bond**
+
+**Why.** V74 creates `portfolio.instrument_maturities`, empty. From tax year 2026-27 a gold bond's redemption is left out of capital gains
+only when it was held from issue till maturity; a bond the issue allotted carries no day of its own, so a draft holding its redemption is
+refused until the day is registered here.
+
+**Before (read-only, `PSQL`, §0.2).** The gold bonds held, by code:
+
+```zsh
+PSQL <<< "SELECT DISTINCT stock_code, maturity_date FROM portfolio.assets WHERE asset_type = 'GOLD_BOND' ORDER BY stock_code;"
+```
+
+**Register (after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `maturities.json` in a folder of your own, each bond under the
+code above, the day as its holding certificate or demat statement gives it:
+`{"maturities": [{"stockCode": "<code>", "maturesOn": "<yyyy-mm-dd>"}, …]}`
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @maturities.json "$BASE/api/v1/admin/portfolio/instrument-maturities"
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-maturities?size=200"
+```
+
+**A second run is safe:** a code already holding the same day is listed under `skipped`. A refusal (400) writes nothing and names the code:
+another day already on file, a code listed twice, a field left out.
+
+**Way back.** An older release leaves the table unused (Flyway does not undo V74). To remove a day posted by mistake, back up first:
+
+```zsh
+PSQL <<< "\copy (SELECT * FROM portfolio.instrument_maturities) TO '/w/instrument-maturities-backup.csv' CSV HEADER"
+PSQL -v code='<stock code>' <<< "DELETE FROM portfolio.instrument_maturities WHERE stock_code = :'code';"
 ```
 
 V72 ran on dev, staging and prod with `m1.40` (PR #136, merge `cea53a62`) on 2026-12-21 via `deploy-m1.40.sh`, and §1.67 (W-600,

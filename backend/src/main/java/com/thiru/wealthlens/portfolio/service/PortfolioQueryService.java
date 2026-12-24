@@ -53,6 +53,7 @@ public class PortfolioQueryService {
     private final ProfitAndLossService profitAndLossService;
     private final HeldTradeService heldTradeService;
     private final HoldingLedger holdingLedger;
+    private final InstrumentMaturityService instrumentMaturityService;
     private final ChargeViewAssembler chargeViewAssembler;
     private final AccountHolders accountHolders;
     private final Clock clock;
@@ -83,6 +84,7 @@ public class PortfolioQueryService {
             AssetResponse response = TJsonMapper.copy(lot, AssetResponse.class);
             response.setAccountHolder(names.get(lot.getAccountHolderId()));
             response.setAcquisitions(acquisitionsOf(List.of(lot), acquisitions));
+            response.setMaturityDate(maturityOf(lot));
             return response;
         });
     }
@@ -113,9 +115,18 @@ public class PortfolioQueryService {
             AssetResponse assetResponse = combineAllDetailsOfEntities(lots);
             assetResponse.setAccountHolder(names.get(lots.getFirst().getAccountHolderId()));
             assetResponse.setAcquisitions(acquisitionsOf(lots, acquisitions));
+            assetResponse.setMaturityDate(maturityOf(lots.getFirst()));
             assetResponse.setCharges(chargeViewAssembler.assetCharges(lookup, lots));
             return assetResponse;
         });
+    }
+
+    /** The lot's own maturity, or the registered one for a gold bond allotted without it. */
+    private LocalDate maturityOf(AssetEntity lot) {
+        if (lot.getMaturityDate() != null || lot.getAssetType() != AssetType.GOLD_BOND) {
+            return lot.getMaturityDate();
+        }
+        return instrumentMaturityService.registered(lot.getStockCode()).orElse(null);
     }
 
     private static List<String> buyIdsOf(List<AssetEntity> lots) {

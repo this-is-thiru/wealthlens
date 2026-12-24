@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -73,6 +74,9 @@ class CapitalGainsSummaryServiceTest {
 
     @Mock
     private InstrumentBusinessTrustService instrumentBusinessTrustService;
+
+    @Mock
+    private InstrumentMaturityService instrumentMaturityService;
 
     @Mock
     private InstrumentValuationService instrumentValuationService;
@@ -378,6 +382,7 @@ class CapitalGainsSummaryServiceTest {
         TradeOutcomeEntity matured = row("N", AssetType.GOLD_BOND, 120, 100, 1);
         matured.setMaturityDate(LocalDate.of(2025, 6, 1));
         TradeOutcomeEntity unrecorded = row("O", AssetType.GOLD_BOND, 130, 100, 1);
+        when(instrumentMaturityService.maturityOf(any(), any())).thenAnswer(call -> call.getArgument(1));
 
         // When
         CapitalGainsSummary summary = summaryOf(List.of(matured, unrecorded));
@@ -385,6 +390,23 @@ class CapitalGainsSummaryServiceTest {
         // Then
         assertThat(summary.buckets()).extracting(CapitalGainsBucket::maturesOn)
                 .containsExactlyInAnyOrder(Optional.of(LocalDate.of(2025, 6, 1)), Optional.empty());
+    }
+
+    @Test
+    void summaryFor_whenAnAllottedGoldBondRecordedNoMaturity_publishesTheRegisteredOne() {
+        // Given -- W-540q12: an allotted lot carries no maturity, the registry does; another asset is never looked up there
+        LocalDate maturesOn = LocalDate.of(2025, 6, 1);
+        TradeOutcomeEntity allotted = row("N", AssetType.GOLD_BOND, 120, 100, 1);
+        TradeOutcomeEntity share = row("O", AssetType.EQUITY, 130, 100, 1);
+        when(instrumentMaturityService.maturityOf(allotted.getStockCode(), Optional.empty())).thenReturn(Optional.of(maturesOn));
+
+        // When
+        CapitalGainsSummary summary = summaryOf(List.of(allotted, share));
+
+        // Then
+        assertThat(summary.buckets()).extracting(CapitalGainsBucket::maturesOn)
+                .containsExactlyInAnyOrder(Optional.of(maturesOn), Optional.empty());
+        verify(instrumentMaturityService, times(1)).maturityOf(any(), any());
     }
 
     @Test

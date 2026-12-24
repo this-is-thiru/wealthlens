@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentBondFactsRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
+import com.thiru.wealthlens.portfolio.repository.InstrumentMaturityRepository;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
@@ -51,6 +52,7 @@ public class StockRenameService {
     private final InstrumentAliasRepository instrumentAliasRepository;
     private final InstrumentFundSharesRepository instrumentFundSharesRepository;
     private final InstrumentBondFactsRepository instrumentBondFactsRepository;
+    private final InstrumentMaturityRepository instrumentMaturityRepository;
     private final ChargeStockRenameService chargeStockRenameService;
     private final ImportFileReads importFileReads;
     private final SecurityMovementRepository securityMovementRepository;
@@ -101,14 +103,15 @@ public class StockRenameService {
         int aliases = instrumentAliasRepository.renameStock(stockCode, toStockCode);
         int fundShares = instrumentFundSharesRepository.renameStock(stockCode, toStockCode);
         int bondFacts = instrumentBondFactsRepository.renameStock(stockCode, toStockCode);
+        int maturities = instrumentMaturityRepository.renameStock(stockCode, toStockCode);
         int movements = securityMovementRepository.renameStock(stockCode, toStockCode, toStockName);
         int transfers = custodyTransferRepository.renameStock(stockCode, toStockCode, toStockName);
         ChargeStockRenameService.Renamed charges = chargeStockRenameService.rename(stockCode, toStockCode);
         log.info("Moved {} to {}: {} lots, {} transactions, {} held, {} outcomes, {} aliases, {} fund shares, {} bond facts,"
-                        + " {} movements, {} custody transfers", stockCode, toStockCode, lots.size(), transactions.size(), held.size(),
-                outcomes, aliases, fundShares, bondFacts, movements, transfers);
+                        + " {} maturities, {} movements, {} custody transfers", stockCode, toStockCode, lots.size(), transactions.size(), held.size(),
+                outcomes, aliases, fundShares, bondFacts, maturities, movements, transfers);
         return new StockCodeFold(lots.size(), transactions.size(), held.size(), outcomes, aliases, fundShares, bondFacts,
-                charges.profiles(), charges.charges(), 0, 0, movements, transfers);
+                maturities, charges.profiles(), charges.charges(), 0, 0, movements, transfers);
     }
 
     /**
@@ -168,6 +171,11 @@ public class StockRenameService {
         if (instrumentBondFactsRepository.findByStockCode(stockCode).isPresent()
                 && instrumentBondFactsRepository.findByStockCode(toStockCode).isPresent()) {
             throw new IllegalArgumentException(stockCode + " cannot become " + toStockCode + ": both have bond facts, and one would be"
+                    + " lost; remove one before renaming");
+        }
+        if (instrumentMaturityRepository.findByStockCode(stockCode).isPresent()
+                && instrumentMaturityRepository.findByStockCode(toStockCode).isPresent()) {
+            throw new IllegalArgumentException(stockCode + " cannot become " + toStockCode + ": both have a maturity, and one would be"
                     + " lost; remove one before renaming");
         }
     }
