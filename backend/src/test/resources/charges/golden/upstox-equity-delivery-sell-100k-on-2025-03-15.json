@@ -1,0 +1,26 @@
+{
+  "name": "upstox-equity-delivery-sell-100k-on-2025-03-15",
+  "describes": "A Rs 1,00,000 delivery sell: GST is 18% of 43.17, the depository fee at Rs 20.",
+  "context": {
+    "brokerName": "UPSTOX",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2025-03-15"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 100,
+      "EXCHANGE_TXN": 2.97,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "DP": 20,
+      "GST": 7.77
+    },
+    "total": 150.94
+  }
+}

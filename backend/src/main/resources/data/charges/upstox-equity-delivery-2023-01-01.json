@@ -1,0 +1,86 @@
+{
+  "scheduleCode": "UPSTOX_EQ_DELIVERY_2023_01",
+  "brokerName": "UPSTOX",
+  "assetType": "EQUITY",
+  "segment": "DELIVERY",
+  "exchange": null,
+  "planCode": null,
+  "startDate": "2023-01-01",
+  "endDate": "2023-03-31",
+  "status": "ACTIVE",
+  "requiresInstrumentProfile": false,
+  "sourceUrl": "https://upstox.com/brokerage-charges/",
+  "verifiedOn": "2026-12-24",
+  "rules": [
+    {
+      "code": "BROKERAGE",
+      "displayName": "Brokerage",
+      "category": "BROKERAGE",
+      "basis": "FORMULA",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "formula": "#corporateActionType == 'BUYBACK' ? 20.0 : (#turnover * 0.025 < 20.0 ? #turnover * 0.025 : 20.0)",
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 10,
+      "notes": "Rs 20 or 2.5% per executed order, whichever is lower, until 2024-10-31; a buyback order pays Rs 20. Read 2026-12-24; docs/taxplanning-build/sources/2026-12-24-upstox-zerodha-charges-2023-2025.md rows 1 and 6."
+    },
+    {
+      "code": "EXCHANGE_TXN",
+      "displayName": "Exchange transaction charges",
+      "category": "EXCHANGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.00345,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 30,
+      "notes": "NSE cash market transaction charge, 0.00345% (Rs 3.45 each side per lakh of traded value, first slab) from 2021-01-01 until 2023-03-31 (NSE/FA/46730 of 2020-12-18). Read 2026-12-24; docs/taxplanning-build/sources/2026-12-24-upstox-zerodha-charges-2023-2025.md row 10."
+    },
+    {
+      "code": "IPFT",
+      "displayName": "Investor Protection Fund Trust",
+      "category": "EXCHANGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.0000001,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 50,
+      "notes": "NSE Investor Protection Fund Trust, Rs 0.01 per crore of traded value until 2023-03-31 (NSE/FA/56129, page 2). Read 2026-12-24; docs/taxplanning-build/sources/2026-12-24-upstox-zerodha-charges-2023-2025.md row 11."
+    },
+    {
+      "code": "DP",
+      "displayName": "Depository participant charges",
+      "category": "DEPOSITORY",
+      "basis": "SCOPED_FLAT",
+      "side": "SELL",
+      "events": [
+        "SELL"
+      ],
+      "flatAmount": 18.5,
+      "dedupeScope": "PER_SCRIP_PER_DAY",
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 70,
+      "notes": "Rs 18.50 plus GST per scrip per day until 2025-03-14. Read 2026-12-24; docs/taxplanning-build/sources/2026-12-24-upstox-zerodha-charges-2023-2025.md row 4."
+    }
+  ]
+}

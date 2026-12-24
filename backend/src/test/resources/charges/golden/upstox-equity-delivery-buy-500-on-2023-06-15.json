@@ -1,0 +1,26 @@
+{
+  "name": "upstox-equity-delivery-buy-500-on-2023-06-15",
+  "describes": "A Rs 500 buy pays 2.5%, Rs 12.50, below the Rs 20 cap; GST is 18% of 12.52.",
+  "context": {
+    "brokerName": "UPSTOX",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "BUY",
+    "price": 500,
+    "quantity": 1,
+    "transactionDate": "2023-06-15"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 12.5,
+      "STT": 1,
+      "EXCHANGE_TXN": 0.02,
+      "SEBI_FEE": 0,
+      "IPFT": 0,
+      "STAMP_DUTY": 0,
+      "GST": 2.25
+    },
+    "total": 15.77
+  }
+}

@@ -33,7 +33,7 @@ import org.springframework.stereotype.Component;
 public class SameDaySetOff {
 
     private static final String INTRADAY_KEY_SUFFIX = ":intraday";
-    /** Upstox's and Fyers' files name no series, so such a share cannot be told from the row. */
+    /** Upstox's and Fyers' files name no series, so such a share cannot be told from the row; Zerodha's rows of one are left out. */
     private static final String TRADE_FOR_TRADE_NOTE = "Check those days if a share was in the trade-for-trade segment that day:"
             + " there every trade is delivered, so none is intraday";
 
@@ -63,12 +63,15 @@ public class SameDaySetOff {
     /**
      * @param order   the rows' recording order, as indexes into {@code requests}; each row already carries its idempotency key
      * @param settled the keys an earlier import settled
+     * @param neverNetted the rows, as indexes into {@code requests}, whose file says they were settled on their own (W-540q8)
      */
-    public Outcome of(UserMail userMail, List<AssetRequest> requests, List<Integer> order, Set<String> settled) {
+    public Outcome of(UserMail userMail, List<AssetRequest> requests, List<Integer> order, Set<String> settled,
+                      Set<Integer> neverNetted) {
         Map<ShareDay, List<Integer>> days = new LinkedHashMap<>();
         for (int index : order) {
             AssetRequest request = requests.get(index);
-            if (request.getAssetType() == AssetType.EQUITY && request.getTradeNature() != TradeNature.INTRADAY) {
+            if (request.getAssetType() == AssetType.EQUITY && request.getTradeNature() != TradeNature.INTRADAY
+                    && !neverNetted.contains(index)) {
                 days.computeIfAbsent(ShareDay.of(request), day -> new ArrayList<>()).add(index);
             }
         }

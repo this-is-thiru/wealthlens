@@ -3,7 +3,6 @@ package com.thiru.wealthlens.portfolio.service.parser;
 import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import java.io.InputStream;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -23,6 +22,6 @@ public final class UpstoxTradebookReader implements BrokerTradebookReader {
 
     @Override
     public BrokerTradebook read(InputStream in, Optional<String> exchangeName, boolean allowEmpty) {
-        return new BrokerTradebook(UpstoxTradebook.read(in, allowEmpty), List.of());
+        return UpstoxTradebook.read(in, allowEmpty);
     }
 }

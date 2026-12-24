@@ -84,10 +84,10 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             + " Pvt. Ltd. to Upstox Securities Pvt. Ltd.";
     private static final String[] FUND_HEADER_A = {"Date", "Company", "Amount", "Exchange", "Segment", "Scrip Code", "Instrument Type",
         "Trade Num", "Trade Time", "Side", "Quantity", "Price", "Multiply", "Strike Price", "Expiry"};
-    private static final String[] FUND_HEADER_B = {"Date", "Company", "Amount", "Exchange", "Segment", "Scrip Code", "Instrument Type",
+    static final String[] FUND_HEADER_B = {"Date", "Company", "Amount", "Exchange", "Segment", "Scrip Code", "Instrument Type",
         "Strike Price", "Expiry", "Trade Num", "Trade Time", "Side", "Quantity", "Price"};
     private static final LocalDate START = LocalDate.of(2025, 4, 1);
-    private static final String[] UPSTOX_HEADER = {"Date", "Company", "Amount", "Exchange", "Segment", "Scrip Code", "Instrument Type",
+    static final String[] UPSTOX_HEADER = {"Date", "Company", "Amount", "Exchange", "Segment", "Scrip Code", "Instrument Type",
         "Trade Num", "Trade Time", "Side", "Quantity", "Price"};
     private static final String[] HEADER = {"Symbol", "ISIN", "Trade Date", "Exchange", "Segment", "Series", "Trade Type", "Auction",
         "Quantity", "Price", "Trade ID", "Order ID", "Order Execution Time"};
@@ -1305,7 +1305,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             String.valueOf(nav), id, id, date + "T00:00:00"};
     }
 
-    private static byte[] tradebook(String[]... rows) {
+    static byte[] tradebook(String[]... rows) {
         return workbook(HEADER, Arrays.asList(rows));
     }
 
@@ -1364,12 +1364,12 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         return upstoxWorkbook(FUND_HEADER_B, all);
     }
 
-    private static byte[] upstox(Object[]... rows) {
+    static byte[] upstox(Object[]... rows) {
         return upstoxWorkbook(UPSTOX_HEADER, Arrays.asList(rows));
     }
 
     /** Upstox's layout: a title, a client block (rows 1 – 8), the header on row 10 from column A, a date cell styled dd-MM-yyyy. */
-    private static byte[] upstoxWorkbook(String[] header, List<Object[]> rows) {
+    static byte[] upstoxWorkbook(String[] header, List<Object[]> rows) {
         try (Workbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = book.createSheet("TRADE");
             sheet.createRow(0).createCell(0).setCellValue("TRADE STATEMENT");
@@ -1406,7 +1406,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private static Map<String, Object> alias(String isin, String stockCode) {
+    static Map<String, Object> alias(String isin, String stockCode) {
         Map<String, Object> alias = new HashMap<>();
         alias.put("kind", "ISIN");
         alias.put("brokerName", null);
@@ -1484,7 +1484,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         return row;
     }
 
-    private static String[] regularRow(String symbol, String isin, String date, String side, double quantity, double price) {
+    static String[] regularRow(String symbol, String isin, String date, String side, double quantity, double price) {
         return new String[] {symbol, isin, date, "NSE", "EQ", "EQ", side, "false", String.valueOf(quantity),
             String.valueOf(price), "T-" + date + "-" + side, "O-" + date + "-" + side, date + "T10:15:30"};
     }

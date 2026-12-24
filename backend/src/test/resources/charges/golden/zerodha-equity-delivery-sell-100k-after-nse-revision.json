@@ -18,9 +18,9 @@
       "EXCHANGE_TXN": 3.07,
       "SEBI_FEE": 0.1,
       "IPFT": 0.0,
-      "DP": 13.5,
-      "GST": 3.0
+      "DP": 13.0,
+      "GST": 2.91
     },
-    "total": 119.67
+    "total": 119.08
   }
 }

@@ -7,6 +7,8 @@ import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -110,12 +112,83 @@ class ZerodhaTradebookTest {
         }
     }
 
+    @Test
+    void read_whenAShareRowIsInEachSeriesTheFilesHold_settlesOnlyBsesTTradeForTrade() {
+        // Given
+        List<String[]> rows = new ArrayList<>();
+        for (String series : List.of("EQ", "RR", "A", "B", "T")) {
+            String[] row = regularRow("ACME", ACME_ISIN, "2025-05-02", "buy", 10, 100);
+            row[5] = series;
+            rows.add(row);
+        }
+
+        // When
+        BrokerTradebook book = read(rows.toArray(String[][]::new));
+
+        // Then
+        assertThat(book.trades()).extracting(BrokerTrade::settlement).containsExactly(TradeSettlement.NETTED, TradeSettlement.NETTED,
+                TradeSettlement.NETTED, TradeSettlement.NETTED, TradeSettlement.TRADE_FOR_TRADE);
+    }
+
+    @Test
+    void read_whenARowIsABuyback_readsASaleNamedByItsSymbol() {
+        // Given / When
+        BrokerTradebook book = read(buybackRow());
+
+        // Then
+        assertThat(book.credits()).isEmpty();
+        assertThat(book.trades()).singleElement().satisfies(trade -> {
+            assertThat(trade.instrumentKind()).isEqualTo(InstrumentAliasKind.BROKER_SYMBOL);
+            assertThat(trade.instrument()).isEqualTo("BUYCO");
+            assertThat(trade.side()).isEqualTo(TransactionType.SELL);
+            assertThat(trade.exchange()).isEqualTo("NSE");
+            assertThat(trade.orderId()).isNull();
+            assertThat(trade.settlement()).isEqualTo(TradeSettlement.BUYBACK);
+        });
+    }
+
+    @Test
+    void read_whenABuybackRowHasAnUnsupportedValue_refusesItNamingRowColumnAndValue() {
+        // Given
+        List<Mistake> mistakes = List.of(new Mistake("Exchange", "NSE", row -> row[3] = "NSE"),
+                new Mistake("Series", "B", row -> row[5] = "B"),
+                new Mistake("Trade Type", "buy", row -> row[6] = "buy"),
+                new Mistake("ISIN", "", row -> row[11] = "O1"));
+
+        mistakes.forEach(mistake -> {
+            String[] row = buybackRow();
+            mistake.change().accept(row);
+
+            // When / Then
+            assertThatThrownBy(() -> read(row)).isInstanceOf(BadRequestException.class)
+                    .hasMessageContaining("Row 2, " + mistake.column() + ":").hasMessageContaining(mistake.value());
+        });
+    }
+
+    @Test
+    void read_whenAnOrdinaryRowNamesNoKnownExchange_refusesIt() {
+        // Given
+        String[] row = regularRow("ACME", ACME_ISIN, "2025-05-02", "buy", 10, 100);
+        row[3] = "UNKNOWN";
+
+        // When / Then
+        assertThatThrownBy(() -> read(row)).isInstanceOf(BadRequestException.class).hasMessageContaining("Row 2, Exchange:");
+    }
+
     private record Mistake(String column, String value, Consumer<String[]> change) {
     }
 
     private static String[] regularRow(String symbol, String isin, String date, String side, double quantity, double price) {
         return new String[] {symbol, isin, date, "NSE", "EQ", "EQ", side, "false", String.valueOf(quantity),
             String.valueOf(price), "T-" + date + "-" + side, "O-" + date + "-" + side, date + "T10:15:30"};
+    }
+
+    private static String[] buybackRow() {
+        String[] row = regularRow("BUYCO", "", "2025-06-10", "sell", 1, 4000);
+        row[3] = "UNKNOWN";
+        row[10] = "BUYBACK";
+        row[11] = "BUYBACK";
+        return row;
     }
 
     private static String[] ipoRow(String symbol, String date, double quantity, double price) {

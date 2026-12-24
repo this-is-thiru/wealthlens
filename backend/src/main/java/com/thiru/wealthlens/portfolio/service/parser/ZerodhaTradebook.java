@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import java.io.InputStream;
 import java.time.LocalDate;
@@ -22,8 +23,8 @@ import org.apache.poi.ss.usermodel.CellType;
 /**
  * Reads a Zerodha tradebook, equity or mutual fund, exactly as the owner's sample exports write it (W-440c1, D-1058;
  * {@code plans/W-440.md} §3): the sheet, header and row rules of {@link TradebookSheet}, and each cell as below. A blank-ISIN row
- * whose Trade ID and Order ID are both {@code IPO} is an IPO credit, not a trade (W-540l2). Strict until the owner eases it
- * (D-1057 C3a).
+ * whose Trade ID and Order ID are both {@code IPO} is an IPO credit, not a trade (W-540l2); one whose ids are both {@code BUYBACK}
+ * is a sale to the company, on no exchange (W-540q8). Strict until the owner eases it (D-1057 C3a).
  */
 public final class ZerodhaTradebook {
 
@@ -32,14 +33,22 @@ public final class ZerodhaTradebook {
 
     private static final Set<String> EXCHANGES = Set.of("NSE", "BSE");
 
-    /** The series each segment's rows carry in the samples: equity on NSE {@code EQ}, on BSE {@code B}; funds none. */
-    private static final Map<String, Set<String>> SERIES = Map.of("EQ", Set.of("EQ", "B"), "MF", Set.of(""));
+    /** The series each segment's rows carry: equity {@code EQ} and {@code RR} (REIT units) on NSE, {@code A}, {@code B} and {@code T} on BSE; funds none. */
+    private static final Map<String, Set<String>> SERIES = Map.of("EQ", Set.of("EQ", "RR", "A", "B", "T"), "MF", Set.of(""));
+
+    /** BSE's trade-for-trade group ({@code sources/2026-12-24-exchange-series.md}). */
+    private static final String TRADE_FOR_TRADE_SERIES = "T";
 
     private static final Map<String, AssetType> SEGMENTS = Map.of("EQ", AssetType.EQUITY, "MF", AssetType.MUTUAL_FUND);
 
     private static final Map<String, TransactionType> SIDES = Map.of("buy", TransactionType.BUY, "sell", TransactionType.SELL);
 
     private static final String IPO_ID = "IPO";
+
+    private static final String BUYBACK_ID = "BUYBACK";
+
+    /** A trade must name an exchange, and a buyback row's is written {@code UNKNOWN}; the import says NSE was recorded. */
+    private static final String BUYBACK_EXCHANGE = "NSE";
 
     private ZerodhaTradebook() {
     }
@@ -62,8 +71,11 @@ public final class ZerodhaTradebook {
     private static Row row(TradebookRow row) {
         String symbol = row.required("Symbol");
         String isin = row.text("ISIN");
-        if (isin.isBlank() && carriesIpoIds(row)) {
+        if (isin.isBlank() && carriesIds(row, IPO_ID)) {
             return new CreditRow(credit(row, symbol));
+        }
+        if (isin.isBlank() && carriesIds(row, BUYBACK_ID)) {
+            return new TradeRow(buyback(row, symbol));
         }
         return new TradeRow(trade(row));
     }
@@ -74,7 +86,7 @@ public final class ZerodhaTradebook {
         LocalDate tradeDate = date(row);
         String exchange = row.oneOf("Exchange", EXCHANGES);
         String segment = row.oneOf("Segment", SEGMENTS.keySet());
-        row.oneOf("Series", SERIES.get(segment));
+        String series = row.oneOf("Series", SERIES.get(segment));
         TransactionType side = SIDES.get(row.oneOf("Trade Type", SIDES.keySet()));
         requireNoAuction(row);
         AssetType assetType = SEGMENTS.get(segment);
@@ -83,7 +95,22 @@ public final class ZerodhaTradebook {
         row.required("Trade ID");
         String orderId = row.required("Order ID");
         return new BrokerTrade(row.number(), symbol, InstrumentAliasKind.ISIN, isin, tradeDate, exchange, assetType, side, quantity,
-                price, orderId, executedAt(row, tradeDate), null, TradeNature.DELIVERY, null);
+                price, orderId, executedAt(row, tradeDate), null, TradeNature.DELIVERY, null,
+                TRADE_FOR_TRADE_SERIES.equals(series) ? TradeSettlement.TRADE_FOR_TRADE : TradeSettlement.NETTED);
+    }
+
+    private static BrokerTrade buyback(TradebookRow row, String symbol) {
+        LocalDate tradeDate = date(row);
+        row.oneOf("Exchange", Set.of("UNKNOWN"));
+        row.oneOf("Segment", Set.of("EQ"));
+        row.oneOf("Series", Set.of("EQ"));
+        row.oneOf("Trade Type", Set.of("sell"));
+        requireNoAuction(row);
+        double quantity = row.quantity("Quantity", AssetType.EQUITY);
+        double price = row.positive("Price");
+        return new BrokerTrade(row.number(), symbol, InstrumentAliasKind.BROKER_SYMBOL, symbol, tradeDate, BUYBACK_EXCHANGE,
+                AssetType.EQUITY, TransactionType.SELL, quantity, price, null, executedAt(row, tradeDate), null, TradeNature.DELIVERY,
+                null, TradeSettlement.BUYBACK);
     }
 
     private static BrokerCredit credit(TradebookRow row, String symbol) {
@@ -97,11 +124,11 @@ public final class ZerodhaTradebook {
         double price = row.positive("Price");
         executedAt(row, tradeDate);
         return new BrokerCredit(row.number(), symbol, InstrumentAliasKind.BROKER_SYMBOL, symbol, tradeDate, quantity, price,
-                MovementReasonCode.IPO_CREDIT);
+                MovementReasonCode.IPO_CREDIT, AssetType.EQUITY);
     }
 
-    private static boolean carriesIpoIds(TradebookRow row) {
-        return IPO_ID.equals(textCell(row.cell("Trade ID"))) && IPO_ID.equals(textCell(row.cell("Order ID")));
+    private static boolean carriesIds(TradebookRow row, String id) {
+        return id.equals(textCell(row.cell("Trade ID"))) && id.equals(textCell(row.cell("Order ID")));
     }
 
     private static String textCell(Cell cell) {

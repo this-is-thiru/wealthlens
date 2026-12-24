@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.BrokerCredit;
 import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod;
@@ -7,13 +8,13 @@ import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod.Resolved;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
@@ -22,6 +23,7 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
+import com.thiru.wealthlens.portfolio.service.intake.InsideTenderWindow;
 import com.thiru.wealthlens.portfolio.service.intake.SameDaySetOff;
 import com.thiru.wealthlens.portfolio.service.intake.TenderPairOrder;
 import com.thiru.wealthlens.portfolio.service.parser.BrokerTradebookRegistry;
@@ -49,6 +51,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Component;
@@ -64,9 +68,10 @@ import org.springframework.web.multipart.MultipartFile;
  * overlapping it, records no trade twice; the file contributes its coverage period (W-586e e1), trade keys (C5a) and rows held for the owner's answer
  * (W-440e1, D-1063 C16): one resembling a trade entered by hand, and every later row of its stock.
  *
- * <p>A Zerodha IPO row is an IPO credit (W-540l2): its stated depository credit date arrives beside the file, it is recorded through
+ * <p>A Zerodha IPO row, and an Upstox allotment (W-540q8), is an IPO credit (W-540l2): its stated depository credit date arrives beside the file, it is recorded through
  * {@link SecurityMovementService#record} before the file's trades so a sale in the same file finds its shares, and a repeat is found
- * from the holder's live IPO credits rather than a key.
+ * from the holder's live IPO credits rather than a key. A Zerodha buyback row waits for the owner's answer like any sale inside a
+ * stored buyback's window, and is refused when none is stored (W-540q8).
  *
  * <p>Rows of a holding family record in one transaction, retried as a group on a collision. A refusal rolls back that family
  * and leaves the other families free to record.
@@ -108,7 +113,8 @@ public class BrokerTradebookImport {
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
      *                     names its own
-     * @param ipoCreditDates each IPO row's depository credit date, repeated as {@code SYMBOL:yyyy-MM-dd} (W-540l2)
+     * @param ipoCreditDates each IPO row's depository credit date, repeated as {@code SYMBOL:yyyy-MM-dd} (W-540l2); an Upstox row's
+     *                       is named by its scrip code (W-540q8)
      */
     public String importTrades(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
                                Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file, BrokerImportPeriod period) {
@@ -141,6 +147,9 @@ public class BrokerTradebookImport {
             Instrument instrument = new Instrument(trade.instrumentKind(), aliasBroker, trade.instrument());
             Optional<String> resolved = stockCodes.computeIfAbsent(instrument, alias ->
                     instrumentAliasService.stockCodeOf(alias.kind(), alias.broker(), alias.value()));
+            if (trade.settlement() == TradeSettlement.BUYBACK) {
+                requireStoredBuyback(trade, resolved);
+            }
             if (resolved.isPresent()) {
                 String stockCode = resolved.get();
                 if (currentCodes.add(stockCode)) {
@@ -209,7 +218,7 @@ public class BrokerTradebookImport {
         }
         Set<String> creditSymbols = new LinkedHashSet<>();
         for (BrokerCredit credit : credits) {
-            creditSymbols.add(credit.symbol());
+            creditSymbols.add(credit.instrument());
         }
         for (String symbol : creditDates.keySet()) {
             if (!creditSymbols.contains(symbol)) {
@@ -218,19 +227,19 @@ public class BrokerTradebookImport {
         }
         List<CreditRequest> requests = new ArrayList<>();
         for (BrokerCredit credit : credits) {
-            LocalDate creditDate = creditDates.get(credit.symbol());
+            LocalDate creditDate = creditDates.get(credit.instrument());
             if (creditDate == null) {
-                throw new BadRequestException("Row " + credit.row() + ", Symbol \"" + credit.symbol()
+                throw new BadRequestException("Row " + credit.row() + ", \"" + credit.instrument()
                         + "\": no IPO credit date for the file's date " + credit.statementDate()
-                        + "; send ipoCreditDate=" + credit.symbol() + ":yyyy-MM-dd");
+                        + "; send ipoCreditDate=" + credit.instrument() + ":yyyy-MM-dd");
             }
             String stockCode = resolveCreditStockCode(credit, brokerName);
             requireCurrentCode(credit.row(), stockCode);
             String isin = creditIsin(credit.row(), stockCode, creditDate);
-            SecurityMovementRequest request = new SecurityMovementRequest(holder.getId(), brokerName, AssetType.EQUITY,
+            SecurityMovementRequest request = new SecurityMovementRequest(holder.getId(), brokerName, credit.assetType(),
                     stockCode, credit.symbol(), isin, MovementDirection.CREDIT, credit.reasonCode(), credit.quantity(),
                     creditDate, credit.unitPrice(), null, 0.0,
-                    "Zerodha tradebook Trade Date " + credit.statementDate(), null, null, null,
+                    "Dated " + credit.statementDate() + " in the broker's tradebook", null, null, null,
                     null, null, null, null, null, null);
             requests.add(new CreditRequest(credit, stockCode, request));
         }
@@ -243,6 +252,18 @@ public class BrokerTradebookImport {
                 .orElseThrow(() -> new BadRequestException("Row " + credit.row() + ": " + credit.instrumentKind() + " \""
                         + credit.instrument() + "\" is not registered; register it at"
                         + " /api/v1/admin/portfolio/instrument-aliases"));
+    }
+
+    /** A buyback row becomes the owner's to answer only inside a stored buyback; without one it would be recorded as a market sale. */
+    private void requireStoredBuyback(BrokerTrade trade, Optional<String> stockCode) {
+        String code = stockCode.orElseThrow(() -> new BadRequestException("Row " + trade.row() + ": " + trade.instrumentKind() + " \""
+                + trade.instrument() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases"));
+        boolean stored = importFileReads.actions(code, CorporateActionType.TENDER_ACTIONS).stream()
+                .anyMatch(action -> InsideTenderWindow.windowCovers(action, trade.tradeDate()));
+        if (!stored) {
+            throw new BadRequestException("Row " + trade.row() + ": a buyback of " + code + " on " + trade.tradeDate()
+                    + ", but no stored buyback's window covers that date; record the company's buyback first, then send the file again");
+        }
     }
 
     private String creditIsin(int row, String stockCode, LocalDate creditDate) {
@@ -408,7 +429,7 @@ public class BrokerTradebookImport {
                                  List<InstrumentAliasKind> unresolvedKinds, CreditOutcome creditOutcome, FileWrites writes) {
         List<Integer> order = tenderPairOrder.order(requests);
         Set<String> settled = assignTradeKeys(userMail, requests, order);
-        SameDaySetOff.Outcome setOff = sameDaySetOff.of(userMail, requests, order, settled);
+        SameDaySetOff.Outcome setOff = sameDaySetOff.of(userMail, requests, order, settled, neverNetted(trades));
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         Set<String> heldKeys = new HashSet<>();
         List<String> refusals = new ArrayList<>();
@@ -445,8 +466,16 @@ public class BrokerTradebookImport {
         }
         List<String> lines = new ArrayList<>(List.of(summarize(fileName, trades.isEmpty(), creditOutcome, outcomes)));
         lines.addAll(setOff.notes());
+        trades.stream().filter(trade -> trade.settlement() == TradeSettlement.BUYBACK)
+                .forEach(trade -> lines.add("Row " + trade.row() + ": the file names no exchange for this buyback; "
+                        + trade.exchange() + " is recorded"));
         lines.addAll(refusals);
         return new RecordSummary(String.join("\n", lines), heldKeys);
+    }
+
+    private static Set<Integer> neverNetted(List<BrokerTrade> trades) {
+        return IntStream.range(0, trades.size()).filter(index -> trades.get(index).settlement() != TradeSettlement.NETTED)
+                .boxed().collect(Collectors.toSet());
     }
 
     private record RecordSummary(String summary, Set<String> heldKeys) {

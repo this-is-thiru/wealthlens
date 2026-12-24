@@ -1,0 +1,25 @@
+{
+  "name": "zerodha-bse-equity-delivery-sell-100k-on-2024-06-01",
+  "describes": "BSE at Rs 375 a crore and the Rs 13 depository fee: GST is 18% of 16.85.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "BSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-06-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.75,
+      "SEBI_FEE": 0.1,
+      "DP": 13,
+      "GST": 3.03
+    },
+    "total": 119.88
+  }
+}

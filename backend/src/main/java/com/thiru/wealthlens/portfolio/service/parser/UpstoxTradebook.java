@@ -1,9 +1,13 @@
 package com.thiru.wealthlens.portfolio.service.parser;
 
+import com.thiru.wealthlens.portfolio.dto.BrokerCredit;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
+import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.InputStream;
@@ -26,6 +30,8 @@ import org.apache.poi.ss.usermodel.DateUtil;
  * by the sheet, header and row rules of {@link TradebookSheet}, and each cell as its sample writes it. Upstox names no order, so a
  * trade carries none; its instrument is its scrip code, registered for UPSTOX (W-440b). Every sample lists the newest day first, and
  * within a day the earliest trade first; a row dated after the one above it is refused, and the trades are returned oldest first.
+ * The 2024-25 statement writes shares and funds together in layout B, so there a row is read by its {@code Segment}; a purchase
+ * with neither trade number nor time is an allotment, returned as a credit (W-540q8).
  */
 public final class UpstoxTradebook {
 
@@ -45,6 +51,14 @@ public final class UpstoxTradebook {
     /** {@code Buy} as every layout writes it; {@code Sell} as the 2025-26 statement writes it. */
     private static final Map<String, TransactionType> SIDES = Map.of("Buy", TransactionType.BUY, "Sell", TransactionType.SELL);
 
+    private static final Set<String> EQUITY_EXCHANGES = Set.of("NSE", "BSE");
+
+    /** What the company name of a sovereign gold bond holds; every other cell of its row is written as a share's. */
+    private static final String GOLD_BOND_NAME = "GOLDBONDS";
+
+    /** The 2024-25 statement's time on a sale to the company, which has no trading time. */
+    private static final String NO_TRADING_TIME = "00:00";
+
     /** Half a paisa: an equity {@code Amount} is written to the paisa, and equals quantity × price on every row of its sample. */
     private static final double HALF_PAISA = 0.005;
 
@@ -57,33 +71,48 @@ public final class UpstoxTradebook {
     private UpstoxTradebook() {
     }
 
-    public static List<BrokerTrade> read(InputStream file, boolean allowEmpty) {
-        List<BrokerTrade> newestFirst = new ArrayList<>(TradebookSheet.read(file, "Upstox trade statement", List.of(
+    public static BrokerTradebook read(InputStream file, boolean allowEmpty) {
+        List<Row> newestFirst = new ArrayList<>(TradebookSheet.read(file, "Upstox trade statement", List.of(
                 new TradebookLayout<>(EQUITY_HEADER, Set.of(), UpstoxTradebook::equity),
-                new TradebookLayout<>(FUND_HEADER_A, Set.of(), row -> fund(row, null)),
-                new TradebookLayout<>(FUND_HEADER_B, Set.of(TRANSITION_NOTICE), row -> fund(row, LAYOUT_B_UNIT_DECIMALS))), allowEmpty));
+                new TradebookLayout<>(FUND_HEADER_A, Set.of(), row -> new TradeRow(fund(row, null))),
+                new TradebookLayout<>(FUND_HEADER_B, Set.of(TRANSITION_NOTICE), UpstoxTradebook::shareOrFund)), allowEmpty));
         for (int index = 1; index < newestFirst.size(); index++) {
-            BrokerTrade trade = newestFirst.get(index);
-            if (trade.tradeDate().isAfter(newestFirst.get(index - 1).tradeDate())) {
-                throw new BadRequestException("Row " + trade.row() + ", Date: " + trade.tradeDate() + " is after the row above it;"
+            Row row = newestFirst.get(index);
+            if (row.date().isAfter(newestFirst.get(index - 1).date())) {
+                throw new BadRequestException("Row " + row.number() + ", Date: " + row.date() + " is after the row above it;"
                         + " an Upstox statement lists the newest trade first");
             }
         }
         // Oldest day first; within a day the file's own order, which is oldest first (the 2022-23 sample's one day with two trades
         // lists 10:46:58 above 10:47:02); a stable sort keeps it
-        newestFirst.sort(Comparator.comparing(BrokerTrade::tradeDate));
-        return newestFirst;
+        newestFirst.sort(Comparator.comparing(Row::date));
+        List<BrokerTrade> trades = new ArrayList<>();
+        List<BrokerCredit> credits = new ArrayList<>();
+        for (Row row : newestFirst) {
+            switch (row) {
+                case TradeRow(BrokerTrade trade) -> trades.add(trade);
+                case CreditRow(BrokerCredit credit) -> credits.add(credit);
+            }
+        }
+        return new BrokerTradebook(trades, credits);
     }
 
-    private static BrokerTrade equity(TradebookRow row) {
+    private static Row shareOrFund(TradebookRow row) {
+        if ("MF".equals(row.oneOf("Segment", Set.of("EQ", "MF")))) {
+            return new TradeRow(fund(row, LAYOUT_B_UNIT_DECIMALS));
+        }
+        requireNoDerivative(row);
+        return equity(row);
+    }
+
+    private static Row equity(TradebookRow row) {
         LocalDate tradeDate = date(row);
         String company = row.required("Company");
-        row.oneOf("Exchange", Set.of("NSE"));
+        String exchange = row.oneOf("Exchange", EQUITY_EXCHANGES);
         row.oneOf("Segment", Set.of("EQ"));
         String scripCode = row.required("Scrip Code");
         row.oneOf("Instrument Type", Set.of("Equity"));
-        row.required("Trade Num");
-        LocalTime time = time(row);
+        AssetType assetType = company.contains(GOLD_BOND_NAME) ? AssetType.GOLD_BOND : AssetType.EQUITY;
         TransactionType side = SIDES.get(row.oneOf("Side", SIDES.keySet()));
         double quantity = row.quantity("Quantity", AssetType.EQUITY);
         double price = row.positive("Price");
@@ -91,8 +120,14 @@ public final class UpstoxTradebook {
         if (Math.abs(amount - quantity * price) >= HALF_PAISA) {
             throw row.refused("Amount", amount, "not Quantity × Price (" + quantity * price + "), as every row of this layout is");
         }
-        return new BrokerTrade(row.number(), company, InstrumentAliasKind.SCRIP_CODE, scripCode, tradeDate, "NSE", AssetType.EQUITY,
-                side, quantity, price, null, LocalDateTime.of(tradeDate, time), null, TradeNature.DELIVERY, null);
+        if (side == TransactionType.BUY && row.text("Trade Num").isBlank() && row.text("Trade Time").isBlank()) {
+            return new CreditRow(new BrokerCredit(row.number(), company, InstrumentAliasKind.SCRIP_CODE, scripCode, tradeDate, quantity,
+                    price, MovementReasonCode.IPO_CREDIT, assetType));
+        }
+        row.required("Trade Num");
+        return new TradeRow(new BrokerTrade(row.number(), company, InstrumentAliasKind.SCRIP_CODE, scripCode, tradeDate, exchange,
+                assetType, side, quantity, price, null, LocalDateTime.of(tradeDate, time(row, side)), null, TradeNature.DELIVERY, null,
+                TradeSettlement.NETTED));
     }
 
     /** A fund row: its money is its {@code Amount}, the price recorded is that over its units (D-1057 C6a). */
@@ -109,13 +144,18 @@ public final class UpstoxTradebook {
         TransactionType side = SIDES.get(row.oneOf("Side", SIDES.keySet()));
         double units = row.quantity("Quantity", AssetType.MUTUAL_FUND);
         row.positive("Price");
-        requireNumber(row, "Strike Price", 0);
-        row.oneOf("Expiry", Set.of(""));
+        requireNoDerivative(row);
         if (row.header().contains("Multiply")) {
             requireNumber(row, "Multiply", 1);
         }
         return new BrokerTrade(row.number(), company, InstrumentAliasKind.SCRIP_CODE, scripCode, tradeDate, FUND_EXCHANGE,
-                AssetType.MUTUAL_FUND, side, units, amount / units, null, tradeDate.atStartOfDay(), unitDecimals, TradeNature.DELIVERY, null);
+                AssetType.MUTUAL_FUND, side, units, amount / units, null, tradeDate.atStartOfDay(), unitDecimals, TradeNature.DELIVERY, null,
+                TradeSettlement.NETTED);
+    }
+
+    private static void requireNoDerivative(TradebookRow row) {
+        requireNumber(row, "Strike Price", 0);
+        row.oneOf("Expiry", Set.of(""));
     }
 
     private static void requireNumber(TradebookRow row, String column, double expected) {
@@ -135,8 +175,11 @@ public final class UpstoxTradebook {
         return cell.getLocalDateTimeCellValue().toLocalDate();
     }
 
-    private static LocalTime time(TradebookRow row) {
+    private static LocalTime time(TradebookRow row, TransactionType side) {
         String value = row.required("Trade Time");
+        if (side == TransactionType.SELL && NO_TRADING_TIME.equals(value)) {
+            return LocalTime.MIDNIGHT;
+        }
         if (value.length() != "HH:mm:ss".length()) {
             throw row.refused("Trade Time", value, "the statement writes a time as HH:mm:ss");
         }
@@ -144,6 +187,39 @@ public final class UpstoxTradebook {
             return LocalTime.parse(value);
         } catch (DateTimeParseException notATime) {
             throw row.refused("Trade Time", value, "the statement writes a time as HH:mm:ss");
+        }
+    }
+
+    private sealed interface Row permits TradeRow, CreditRow {
+
+        int number();
+
+        LocalDate date();
+    }
+
+    private record TradeRow(BrokerTrade trade) implements Row {
+
+        @Override
+        public int number() {
+            return trade.row();
+        }
+
+        @Override
+        public LocalDate date() {
+            return trade.tradeDate();
+        }
+    }
+
+    private record CreditRow(BrokerCredit credit) implements Row {
+
+        @Override
+        public int number() {
+            return credit.row();
+        }
+
+        @Override
+        public LocalDate date() {
+            return credit.statementDate();
         }
     }
 }

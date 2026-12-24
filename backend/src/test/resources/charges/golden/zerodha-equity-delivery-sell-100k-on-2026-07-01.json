@@ -1,0 +1,26 @@
+{
+  "name": "zerodha-equity-delivery-sell-100k-on-2026-07-01",
+  "describes": "The same sell on the card from 2026-06-19: NSE at Rs 3.07 a lakh, its fund at Rs 0.01 a crore, nil on this size (W-185), and the Rs 13 depository fee. GST is 18% of 16.17.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": null,
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2026-07-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0.0,
+      "STT": 100.0,
+      "EXCHANGE_TXN": 3.07,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.0,
+      "DP": 13.0,
+      "GST": 2.91
+    },
+    "total": 119.08
+  }
+}

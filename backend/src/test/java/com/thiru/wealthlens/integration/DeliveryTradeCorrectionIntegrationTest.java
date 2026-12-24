@@ -72,17 +72,17 @@ class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
 
     @Test
     void amend_whenASaleMovesToAnotherYear_movesItsChargesWithIt() {
-        // Given -- the buy costs 0.31 + 0.01 + 10 + 2 + 0.06 = 12.38, the sale 0.37 + 0.01 + 12 + 13.50 + 2.50 = 28.38
+        // Given -- the buy costs 0.31 + 0.01 + 10 + 2 + 0.06 = 12.38, the sale 0.37 + 0.01 + 12 + 13 + 2.41 = 27.79
         traded("BUY", 10, 1000, "2026-03-02");
         String sale = traded("SELL", 10, 1200, "2026-03-30");
-        assertMoney(40.76, yearsCharges("2025-2026"));
+        assertMoney(40.17, yearsCharges("2025-2026"));
 
         // When
         assertThat(amend(sale, Map.of("transactionDate", "2026-04-01")).getStatusCode().value()).isEqualTo(200);
 
         // Then
         assertMoney(12.38, yearsCharges("2025-2026"));
-        assertMoney(28.38, yearsCharges(YEAR));
+        assertMoney(27.79, yearsCharges(YEAR));
     }
 
     @Test

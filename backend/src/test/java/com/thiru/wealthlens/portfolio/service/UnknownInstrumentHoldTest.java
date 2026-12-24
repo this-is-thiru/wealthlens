@@ -38,6 +38,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
@@ -193,7 +194,7 @@ class UnknownInstrumentHoldTest {
     void importTrades_whenCreditRowHasUnregisteredSymbol_stillRefusesTheFile() {
         // Given — W-596 C1: credit rows still refuse the file
         BrokerCredit credit = new BrokerCredit(16, "NEWIPO", InstrumentAliasKind.BROKER_SYMBOL, "NEWIPO",
-                LocalDate.of(2024, 5, 1), 15, 500, MovementReasonCode.IPO_CREDIT);
+                LocalDate.of(2024, 5, 1), 15, 500, MovementReasonCode.IPO_CREDIT, AssetType.EQUITY);
         when(registry.read(eq(BrokerName.ZERODHA), eq(Optional.empty()), any(), eq(false)))
                 .thenReturn(new BrokerTradebook(List.of(), List.of(credit)));
         when(aliasService.stockCodeOf(InstrumentAliasKind.BROKER_SYMBOL, BrokerName.ZERODHA, "NEWIPO"))
@@ -364,7 +365,7 @@ class UnknownInstrumentHoldTest {
     private static BrokerTrade fyersTrade(int row, String symbol, LocalDate date, TransactionType side, double qty, double price) {
         return new BrokerTrade(row, symbol, InstrumentAliasKind.BROKER_SYMBOL, symbol, date, "NSE", AssetType.EQUITY,
                 side, qty, price, "O" + row, LocalDateTime.of(date, java.time.LocalTime.of(10, 0)), null,
-                TradeNature.DELIVERY, "CNC");
+                TradeNature.DELIVERY, "CNC", TradeSettlement.NETTED);
     }
 
     private static PendingTradeEntity unknownRow(String id, String symbol, InstrumentAliasKind kind, TransactionType side) {

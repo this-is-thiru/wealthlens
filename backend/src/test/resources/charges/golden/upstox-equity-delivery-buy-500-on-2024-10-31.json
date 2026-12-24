@@ -1,0 +1,26 @@
+{
+  "name": "upstox-equity-delivery-buy-500-on-2024-10-31",
+  "describes": "The last day of Rs 20 or 2.5%: GST is 18% of 12.51.",
+  "context": {
+    "brokerName": "UPSTOX",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "BUY",
+    "price": 500,
+    "quantity": 1,
+    "transactionDate": "2024-10-31"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 12.5,
+      "STT": 1,
+      "EXCHANGE_TXN": 0.01,
+      "SEBI_FEE": 0,
+      "IPFT": 0,
+      "STAMP_DUTY": 0,
+      "GST": 2.25
+    },
+    "total": 15.76
+  }
+}

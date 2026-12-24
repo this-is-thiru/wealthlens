@@ -62,7 +62,7 @@
       "taxable": true,
       "active": true,
       "order": 70,
-      "notes": "Rs 13.00 plus GST per scrip per day (Rs 3.50 CDSL, Rs 9.50 Zerodha), quoted on the charges page as Rs 15.34 including GST. The Zerodha component was cut from Rs 10.25, and the effective date is not published: 2026-06-19 comes from secondary reporting and should be confirmed against a contract note. Getting it wrong misprices only the window between the real date and this one, and correcting it is a new card. Verified 2026-09-08 against https://zerodha.com/charges."
+      "notes": "Rs 13.00 plus GST per scrip per day (Rs 3.50 CDSL, Rs 9.50 Zerodha), once however many sells, since 2024-06-01. Read 2026-12-24; docs/taxplanning-build/sources/2026-12-24-upstox-zerodha-charges-2023-2025.md rows 8 and 9."
     }
   ]
 }

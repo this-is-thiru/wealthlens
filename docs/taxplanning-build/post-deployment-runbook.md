@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.78; §1.81 on is session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.79; §1.81 on is session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -283,6 +283,26 @@ log; their text, with the way back, is in git at `92a7a327`): two Fyers cards co
 `m1.62` ran on dev, staging and prod on 2026-12-23 via `deploy-m1.62.sh`, and §1.77 (W-540q6) was applied and removed (run log; its text, with the way
 back, is in git at `328dabc0`): the same 45 company events on each, wrong dates corrected, staging's test entry deleted, 4,455 rows in the review list.
 Prod's load outlived its 15-minute sign-in, so a second, shorter run added the last file.
+
+### 1.78 W-540q9 (D-1623) — Upstox's and Zerodha's charges before April 2025, and Zerodha's depository fee · owner · **every database · right after the release that carries it, before a Zerodha or Upstox file is uploaded**
+
+Three stored Zerodha cards charge a depository fee of ₹13.50 where it is ₹13, two more only change a note, and 16 cards are new. **Before**
+(read-only), the Zerodha charges already recorded in those cards' windows:
+
+```zsh
+PSQL <<< "SELECT count(*) FROM user_charges WHERE broker_name = 'ZERODHA' AND transaction_date BETWEEN '2025-04-01' AND '2026-06-18';"
+```
+
+Note the count: a trade already priced keeps its charge (ADR-32, D-1623 C3).
+
+**Apply** by §3's steps, backups included: `ZERODHA_EQ_DELIVERY_2025_04`, `ZERODHA_EQ_DELIVERY_2026_03`, `ZERODHA_EQ_DELIVERY_2026_06`,
+`ZERODHA_BSE_EQ_DELIVERY_2025_04` and `ZERODHA_BSE_EQ_DELIVERY_2026_06`, then the seed.
+
+- **The drift before** names these five (`rules`) and the 16 as `absent from the database`.
+- **The seed** creates 16 (65 → 81). **The drift after** is `[]`.
+
+**A second run is safe:** the apply answers `"differingFields":[]` and the seed creates nothing. **Way back**, before any trade is priced on
+the new cards: restore the dump taken before the start. No migration.
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -540,3 +560,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-23 | staging | start `m1.62` (e41db437; PRs #157, #158: W-631, W-540q3, W-540q4; no migration), §1.77, `deploy-m1.62.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.62.dump` 331523 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; events 13 -> 45, corrected 2, deleted 1, added 33, differing none; review list 0 -> 4455, second load 0; holdings, trades and sales unchanged yes; cards 65; profiles 31; charges 0 rows, total 0 -> 0 rows, total 0; open-in-view warnings 0; pending 0; intraday 0; dry run users 14 diffs 251 (expected 251) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
 | 2026-12-23 | prod | start `m1.62` (e41db437; PRs #157, #158: W-631, W-540q3, W-540q4; no migration), §1.77, `deploy-m1.62.sh` on port 8081 | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.62.dump` 327898 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; events 12 -> 45, corrected 3, deleted 0, added 33, differing none; review list 0 -> 4026, second load 0; holdings, trades and sales unchanged yes; cards 65; profiles 31; charges 0 rows, total 0 -> 0 rows, total 0; open-in-view warnings 0; pending 0; intraday 0; dry run users 12 diffs 272 (expected 272) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **CHECK** (the last file answered 401: the sign-in had expired; run again below) |
 | 2026-12-23 | prod | start `m1.62` (e41db437; PRs #157, #158: W-631, W-540q3, W-540q4; no migration), §1.77, `deploy-m1.62.sh` on port 8081, the last file only | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.62.dump` 574977 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; events 45 -> 45, corrected 0, deleted 0, added 0, differing none; review list 4026 -> 4455, second load 0; holdings, trades and sales unchanged yes; cards 65; profiles 31; charges 0 rows, total 0 -> 0 rows, total 0; open-in-view warnings 0; pending 0; intraday 0; dry run users 12 diffs 272 (expected 272) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-24 | dev | the owner's second account and its full Fyers history (D-1593), `new-account-dev.sh`, `load-fyers-dev.sh` on `m1.62` | owner (scripted) | dump `dev-pre-fyers-20261224T032537Z.dump` 1026141 B; register 201, sign-in 200; registry: 70 names and ISINs added, 20 already there; three files 64, 58 and 11 recorded in 11, 12 and 5 s, 10 held; 4 buybacks answered as accepted in full, 2 waiting rows recorded; 148 Fyers rows; a second load of the smallest file 0; waiting 0; rebuild differences 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |
+| 2026-12-24 | staging | the owner's second account and its full Fyers history (D-1593), `new-account.sh staging`, `load-fyers.sh staging` on `m1.62` | owner (scripted) | dump `staging-pre-fyers-20261224T040151Z.dump` 595334 B; register 201, sign-in 200; registry: 56 names added, 34 ISINs already there; three files 64, 58 and 11 recorded in 11, 11 and 6 s, 10 held; 4 buybacks answered as accepted in full, 2 waiting rows recorded; 148 Fyers rows; a second load of the smallest file 0; waiting 0; rebuild differences 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |
+| 2026-12-24 | prod | the owner's second account and its full Fyers history (D-1593), `new-account.sh prod`, `load-fyers.sh prod` on `m1.62` | owner (scripted) | dump `prod-pre-fyers-20261224T041117Z.dump` 598047 B; register 201, sign-in 200; registry: 56 names added, 34 ISINs already there; three files 64, 58 and 11 recorded in 71, 69 and 27 s, 10 held; 4 buybacks answered as accepted in full, 2 waiting rows recorded; 148 Fyers rows; a second load of the smallest file 0; waiting 0; rebuild differences 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |

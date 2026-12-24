@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
@@ -108,11 +109,12 @@ class BrokerImportPeriodTest {
     private static BrokerTrade trade(int row, String date) {
         LocalDate day = LocalDate.parse(date);
         return new BrokerTrade(row, "ACME", InstrumentAliasKind.ISIN, "INE000A01011", day, "NSE", AssetType.EQUITY,
-                TransactionType.BUY, 1, 100, "order", day.atStartOfDay(), null, TradeNature.DELIVERY, null);
+                TransactionType.BUY, 1, 100, "order", day.atStartOfDay(), null, TradeNature.DELIVERY, null,
+                TradeSettlement.NETTED);
     }
 
     private static BrokerCredit credit(int row, String date) {
         return new BrokerCredit(row, "ACME", InstrumentAliasKind.BROKER_SYMBOL, "ACME",
-                LocalDate.parse(date), 1, 100, MovementReasonCode.IPO_CREDIT);
+                LocalDate.parse(date), 1, 100, MovementReasonCode.IPO_CREDIT, AssetType.EQUITY);
     }
 }

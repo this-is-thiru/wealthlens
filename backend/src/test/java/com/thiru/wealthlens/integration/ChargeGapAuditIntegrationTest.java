@@ -59,18 +59,18 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
         // When
         JsonNode breakdown = json(simulate(sale));
 
-        // Then -- STT 11, exchange 0.3267 → 0.33, SEBI and IPFT 0.011 → 0.01, DP 13.50, no stamp on a sale,
-        // GST 18 % of 13.85 = 2.493 → 2.49
+        // Then -- STT 11, exchange 0.3267 → 0.33, SEBI and IPFT 0.011 → 0.01, DP 13, no stamp on a sale,
+        // GST 18 % of 13.35 = 2.403 → 2.40
         Map<String, Double> expected = new LinkedHashMap<>();
         expected.put("BROKERAGE", 0.0);
         expected.put("STT", 11.0);
         expected.put("EXCHANGE_TXN", 0.33);
         expected.put("SEBI_FEE", 0.01);
         expected.put("IPFT", 0.01);
-        expected.put("DP", 13.50);
-        expected.put("GST", 2.49);
+        expected.put("DP", 13.0);
+        expected.put("GST", 2.40);
         assertBreakdown(expected, amounts(breakdown));
-        assertMoney(27.34, breakdown.get("totalCharges").asDouble());
+        assertMoney(26.75, breakdown.get("totalCharges").asDouble());
     }
 
     @Test

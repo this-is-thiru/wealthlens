@@ -105,8 +105,21 @@ class SameDaySetOffTest {
                 .containsExactly("a SELL 10.0 DELIVERY", "b BUY 10.0 DELIVERY");
     }
 
+    @Test
+    void of_whenTheFileSettlesTheRowsTradeForTrade_leavesThemAsDelivery() {
+        // Given — the rows of the first test's kind, which set off when netted
+        List<AssetRequest> rows = List.of(row("a", TransactionType.BUY, 10, 100), row("b", TransactionType.SELL, 4, 110));
+
+        // When
+        SameDaySetOff.Outcome outcome = sameDaySetOff.of(USER, rows, List.of(0, 1), Set.of(), Set.of(0, 1));
+
+        // Then
+        assertThat(described(outcome)).containsExactly("a BUY 10.0 DELIVERY", "b SELL 4.0 DELIVERY");
+        assertThat(outcome.notes()).isEmpty();
+    }
+
     private SameDaySetOff.Outcome setOff(AssetRequest... rows) {
-        return sameDaySetOff.of(USER, List.of(rows), IntStream.range(0, rows.length).boxed().toList(), Set.of());
+        return sameDaySetOff.of(USER, List.of(rows), IntStream.range(0, rows.length).boxed().toList(), Set.of(), Set.of());
     }
 
     private static List<String> described(SameDaySetOff.Outcome outcome) {
