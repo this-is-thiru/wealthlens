@@ -45,19 +45,28 @@ final class CapitalGainsFullValue {
     private CapitalGainsFullValue() {
     }
 
+    /**
+     * The full value taken, and the stamp duty value it was compared with.
+     *
+     * @param amount the full value of the consideration
+     * @param stampDutyValue the value compared with the price; empty where no row compared one
+     */
+    record Taken(Money amount, Optional<Money> stampDutyValue) {
+    }
+
     /** The bucket's full value of the consideration, with a measure line naming the row where one reaches it. */
-    static Money of(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
+    static Taken of(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
         Optional<RuleRow> buyback = ctx.optionalRuleOf(RuleSetIds.RS_CG_BUYBACK, DisposalActionFacts.of(bucket));
         if (buyback.isPresent()) {
             RuleRow row = buyback.get();
             Money result = TemporallyApportionedCap.apply(row, ctx.inputs().temporal(),
                     CapContext.of(new BaseId("CONSIDERATION"), bucket.consideration())).value();
             lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, bucket.consideration(), result));
-            return result;
+            return new Taken(result, Optional.empty());
         }
         Optional<RuleRow> reaching = ctx.optionalRuleOf(DEEMING, factsOf(bucket));
         if (reaching.isEmpty() || bucket.stampDutyValue().isEmpty()) {
-            return bucket.consideration();
+            return new Taken(bucket.consideration(), Optional.empty());
         }
         RuleRow row = reaching.get();
         DeemedConsideration deeming = deemingIn(ctx, row);
@@ -76,7 +85,7 @@ final class CapitalGainsFullValue {
                         + (deemed ? " taken" : " not taken") + " as the full value of the consideration "
                         + bucket.consideration())
                 .withReason(new Reason(codeOf(agreement.isPresent(), deemed), facts)));
-        return fullValue;
+        return new Taken(fullValue, Optional.of(stampDutyValue));
     }
 
     /** A notice where the row reaches the bucket but no stamp duty value was entered for it; none otherwise. */

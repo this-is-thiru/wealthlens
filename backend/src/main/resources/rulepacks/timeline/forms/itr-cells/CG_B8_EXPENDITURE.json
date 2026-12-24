@@ -1,6 +1,6 @@
 {
   "code": "CG_B8_EXPENDITURE",
-  "_note": "The charges a row classes as expenditure on the transfer. Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658). Listed securities have their own section (W-632, D-1605).",
+  "_note": "The charges a row classes as expenditure on the transfer. Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658). Listed securities have their own section (W-632, D-1605). So has land or building (W-634, D-1606).",
   "label": "Expenditure wholly and exclusively in connection with transfer (long-term, other assets)",
   "source": {
     "type": "FromCapitalGainsBuckets",
@@ -11,7 +11,8 @@
     "exceptTermRows": [
       "CG-TERM-BOND-LISTED",
       "CG-TERM-GOLD-BOND-LISTED",
-      "CG-TERM-LISTED-SECURITY"
+      "CG-TERM-LISTED-SECURITY",
+      "CG-TERM-LAND-BUILDING"
     ]
   }
 }

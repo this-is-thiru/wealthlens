@@ -224,6 +224,10 @@
           "displayName": "Schedule CG — Capital Gains",
           "fields": [
             {
+              "path": "CG.A1.total",
+              "cell": "CG_PROPERTY_SHORT_TOTAL"
+            },
+            {
               "path": "CG.A2.a",
               "cell": "CG_A2_CONSIDERATION"
             },
@@ -288,6 +292,10 @@
               "cell": "CG_STCG_TOTAL"
             },
             {
+              "path": "CG.B1.g",
+              "cell": "CG_PROPERTY_LONG_TOTAL"
+            },
+            {
               "path": "CG.B2.a",
               "cell": "CG_LISTED_CONSIDERATION"
             },
@@ -312,12 +320,20 @@
               "cell": "CG_LISTED_BALANCE"
             },
             {
+              "path": "CG.B2.d",
+              "cell": "CG_LISTED_54F"
+            },
+            {
               "path": "CG.B2.e",
               "cell": "CG_LISTED_GAIN"
             },
             {
               "path": "CG.B3.a",
               "cell": "CG_B3_LTCG_112A"
+            },
+            {
+              "path": "CG.B3.b",
+              "cell": "CG_112A_54F"
             },
             {
               "path": "CG.B3.c",
@@ -454,6 +470,120 @@
             {
               "path": "CG.F.2,4,6,7",
               "cell": "CG_F_NOT_COMPUTED"
+            }
+          ],
+          "groups": [
+            {
+              "item": "CAPITAL_GAINS_BUCKET SHORT_TERM_SLAB CG-TERM-LAND-BUILDING",
+              "path": "CG.A1",
+              "fields": [
+                {
+                  "path": "dates",
+                  "cell": "CG_PROPERTY_DATES"
+                },
+                {
+                  "path": "a.i",
+                  "cell": "CG_PROPERTY_RECEIVED"
+                },
+                {
+                  "path": "a.ii",
+                  "cell": "CG_PROPERTY_STAMP_VALUE"
+                },
+                {
+                  "path": "a.iii",
+                  "cell": "CG_PROPERTY_CONSIDERATION"
+                },
+                {
+                  "path": "b.i",
+                  "cell": "CG_PROPERTY_COST"
+                },
+                {
+                  "path": "b.ii",
+                  "cell": "CG_PROPERTY_IMPROVEMENT"
+                },
+                {
+                  "path": "b.iii",
+                  "cell": "CG_PROPERTY_EXPENDITURE"
+                },
+                {
+                  "path": "b.iv",
+                  "cell": "CG_PROPERTY_DEDUCTIONS"
+                },
+                {
+                  "path": "c",
+                  "cell": "CG_PROPERTY_BALANCE"
+                },
+                {
+                  "path": "d",
+                  "cell": "CG_PROPERTY_54B"
+                },
+                {
+                  "path": "e",
+                  "cell": "CG_PROPERTY_SHORT_GAIN"
+                },
+                {
+                  "path": "f",
+                  "cell": "CG_PROPERTY_BUYERS"
+                }
+              ]
+            },
+            {
+              "item": "CAPITAL_GAINS_BUCKET LONG_TERM_OTHER CG-TERM-LAND-BUILDING",
+              "path": "CG.B1",
+              "fields": [
+                {
+                  "path": "dates",
+                  "cell": "CG_PROPERTY_DATES"
+                },
+                {
+                  "path": "a.i",
+                  "cell": "CG_PROPERTY_RECEIVED"
+                },
+                {
+                  "path": "a.ii",
+                  "cell": "CG_PROPERTY_STAMP_VALUE"
+                },
+                {
+                  "path": "a.iii",
+                  "cell": "CG_PROPERTY_CONSIDERATION"
+                },
+                {
+                  "path": "b.i",
+                  "cell": "CG_PROPERTY_COST"
+                },
+                {
+                  "path": "b.iib.a",
+                  "cell": "CG_PROPERTY_IMPROVEMENT"
+                },
+                {
+                  "path": "b.iii",
+                  "cell": "CG_PROPERTY_EXPENDITURE"
+                },
+                {
+                  "path": "b.iv",
+                  "cell": "CG_PROPERTY_DEDUCTIONS"
+                },
+                {
+                  "path": "c",
+                  "cell": "CG_PROPERTY_BALANCE"
+                },
+                {
+                  "path": "d",
+                  "cell": "CG_PROPERTY_54F"
+                },
+                {
+                  "path": "e",
+                  "cell": "CG_PROPERTY_LONG_GAIN"
+                },
+                {
+                  "path": "b.iia-e.ii",
+                  "cell": "CG_PROPERTY_INDEXED"
+                },
+                {
+                  "path": "f",
+                  "cell": "CG_PROPERTY_BUYERS"
+                }
+              ]
             }
           ],
           "provenance": {

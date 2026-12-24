@@ -1,0 +1,9 @@
+{
+  "code": "CG_PROPERTY_54F",
+  "_note": "W-634 (D-1606): Schedule CG item B1d: the exemption the engine computes, s.54F (C1a); ss.54, 54B, 54EC and the others are not computed.",
+  "label": "Deduction under sections 54, 54B, 54EC, 54F (property)",
+  "source": {
+    "type": "FromItemFigure",
+    "figure": "exemption"
+  }
+}

@@ -6,7 +6,9 @@ import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * What the engine decided for one capital-gains bucket, typed, beside the trace (W-109a, D-410): the trace's lines name no bucket
@@ -23,21 +25,38 @@ import java.util.Optional;
  * @param transferExpenditure the charges a row classes as expenditure on the transfer — so the consideration less
  *     these three is the gain
  * @param part the capital-gains part the bucket's gain went to; empty for a bucket left out
+ * @param saleValue what the sale fetched, beside the stamp duty value compared with it (W-634)
+ * @param exemption the part of the gain a reinvestment takes out of the charge; nil where none does (W-634)
  */
 public record BucketOutcome(BucketFacts facts, Money gain, List<ChargeOutcome> charges, Optional<TermDecision> term,
         Optional<RuleId> leftOutBy, Money consideration, Money costOfAcquisition, Money costOfImprovement,
         Money transferExpenditure,
-        Optional<CapitalGainsPart> part) {
+        Optional<CapitalGainsPart> part, SaleValue saleValue, Money exemption) {
 
     public BucketOutcome {
-        if (consideration == null || costOfAcquisition == null || costOfImprovement == null || transferExpenditure == null
-                || part == null) {
-            throw new IllegalArgumentException("A bucket's outcome states its consideration, costs and expenditure, and its"
-                    + " part or none");
+        if (Stream.of(consideration, costOfAcquisition, costOfImprovement, transferExpenditure, part, saleValue, exemption)
+                .anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("A bucket's outcome states its consideration, costs and expenditure, its part or"
+                    + " none, its sale value and its exemption");
         }
         if (facts == null || gain == null || charges == null || term == null || leftOutBy == null || term.isPresent() == leftOutBy.isPresent()) {
             throw new IllegalArgumentException("A bucket's outcome names its facts and gain, and either its term or the row"
                     + " that left it out, not both");
+        }
+    }
+
+    /**
+     * What a sale fetched and the value {@code RS-CG-FULL-VALUE}'s row compared with it.
+     *
+     * @param received the consideration received or receivable
+     * @param stampDutyValue the stamp duty value compared, the agreement's where that is the one taken; empty where none was
+     */
+    public record SaleValue(Money received, Optional<Money> stampDutyValue) {
+
+        public SaleValue {
+            if (received == null || stampDutyValue == null) {
+                throw new IllegalArgumentException("A sale value states what was received, and the stamp duty value or none");
+            }
         }
     }
 

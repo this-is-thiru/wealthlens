@@ -1,11 +1,12 @@
 {
   "code": "CG_LISTED_GAIN",
-  "_note": "W-632 (D-1605): Schedule CG, listed securities other than a unit (s.112(1)); ITR-2 B2, ITR-3 B3, Gazette 2026/271436 pp.45 – 46, 102 – 103. Deductions u/s 54F are not computed, so they add nothing.",
+  "_note": "W-632 (D-1605): Schedule CG, listed securities other than a unit (s.112(1)); ITR-2 B2, ITR-3 B3, Gazette 2026/271436 pp.45 – 46, 102 – 103. Less the exemption u/s 54F (W-634 C1a, D-1606).",
   "label": "Long-term capital gains on listed securities",
   "source": {
     "type": "SumOf",
     "cells": [
-      "CG_LISTED_BALANCE"
+      "CG_LISTED_BALANCE",
+      "-CG_LISTED_54F"
     ]
   }
 }

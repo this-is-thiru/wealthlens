@@ -1,0 +1,11 @@
+{
+  "code": "CG_PROPERTY_SHORT_GAIN",
+  "_note": "W-634 (D-1606): Schedule CG item A1e, each property.",
+  "label": "Short-term capital gain on immovable property",
+  "source": {
+    "type": "SumOf",
+    "cells": [
+      "CG_PROPERTY_BALANCE"
+    ]
+  }
+}
