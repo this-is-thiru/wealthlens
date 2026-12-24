@@ -90,11 +90,17 @@ final class ReturnFigures {
         heads.rows().rows().forEach(row -> rows.put(row.row(), row.byColumn()));
         rows.put(SetOffRows.CURRENT_YEAR_LOSS, lossColumns(heads.rows().currentYearLoss()));
         rows.put(SetOffRows.CURRENT_YEAR_LOSS_LEFT, lossColumns(heads.rows().currentYearLossLeft()));
-        // Schedule CFL asks what is carried forward, which a late return's capital loss is not (W-630)
-        boolean lapsed = heads.losses().lapsed().getOrDefault(HeadCode.CAPITAL_GAINS, Money.ZERO).isGreaterThan(Money.ZERO);
-        rows.put(SetOffRows.CAPITAL_GAINS_LOSS_LEFT, Map.of(SetOffRows.SHORT_TERM, lapsed ? Money.ZERO : gains.shortTermLossLeft(),
-                SetOffRows.LONG_TERM, lapsed ? Money.ZERO : gains.longTermLossLeft()));
+        rows.put(SetOffRows.CAPITAL_GAINS_LOSS_LEFT, Map.of(
+                SetOffRows.SHORT_TERM, nilIfLapsed(heads, HeadCode.CAPITAL_GAINS, gains.shortTermLossLeft()),
+                SetOffRows.LONG_TERM, nilIfLapsed(heads, HeadCode.CAPITAL_GAINS, gains.longTermLossLeft())));
+        rows.put(SetOffRows.SPECULATION_LOSS_LEFT, Map.of(SetOffRows.SPECULATION, nilIfLapsed(heads, HeadCode.BUSINESS_OR_PROFESSION,
+                heads.rows().currentYearLossLeft().getOrDefault(HeadCode.BUSINESS_OR_PROFESSION, Money.ZERO))));
         return rows;
+    }
+
+    /** Schedule CFL asks what is carried forward, which a late return's capital or intraday loss is not (W-630). */
+    private static Money nilIfLapsed(HeadsAfterSetOff heads, HeadCode head, Money left) {
+        return heads.losses().lapsed().getOrDefault(head, Money.ZERO).isGreaterThan(Money.ZERO) ? Money.ZERO : left;
     }
 
     private static Map<String, Money> lossColumns(Map<HeadCode, Money> losses) {

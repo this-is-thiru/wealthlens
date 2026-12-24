@@ -1,0 +1,9 @@
+{
+  "code": "AGRICULTURAL_INCOME_UNDER_RULES",
+  "_note": "W-627b (D-1604): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule EI item 2(iv), p.123.",
+  "label": "Agricultural income portion relating to rules 7, 7A, 7B and 8",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "Income partly agricultural under rules 7, 7A, 7B and 8 of the Income-tax Rules is not computed; enter it from your records"
+  }
+}

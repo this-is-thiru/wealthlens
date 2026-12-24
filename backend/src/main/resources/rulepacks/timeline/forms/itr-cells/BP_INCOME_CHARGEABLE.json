@@ -1,0 +1,11 @@
+{
+  "code": "BP_INCOME_CHARGEABLE",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP item D, p.95: A37 + B42 + C48.",
+  "label": "Income chargeable under the head 'Profits and gains from business or profession'",
+  "source": {
+    "type": "FromNodes",
+    "nodes": [
+      "business.income"
+    ]
+  }
+}

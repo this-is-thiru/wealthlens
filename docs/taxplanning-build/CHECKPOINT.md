@@ -4,10 +4,10 @@
 
 ```
 Item            : m1.62 is on dev, staging and prod with one set of 45 company events (W-540q6, D-1620).
-Stage           : Session A: W-540q6 closed, its records on m1.63. Session B: W-631 (D-1602) merged with PR #157.
-Last item commit: "corporate W-540q4: carry a part-share's cost to the share it completes in a demerger — the total cost rose when lots shared a new share (D-1598)"
+Stage           : Session A: W-540q6 closed, its records on m1.63. Session B: W-627, ITR-3's boxes (D-1603, D-1604), closed on m1.64 (PR #160), to be released by session A; no deploy step.
+Last item commit: "taxengine W-627b: fill the ITR-3 pages it shares with ITR-2 at ITR-3's own numbers — they were still empty (D-1604)"
 Branch / PR     : m1.63 with master at e41db437; one PR per session, the merges asked once when both are green, then one release.
-Current position: m1.62 (master at e41db437) on dev, staging, prod, at Flyway V73. Next D-row: D-1621 for session A (B has D-1603 – D-1619). Next W-id: none left for session A (B has W-632 on). Next runbook §1.78 (to §1.79; B has §1.81 on); latest Flyway V73.
+Current position: m1.62 (master at e41db437) on dev, staging, prod, at Flyway V73. Next D-row: D-1621 for session A (B has D-1605 – D-1619). Next W-id: none left for session A (B has W-634 on). Next runbook §1.78 (to §1.79; B has §1.81 on); latest Flyway V73.
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
 Next step       : Merge the pull request of m1.63 on the owner's word. The owner creates the second account on dev; then the full Fyers history into it on dev, staging and prod, each on the owner's word after a backup (D-1593); Zerodha and Upstox on a local copy first (check Reliance and Jio Financial at Upstox). W-540q7 and W-540q5 are open. Waiting on the owner: a CDSL or NSDL statement (W-588, then W-589), W-210 (is any Fyers account on Prime?).
 Rules learned   : Before staging or batching trade-path writes, map every write to one step from the code (8 revision rounds in e2/e3a). Test-only fixes are the builder's, reported (D-1454). Guard a check by locking what it reads, never by listing writers (D-1458). A change to lock order runs every *ConcurrencyIntegrationTest (D-1463). A plan names every delete by table and method, leaves no point a read can settle, and refolds only the rows the original writer wrote (W-586g g3).

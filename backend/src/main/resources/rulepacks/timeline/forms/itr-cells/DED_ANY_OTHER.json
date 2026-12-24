@@ -1,0 +1,9 @@
+{
+  "code": "DED_ANY_OTHER",
+  "_note": "W-627b (D-1604): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule VI-A item 3v, p.121.",
+  "label": "Any other deduction",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "A deduction the form does not list by section is not computed; enter it from your records"
+  }
+}

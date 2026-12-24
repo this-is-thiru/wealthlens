@@ -11,7 +11,8 @@
       "SHORT_TERM_SLAB",
       "LONG_TERM_LISTED_EQUITY",
       "LONG_TERM_OTHER",
-      "OTHER_SOURCES"
+      "OTHER_SOURCES",
+      "BUSINESS_OR_PROFESSION"
     ],
     "column": "broughtForwardSetOff"
   }

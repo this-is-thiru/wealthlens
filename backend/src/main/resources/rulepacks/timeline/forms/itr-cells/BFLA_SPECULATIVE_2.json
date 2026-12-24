@@ -1,0 +1,12 @@
+{
+  "code": "BFLA_SPECULATIVE_2",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BFLA row iv column 2, p.115.",
+  "label": "Brought forward loss set off — Speculation income",
+  "source": {
+    "type": "FromSetOff",
+    "rows": [
+      "BUSINESS_OR_PROFESSION"
+    ],
+    "column": "broughtForwardSetOff"
+  }
+}
