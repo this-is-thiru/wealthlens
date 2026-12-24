@@ -17,6 +17,7 @@ An item whose first finding is a defect in code that is deployed.
 |---|---|---|---|---|
 | W-540q5 | · | **A merger prices each new lot from its own lot alone** (`CorporateActionEffects.convertAtRatio`), so when a new share is made up of several lots' parts the whole cost is not kept; the demerger's half was W-540q4 | D-1598, 2026-12-23 | before the first merger is recorded |
 | W-540q7 | · | **The exchange-list import looks up and saves one row at a time** (`StagedCorporateActionService.importCsv`): 2,579 rows took about 11 minutes on prod against seconds on a local copy, and a load can outlive the 15-minute sign-in; read the stored keys once and save in batches | D-1620, 2026-12-23 | before the next exchange lists are loaded |
+| W-540q9 | · | **Upstox and Zerodha have no rate card before 2025-04-01**, so an earlier trade is recorded without charges and its profit reads too high; a recorded trade is not repriced. Fyers' cards go back to 2023-04-01 (`sources/2026-12-23-fyers-charges-2023-2025.md`) | D-1622, 2026-12-24 | before the owner's Zerodha and Upstox files are loaded |
 
 ## Phase 2 — Operations
 

@@ -30,7 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
  * A broker's own tradebook, imported as V2 trades (W-440c1 – W-440c4; D-1057 – D-1061), beside the template upload at
  * {@code /transactions/uploads} (C4a). The holder (by its id, the login's own when none, W-502a) is named by the caller,
  * since no broker file carries them (C12a); so is a Fyers file's exchange (C7b), and each IPO row's depository credit date
- * (repeatable {@code ipoCreditDate=SYMBOL:yyyy-MM-dd}, W-540l2).
+ * (repeatable {@code ipoCreditDate=SYMBOL:yyyy-MM-dd}, W-540l2; an Upstox allotment's by its scrip code, W-540q8).
  */
 @RequiredArgsConstructor
 @MeApi

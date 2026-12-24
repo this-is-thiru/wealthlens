@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
@@ -124,7 +125,8 @@ public final class FyersTradebook {
         // Delivery and "-" make a delivery trade, "-" meaning undocumented (W-540j J1); Intraday stays out of holdings.
         TradeNature nature = "Intraday".equals(product) ? TradeNature.INTRADAY : TradeNature.DELIVERY;
         return new BrokerTrade(line.number(), name, InstrumentAliasKind.BROKER_SYMBOL, code, executedAt.toLocalDate(), exchange,
-                AssetType.EQUITY, side, quantity, price, exchangeOrder, executedAt, null, nature, product);
+                AssetType.EQUITY, side, quantity, price, exchangeOrder, executedAt, null, nature, product,
+                TradeSettlement.NETTED);
     }
 
     /** One trade line's fields, read by column name; a refusal names the line (the row a spreadsheet shows), column and value. */
