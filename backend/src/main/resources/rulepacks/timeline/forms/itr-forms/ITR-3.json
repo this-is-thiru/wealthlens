@@ -1,6 +1,6 @@
 {
   "id": "ITR-3",
-  "_note": "W-090c3 (D-1560). r.164(7) (Gazette 271092 p.1663): an individual or HUF \"other than the individual or a Hindu undivided family referred to in sub-rule (2) or sub-rule (4) or sub-rule (5) and having income under the head\" business or profession. TY 2025-26: Income-tax Rules, 1962 r.12(1)(d), whose amendments are read (2017/175133 p.163; 2018/184509 p.177) and whose base text is not located; the form itself, read, says whom it is for (2026/271436 p.75), and its item A19(aii) lists \"139(4)- After due date\" (W-629). Cascade 4 leaves 3 to ITR-4, whose sub-rule (5) comes first. Furnishing: where the accounts must be audited, ITR-V is not open (r.164(12) Table Sl. 2; r.12(3) Table Sl. 1(a) as substituted in 2024/251673); paper names only ITR-1 and ITR-4. The schedules are W-627, so neither version places a cell.",
+  "_note": "W-090c3 (D-1560). r.164(7) (Gazette 271092 p.1663): an individual or HUF \"other than the individual or a Hindu undivided family referred to in sub-rule (2) or sub-rule (4) or sub-rule (5) and having income under the head\" business or profession. TY 2025-26: Income-tax Rules, 1962 r.12(1)(d), whose amendments are read (2017/175133 p.163; 2018/184509 p.177) and whose base text is not located; the form itself, read, says whom it is for (2026/271436 p.75), and its item A19(aii) lists \"139(4)- After due date\" (W-629). Cascade 4 leaves 3 to ITR-4, whose sub-rule (5) comes first. Furnishing: where the accounts must be audited, ITR-V is not open (r.164(12) Table Sl. 2; r.12(3) Table Sl. 1(a) as substituted in 2024/251673); paper names only ITR-1 and ITR-4. Schedules of TY 2025-26 (W-627a, D-1603): the accounts' intraday lines, BP, CYLA, BFLA, CFL and Part B-TI; the pages shared with ITR-2 are W-627b. TY 2026-27's form is not located, so its version places no cell.",
   "versions": [
     {
       "validity": {
@@ -68,6 +68,528 @@
             "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/251673.pdf",
             "sourceDescription": "egazette 2024/251673, Income-tax Rules, 1962 r.12(3) Table Sl. 1 as substituted by the Income-tax (Amendment) Rules, 2024 from 1-4-2024, p.148: item (a), accounts required to be audited under s.44AB, digital signature or electronic verification code; item (c), any other case, the three electronic manners",
             "accessedOn": "2026-12-23",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        }
+      ],
+      "schedules": [
+        {
+          "code": "PART-A-TRADING",
+          "displayName": "Part A-Trading Account — intraday trading",
+          "fields": [
+            {
+              "path": "TA.12a",
+              "cell": "INTRADAY_TURNOVER"
+            },
+            {
+              "path": "TA.12b",
+              "cell": "INTRADAY_RESULT_IN_ACCOUNTS"
+            }
+          ],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271436.pdf",
+            "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, Part A-Trading Account, p.83",
+            "accessedOn": "2026-12-24",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        },
+        {
+          "code": "PART-A-PL",
+          "displayName": "Part A-P&L — speculative activity without regular books of account",
+          "fields": [
+            {
+              "path": "PL.65.i",
+              "cell": "INTRADAY_TURNOVER"
+            },
+            {
+              "path": "PL.65.ii-iv",
+              "cell": "INTRADAY_RESULT_IN_ACCOUNTS"
+            }
+          ],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271436.pdf",
+            "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, Part A-P&L, p.87",
+            "accessedOn": "2026-12-24",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        },
+        {
+          "code": "BP",
+          "displayName": "Schedule BP — Computation of income from business or profession",
+          "fields": [
+            {
+              "path": "BP.A.1",
+              "cell": "BP_PROFIT_BEFORE_TAX"
+            },
+            {
+              "path": "BP.A.2a",
+              "cell": "BP_SPECULATIVE_IN_PROFIT"
+            },
+            {
+              "path": "BP.A.2b-38",
+              "cell": "BP_OTHER_BUSINESS"
+            },
+            {
+              "path": "BP.B.39",
+              "cell": "BP_SPECULATIVE_PER_ACCOUNTS"
+            },
+            {
+              "path": "BP.B.42",
+              "cell": "BP_SPECULATIVE_INCOME"
+            },
+            {
+              "path": "BP.C",
+              "cell": "BP_OTHER_BUSINESS"
+            },
+            {
+              "path": "BP.D",
+              "cell": "BP_INCOME_CHARGEABLE"
+            },
+            {
+              "path": "BP.E.ii.1",
+              "cell": "BP_SPECULATIVE_INCOME_OF_YEAR"
+            },
+            {
+              "path": "BP.E.ii.3",
+              "cell": "BP_SPECULATIVE_AFTER_SETOFF"
+            },
+            {
+              "path": "BP.E.i,iii-v",
+              "cell": "BP_OTHER_BUSINESS"
+            }
+          ],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271436.pdf",
+            "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, Schedule BP, pp.93 – 95",
+            "accessedOn": "2026-12-24",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        },
+        {
+          "code": "CYLA",
+          "displayName": "Schedule CYLA — Details of Income after set-off of current years losses",
+          "fields": [
+            {
+              "path": "CYLA.i.2",
+              "cell": "CYLA_LOSS_2"
+            },
+            {
+              "path": "CYLA.i.4",
+              "cell": "CYLA_LOSS_3"
+            },
+            {
+              "path": "CYLA.ii.1",
+              "cell": "CYLA_SALARIES_1"
+            },
+            {
+              "path": "CYLA.ii.2",
+              "cell": "CYLA_SALARIES_2"
+            },
+            {
+              "path": "CYLA.ii.4",
+              "cell": "CYLA_SALARIES_3"
+            },
+            {
+              "path": "CYLA.ii.5",
+              "cell": "CYLA_SALARIES_4"
+            },
+            {
+              "path": "CYLA.iii.1",
+              "cell": "CYLA_HOUSE_PROPERTY_1"
+            },
+            {
+              "path": "CYLA.iii.2",
+              "cell": "CYLA_HOUSE_PROPERTY_2"
+            },
+            {
+              "path": "CYLA.iii.4",
+              "cell": "CYLA_HOUSE_PROPERTY_3"
+            },
+            {
+              "path": "CYLA.iii.5",
+              "cell": "CYLA_HOUSE_PROPERTY_4"
+            },
+            {
+              "path": "CYLA.v.1",
+              "cell": "CYLA_SPECULATIVE_1"
+            },
+            {
+              "path": "CYLA.v.2",
+              "cell": "CYLA_SPECULATIVE_2"
+            },
+            {
+              "path": "CYLA.v.4",
+              "cell": "CYLA_SPECULATIVE_4"
+            },
+            {
+              "path": "CYLA.v.5",
+              "cell": "CYLA_SPECULATIVE_5"
+            },
+            {
+              "path": "CYLA.vii.1",
+              "cell": "CYLA_STCG_20_1"
+            },
+            {
+              "path": "CYLA.vii.2",
+              "cell": "CYLA_STCG_20_2"
+            },
+            {
+              "path": "CYLA.vii.4",
+              "cell": "CYLA_STCG_20_3"
+            },
+            {
+              "path": "CYLA.vii.5",
+              "cell": "CYLA_STCG_20_4"
+            },
+            {
+              "path": "CYLA.ix.1",
+              "cell": "CYLA_STCG_APPLICABLE_1"
+            },
+            {
+              "path": "CYLA.ix.2",
+              "cell": "CYLA_STCG_APPLICABLE_2"
+            },
+            {
+              "path": "CYLA.ix.4",
+              "cell": "CYLA_STCG_APPLICABLE_3"
+            },
+            {
+              "path": "CYLA.ix.5",
+              "cell": "CYLA_STCG_APPLICABLE_4"
+            },
+            {
+              "path": "CYLA.xi.1",
+              "cell": "CYLA_LTCG_12_5_1"
+            },
+            {
+              "path": "CYLA.xi.2",
+              "cell": "CYLA_LTCG_12_5_2"
+            },
+            {
+              "path": "CYLA.xi.4",
+              "cell": "CYLA_LTCG_12_5_3"
+            },
+            {
+              "path": "CYLA.xi.5",
+              "cell": "CYLA_LTCG_12_5_4"
+            },
+            {
+              "path": "CYLA.xiii.1",
+              "cell": "CYLA_OTHER_SOURCES_1"
+            },
+            {
+              "path": "CYLA.xiii.2",
+              "cell": "CYLA_OTHER_SOURCES_2"
+            },
+            {
+              "path": "CYLA.xiii.4",
+              "cell": "CYLA_OTHER_SOURCES_3"
+            },
+            {
+              "path": "CYLA.xiii.5",
+              "cell": "CYLA_OTHER_SOURCES_4"
+            },
+            {
+              "path": "CYLA.iv,vi",
+              "cell": "BP_OTHER_BUSINESS"
+            },
+            {
+              "path": "CYLA.viii,x,xii,xiv,xv",
+              "cell": "SETOFF_NOT_COMPUTED"
+            },
+            {
+              "path": "CYLA.xvi.2",
+              "cell": "CYLA_TOTAL_2"
+            },
+            {
+              "path": "CYLA.xvi.4",
+              "cell": "CYLA_TOTAL_3"
+            },
+            {
+              "path": "CYLA.xvii.2",
+              "cell": "CYLA_LEFT_2"
+            },
+            {
+              "path": "CYLA.xvii.4",
+              "cell": "CYLA_LEFT_3"
+            }
+          ],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271436.pdf",
+            "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, Schedule CYLA, p.114",
+            "accessedOn": "2026-12-24",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        },
+        {
+          "code": "BFLA",
+          "displayName": "Schedule BFLA — Details of Income after Set off of Brought Forward Losses of earlier years",
+          "fields": [
+            {
+              "path": "BFLA.i.1",
+              "cell": "CYLA_SALARIES_4"
+            },
+            {
+              "path": "BFLA.i.2",
+              "cell": "BFLA_SALARIES_2"
+            },
+            {
+              "path": "BFLA.i.5",
+              "cell": "BFLA_SALARIES_3"
+            },
+            {
+              "path": "BFLA.ii.1",
+              "cell": "CYLA_HOUSE_PROPERTY_4"
+            },
+            {
+              "path": "BFLA.ii.2",
+              "cell": "BFLA_HOUSE_PROPERTY_2"
+            },
+            {
+              "path": "BFLA.ii.5",
+              "cell": "BFLA_HOUSE_PROPERTY_3"
+            },
+            {
+              "path": "BFLA.iv.1",
+              "cell": "CYLA_SPECULATIVE_5"
+            },
+            {
+              "path": "BFLA.iv.2",
+              "cell": "BFLA_SPECULATIVE_2"
+            },
+            {
+              "path": "BFLA.iv.5",
+              "cell": "BFLA_SPECULATIVE_5"
+            },
+            {
+              "path": "BFLA.vi.1",
+              "cell": "CYLA_STCG_20_4"
+            },
+            {
+              "path": "BFLA.vi.2",
+              "cell": "BFLA_STCG_20_2"
+            },
+            {
+              "path": "BFLA.vi.5",
+              "cell": "BFLA_STCG_20_3"
+            },
+            {
+              "path": "BFLA.viii.1",
+              "cell": "CYLA_STCG_APPLICABLE_4"
+            },
+            {
+              "path": "BFLA.viii.2",
+              "cell": "BFLA_STCG_APPLICABLE_2"
+            },
+            {
+              "path": "BFLA.viii.5",
+              "cell": "BFLA_STCG_APPLICABLE_3"
+            },
+            {
+              "path": "BFLA.x.1",
+              "cell": "CYLA_LTCG_12_5_4"
+            },
+            {
+              "path": "BFLA.x.2",
+              "cell": "BFLA_LTCG_12_5_2"
+            },
+            {
+              "path": "BFLA.x.5",
+              "cell": "BFLA_LTCG_12_5_3"
+            },
+            {
+              "path": "BFLA.xii.1",
+              "cell": "CYLA_OTHER_SOURCES_4"
+            },
+            {
+              "path": "BFLA.xii.2",
+              "cell": "BFLA_OTHER_SOURCES_2"
+            },
+            {
+              "path": "BFLA.xii.5",
+              "cell": "BFLA_OTHER_SOURCES_3"
+            },
+            {
+              "path": "BFLA.iii,v",
+              "cell": "BP_OTHER_BUSINESS"
+            },
+            {
+              "path": "BFLA.vii,ix,xi,xiii,xiv",
+              "cell": "SETOFF_NOT_COMPUTED"
+            },
+            {
+              "path": "BFLA.xv.2",
+              "cell": "BFLA_TOTAL_2"
+            },
+            {
+              "path": "BFLA.xvi.5",
+              "cell": "BFLA_TOTAL_3"
+            }
+          ],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271436.pdf",
+            "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, Schedule BFLA, pp.114 – 115",
+            "accessedOn": "2026-12-24",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        },
+        {
+          "code": "CFL",
+          "displayName": "Schedule CFL — Details of Losses to be carried forward to future years",
+          "fields": [
+            {
+              "path": "CFL.i-xviii",
+              "cell": "CFL_EARLIER_YEARS"
+            },
+            {
+              "path": "CFL.xix.4",
+              "cell": "CFL_CURRENT_HP"
+            },
+            {
+              "path": "CFL.xix.6",
+              "cell": "CFL_CURRENT_SPECULATIVE"
+            },
+            {
+              "path": "CFL.xix.8",
+              "cell": "CFL_CURRENT_STCL"
+            },
+            {
+              "path": "CFL.xix.9",
+              "cell": "CFL_CURRENT_LTCL"
+            }
+          ],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271436.pdf",
+            "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, Schedule CFL, pp.115 – 116",
+            "accessedOn": "2026-12-24",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        },
+        {
+          "code": "PART-B-TI",
+          "displayName": "Part B-TI — Computation of total income",
+          "fields": [
+            {
+              "path": "B-TI.1",
+              "cell": "SALARY_INCOME"
+            },
+            {
+              "path": "B-TI.2",
+              "cell": "HOUSE_PROPERTY_INCOME_NIL_IF_LOSS"
+            },
+            {
+              "path": "B-TI.3i,iii,iv",
+              "cell": "BP_OTHER_BUSINESS"
+            },
+            {
+              "path": "B-TI.3ii",
+              "cell": "SPECULATIVE_INCOME_NIL_IF_LOSS"
+            },
+            {
+              "path": "B-TI.3v",
+              "cell": "SPECULATIVE_INCOME_NIL_IF_LOSS"
+            },
+            {
+              "path": "B-TI.4a.i",
+              "cell": "STCG_111A"
+            },
+            {
+              "path": "B-TI.4a.ii",
+              "cell": "STCG_30"
+            },
+            {
+              "path": "B-TI.4a.iii",
+              "cell": "STCG_APPLICABLE_RATE"
+            },
+            {
+              "path": "B-TI.4a.iv",
+              "cell": "STCG_DTAA"
+            },
+            {
+              "path": "B-TI.4a.v",
+              "cell": "STCG_TOTAL"
+            },
+            {
+              "path": "B-TI.4b.i",
+              "cell": "LTCG_AT_12_5"
+            },
+            {
+              "path": "B-TI.4b.ii",
+              "cell": "LTCG_DTAA"
+            },
+            {
+              "path": "B-TI.4b.iii",
+              "cell": "LTCG_TOTAL"
+            },
+            {
+              "path": "B-TI.4c",
+              "cell": "CG_SHORT_AND_LONG"
+            },
+            {
+              "path": "B-TI.4d",
+              "cell": "CG_115BBH"
+            },
+            {
+              "path": "B-TI.4e",
+              "cell": "CG_TOTAL"
+            },
+            {
+              "path": "B-TI.5a",
+              "cell": "OTHER_SOURCES_INCOME_NIL_IF_LOSS"
+            },
+            {
+              "path": "B-TI.5d",
+              "cell": "OTHER_SOURCES_INCOME_NIL_IF_LOSS"
+            },
+            {
+              "path": "B-TI.6",
+              "cell": "HEADS_TOTAL_WITH_BUSINESS"
+            },
+            {
+              "path": "B-TI.7",
+              "cell": "SETOFF_CURRENT_YEAR"
+            },
+            {
+              "path": "B-TI.8",
+              "cell": "BALANCE_AFTER_SETOFF_WITH_BUSINESS"
+            },
+            {
+              "path": "B-TI.9",
+              "cell": "SETOFF_BROUGHT_FORWARD"
+            },
+            {
+              "path": "B-TI.10",
+              "cell": "GROSS_TOTAL_INCOME"
+            },
+            {
+              "path": "B-TI.11",
+              "cell": "SPECIAL_RATE_INCOME"
+            },
+            {
+              "path": "B-TI.12c",
+              "cell": "DEDUCTIONS_VI_A"
+            },
+            {
+              "path": "B-TI.14",
+              "cell": "TOTAL_INCOME"
+            },
+            {
+              "path": "B-TI.15",
+              "cell": "SPECIAL_RATE_INCOME_IN_TOTAL"
+            },
+            {
+              "path": "B-TI.16",
+              "cell": "NET_AGRICULTURAL_INCOME_FOR_RATE"
+            },
+            {
+              "path": "B-TI.17",
+              "cell": "AGGREGATE_INCOME"
+            }
+          ],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271436.pdf",
+            "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, Part B-TI, pp.130 – 131",
+            "accessedOn": "2026-12-24",
             "verificationLevel": "SOURCE_CHECKED"
           }
         }

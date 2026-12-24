@@ -1,0 +1,11 @@
+{
+  "code": "BP_SPECULATIVE_INCOME",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP item B42, p.95: 39 + 40 - 41, whose additions and deductions are nil since the figure already leaves out what is not deductible.",
+  "label": "Income from speculative business",
+  "source": {
+    "type": "FromNodes",
+    "nodes": [
+      "business.income"
+    ]
+  }
+}

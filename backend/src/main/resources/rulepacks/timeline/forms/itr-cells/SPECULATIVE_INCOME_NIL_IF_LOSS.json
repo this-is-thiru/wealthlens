@@ -1,0 +1,12 @@
+{
+  "code": "SPECULATIVE_INCOME_NIL_IF_LOSS",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Part B-TI items 3(ii) and 3(v), p.130.",
+  "label": "Profit and gains from speculative business (enter nil if loss)",
+  "source": {
+    "type": "FromNodes",
+    "nodes": [
+      "business.income"
+    ]
+  },
+  "sign": "NIL_IF_LOSS"
+}

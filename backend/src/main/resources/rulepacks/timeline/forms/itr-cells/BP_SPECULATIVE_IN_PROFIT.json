@@ -1,0 +1,11 @@
+{
+  "code": "BP_SPECULATIVE_IN_PROFIT",
+  "_note": "W-627a (D-1603): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule BP item A2a, p.93.",
+  "label": "Net profit or loss from speculative business included in profit before tax",
+  "source": {
+    "type": "FromNodes",
+    "nodes": [
+      "business.income"
+    ]
+  }
+}

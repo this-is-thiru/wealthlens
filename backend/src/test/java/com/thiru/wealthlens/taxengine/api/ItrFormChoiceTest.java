@@ -251,7 +251,7 @@ class ItrFormChoiceTest {
         // B-TI 6 reads the SET_OFF lines only: the row's MEASURE line for the amount allowed is the same 2,00,000 (D-658);
         // nothing brought forward is set off, the capital loss having no gain to absorb it
         assertThat(cell(choice, "SETOFF_BROUGHT_FORWARD").unavailableBecause()).contains("None of"
-                + " [SETOFF-CARRIED-CAPITAL-GAINS, SETOFF-CARRIED-HOUSE-PROPERTY] (SET_OFF lines) applied in this run");
+                + " [SETOFF-CARRIED-CAPITAL-GAINS, SETOFF-CARRIED-HOUSE-PROPERTY, SETOFF-CARRIED-SPECULATION] (SET_OFF lines) applied in this run");
     }
 
     /** A listed equity share sold on NSE on 1 November 2025, STT paid both sides, no charges entered. */
