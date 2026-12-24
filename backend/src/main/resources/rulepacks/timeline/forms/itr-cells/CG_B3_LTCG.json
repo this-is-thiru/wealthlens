@@ -1,11 +1,12 @@
 {
   "code": "CG_B3_LTCG",
-  "_note": "s.54F is not computed. Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658).",
+  "_note": "Less the exemption u/s 54F (W-634 C1a, D-1606). Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658).",
   "label": "Long-term capital gains u/s 112A after deduction",
   "source": {
     "type": "SumOf",
     "cells": [
-      "CG_B3_LTCG_112A"
+      "CG_B3_LTCG_112A",
+      "-CG_112A_54F"
     ]
   }
 }

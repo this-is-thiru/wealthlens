@@ -1,0 +1,9 @@
+{
+  "code": "CG_PROPERTY_CONSIDERATION",
+  "_note": "W-634 (D-1606): Schedule CG A1 and B1, land or building, each property (Gazette 2026/271436 pp.43 – 45, 98 – 102). Item a.iii, as the computation took it.",
+  "label": "Full value of consideration adopted u/s 50C (property)",
+  "source": {
+    "type": "FromItemFigure",
+    "figure": "consideration"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "code": "CG_PROPERTY_INDEXED",
+  "_note": "W-634 (D-1606): Schedule CG items B1 b.iia, iib(b), iib(c), iva, ca, ea, ei, eii and B1h: left to W-635 (C2a).",
+  "label": "Gain with indexed cost, and the excess tax to be ignored",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "For a property acquired before 23 July 2024: these lines only show how the tax on the gain is capped, and the tax computed here already applies that cap. Work them out from the indexed cost in the computation"
+  }
+}

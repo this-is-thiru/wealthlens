@@ -1,12 +1,15 @@
 {
   "code": "CG_A5_EXPENDITURE",
-  "_note": "The charges a row classes as expenditure on the transfer. Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658).",
+  "_note": "The charges a row classes as expenditure on the transfer. Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658). Land or building has its own section (W-634, D-1606).",
   "label": "Expenditure wholly and exclusively in connection with transfer (short-term, other assets)",
   "source": {
     "type": "FromCapitalGainsBuckets",
     "parts": [
       "SHORT_TERM_SLAB"
     ],
-    "figure": "transferExpenditure"
+    "figure": "transferExpenditure",
+    "exceptTermRows": [
+      "CG-TERM-LAND-BUILDING"
+    ]
   }
 }

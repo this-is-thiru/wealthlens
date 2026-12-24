@@ -55,7 +55,7 @@ final class CapitalGainsGrandfathering {
                         "value", new ReasonFact.MoneyFact(value), "on", new ReasonFact.DateFact(definition.valuedOn()),
                         "consideration", new ReasonFact.MoneyFact(gain.fullValue())))));
         return new Gain(gain.gain().minus(adjusted.minus(gain.costOfAcquisition())), gain.netConsideration(),
-                gain.fullValue(), adjusted, gain.improvements());
+                gain.value(), adjusted, gain.improvements());
     }
 
     private static Money valueOn(NodeContext ctx, int position, GrandfatheredCost definition, Money costOfAcquisition) {

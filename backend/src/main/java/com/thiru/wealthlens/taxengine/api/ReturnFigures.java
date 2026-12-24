@@ -115,9 +115,12 @@ final class ReturnFigures {
         ((CapitalGainsHead) run.valueOf(NodeIds.CAPITALGAINS_INCOME)).bucketOutcomes().stream()
                 .filter(outcome -> outcome.part().isPresent())
                 .forEach(outcome -> {
-                    Map<String, Money> figures = Map.of("consideration", outcome.consideration(),
+                    Map<String, Money> figures = new HashMap<>(Map.of("consideration", outcome.consideration(),
                             "costOfAcquisition", outcome.costOfAcquisition(), "costOfImprovement", outcome.costOfImprovement(),
-                            "transferExpenditure", outcome.transferExpenditure(), "gain", outcome.gain());
+                            "transferExpenditure", outcome.transferExpenditure(), "gain", outcome.gain(),
+                            "received", outcome.saleValue().received(), "exemption", outcome.exemption(),
+                            "gainAfterExemption", outcome.gain().minus(outcome.exemption())));
+                    outcome.saleValue().stampDutyValue().ifPresent(value -> figures.put("stampDutyValue", value));
                     CapitalGainsPart part = outcome.part().get();
                     RuleId termRow = outcome.term().orElseThrow().row();
                     items.computeIfAbsent(FieldSource.FromCapitalGainsBuckets.itemKindOf(part), kind -> new ArrayList<>()).add(figures);

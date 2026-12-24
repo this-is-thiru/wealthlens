@@ -1,6 +1,6 @@
 {
   "code": "CG_B8_IMPROVEMENT",
-  "_note": "The cost of improvement a row deducts, unindexed (W-088g7, D-1213 C2a); was a manual entry. Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658). Listed securities have their own section (W-632, D-1605).",
+  "_note": "The cost of improvement a row deducts, unindexed (W-088g7, D-1213 C2a); was a manual entry. Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658). Listed securities have their own section (W-632, D-1605). So has land or building (W-634, D-1606).",
   "label": "Cost of improvement without indexation (long-term, other assets)",
   "source": {
     "type": "FromCapitalGainsBuckets",
@@ -11,7 +11,8 @@
     "exceptTermRows": [
       "CG-TERM-BOND-LISTED",
       "CG-TERM-GOLD-BOND-LISTED",
-      "CG-TERM-LISTED-SECURITY"
+      "CG-TERM-LISTED-SECURITY",
+      "CG-TERM-LAND-BUILDING"
     ]
   }
 }

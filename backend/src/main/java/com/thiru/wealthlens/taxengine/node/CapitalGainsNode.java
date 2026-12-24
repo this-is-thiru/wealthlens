@@ -134,7 +134,7 @@ public final class CapitalGainsNode implements ComputationNode {
         List<BucketOutcome> outcomes = new ArrayList<>();
         List<CapitalGainsInput.Bucket> outcomeBuckets = new ArrayList<>();
         List<ReinvestmentExemption.BucketGain> taken = takenBuckets(ctx, lines, annotations, outcomes, outcomeBuckets);
-        Map<CapitalGainsInput.Bucket, CapitalGainsPart> partOfBucket = new IdentityHashMap<>();
+        Map<CapitalGainsInput.Bucket, Placed> placedBuckets = new IdentityHashMap<>();
         List<ReinvestmentExemption.Chargeable> chargeableGains = ReinvestmentExemption.chargeableGainsOf(ctx, taken, lines);
         for (int position = 0; position < taken.size(); position++) {
             ReinvestmentExemption.BucketGain entry = taken.get(position);
@@ -142,7 +142,7 @@ public final class CapitalGainsNode implements ComputationNode {
             Money chargeable = exempted.gain();
             CapitalGainsPart part = partOf(ctx, entry.bucket(), chargeable, entry.term(),
                     CapitalGainsStt.of(ctx, entry.bucket(), chargeable, entry.term(), lines));
-            partOfBucket.put(entry.bucket(), part);
+            placedBuckets.put(entry.bucket(), new Placed(part, exempted.exempt()));
             net.merge(part, chargeable, Money::plus);
             Optional<Money> indexed = CapitalGainsIndexation.indexedGainOf(ctx, entry.bucket(), entry.gain(), lines).map(exempted::indexedAfter);
             if (chargeable.isGreaterThan(Money.ZERO)) {
@@ -180,7 +180,7 @@ public final class CapitalGainsNode implements ComputationNode {
         Money longTermLeft = setOff(ctx, parts, longTermLoss, true, declared, lines);
         Money shortTermLeft = setOff(ctx, parts, shortTermLoss, false, declared, lines);
         CapitalGainsHead head = new CapitalGainsHead(available, indexed, shortTermLeft, longTermLeft,
-                withParts(outcomes, outcomeBuckets, partOfBucket));
+                withParts(outcomes, outcomeBuckets, placedBuckets));
         return new NodeResult(head, lines, annotations);
     }
 
@@ -315,18 +315,25 @@ public final class CapitalGainsNode implements ComputationNode {
                 gain.fullValue(),
                 gain.costOfAcquisition(),
                 CapitalGainsImprovement.costOf(gain.improvements()),
-                CapitalGainsCharges.chargesUnder(ctx, bucket, ChargeDeductionLimb.TRANSFER_EXPENDITURE), Optional.empty());
+                CapitalGainsCharges.chargesUnder(ctx, bucket, ChargeDeductionLimb.TRANSFER_EXPENDITURE), Optional.empty(),
+                new BucketOutcome.SaleValue(bucket.consideration(), gain.value().stampDutyValue()), Money.ZERO);
     }
 
-    /** Each outcome with the part its bucket's gain went to, where it was taken. */
+    /** Where a taken bucket's gain went, and how much of it a reinvestment exempted. */
+    private record Placed(CapitalGainsPart part, Money exemption) {
+    }
+
+    /** Each outcome with the part its bucket's gain went to and what was exempted, where it was taken. */
     private static List<BucketOutcome> withParts(List<BucketOutcome> outcomes, List<CapitalGainsInput.Bucket> buckets,
-            Map<CapitalGainsInput.Bucket, CapitalGainsPart> parts) {
+            Map<CapitalGainsInput.Bucket, Placed> taken) {
         List<BucketOutcome> placed = new ArrayList<>();
         for (int i = 0; i < outcomes.size(); i++) {
             BucketOutcome outcome = outcomes.get(i);
+            Optional<Placed> place = Optional.ofNullable(taken.get(buckets.get(i)));
             placed.add(new BucketOutcome(outcome.facts(), outcome.gain(), outcome.charges(), outcome.term(),
                     outcome.leftOutBy(), outcome.consideration(), outcome.costOfAcquisition(), outcome.costOfImprovement(),
-                    outcome.transferExpenditure(), Optional.ofNullable(parts.get(buckets.get(i)))));
+                    outcome.transferExpenditure(), place.map(Placed::part), outcome.saleValue(),
+                    place.map(Placed::exemption).orElse(Money.ZERO)));
         }
         return placed;
     }

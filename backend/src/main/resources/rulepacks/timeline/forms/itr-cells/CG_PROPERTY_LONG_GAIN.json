@@ -1,0 +1,12 @@
+{
+  "code": "CG_PROPERTY_LONG_GAIN",
+  "_note": "W-634 (D-1606): Schedule CG item B1e, each property.",
+  "label": "Long-term capital gain on immovable property",
+  "source": {
+    "type": "SumOf",
+    "cells": [
+      "CG_PROPERTY_BALANCE",
+      "-CG_PROPERTY_54F"
+    ]
+  }
+}
