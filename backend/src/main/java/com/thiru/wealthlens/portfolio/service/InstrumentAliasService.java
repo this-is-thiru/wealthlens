@@ -91,10 +91,15 @@ public class InstrumentAliasService {
         return new InstrumentAliasRegistration(created, skipped);
     }
 
-    /** The stock code a value names, as the file writes it; empty when the owner has not registered it. */
+    /**
+     * The stock code a value names, as the file writes it; empty when the owner has not registered it.
+     *
+     * @param fileBroker whose file it is; looked up only for a name of the broker's own
+     */
     @Transactional(readOnly = true)
-    public Optional<String> stockCodeOf(InstrumentAliasKind kind, BrokerName brokerName, String value) {
-        return instrumentAliasRepository.findAlias(kind, brokerName, value).map(InstrumentAliasEntity::getStockCode);
+    public Optional<String> stockCodeOf(InstrumentAliasKind kind, BrokerName fileBroker, String value) {
+        return instrumentAliasRepository.findAlias(kind, kind.isBrokersOwn() ? fileBroker : null, value)
+                .map(InstrumentAliasEntity::getStockCode);
     }
 
     /**

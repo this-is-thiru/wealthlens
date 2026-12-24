@@ -1477,7 +1477,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         assertThat(JsonPath.from(response.body()).getList("content")).isEmpty();
     }
 
-    private static String[] ipoRow(String symbol, String date, double quantity, double price) {
+    static String[] ipoRow(String symbol, String date, double quantity, double price) {
         String[] row = regularRow(symbol, "", date, "buy", quantity, price);
         row[10] = "IPO";
         row[11] = "IPO";

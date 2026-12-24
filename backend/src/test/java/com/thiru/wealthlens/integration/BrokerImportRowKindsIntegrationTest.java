@@ -2,6 +2,7 @@ package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.integration.BrokerImportIntegrationTest.FUND_HEADER_B;
 import static com.thiru.wealthlens.integration.BrokerImportIntegrationTest.alias;
+import static com.thiru.wealthlens.integration.BrokerImportIntegrationTest.ipoRow;
 import static com.thiru.wealthlens.integration.BrokerImportIntegrationTest.regularRow;
 import static com.thiru.wealthlens.integration.BrokerImportIntegrationTest.tradebook;
 import static com.thiru.wealthlens.integration.BrokerImportIntegrationTest.upstox;
@@ -19,12 +20,17 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
@@ -58,6 +64,8 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private PendingTradeRepository pendingTradeRepository;
+    @Autowired
+    private SecurityMovementRepository securityMovementRepository;
 
     @Autowired
     private CorporateActionLegRepository corporateActionLegRepository;
@@ -124,6 +132,71 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         importFile("ZERODHA", file).statusCode(400).body("detail", containsString("Row 17: a buyback of BUYCO on 2025-06-10"))
                 .body("detail", containsString("record the company's buyback first"));
         assertThat(trades()).isEmpty();
+    }
+
+    @Test
+    void importTrades_whenAnIpoRowsStockIsNotOnFile_holdsItAndRecordsTheCreditOnceItIs() {
+        // Given — 12 allotted at 250, credited on 1 May, and 5 sold on 5 May; neither the symbol nor the ISIN is on file
+        setStart("ZERODHA");
+        byte[] file = tradebook(ipoRow("IPOCO", "2025-05-02", 12, 250.0),
+                regularRow("IPOCO", isinFor("IPOCO"), "2025-05-05", "sell", 5, 300.0));
+
+        // When — the file is sent twice
+        importFile("ZERODHA", file, "IPOCO:2025-05-01").statusCode(200)
+                .body(containsString("0 IPO credits recorded, 0 already recorded, 1 held until its stock is on file"));
+        importFile("ZERODHA", file, "IPOCO:2025-05-01").statusCode(200)
+                .body(containsString("0 IPO credits recorded, 1 already recorded"));
+
+        // Then — both rows held, once each
+        assertThat(pendingTradeRepository.findAll()).hasSize(2)
+                .allSatisfy(row -> assertThat(row.getReasonCode()).isEqualTo(PendingReasonCode.UNKNOWN_INSTRUMENT));
+        assertThat(securityMovementRepository.findByEmail(USER)).isEmpty();
+
+        // When
+        register("IPOCO", "ZERODHA", "BROKER_SYMBOL", "IPOCO");
+
+        // Then — a credit on its own date, not a purchase, and the sale takes 5 of its 12 shares
+        assertThat(securityMovementRepository.findByEmail(USER)).singleElement().satisfies(movement -> {
+            assertThat(movement.getReasonCode()).isEqualTo(MovementReasonCode.IPO_CREDIT);
+            assertThat(movement.getMovementDate()).isEqualTo(LocalDate.of(2025, 5, 1));
+        });
+        assertThat(trades()).singleElement()
+                .extracting(TransactionEntity::getTransactionType).isEqualTo(TransactionType.SELL);
+        assertThat(lots()).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(7.0));
+        importFile("ZERODHA", file, "IPOCO:2025-05-01").statusCode(200)
+                .body(containsString("0 IPO credits recorded, 1 already recorded"));
+    }
+
+    @Test
+    void importTrades_whenABuybacksStockIsNotOnFile_neverBecomesAMarketSale() {
+        // Given — a buyback by a stock not on file, whose event is not stored either
+        setStart("ZERODHA");
+        byte[] file = tradebook(regularRow("BUYCO", isinFor("BUYCO"), "2025-05-02", "buy", 1, 3000), buybackRow());
+        importFile("ZERODHA", file).statusCode(200).body(containsString("0 recorded")).body(containsString("2 held"));
+
+        // When — the stock is put on file
+        register("BUYCO", "ZERODHA", "BROKER_SYMBOL", "BUYCO");
+
+        // Then — the purchase is recorded; the buyback waits for its event, and is not recorded as a sale even when asked
+        assertThat(trades()).singleElement().extracting(TransactionEntity::getTransactionType).isEqualTo(TransactionType.BUY);
+        PendingTradeEntity buyback = open();
+        assertThat(buyback.getReason()).contains("no stored buyback's window covers that date");
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(Map.of("resolution", "RECORD"))
+                .post("/api/v1/me/portfolio/pending-trades/" + buyback.getId() + "/resolution").then().statusCode(400)
+                .body("detail", containsString("it is not recorded as a market sale"));
+
+        // When — the event is stored and the held rows released
+        storeBuyback();
+        given().header("Authorization", "Bearer " + generateToken(USER)).post("/api/v1/me/portfolio/pending-trades/release").then()
+                .statusCode(200);
+
+        // Then — it waits for the accepted quantity, as every buyback does
+        assertThat(open().getReasonCode()).isEqualTo(PendingReasonCode.INSIDE_TENDER_WINDOW);
+        assertThat(trades()).hasSize(1);
+    }
+
+    private PendingTradeEntity open() {
+        return pendingTradeRepository.findAll().stream().filter(row -> row.getStatus() == PendingTradeStatus.PENDING).findFirst().orElseThrow();
     }
 
     @Test

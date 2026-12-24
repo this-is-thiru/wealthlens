@@ -140,7 +140,7 @@ class ArchitectureTest {
             Map.entry("HoldingsReconciliationService", "sets a broker's last trade dates beside its statement"),
             Map.entry("PortfolioService", "records trades"),
             Map.entry("TransactionService", "records trades and lists them as trades"),
-            Map.entry("BrokerTradebookImport", "records a broker file's trades and finds the ones already there"),
+            Map.entry("BrokerCreditImport", "finds an IPO entered by hand as a trade, so its credit is not recorded twice"),
             Map.entry("HeldTradeService", "matches a held trade against the trades already recorded"),
             Map.entry("TradeAmendmentService", "corrects a trade"),
             Map.entry("DeliveryTradeCorrection", "corrects a trade"),

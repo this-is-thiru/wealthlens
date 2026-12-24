@@ -269,7 +269,9 @@ PSQL <<< "SELECT count(*) FROM portfolio.instrument_aliases a LEFT JOIN portfoli
 PSQL <<< "SELECT count(*) FROM portfolio.transactions t JOIN portfolio.instruments i USING (stock_code) WHERE i.asset_type IS DISTINCT FROM t.asset_type;"
 ```
 
-**A second run is safe:** Flyway applies V75 once; a start that fails part-way leaves nothing of it. **Way back:** restore the backup: an older
+V76 (W-650d) runs with it: two empty columns on `portfolio.pending_trades`, nothing to check or fill.
+
+**A second run is safe:** Flyway applies each once; a start that fails part-way leaves nothing of it. **Way back:** restore the backup: an older
 release starts on this schema, but it adds no instrument, so registering an identifier of a new code would fail.
 
 **Confirm what each one is (after the start; `$BASE`, `$ADMIN_TOKEN` as in §1.3; W-650c).** Download into a folder of your own NSE's lists of

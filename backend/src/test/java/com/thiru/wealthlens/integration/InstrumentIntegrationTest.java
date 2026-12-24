@@ -166,7 +166,7 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     /**
      * By hand: SHARE is on NSE's and BSE's lists, so it is a company's share with NSE's name, symbol and BSE's number; SILVER is an
      * exchange-traded fund to both NSE and AMFI, with AMFI's name and NSE's category; FUND is AMFI's alone; ONLYBSE has no kind there, but a
-     * gold bond's type gave GBOND its own; CLASH trades as a fund; GONE is in no list.
+     * gold bond's type gave GBOND its own; CLASH trades as a fund; GONE is in no list; a held trade's ISIN is NEW to NSE, another's nowhere.
      */
     @Test
     void propose_whenTheListsNameInstrumentsOnFile_answersWhatToConfirmAndASecondRunAnswersNothing() {
@@ -175,8 +175,11 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
         jdbc.update("UPDATE portfolio.instruments SET name = 'My gold bond', asset_type = 'GOLD_BOND', kind = 'GOLD_BOND' WHERE stock_code = 'GBOND'");
         jdbc.update("UPDATE portfolio.instruments SET asset_type = 'MUTUAL_FUND' WHERE stock_code = 'CLASH'");
+        held(jdbc, "p1", isinFor("NEWCO"));
+        held(jdbc, "p2", isinFor("NOWHERE"));
         List<MultipartFile> lists = List.of(
-                list("SYMBOL,NAME OF COMPANY, SERIES, ISIN NUMBER\nSHR,Share Limited,EQ,%s\nCLS,Clash Limited,EQ,%s\n", "SHARE", "CLASH"),
+                list("SYMBOL,NAME OF COMPANY, SERIES, ISIN NUMBER\nSHR,Share Limited,EQ,%s\nCLS,Clash Limited,EQ,%s\nNEW,New Limited,EQ,%s\n", "SHARE", "CLASH",
+                        "NEWCO"),
                 list("Symbol,SecurityName,ISINNumber,ETF Underlying\nSLV,ACMESLV,%s,COMMODITY\n", "SILVER"),
                 list("Src,FinInstrmId,ISIN,FinInstrmNm\nBSE,500001,%s,SHARE LTD\nBSE,500002,%s,ONLY\nBSE,800001,%s,SOVEREIGN GO\n", "SHARE",
                         "ONLYBSE", "GBOND"),
@@ -193,11 +196,14 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
                         "Index Funds - Equity Funds", List.of()),
                 new InstrumentConfirmationRequest("GBOND", "My gold bond", InstrumentKind.GOLD_BOND, null, List.of(bse("800001"))),
                 new InstrumentConfirmationRequest("SHARE", "Share Limited", InstrumentKind.COMPANY_SHARE, null, List.of(nse("SHR"), bse("500001"))),
-                new InstrumentConfirmationRequest("SILVER", "Acme Silver ETF", InstrumentKind.EXCHANGE_TRADED_FUND, "COMMODITY", List.of(nse("SLV"))));
+                new InstrumentConfirmationRequest("SILVER", "Acme Silver ETF", InstrumentKind.EXCHANGE_TRADED_FUND, "COMMODITY", List.of(nse("SLV"))),
+                new InstrumentConfirmationRequest("NEW", "New Limited", InstrumentKind.COMPANY_SHARE, null,
+                        List.of(new Identifier(InstrumentAliasKind.ISIN, null, isinFor("NEWCO"), null, null), nse("NEW"))));
         assertThat(first.unsettled()).containsExactly(
                 new Unsettled("CLASH", "Its trades are recorded as MUTUAL_FUND, but the lists say COMPANY_SHARE"),
                 new Unsettled("GONE", "None of its ISINs is in the lists sent"),
-                new Unsettled("ONLYBSE", "Only a list that does not say its kind names it"));
+                new Unsettled("ONLYBSE", "Only a list that does not say its kind names it"),
+                new Unsettled(isinFor("NOWHERE"), "A held trade names this ISIN, and neither NSE's nor AMFI's lists sent do"));
 
         // When — the owner confirms them all, and sends the lists again
         instrumentConfirmationService.confirm(first.proposals());
@@ -205,7 +211,14 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(second.proposals()).isEmpty();
-        assertThat(second.unchanged()).isEqualTo(4);
+        assertThat(second.unchanged()).isEqualTo(5);
+    }
+
+    /** A trade held since its ISIN is not on file. */
+    private static void held(JdbcTemplate jdbc, String id, String isin) {
+        jdbc.update("INSERT INTO portfolio.pending_trades (id, email, status, reason_code, reason, source, trade_flow, stock_code, instrument_kind,"
+                + " broker_name, account_holder_id, transaction_type, quantity, price, transaction_date) VALUES (?, 'e', 'PENDING',"
+                + " 'WAITING_BEHIND', 'r', 'BROKER_IMPORT', 'V2', ?, 'ISIN', 'ZERODHA', 'h', 'BUY', 1, 1, DATE '2025-05-02')", id, isin);
     }
 
     private static MultipartFile list(String text, String... stockCodes) {

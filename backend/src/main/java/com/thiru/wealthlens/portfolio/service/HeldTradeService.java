@@ -5,11 +5,13 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
@@ -33,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -249,12 +252,25 @@ public class HeldTradeService {
     }
 
     /** Holds a broker trade row whose instrument is not yet registered in the alias registry (W-596 C1, C2). */
-    void holdUnknownInstrument(UserMail userMail, AssetRequest request, Origin origin, InstrumentAliasKind instrumentKind) {
+    void holdUnknownInstrument(UserMail userMail, AssetRequest request, Origin origin, InstrumentAliasKind instrumentKind,
+                               TradeSettlement settlement) {
+        holdUnknown(userMail, request, origin, instrumentKind, pending -> pending.setSettlement(settlement));
+    }
+
+    /** Holds shares a file credits without a trade, their stock not on file (W-650d). */
+    void holdUnknownCredit(UserMail userMail, AssetRequest request, Origin origin, InstrumentAliasKind instrumentKind,
+                           MovementReasonCode movementReason) {
+        holdUnknown(userMail, request, origin, instrumentKind, pending -> pending.setMovementReason(movementReason));
+    }
+
+    private void holdUnknown(UserMail userMail, AssetRequest request, Origin origin, InstrumentAliasKind instrumentKind,
+                             Consumer<PendingTradeEntity> fact) {
         String reason = instrumentKind + " \"" + request.getStockCode()
                 + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases";
         holdingKeyLock.holdFor(keyOf(userMail, request));
         PendingTradeEntity pending = buildPending(userMail, request, origin, PendingReasonCode.UNKNOWN_INSTRUMENT, reason);
         pending.setInstrumentKind(instrumentKind);
+        fact.accept(pending);
         persistPending(pending, origin, reason);
     }
 
@@ -301,9 +317,24 @@ public class HeldTradeService {
 
     /** Holds a sale inside a buyback's window for the owner's accepted quantity (W-540f1, T2). */
     public void holdInsideTenderWindow(UserMail userMail, AssetRequest request, Origin origin, CorporateActionEntity action) {
-        save(userMail, request, origin, PendingReasonCode.INSIDE_TENDER_WINDOW,
-                "A " + action.getType() + " of " + action.getStockCode() + " is open from " + action.getWindowOpens()
-                        + " to " + action.getWindowSettles() + "; answer it with the accepted quantity", null);
+        save(userMail, request, origin, PendingReasonCode.INSIDE_TENDER_WINDOW, openTender(action), null);
+    }
+
+    /** A sale whose stock is now known to have had a buyback open that day waits for the owner's accepted quantity (W-650d). */
+    void holdInsideTenderWindowOnRelease(String id, CorporateActionEntity action) {
+        holdOnRelease(id, PendingReasonCode.INSIDE_TENDER_WINDOW, openTender(action), null);
+    }
+
+    /** A buyback of a stock now known, whose event is not stored, keeps waiting: a market sale it is not (W-650d). */
+    void holdBuybackWithoutEvent(PendingTradeEntity row) {
+        holdOnRelease(row.getId(), PendingReasonCode.UNKNOWN_INSTRUMENT, "A buyback of " + row.getStockCode() + " on "
+                + row.getTransactionDate() + ", but no stored buyback's window covers that date; record the company's buyback, then release"
+                + " at POST /api/v1/me/portfolio/pending-trades/release", null);
+    }
+
+    private static String openTender(CorporateActionEntity action) {
+        return "A " + action.getType() + " of " + action.getStockCode() + " is open from " + action.getWindowOpens()
+                + " to " + action.getWindowSettles() + "; answer it with the accepted quantity";
     }
 
     /** Holds a trade that offsets a pending row of the same key, same day, opposite side, equal quantity and price (W-540f1, T3). */
