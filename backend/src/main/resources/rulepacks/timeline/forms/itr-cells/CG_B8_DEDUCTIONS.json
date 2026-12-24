@@ -1,11 +1,12 @@
 {
   "code": "CG_B8_DEDUCTIONS",
-  "_note": "Cost of improvement is not computed, so it adds nothing. Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658).",
+  "_note": "Adds the cost of improvement, which W-088g7 computed but this total left out (W-632 C2a, D-1605). Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658).",
   "label": "Total deductions under section 48 (long-term, other assets)",
   "source": {
     "type": "SumOf",
     "cells": [
       "CG_B8_COST",
+      "CG_B8_IMPROVEMENT",
       "CG_B8_EXPENDITURE"
     ]
   }

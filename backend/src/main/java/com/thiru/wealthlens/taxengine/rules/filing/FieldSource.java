@@ -148,23 +148,38 @@ public sealed interface FieldSource {
 
     /**
      * A figure of the capital-gains buckets whose gain went to these parts, added together — Schedule CG's rows are totals
-     * by category, each category a part (W-093a Q1a, D-658).
+     * by category, each category a part (W-093a Q1a, D-658). Where a form divides a part by the kind of asset, as it asks for listed
+     * securities apart, a cell names the holding-period rows that tell the kinds apart (W-632).
      *
      * @param parts the parts
      * @param figure {@code consideration}, {@code costOfAcquisition}, {@code costOfImprovement}, {@code transferExpenditure} or {@code gain}
+     * @param termRows only the buckets whose term one of these {@code RS-CG-TERM} rows decided; empty for every bucket
+     * @param exceptTermRows every bucket but those whose term one of these rows decided; empty for none left out
      */
-    record FromCapitalGainsBuckets(List<CapitalGainsPart> parts, String figure) implements FieldSource {
+    record FromCapitalGainsBuckets(List<CapitalGainsPart> parts, String figure, List<RuleId> termRows,
+            List<RuleId> exceptTermRows) implements FieldSource {
 
         /** The kind under which the buckets of a part are handed to the mapper. */
         public static String itemKindOf(CapitalGainsPart part) {
             return "CAPITAL_GAINS_BUCKET " + part.value();
         }
 
+        /** The kind under which the buckets of a part whose term this row decided are handed to the mapper. */
+        public static String itemKindOf(CapitalGainsPart part, RuleId termRow) {
+            return itemKindOf(part) + " " + termRow.value();
+        }
+
         public FromCapitalGainsBuckets {
             if (parts == null || parts.isEmpty() || figure == null || figure.isBlank()) {
                 throw new IllegalArgumentException("FromCapitalGainsBuckets names at least one part and its figure");
             }
+            if (termRows == null || exceptTermRows == null || !termRows.isEmpty() && !exceptTermRows.isEmpty()) {
+                throw new IllegalArgumentException("FromCapitalGainsBuckets names the term rows it reads or those it leaves out,"
+                        + " not both; an empty list for none");
+            }
             parts = List.copyOf(parts);
+            termRows = List.copyOf(termRows);
+            exceptTermRows = List.copyOf(exceptTermRows);
         }
     }
 

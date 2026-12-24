@@ -283,15 +283,31 @@ public final class ScheduleMapper {
     private static Reading fromBuckets(FromCapitalGainsBuckets source, Figures figures) {
         Money total = Money.ZERO;
         for (CapitalGainsPart part : source.parts()) {
-            for (Map<String, Money> bucket : figures.items().getOrDefault(FromCapitalGainsBuckets.itemKindOf(part), List.of())) {
+            for (Map<String, Money> bucket : bucketsRead(part, source, figures)) {
                 Money amount = bucket.get(source.figure());
                 if (amount == null) {
                     return Reading.unavailable("A capital-gains bucket has no figure " + source.figure());
                 }
                 total = total.plus(amount);
             }
+            for (RuleId left : source.exceptTermRows()) {
+                for (Map<String, Money> bucket : figures.items().getOrDefault(FromCapitalGainsBuckets.itemKindOf(part, left), List.of())) {
+                    // a figure of a bucket already read above, so it is there
+                    total = total.minus(bucket.get(source.figure()));
+                }
+            }
         }
         return Reading.of(total);
+    }
+
+    /** The part's buckets the source reads, before any it leaves out: a term row no cell names stays in the part's total (W-632). */
+    private static List<Map<String, Money>> bucketsRead(CapitalGainsPart part, FromCapitalGainsBuckets source, Figures figures) {
+        if (source.termRows().isEmpty()) {
+            return figures.items().getOrDefault(FromCapitalGainsBuckets.itemKindOf(part), List.of());
+        }
+        return source.termRows().stream()
+                .flatMap(row -> figures.items().getOrDefault(FromCapitalGainsBuckets.itemKindOf(part, row), List.of()).stream())
+                .toList();
     }
 
     private static Reading fromNodes(FromNodes source, Figures figures) {

@@ -283,6 +283,30 @@ class ScheduleMapperTest {
         assertThat(cell(cells, interest).amount()).contains(Money.of("114000"));
     }
 
+    @Test
+    void fill_whenAPartIsDividedByTermRow_leavesARowNoCellNamesInTheRemainder() {
+        // Given — gains of 60,000 on a listed bond and 30,000 decided by a row neither cell names
+        CapitalGainsPart other = new CapitalGainsPart("LONG_TERM_OTHER");
+        RuleId bond = new RuleId("SYN-TERM-BOND");
+        ScheduleCell listed = new ScheduleCell(new CellCode("SYN_LISTED"), "Listed", new FieldSource.FromCapitalGainsBuckets(
+                List.of(other), "gain", List.of(bond), List.of()), ScheduleCell.Sign.AS_COMPUTED);
+        ScheduleCell rest = new ScheduleCell(new CellCode("SYN_REST"), "The rest", new FieldSource.FromCapitalGainsBuckets(
+                List.of(other), "gain", List.of(), List.of(bond)), ScheduleCell.Sign.AS_COMPUTED);
+        Map<String, Money> bondGain = Map.of("gain", Money.of("60000"));
+        ScheduleMapper.Figures run = new ScheduleMapper.Figures(Map.of(), Map.of(), figures(Map.of()).returned(), Optional.empty(),
+                Map.of(), Map.of(), Map.of(FieldSource.FromCapitalGainsBuckets.itemKindOf(other),
+                        List.of(bondGain, Map.of("gain", Money.of("30000"))),
+                        FieldSource.FromCapitalGainsBuckets.itemKindOf(other, bond), List.of(bondGain)),
+                Map.of(), Map.of(), NO_ACCRUALS, Map.of());
+
+        // When
+        List<FilledCell> cells = ScheduleMapper.fill(form("SYN-1", "B1.i", List.of(listed, rest)), run);
+
+        // Then
+        assertThat(cell(cells, listed).amount()).contains(Money.of("60000"));
+        assertThat(cell(cells, rest).amount()).contains(Money.of("30000"));
+    }
+
     private static final CapitalGainsPart SHORT_LISTED = new CapitalGainsPart("SHORT_TERM_LISTED_EQUITY");
 
     private static final FieldSource.Period UP_TO_15_JUNE = new FieldSource.Period(MonthDay.of(4, 1), MonthDay.of(6, 15));

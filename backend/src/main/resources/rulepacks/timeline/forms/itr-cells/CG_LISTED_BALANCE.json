@@ -1,0 +1,12 @@
+{
+  "code": "CG_LISTED_BALANCE",
+  "_note": "W-632 (D-1605): Schedule CG, listed securities other than a unit (s.112(1)); ITR-2 B2, ITR-3 B3, Gazette 2026/271436 pp.45 – 46, 102 – 103.",
+  "label": "Balance (long-term, listed securities)",
+  "source": {
+    "type": "SumOf",
+    "cells": [
+      "CG_LISTED_CONSIDERATION",
+      "-CG_LISTED_DEDUCTIONS"
+    ]
+  }
+}

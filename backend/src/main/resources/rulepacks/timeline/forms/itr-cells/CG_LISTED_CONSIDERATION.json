@@ -1,0 +1,17 @@
+{
+  "code": "CG_LISTED_CONSIDERATION",
+  "_note": "W-632 (D-1605): Schedule CG, listed securities other than a unit (s.112(1)); ITR-2 B2, ITR-3 B3, Gazette 2026/271436 pp.45 – 46, 102 – 103. Listed is what the holding-period row that decided the term says; a gold bond sold on NSE or BSE is taken with them (C1a, as D-1086 Q3).",
+  "label": "Full value of consideration (long-term, listed securities)",
+  "source": {
+    "type": "FromCapitalGainsBuckets",
+    "parts": [
+      "LONG_TERM_OTHER"
+    ],
+    "figure": "consideration",
+    "termRows": [
+      "CG-TERM-BOND-LISTED",
+      "CG-TERM-GOLD-BOND-LISTED",
+      "CG-TERM-LISTED-SECURITY"
+    ]
+  }
+}

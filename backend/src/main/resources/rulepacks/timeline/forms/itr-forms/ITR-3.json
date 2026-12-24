@@ -390,6 +390,34 @@
               "cell": "CG_STCG_TOTAL"
             },
             {
+              "path": "CG.B3.a",
+              "cell": "CG_LISTED_CONSIDERATION"
+            },
+            {
+              "path": "CG.B3.b.i",
+              "cell": "CG_LISTED_COST"
+            },
+            {
+              "path": "CG.B3.b.ii",
+              "cell": "CG_LISTED_IMPROVEMENT"
+            },
+            {
+              "path": "CG.B3.b.iii",
+              "cell": "CG_LISTED_EXPENDITURE"
+            },
+            {
+              "path": "CG.B3.b.iv",
+              "cell": "CG_LISTED_DEDUCTIONS"
+            },
+            {
+              "path": "CG.B3.c",
+              "cell": "CG_LISTED_BALANCE"
+            },
+            {
+              "path": "CG.B3.e",
+              "cell": "CG_LISTED_GAIN"
+            },
+            {
               "path": "CG.B4.a",
               "cell": "CG_B3_LTCG_112A"
             },
