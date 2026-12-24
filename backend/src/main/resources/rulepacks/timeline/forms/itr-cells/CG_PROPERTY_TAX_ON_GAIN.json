@@ -1,0 +1,10 @@
+{
+  "code": "CG_PROPERTY_TAX_ON_GAIN",
+  "_note": "W-635 (D-1609): Schedule CG item B1 ei(A), 1e at the first rate of RATE-CG-LONG-OTHER, each property (Gazette 2026/271436 pp.44 – 45, 101 – 102).",
+  "label": "Tax as per section 112(1)(a)(ii)(B) (property)",
+  "source": {
+    "type": "FromItemFigure",
+    "figure": "taxOnGain",
+    "ifNone": "The cap on the tax does not reach this sale: it is for land or a building a resident acquired before 23 July 2024"
+  }
+}

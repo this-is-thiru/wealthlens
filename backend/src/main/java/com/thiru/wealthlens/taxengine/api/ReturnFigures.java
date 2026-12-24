@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.api;
 import com.thiru.wealthlens.taxengine.input.Declaration;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
+import com.thiru.wealthlens.taxengine.pipeline.BucketOutcome;
 import com.thiru.wealthlens.taxengine.pipeline.BusinessHead;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
@@ -137,6 +138,10 @@ final class ReturnFigures {
                             "transferExpenditure", outcome.transferExpenditure(), "gain", outcome.gain(),
                             "received", outcome.saleValue().received(), "exemption", outcome.exemption(),
                             "gainAfterExemption", outcome.gain().minus(outcome.exemption())));
+                    figures.put("excessTax", outcome.indexed().map(BucketOutcome.IndexedMeasure::excessTax).orElse(Money.ZERO));
+                    outcome.indexed().ifPresent(measure -> figures.putAll(Map.of("indexedCost", measure.costOfAcquisition(),
+                            "indexedImprovement", measure.costOfImprovement(), "indexedGain", measure.gainAfterExemption(),
+                            "taxOnGain", measure.taxOnGain(), "taxOnIndexedGain", measure.taxOnIndexedGain())));
                     outcome.saleValue().stampDutyValue().ifPresent(value -> figures.put("stampDutyValue", value));
                     CapitalGainsPart part = outcome.part().get();
                     RuleId termRow = outcome.term().orElseThrow().row();

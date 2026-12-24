@@ -124,11 +124,17 @@ public sealed interface FieldSource {
     /**
      * One figure of the item a {@link ScheduleGroup} is repeating over, such as a house property's {@code annualValue}
      * (W-093a C1a, D-658). Read only inside a group (I21).
+     *
+     * @param figure the figure
+     * @param ifNone what the person is told where the item has no such figure, such as a sale the cap on tax does not reach (W-635)
      */
-    record FromItemFigure(String figure) implements FieldSource {
+    record FromItemFigure(String figure, Optional<String> ifNone) implements FieldSource {
         public FromItemFigure {
             if (figure == null || figure.isBlank()) {
                 throw new IllegalArgumentException("FromItemFigure names the item's figure");
+            }
+            if (ifNone == null || ifNone.filter(String::isBlank).isPresent()) {
+                throw new IllegalArgumentException("FromItemFigure's ifNone is a sentence or absent");
             }
         }
     }
@@ -153,7 +159,7 @@ public sealed interface FieldSource {
      *
      * @param parts the parts
      * @param figure {@code consideration}, {@code costOfAcquisition}, {@code costOfImprovement}, {@code transferExpenditure},
-     *     {@code gain}, {@code exemption} or {@code gainAfterExemption}
+     *     {@code gain}, {@code exemption}, {@code gainAfterExemption} or {@code excessTax}
      * @param termRows only the buckets whose term one of these {@code RS-CG-TERM} rows decided; empty for every bucket
      * @param exceptTermRows every bucket but those whose term one of these rows decided; empty for none left out
      */

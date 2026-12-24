@@ -557,7 +557,8 @@ class ItrFormChoiceTest {
                 .map(RecordComponent::getName).filter(name -> !name.equals("position"))
                 .collect(Collectors.toSet());
         Set<String> saleFigures = Set.of("received", "stampDutyValue", "consideration", "costOfAcquisition", "costOfImprovement",
-                "transferExpenditure", "gain", "exemption", "gainAfterExemption");
+                "transferExpenditure", "gain", "exemption", "gainAfterExemption", "indexedCost", "indexedImprovement", "indexedGain",
+                "taxOnGain", "taxOnIndexedGain", "excessTax");
         var forms = ShippedRulePacks.compile("rulepacks", Set.of(TY_2025_26)).load(TY_2025_26).itrForms().values();
         List<FieldSource> sources = forms.stream().flatMap(form -> form.schedules().stream())
                 .flatMap(schedule -> Stream.concat(schedule.fields().stream(),

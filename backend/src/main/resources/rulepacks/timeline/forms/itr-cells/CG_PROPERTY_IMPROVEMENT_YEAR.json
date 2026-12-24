@@ -1,0 +1,9 @@
+{
+  "code": "CG_PROPERTY_IMPROVEMENT_YEAR",
+  "_note": "W-635 (D-1609): Schedule CG item B1 b.iib(b): a year, which a box of amounts cannot hold, each property (Gazette 2026/271436 pp.44 – 45, 101 – 102).",
+  "label": "Year of improvement (property)",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "Enter the year of each improvement, with a row for each, from your records"
+  }
+}
