@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
+import com.thiru.wealthlens.portfolio.dto.HoldingAcquisition;
 import com.thiru.wealthlens.portfolio.dto.LotEvidence;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
@@ -10,6 +11,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.shared.dto.DateRangeFilter;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.entity.query.QueryBuilder;
@@ -50,6 +52,7 @@ public class PortfolioQueryService {
     private final PortfolioRepository portfolioRepository;
     private final ProfitAndLossService profitAndLossService;
     private final HeldTradeService heldTradeService;
+    private final HoldingLedger holdingLedger;
     private final ChargeViewAssembler chargeViewAssembler;
     private final AccountHolders accountHolders;
     private final Clock clock;
@@ -75,9 +78,11 @@ public class PortfolioQueryService {
     /** Each lot as an answer, its holder named from the register, the one place a holder's name is kept (W-502b). */
     public List<AssetResponse> asResponses(List<AssetEntity> lots) {
         Map<String, String> names = accountHolders.names(TCollectionUtil.map(lots, AssetEntity::getAccountHolderId));
+        Map<String, HoldingAcquisition> acquisitions = holdingLedger.acquisitionsOf(buyIdsOf(lots));
         return TCollectionUtil.map(lots, lot -> {
             AssetResponse response = TJsonMapper.copy(lot, AssetResponse.class);
             response.setAccountHolder(names.get(lot.getAccountHolderId()));
+            response.setAcquisitions(acquisitionsOf(List.of(lot), acquisitions));
             return response;
         });
     }
@@ -103,12 +108,22 @@ public class PortfolioQueryService {
         Map<Holding, List<AssetEntity>> assetMap = TCollectionUtil.groupingBy(held, Holding::of);
         ChargeViewAssembler.ChargeLookup lookup = chargeViewAssembler.forLots(userMail.getEmail(), held);
         Map<String, String> names = accountHolders.names(TCollectionUtil.map(held, AssetEntity::getAccountHolderId));
+        Map<String, HoldingAcquisition> acquisitions = holdingLedger.acquisitionsOf(buyIdsOf(held));
         return TCollectionUtil.map(assetMap.values(), lots -> {
             AssetResponse assetResponse = combineAllDetailsOfEntities(lots);
             assetResponse.setAccountHolder(names.get(lots.getFirst().getAccountHolderId()));
+            assetResponse.setAcquisitions(acquisitionsOf(lots, acquisitions));
             assetResponse.setCharges(chargeViewAssembler.assetCharges(lookup, lots));
             return assetResponse;
         });
+    }
+
+    private static List<String> buyIdsOf(List<AssetEntity> lots) {
+        return lots.stream().flatMap(lot -> lot.getBuyTransactionIds().stream()).distinct().toList();
+    }
+
+    private static List<HoldingAcquisition> acquisitionsOf(List<AssetEntity> lots, Map<String, HoldingAcquisition> byBuyId) {
+        return buyIdsOf(lots).stream().filter(byBuyId::containsKey).map(byBuyId::get).distinct().toList();
     }
 
     public List<AssetResponse> getStocksWithDateRange(UserMail userMail, DateRangeFilter dateRange) {

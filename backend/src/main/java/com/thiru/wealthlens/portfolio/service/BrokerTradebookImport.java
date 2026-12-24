@@ -409,15 +409,7 @@ public class BrokerTradebookImport {
                 && stored.getBrokerName() == brokerName
                 && Objects.equals(stored.getStockCode(), credit.stockCode())
                 && DoubleUtil.equal(stored.getQuantity(), credit.credit().quantity())
-                && statedUnitCost(stored).filter(cost -> DoubleUtil.equal(cost, credit.credit().unitPrice())).isPresent();
-    }
-
-    /** A credit entered by hand may state its total cost instead of its unit cost. */
-    private static Optional<Double> statedUnitCost(SecurityMovementEntity stored) {
-        if (stored.getUnitCost() != null) {
-            return Optional.of(stored.getUnitCost());
-        }
-        return Optional.ofNullable(stored.getTotalCost()).map(total -> total / stored.getQuantity());
+                && stored.statedUnitCost().filter(cost -> DoubleUtil.equal(cost, credit.credit().unitPrice())).isPresent();
     }
 
     /**

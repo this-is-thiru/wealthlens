@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.Clock;
 import java.time.Instant;
@@ -41,6 +42,9 @@ class PortfolioQueryServiceTest {
 
     @Mock
     private HeldTradeService heldTradeService;
+
+    @Mock
+    private HoldingLedger holdingLedger;
 
     @Mock
     private AccountHolders accountHolders;

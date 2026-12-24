@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service.export;
 
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
+import com.thiru.wealthlens.portfolio.dto.HoldingEntryResponse;
 import com.thiru.wealthlens.portfolio.dto.LotEvidence;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.export.PortfolioExportColumns.TransactionQuantity;
@@ -23,6 +24,7 @@ public final class PortfolioExcelExporter {
 
     private static final String ASSETS_SHEET = "ASSETS";
     private static final String TRANSACTIONS_SHEET = "TRANSACTIONS";
+    private static final String HOLDING_ENTRIES_SHEET = "HOLDING ENTRIES";
 
     private PortfolioExcelExporter() {
     }
@@ -49,6 +51,11 @@ public final class PortfolioExcelExporter {
                                                     List<String> selectedColumns) {
         return ExcelWorkbooks.toStream(List.of(new ExcelSheet<>(TRANSACTIONS_SHEET,
                 ExcelColumn.select(PortfolioExportColumns.TRANSACTIONS, selectedColumns), transactions)));
+    }
+
+    public static ByteArrayInputStream holdingEntries(List<HoldingEntryResponse> entries, List<String> selectedColumns) {
+        return ExcelWorkbooks.toStream(List.of(new ExcelSheet<>(HOLDING_ENTRIES_SHEET,
+                ExcelColumn.select(PortfolioExportColumns.HOLDING_ENTRIES, selectedColumns), entries)));
     }
 
     /** The upload template: the columns the parser reads, and one row showing the shape. */

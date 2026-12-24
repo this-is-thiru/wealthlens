@@ -7,19 +7,14 @@ import com.thiru.wealthlens.portfolio.dto.CoverageTimeline;
 import com.thiru.wealthlens.portfolio.dto.CoverageTimeline.Range;
 import com.thiru.wealthlens.portfolio.dto.OpeningSuggestion;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
-import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
-import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
-import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
-import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingEntry;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import java.time.LocalDate;
@@ -51,9 +46,7 @@ public class OpeningSuggestions {
             .thenComparingInt(change -> change.delta() > 0 ? 0 : 1);
 
     private final PendingTradeRepository pendingTradeRepository;
-    private final TransactionRepository transactionRepository;
-    private final SecurityMovementRepository securityMovementRepository;
-    private final CustodyTransferRepository custodyTransferRepository;
+    private final HoldingLedger holdingLedger;
     private final CorporateActionRepository corporateActionRepository;
     private final CoveredPeriods coveredPeriods;
     private final SecurityMovementService securityMovementService;
@@ -63,13 +56,10 @@ public class OpeningSuggestions {
         if (heldByKey.isEmpty()) {
             return List.of();
         }
-        UserFacts facts = new UserFacts(
-                transactionRepository.findRecordedInTradeOrder(email),
-                securityMovementRepository.findByEmailAndVoidedFalse(email),
-                custodyTransferRepository.findByEmailAndVoidedFalse(email));
+        List<HoldingEntry> entries = holdingLedger.entriesOf(email);
         List<OpeningSuggestion> suggestions = new ArrayList<>();
         for (Map.Entry<HoldingKey, List<PendingTradeEntity>> entry : heldByKey.entrySet()) {
-            suggestForKey(entry.getKey(), entry.getValue(), facts).ifPresent(suggestions::add);
+            suggestForKey(entry.getKey(), entry.getValue(), entries).ifPresent(suggestions::add);
         }
         return suggestions;
     }
@@ -117,7 +107,8 @@ public class OpeningSuggestions {
                         || row.getReasonCode() == PendingReasonCode.WAITING_BEHIND);
     }
 
-    private Optional<OpeningSuggestion> suggestForKey(HoldingKey key, List<PendingTradeEntity> heldRows, UserFacts facts) {
+    private Optional<OpeningSuggestion> suggestForKey(HoldingKey key, List<PendingTradeEntity> heldRows,
+                                                      List<HoldingEntry> entries) {
         List<PendingTradeEntity> heldSales = heldRows.stream()
                 .filter(row -> row.getTransactionType() == TransactionType.SELL).toList();
         LocalDate earliestHeld = heldRows.stream().map(PendingTradeEntity::getTransactionDate)
@@ -133,7 +124,7 @@ public class OpeningSuggestions {
             return Optional.of(new OpeningSuggestion(key.stockCode(), key.brokerName(), key.accountHolderId(),
                     openOn, Optional.empty(), Optional.of(CORPORATE_ACTION_REASON), pendingIds));
         }
-        double deepestShortfall = deepestShortfall(key, heldRows, facts, lastHeld);
+        double deepestShortfall = deepestShortfall(key, heldRows, entries, lastHeld);
         if (deepestShortfall <= 0 || DoubleUtil.equal(deepestShortfall, 0.0)) {
             return Optional.empty();
         }
@@ -152,12 +143,13 @@ public class OpeningSuggestions {
         return action.getExDate() != null ? action.getExDate() : action.getRecordDate();
     }
 
-    private static double deepestShortfall(HoldingKey key, List<PendingTradeEntity> heldRows, UserFacts facts,
+    private static double deepestShortfall(HoldingKey key, List<PendingTradeEntity> heldRows, List<HoldingEntry> entries,
                                            LocalDate through) {
         List<BalanceChange> changes = new ArrayList<>();
-        addTradeChanges(changes, key, facts.trades(), through);
-        addMovementChanges(changes, key, facts.movements(), through);
-        addTransferChanges(changes, key, facts.transfers(), through);
+        entries.stream().filter(entry -> !entry.date().isAfter(through))
+                .map(entry -> new BalanceChange(entry.date(), entry.quantityChange(key)))
+                .filter(change -> change.delta() != 0)
+                .forEach(changes::add);
         for (PendingTradeEntity row : heldRows) {
             if (!row.getTransactionDate().isAfter(through)) {
                 double delta = row.getTransactionType() == TransactionType.BUY ? row.getQuantity() : -row.getQuantity();
@@ -176,56 +168,7 @@ public class OpeningSuggestions {
         return -minBalance;
     }
 
-    private static void addTradeChanges(List<BalanceChange> changes, HoldingKey key, List<TransactionEntity> trades,
-                                        LocalDate through) {
-        for (TransactionEntity trade : trades) {
-            if (isWalkableTrade(trade, key, through)) {
-                double delta = trade.getTransactionType() == TransactionType.BUY ? trade.getQuantity() : -trade.getQuantity();
-                changes.add(new BalanceChange(trade.getTransactionDate(), delta));
-            }
-        }
-    }
-
-    private static boolean isWalkableTrade(TransactionEntity trade, HoldingKey key, LocalDate through) {
-        return trade.getVoidedAt() == null
-                && trade.getTradeNature() != TradeNature.INTRADAY
-                && trade.getQuantity() != null
-                && HoldingKey.of(trade).equals(key)
-                && !trade.getTransactionDate().isAfter(through);
-    }
-
-    private static void addMovementChanges(List<BalanceChange> changes, HoldingKey key,
-                                           List<SecurityMovementEntity> movements, LocalDate through) {
-        for (SecurityMovementEntity movement : movements) {
-            if (HoldingKey.of(movement).equals(key) && !movement.getMovementDate().isAfter(through)) {
-                double delta = movement.getDirection() == MovementDirection.CREDIT
-                        ? movement.getQuantity() : -movement.getQuantity();
-                changes.add(new BalanceChange(movement.getMovementDate(), delta));
-            }
-        }
-    }
-
-    private static void addTransferChanges(List<BalanceChange> changes, HoldingKey key,
-                                           List<CustodyTransferEntity> transfers, LocalDate through) {
-        for (CustodyTransferEntity transfer : transfers) {
-            if (!key.stockCode().equals(transfer.getStockCode())
-                    || !key.accountHolderId().equals(transfer.getAccountHolderId())
-                    || transfer.getTransferDate().isAfter(through)) {
-                continue;
-            }
-            if (key.brokerName() == transfer.getToBroker()) {
-                changes.add(new BalanceChange(transfer.getTransferDate(), transfer.getQuantity()));
-            } else if (key.brokerName() == transfer.getFromBroker()) {
-                changes.add(new BalanceChange(transfer.getTransferDate(), -transfer.getQuantity()));
-            }
-        }
-    }
-
     private record BrokerHolder(BrokerName broker, String holderId) {
-    }
-
-    private record UserFacts(List<TransactionEntity> trades, List<SecurityMovementEntity> movements,
-                             List<CustodyTransferEntity> transfers) {
     }
 
     private record BalanceChange(LocalDate date, double delta) {

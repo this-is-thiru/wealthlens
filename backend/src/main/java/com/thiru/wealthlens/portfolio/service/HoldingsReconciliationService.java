@@ -20,6 +20,8 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingEntry;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.service.parser.FyersHoldings;
 import com.thiru.wealthlens.portfolio.service.parser.UpstoxHoldings;
 import com.thiru.wealthlens.portfolio.service.parser.ZerodhaHoldings;
@@ -68,6 +70,7 @@ public class HoldingsReconciliationService {
     private final InstrumentAliasService instrumentAliasService;
     private final PortfolioRepository portfolioRepository;
     private final TransactionRepository transactionRepository;
+    private final HoldingLedger holdingLedger;
     private final AccountHolders accountHolders;
     private final HoldingRebuildDryRun holdingRebuildDryRun;
     private final PendingTradeRepository pendingTradeRepository;
@@ -84,7 +87,8 @@ public class HoldingsReconciliationService {
         Map<String, List<AssetEntity>> openLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(email, brokerName,
                 holderId).stream().filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
                 .collect(Collectors.groupingBy(AssetEntity::getStockCode, TreeMap::new, Collectors.toList()));
-        ReconciliationContext context = new ReconciliationContext(email, holderId, brokerName);
+        ReconciliationContext context = new ReconciliationContext(email, holderId, brokerName,
+                holdingLedger.entriesOf(email));
         Map<String, LocalDate> lastTrades = transactionRepository.findLastTradeDates(email, brokerName, holderId).stream()
                 .collect(Collectors.toMap(StockLastTrade::stockCode, StockLastTrade::lastTradeDate));
 
@@ -169,7 +173,7 @@ public class HoldingsReconciliationService {
             status = status(broker.isPresent(), inApp > 0, atBroker == inApp);
         }
         List<ReconciliationCause> causes = status == ReconciliationStatus.EQUAL
-                ? List.of() : causes(email, holderId, brokerName, stockCode, broker, family, replayed);
+                ? List.of() : causes(context, stockCode, broker, family, replayed);
         return new Line(Optional.of(stockCode), broker, Optional.of(app), Optional.of(gap), status, isinNotice, causes);
     }
 
@@ -177,9 +181,11 @@ public class HoldingsReconciliationService {
      * The facts that can explain a difference for one key (W-540o O2): a pending row of it, the replay's V1 or flowless trade, an
      * unapplied action of the stock, and — only when none of those applies — the statement holding more than the replay.
      */
-    private List<ReconciliationCause> causes(String email, String holderId, BrokerName brokerName, String stockCode,
-                                             Optional<BrokerHolding> broker, Optional<FamilyReplay> family,
+    private List<ReconciliationCause> causes(ReconciliationContext context, String stockCode, Optional<BrokerHolding> broker, Optional<FamilyReplay> family,
                                              Optional<Double> replayed) {
+        String email = context.email();
+        String holderId = context.holderId();
+        BrokerName brokerName = context.brokerName();
         List<ReconciliationCause> causes = new ArrayList<>();
         if (!pendingTradeRepository
                 .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
@@ -189,7 +195,7 @@ public class HoldingsReconciliationService {
         if (family.map(FamilyReplay::hasV1OrFlowlessTrade).orElse(false)) {
             causes.add(ReconciliationCause.V1_OR_FLOWLESS_TRADE);
         }
-        if (unappliedActionExists(email, holderId, brokerName, stockCode)) {
+        if (unappliedActionExists(context, stockCode)) {
             causes.add(ReconciliationCause.ACTION_NOT_APPLIED);
         }
         if (causes.isEmpty()) {
@@ -201,11 +207,11 @@ public class HoldingsReconciliationService {
     }
 
     /**
-     * An action of the stock due between the key's first held trade and today that the ledger has not applied. Its boundary is the
+     * An action of the stock due between the key's first held share and today that the ledger has not applied. Its boundary is the
      * ex-date, else the record date, as {@code TemporaryTransactionService.dueActions} reads it (W-556).
      */
-    private boolean unappliedActionExists(String email, String holderId, BrokerName brokerName, String stockCode) {
-        Optional<LocalDate> firstHeld = transactionRepository.findFirstHeldTradeDate(email, stockCode, brokerName, holderId);
+    private boolean unappliedActionExists(ReconciliationContext context, String stockCode) {
+        Optional<LocalDate> firstHeld = firstHeldDate(context, stockCode);
         if (firstHeld.isEmpty()) {
             return false;
         }
@@ -216,11 +222,26 @@ public class HoldingsReconciliationService {
                     return boundary != null && boundary.isAfter(firstHeld.get()) && !boundary.isAfter(today);
                 })
                 .anyMatch(action -> !appliedCorporateActionRepository
-                        .existsByCorporateActionIdAndEmailAndBrokerName(action.getId(), email, brokerName));
+                        .existsByCorporateActionIdAndEmailAndBrokerName(action.getId(), context.email(), context.brokerName()));
     }
 
-    /** The user, holder and broker one reconciliation is of (W-540o). */
-    private record ReconciliationContext(String email, String holderId, BrokerName brokerName) {
+    /** The first day the key held a share, however it came; an action's own allotment follows one that was held already. */
+    private static Optional<LocalDate> firstHeldDate(ReconciliationContext context, String stockCode) {
+        HoldingKey key = new HoldingKey(context.email(), stockCode, context.brokerName(), context.holderId());
+        return context.entries().stream()
+                .filter(entry -> !isActionAllotment(entry) && entry.quantityChange(key) != 0)
+                .map(HoldingEntry::date).min(Comparator.naturalOrder());
+    }
+
+    private static boolean isActionAllotment(HoldingEntry entry) {
+        return switch (entry) {
+            case HoldingEntry.Trade trade -> trade.row().getCorporateActionType() != null;
+            case HoldingEntry.Movement _, HoldingEntry.Transfer _ -> false;
+        };
+    }
+
+    /** The user, holder and broker one reconciliation is of (W-540o), and all the user's holding entries. */
+    private record ReconciliationContext(String email, String holderId, BrokerName brokerName, List<HoldingEntry> entries) {
     }
 
     private static ReconciliationStatus status(boolean atBroker, boolean inApp, boolean equal) {

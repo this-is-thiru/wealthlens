@@ -48,6 +48,8 @@ public class AssetResponse {
 	private CorporateActionType corporateActionType;
 	private List<String> buyTransactionIds = new ArrayList<>();
 	private List<String> sellTransactionIds = new ArrayList<>();
+	/** The entry each held lot came from, a trade or not: what {@link #buyTransactionIds} names, with its kind (W-540q11). */
+	private List<HoldingAcquisition> acquisitions = new ArrayList<>();
 	List<CorporateActionDto> corporateActions = new ArrayList<>();
 
 	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT)

@@ -774,6 +774,26 @@ class TradeOutcomeRecorderTest {
     }
 
     @Test
+    void record_whenAnAllottedLotWasSplit_recordsTheIssuePriceAsTheOriginal() {
+        // Given -- allotted at ₹100, then a 2:1 split halved the lot's own price to ₹50
+        AssetEntity lot = lot("movement-1", 0.0, 50.0, 0.0);
+        SecurityMovementEntity allotment = new SecurityMovementEntity();
+        allotment.setEmail(EMAIL);
+        allotment.setReasonCode(MovementReasonCode.IPO_CREDIT);
+        allotment.setUnitCost(100.0);
+        when(securityMovementRepository.findById("movement-1")).thenReturn(Optional.of(allotment));
+
+        // When
+        recorder.record(UserMail.from(EMAIL), sell(1.0, 200.0, TradeSegment.DELIVERY), "sell-1",
+                List.of(new TradeOutcomeRecorder.MatchedLot(lot, 1.0, 1.0)), Optional.empty());
+
+        // Then
+        TradeOutcomeContext row = captureSaved(1).getFirst();
+        MoneyAssert.assertMoney(100.0, row.getOriginalBuyPrice());
+        MoneyAssert.assertMoney(50.0, row.getCorporateActionAdjustedBuyPrice());
+    }
+
+    @Test
     void record_whenTheLotHasNoSourceBuy_recordsItsOwnPriceAsTheOriginal() {
         // Given -- a lot at ₹120 that names no buy transaction (W-287)
         AssetEntity orphan = lot("buy-1", 0.0, 120.0, 0.0);

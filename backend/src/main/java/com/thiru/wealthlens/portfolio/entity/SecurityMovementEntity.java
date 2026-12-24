@@ -21,6 +21,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -155,6 +156,14 @@ public class SecurityMovementEntity {
     @Embedded
     @Setter(value = AccessLevel.NONE)
     private AuditColumns auditMetadata = new AuditColumns();
+
+    /** The cost of one share: as stated, or the stated total over the quantity; empty when neither was stated. */
+    public Optional<Double> statedUnitCost() {
+        if (unitCost != null) {
+            return Optional.of(unitCost);
+        }
+        return Optional.ofNullable(totalCost).map(total -> total / quantity);
+    }
 
     @PrePersist
     void assignIdIfAbsent() {

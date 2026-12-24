@@ -20,6 +20,8 @@ public class PortfolioSummaryResponse {
     private Long totalTrades;
     private Long buyTrades;
     private Long sellTrades;
+    /** Allotments, employee shares, gifts and openings: shares that arrived without a trade (W-540q11). */
+    private Long movementCredits;
     private Long holdingCount;
     @Builder.Default
     private List<String> unknownCostStocks = List.of();

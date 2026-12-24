@@ -16,6 +16,7 @@ An item whose first finding is a defect in code that is deployed.
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-540q5 | · | **A merger prices each new lot from its own lot alone** (`CorporateActionEffects.convertAtRatio`), so when a new share is made up of several lots' parts the whole cost is not kept; the demerger's half was W-540q4 | D-1598, 2026-12-23 | before the first merger is recorded |
+| W-540q12 | · | **A sovereign gold bond allotted at issue has no maturity and no sign it was bought at issue**, so from tax year 2026-27 its redemption is not seen as exempt (`CG-GOLD-BOND-REDEMPTION`); keep the maturity in the instrument registry and let the rule read how the bond was acquired | [plan](plans/W-540q11.md), 2026-12-24 | next; before a redemption is recorded |
 | W-540q7 | · | **The exchange-list import looks up and saves one row at a time** (`StagedCorporateActionService.importCsv`): 2,579 rows took about 11 minutes on prod against seconds on a local copy, and a load can outlive the 15-minute sign-in; read the stored keys once and save in batches | D-1620, 2026-12-23 | before the next exchange lists are loaded |
 
 ## Phase 2 — Operations
