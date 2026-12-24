@@ -4,10 +4,10 @@
 
 ```
 Item            : Upstox's and Zerodha's rates before April 2025 (W-540q9, D-1623), after the importer fix (W-540q8, D-1622); the full Fyers history is on dev, staging and prod (D-1621), on m1.62.
-Stage           : Session A: the Fyers loads are done, their records on m1.65. Session B: W-627, ITR-3's boxes (D-1603, D-1604), merged with PR #160, to be released by session A; no deploy step.
+Stage           : Session A: the Fyers loads are done, their records on m1.65. Session B: W-627, ITR-3's boxes (D-1603, D-1604), merged with PR #160; W-632, listed securities' own section (D-1605), merged with PR #162. Both to be released by session A; no deploy step.
 Last item commit: "brokercharges W-540q9: add Upstox's and Zerodha's rates before April 2025 and correct Zerodha's depository fee — older trades were recorded with no charges (D-1623)"
-Branch / PR     : m1.65 with master at 7d3ee981; one PR per session, the merges asked once when both are green, then one release.
-Current position: m1.62 (master at e41db437) on dev, staging, prod, at Flyway V73. Next D-row: D-1624 for session A (B has D-1605 – D-1619). Next W-id: none left for session A (B has W-634 on). Next runbook §1.79 (to §1.79; B has §1.81 on); latest Flyway V73.
+Branch / PR     : m1.65 with master at d1429732; one PR per session, the merges asked once when both are green, then one release.
+Current position: m1.62 (master at e41db437) on dev, staging, prod, at Flyway V73. Next D-row: D-1624 for session A (B has D-1606 – D-1619). Next W-id: none left for session A (B has W-635 on). Next runbook §1.79 (to §1.79; B has §1.81 on); latest Flyway V73.
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
 Next step       : Merge the pull request of m1.65 (#161) on the owner's word, then a release with runbook §1.78. W-540q10 (does Upstox take a depository fee on a fund sale?) needs the owner's ledger, before the Upstox load. Then the load scripts for dev, staging and prod. W-540q7 and W-540q5 are open. Waiting on the owner: the credit dates of JPL and of the two Upstox allotments, a CDSL or NSDL statement (W-588, then W-589), W-210 (is any Fyers account on Prime?).
 Rules learned   : Before staging or batching trade-path writes, map every write to one step from the code (8 revision rounds in e2/e3a). Test-only fixes are the builder's, reported (D-1454). Guard a check by locking what it reads, never by listing writers (D-1458). A change to lock order runs every *ConcurrencyIntegrationTest (D-1463). A plan names every delete by table and method, leaves no point a read can settle, and refolds only the rows the original writer wrote (W-586g g3).

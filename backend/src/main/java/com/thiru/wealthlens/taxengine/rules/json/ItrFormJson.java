@@ -75,7 +75,9 @@ public final class ItrFormJson {
             case "FromCapitalGainsAccrual", "FromOtherSourceAccrual" -> accrual(node, path);
             case "FromCapitalGainsBuckets" -> PackJson.construct(path, () -> new FieldSource.FromCapitalGainsBuckets(
                     PackJson.array(node, "parts", path, e -> new CapitalGainsPart(e.node().asString())),
-                    PackJson.text(node, "figure", path)));
+                    PackJson.text(node, "figure", path),
+                    PackJson.arrayOrEmpty(node, "termRows", path, e -> new RuleId(e.node().asString())),
+                    PackJson.arrayOrEmpty(node, "exceptTermRows", path, e -> new RuleId(e.node().asString()))));
             case "FromSetOff" -> PackJson.construct(path, () -> new FieldSource.FromSetOff(
                     PackJson.array(node, "rows", path, e -> e.node().asString()), PackJson.text(node, "column", path)));
             case "FromItemFigure" -> PackJson.construct(path,

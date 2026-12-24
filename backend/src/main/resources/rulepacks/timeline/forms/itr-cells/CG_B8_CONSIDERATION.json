@@ -1,12 +1,17 @@
 {
   "code": "CG_B8_CONSIDERATION",
-  "_note": "Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658).",
+  "_note": "Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658). Listed securities have their own section (W-632, D-1605).",
   "label": "Full value of consideration (long-term, other assets)",
   "source": {
     "type": "FromCapitalGainsBuckets",
     "parts": [
       "LONG_TERM_OTHER"
     ],
-    "figure": "consideration"
+    "figure": "consideration",
+    "exceptTermRows": [
+      "CG-TERM-BOND-LISTED",
+      "CG-TERM-GOLD-BOND-LISTED",
+      "CG-TERM-LISTED-SECURITY"
+    ]
   }
 }

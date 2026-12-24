@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.rules.filing;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.rules.condition.ReturnFacts;
+import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.filing.FieldSource.FromCapitalGainsParts;
 import com.thiru.wealthlens.taxengine.rules.filing.FieldSource.FromNodes;
 import com.thiru.wealthlens.taxengine.rules.filing.FieldSource.FromRules;
@@ -56,6 +57,12 @@ class ScheduleModelTest {
         assertThatThrownBy(() -> new FromCapitalGainsParts(null)).hasMessage("FromCapitalGainsParts names at least one part");
         assertThatThrownBy(() -> new FromCapitalGainsParts(List.of()))
                 .hasMessage("FromCapitalGainsParts names at least one part");
+        String buckets = "FromCapitalGainsBuckets names the term rows it reads or those it leaves out, not both; an empty list for none";
+        List<CapitalGainsPart> parts = List.of(new CapitalGainsPart("LONG_TERM_OTHER"));
+        List<RuleId> bond = List.of(new RuleId("CG-TERM-BOND-LISTED"));
+        assertThatThrownBy(() -> new FieldSource.FromCapitalGainsBuckets(parts, "gain", bond, bond)).hasMessage(buckets);
+        assertThatThrownBy(() -> new FieldSource.FromCapitalGainsBuckets(parts, "gain", null, List.of())).hasMessage(buckets);
+        assertThatThrownBy(() -> new FieldSource.FromCapitalGainsBuckets(parts, "gain", List.of(), null)).hasMessage(buckets);
         assertThatThrownBy(() -> new SumOf(null)).hasMessage("SumOf names at least one cell");
         assertThatThrownBy(() -> new SumOf(List.of())).hasMessage("SumOf names at least one cell");
         assertThatThrownBy(() -> new SumOf.Term(null, false)).hasMessage("A SumOf term names a cell");
