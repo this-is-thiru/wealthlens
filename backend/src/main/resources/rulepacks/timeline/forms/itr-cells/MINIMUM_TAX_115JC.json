@@ -1,0 +1,9 @@
+{
+  "code": "MINIMUM_TAX_115JC",
+  "_note": "W-627b (D-1604): ITR-3 for TY 2025-26, Gazette 2026/271436, Part B-TTI item 1, p.131.",
+  "label": "Tax payable on deemed total income u/s 115JC",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "Alternate minimum tax u/s 115JC is not computed; enter these lines if Schedule AMT applies to you"
+  }
+}

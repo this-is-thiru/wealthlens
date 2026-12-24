@@ -1,0 +1,9 @@
+{
+  "code": "CG_DEPRECIABLE_ASSETS",
+  "_note": "W-627b (D-1604): ITR-3 for TY 2025-26, Gazette 2026/271436, Schedule CG item A6e, p.100.",
+  "label": "Deemed short-term capital gains on depreciable assets",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "Gains on depreciable assets (Schedule DCG) are not computed; enter them from your records"
+  }
+}

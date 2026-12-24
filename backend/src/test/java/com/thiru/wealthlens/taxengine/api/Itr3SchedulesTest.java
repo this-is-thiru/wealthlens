@@ -31,7 +31,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * ITR-3's boxes for a year of intraday trades, TY 2025-26 (W-627a; Gazette 2026/271436 pp.83 – 131). Every figure is worked by
+ * ITR-3's boxes for a year of intraday trades, TY 2025-26 (W-627; Gazette 2026/271436 pp.83 – 132). Every figure is worked by
  * hand in {@code docs/taxplanning-build/plans/W-627.md}: a salary of 20,00,000 after the 75,000 standard deduction, and shares
  * bought for 10,00,000 and sold the same day, with charges of 1,000.
  */
@@ -77,10 +77,8 @@ class Itr3SchedulesTest {
         // When
         ItrFormChoice choice = choose(soldFor, brought, furnishedOn);
 
-        // Then — each box as path=rupees
-        assertThat(choice.form()).contains("ITR-3");
-        assertThat(boxes.split(" ")).allSatisfy(box -> assertThat(at(choice, box.split("=")[0]).amount())
-                .contains(Money.of(box.split("=")[1])));
+        // Then
+        assertBoxes(choice, boxes);
     }
 
     @Test
@@ -105,6 +103,69 @@ class Itr3SchedulesTest {
         });
     }
 
+    @Test
+    void chooseForm_whenTheTaxIsDeductedAtSource_fillsTheSalaryAndTheTax() {
+        // When — 2,20,740 deducted at source, filed on time
+        ItrFormChoice choice = choose(inputs("1050000", "0", DUE, Money.of("220740"), List.of()), "S139_1");
+
+        // Then — 20,000 + 40,000 + 60,000 + 80,000 + 25 % of 49,000 = 2,12,250; cess 4 % = 8,490; together 2,20,740
+        assertBoxes(choice, "S.2=2075000 S.4=2075000 S.5=75000 S.5a=75000 S.6=2000000 B-TTI.2a=212250 B-TTI.2b=0 B-TTI.2c=0"
+                + " B-TTI.2d=212250 B-TTI.2e=0 B-TTI.2f=212250 B-TTI.2g.iv=0 B-TTI.2h=8490 B-TTI.2i=220740 B-TTI.3=220740"
+                + " B-TTI.6a=0 B-TTI.7=220740 B-TTI.8a=0 B-TTI.8b=0 B-TTI.8c=0 B-TTI.8d=0 B-TTI.8da=0 B-TTI.8e=0 B-TTI.9=220740"
+                + " B-TTI.10e=220740 B-TTI.11=0 B-TTI.12=0 VI-A.4=0 EI.2.v=0 OS.6=0 HP.3=0");
+    }
+
+    @Test
+    void chooseForm_whenListedSharesAreAlsoSold_fillsScheduleCgAtItr3sNumbers() {
+        // Given — 3,00,000 for 2,40,000, held five months, so a gain of 60,000 taxed at 20 %
+        EngineInputs inputs = inputs("1050000", "0", DUE, Money.ZERO, List.of(listedSharesSold()));
+
+        // When
+        ItrFormChoice choice = choose(inputs, "S139_1");
+
+        // Then — 20,00,000 + 49,000 + 60,000 = 21,09,000; 2,12,250 + 12,000 = 2,24,250; cess 8,970; together 2,33,220
+        assertBoxes(choice, "CG.A3.a=300000 CG.A3.b.i=240000 CG.A3.b.iv=240000 CG.A3.c=60000 CG.A3.e=60000 CG.A6.g=0 CG.A10=60000"
+                + " CG.B4.c=0 CG.B9.e=0 CG.B13=0 CG.C1=60000 CG.E.8.ii=60000 CG.F.1.iii=60000 B-TI.14=2109000 B-TTI.2a=212250"
+                + " B-TTI.2b=12000 B-TTI.2d=224250 B-TTI.2h=8970 B-TTI.2i=233220");
+    }
+
+    @ParameterizedTest(name = "furnished {0}: {1} carried forward")
+    @CsvSource({"2026-08-31, 49000", "2026-09-15, 0"})
+    void chooseForm_whenTheTradesEndInALoss_totalsTheLossesCarriedForward(LocalDate furnishedOn, String carried) {
+        assertBoxes(choose("952000", "0", furnishedOn), "B-TI.18=" + carried);
+    }
+
+    @ParameterizedTest(name = "{0} is {1}")
+    // The boxes ITR-3 prints at a number of its own (pp.92 – 132), against the cell ITR-2 prints elsewhere
+    @CsvSource({"S.2a, SALARY_89A_RELIEF", "CG.A3.d, CG_A2_94_DISALLOWED", "CG.A6.e, CG_DEPRECIABLE_ASSETS", "CG.A6.g, CG_A5_GAIN",
+        "CG.B4.a, CG_B3_LTCG_112A", "CG.B9.e, CG_B8_GAIN", "CG.other, CG_NOT_COMPUTED_WITH_BUSINESS",
+        "OS.3a.i, OS_DEDUCTION_EXPENSES", "OS.3a.ii, OS_DEDUCTION_FAMILY_PENSION", "OS.3c, OS_DEDUCTION_DIVIDEND_INTEREST",
+        "VI-A.o.i, DED_80GGC", "VI-A.p-v, DED_BUSINESS_INCOMES", "VI-A.w, DED_80QQB", "VI-A.x, DED_80RRB", "VI-A.3.i, DED_80TTA",
+        "VI-A.3.ii, DED_80TTB", "VI-A.3.iii, DED_80U", "VI-A.3.iv, DED_80CCH", "VI-A.4, DEDUCTIONS_VI_A",
+        "EI.2.iv, AGRICULTURAL_INCOME_UNDER_RULES", "EI.2.v, NET_AGRICULTURAL_INCOME_FOR_RATE", "B-TTI.1, MINIMUM_TAX_115JC",
+        "B-TTI.2e, TAX_REBATE_87A", "B-TTI.4-5, CREDIT_115JD", "B-TTI.6b-6d, RELIEF_90_91", "B-TTI.8b, INTEREST_234B",
+        "B-TTI.8d, FEE_234F", "B-TTI.8da, FEE_234I", "B-TTI.10a-10d, TAXES_PAID_BY_KIND"})
+    void chooseForm_whenItr3HasItsOwnNumber_placesTheBoxThere(String path, String cell) {
+        assertThat(at(choose("1050000", "0", DUE), path).cell()).isEqualTo(cell);
+    }
+
+    /** Each box, as path=rupees, holds its figure. */
+    private static void assertBoxes(ItrFormChoice choice, String boxes) {
+        assertThat(choice.form()).contains("ITR-3");
+        assertThat(boxes.split(" ")).allSatisfy(box -> assertThat(at(choice, box.split("=")[0]).amount())
+                .contains(Money.of(box.split("=")[1])));
+    }
+
+    /** A listed share bought on 1 June and sold on NSE on 1 November 2025, STT paid both sides, no charges entered. */
+    private static CapitalGainsInput.Bucket listedSharesSold() {
+        CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
+                LocalDate.of(2025, 6, 1), LocalDate.of(2025, 11, 1), CapitalGainsInput.SideVenue.UNRECORDED,
+                new CapitalGainsInput.SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(), Optional.empty(), Optional.empty(),
+                CapitalGainsInput.DateBound.EXACT, "UNSTATED");
+        return new CapitalGainsInput.Bucket(Money.of("300000"), Money.of("240000"), List.of(), facts, Optional.empty(),
+                Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+    }
+
     private static ItrFormChoice.Cell at(ItrFormChoice choice, String path) {
         List<ItrFormChoice.Cell> found = choice.cells().stream().filter(cell -> cell.path().equals(path)).toList();
         assertThat(found).as(path).hasSize(1);
@@ -112,15 +173,19 @@ class Itr3SchedulesTest {
     }
 
     private static ItrFormChoice choose(String soldFor, String broughtIn, LocalDate furnishedOn) {
-        return CALCULATOR.chooseForm(inputs(soldFor, broughtIn, furnishedOn),
-                new ReturnKind(furnishedOn.isAfter(DUE) ? "S139_4" : "S139_1"));
+        return choose(inputs(soldFor, broughtIn, furnishedOn, Money.ZERO, List.of()), furnishedOn.isAfter(DUE) ? "S139_4" : "S139_1");
     }
 
-    private static EngineInputs inputs(String soldFor, String broughtIn, LocalDate furnishedOn) {
+    private static ItrFormChoice choose(EngineInputs inputs, String returnKind) {
+        return CALCULATOR.chooseForm(inputs, new ReturnKind(returnKind));
+    }
+
+    private static EngineInputs inputs(String soldFor, String broughtIn, LocalDate furnishedOn, Money taxAtSource,
+            List<CapitalGainsInput.Bucket> sales) {
         EngineInputs plain = Fixtures.salaried("2075000", "0", List.of(), Optional.empty());
         IntradayTrade trade = new IntradayTrade("RELIANCE", LocalDate.of(2025, 8, 4), Money.of(soldFor), Money.of("1000000"),
                 List.of(new Charge(ChargeSide.TRANSFER, "BROKERAGE", Money.of("1000"))));
-        CapitalGainsInput gains = new CapitalGainsInput(List.of(), Instant.parse("2026-04-15T10:00:00Z"), "run-1", Map.of(),
+        CapitalGainsInput gains = new CapitalGainsInput(sales, Instant.parse("2026-04-15T10:00:00Z"), "run-1", Map.of(),
                 List.of(), List.of(trade));
         LedgerSnapshot none = LedgerSnapshot.empty();
         LedgerSnapshot ledgers = new LedgerSnapshot(none.leaveTravelByBlock(), none.deductionAllowedIn(),
@@ -132,7 +197,7 @@ class Itr3SchedulesTest {
                 "AMOUNT".equals(question.answerKind()) ? new Declaration.Amount(Money.ZERO) : new Declaration.YesNo(false)));
         return new EngineInputs(YEAR, new RegimeCode("NEW_TAX_REGIME"), TemporalContext.forTaxYear(YEAR, LocalDate.of(2026, 12, 23)),
                 plain.entered(), plain.assessee(), plain.family(), ledgers, plain.elections(), gains,
-                new FilingFacts(DUE, Optional.of(furnishedOn), List.of(), Money.ZERO, List.of(), answers, Optional.empty(),
+                new FilingFacts(DUE, Optional.of(furnishedOn), List.of(), taxAtSource, List.of(), answers, Optional.empty(),
                         Optional.empty()));
     }
 }
