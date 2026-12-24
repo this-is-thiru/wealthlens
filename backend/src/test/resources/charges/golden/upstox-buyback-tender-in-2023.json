@@ -1,0 +1,27 @@
+{
+  "name": "upstox-buyback-tender-in-2023",
+  "describes": "A tender of 1 share at Rs 500 pays Rs 20, not 2.5%; GST is 18% of 20 + 0.02 + 18.50 = 38.52.",
+  "context": {
+    "brokerName": "UPSTOX",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "corporateActionType": "BUYBACK",
+    "price": 500,
+    "quantity": 1,
+    "transactionDate": "2023-06-15"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 1,
+      "EXCHANGE_TXN": 0.02,
+      "SEBI_FEE": 0,
+      "IPFT": 0,
+      "DP": 18.5,
+      "GST": 6.93
+    },
+    "total": 46.45
+  }
+}

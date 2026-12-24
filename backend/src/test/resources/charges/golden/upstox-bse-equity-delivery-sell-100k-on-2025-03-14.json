@@ -1,0 +1,25 @@
+{
+  "name": "upstox-bse-equity-delivery-sell-100k-on-2025-03-14",
+  "describes": "The last day of the Rs 18.50 depository fee: GST is 18% of 42.35.",
+  "context": {
+    "brokerName": "UPSTOX",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "BSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2025-03-14"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.75,
+      "SEBI_FEE": 0.1,
+      "DP": 18.5,
+      "GST": 7.62
+    },
+    "total": 149.97
+  }
+}

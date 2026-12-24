@@ -71,6 +71,69 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
  */
 class ChargeSeederServiceTest {
 
+    /** Every card but BSE's. */
+    private static final List<String> CARDS_OF_NO_EXCHANGE = List.of(
+            "ZERODHA_EQ_DELIVERY_2024_06",
+            "ZERODHA_EQ_DELIVERY_2024_10",
+            "ZERODHA_EQ_DELIVERY_2025_04",
+            "ZERODHA_EQ_DELIVERY_2026_03",
+            "ZERODHA_EQ_DELIVERY_2026_06",
+            "ZERODHA_EQ_INTRADAY_2025_04",
+            "ZERODHA_EQ_INTRADAY_2026_03",
+            "ZERODHA_MF_2023_04",
+            "ZERODHA_MF_2025_04",
+            "ZERODHA_MAINTENANCE_2025_04",
+            "UPSTOX_EQ_DELIVERY_2023_01",
+            "UPSTOX_EQ_DELIVERY_2023_04",
+            "UPSTOX_EQ_DELIVERY_2024_04",
+            "UPSTOX_EQ_DELIVERY_2024_10",
+            "UPSTOX_EQ_DELIVERY_2024_11",
+            "UPSTOX_EQ_DELIVERY_2025_03",
+            "UPSTOX_EQ_DELIVERY_2025_04",
+            "UPSTOX_EQ_DELIVERY_2026_03",
+            "FYERS_EQ_DELIVERY_2023_04",
+            "FYERS_EQ_DELIVERY_2024_04",
+            "FYERS_EQ_DELIVERY_2024_10",
+            "FYERS_EQ_DELIVERY_2025_04",
+            "FYERS_EQ_DELIVERY_2025_06",
+            "FYERS_EQ_DELIVERY_2026_03",
+            "UPSTOX_EQ_INTRADAY_2025_04",
+            "UPSTOX_EQ_INTRADAY_2026_03",
+            "FYERS_EQ_INTRADAY_2023_04",
+            "FYERS_EQ_INTRADAY_2024_04",
+            "FYERS_EQ_INTRADAY_2024_10",
+            "FYERS_EQ_INTRADAY_2025_04",
+            "FYERS_EQ_INTRADAY_2026_03",
+            "UPSTOX_MF_2023_04",
+            "UPSTOX_MF_2025_04",
+            "FYERS_MF_2025_04",
+            "UPSTOX_MAINTENANCE_2025_04",
+            "FYERS_MAINTENANCE_2025_04",
+            "ZERODHA_EQ_FUTURES_2025_04",
+            "ZERODHA_EQ_FUTURES_2026_03",
+            "ZERODHA_EQ_OPTIONS_2025_04",
+            "ZERODHA_EQ_OPTIONS_2026_03",
+            "UPSTOX_EQ_FUTURES_2025_04",
+            "UPSTOX_EQ_FUTURES_2026_03",
+            "UPSTOX_EQ_OPTIONS_2025_04",
+            "UPSTOX_EQ_OPTIONS_2026_03",
+            "FYERS_EQ_FUTURES_2025_04",
+            "FYERS_EQ_FUTURES_2026_03",
+            "FYERS_EQ_OPTIONS_2025_04",
+            "FYERS_EQ_OPTIONS_2026_03",
+            "STATUTORY_EQ_DELIVERY_2023_01",
+            "STATUTORY_EQ_DELIVERY_2023_04",
+            "STATUTORY_EQ_INTRADAY_2023_04",
+            "STATUTORY_EQ_DELIVERY_2025_04",
+            "STATUTORY_EQ_INTRADAY_2025_04",
+            "STATUTORY_MF_2023_04",
+            "STATUTORY_MF_2025_04",
+            "STATUTORY_ACCOUNT_2025_04",
+            "STATUTORY_EQ_FUTURES_2025_04",
+            "STATUTORY_EQ_FUTURES_2026_03",
+            "STATUTORY_EQ_OPTIONS_2025_04",
+            "STATUTORY_EQ_OPTIONS_2026_03");
+
     /** One entry a file; a scheme that changed its load ships one file for each version (W-303c). */
     private static final List<String> SHIPPED_PROFILES = List.of(
             "HDFCLIQUID", "HDFCFOCUSED", "PARAGPARIKHFLEXICAP", "AXISSMALLCAP", "AXISNIFTYEVAUTO", "BANDHANARBITRAGE",
@@ -126,11 +189,15 @@ class ChargeSeederServiceTest {
                 .allSatisfy(schedule -> assertThat(schedule.getExchange()).isEqualTo("BSE"))
                 .extracting(ChargeScheduleEntity::getScheduleCode)
                 .containsExactlyInAnyOrder(
+                        "ZERODHA_BSE_EQ_DELIVERY_2024_06",
                         "ZERODHA_BSE_EQ_DELIVERY_2025_04",
                         "ZERODHA_BSE_EQ_DELIVERY_2026_06",
                         "ZERODHA_BSE_EQ_DELIVERY_2027_01",
                         "ZERODHA_BSE_EQ_INTRADAY_2025_04",
                         "ZERODHA_BSE_EQ_INTRADAY_2027_01",
+                        "UPSTOX_BSE_EQ_DELIVERY_2023_01",
+                        "UPSTOX_BSE_EQ_DELIVERY_2024_11",
+                        "UPSTOX_BSE_EQ_DELIVERY_2025_03",
                         "UPSTOX_BSE_EQ_DELIVERY_2025_04",
                         "UPSTOX_BSE_EQ_DELIVERY_2027_01",
                         "UPSTOX_BSE_EQ_INTRADAY_2025_04",
@@ -154,55 +221,7 @@ class ChargeSeederServiceTest {
         // When / Then
         assertThat(seededSchedules()).filteredOn(schedule -> schedule.getExchange() == null)
                 .extracting(ChargeScheduleEntity::getScheduleCode)
-                .containsExactlyInAnyOrder(
-                        "ZERODHA_EQ_DELIVERY_2025_04",
-                        "ZERODHA_EQ_DELIVERY_2026_03",
-                        "ZERODHA_EQ_DELIVERY_2026_06",
-                        "ZERODHA_EQ_INTRADAY_2025_04",
-                        "ZERODHA_EQ_INTRADAY_2026_03",
-                        "ZERODHA_MF_2025_04",
-                        "ZERODHA_MAINTENANCE_2025_04",
-                        "UPSTOX_EQ_DELIVERY_2025_04",
-                        "UPSTOX_EQ_DELIVERY_2026_03",
-                        "FYERS_EQ_DELIVERY_2023_04",
-                        "FYERS_EQ_DELIVERY_2024_04",
-                        "FYERS_EQ_DELIVERY_2024_10",
-                        "FYERS_EQ_DELIVERY_2025_04",
-                        "FYERS_EQ_DELIVERY_2025_06",
-                        "FYERS_EQ_DELIVERY_2026_03",
-                        "UPSTOX_EQ_INTRADAY_2025_04",
-                        "UPSTOX_EQ_INTRADAY_2026_03",
-                        "FYERS_EQ_INTRADAY_2023_04",
-                        "FYERS_EQ_INTRADAY_2024_04",
-                        "FYERS_EQ_INTRADAY_2024_10",
-                        "FYERS_EQ_INTRADAY_2025_04",
-                        "FYERS_EQ_INTRADAY_2026_03",
-                        "UPSTOX_MF_2025_04",
-                        "FYERS_MF_2025_04",
-                        "UPSTOX_MAINTENANCE_2025_04",
-                        "FYERS_MAINTENANCE_2025_04",
-                        "ZERODHA_EQ_FUTURES_2025_04",
-                        "ZERODHA_EQ_FUTURES_2026_03",
-                        "ZERODHA_EQ_OPTIONS_2025_04",
-                        "ZERODHA_EQ_OPTIONS_2026_03",
-                        "UPSTOX_EQ_FUTURES_2025_04",
-                        "UPSTOX_EQ_FUTURES_2026_03",
-                        "UPSTOX_EQ_OPTIONS_2025_04",
-                        "UPSTOX_EQ_OPTIONS_2026_03",
-                        "FYERS_EQ_FUTURES_2025_04",
-                        "FYERS_EQ_FUTURES_2026_03",
-                        "FYERS_EQ_OPTIONS_2025_04",
-                        "FYERS_EQ_OPTIONS_2026_03",
-                        "STATUTORY_EQ_DELIVERY_2023_04",
-                        "STATUTORY_EQ_INTRADAY_2023_04",
-                        "STATUTORY_EQ_DELIVERY_2025_04",
-                        "STATUTORY_EQ_INTRADAY_2025_04",
-                        "STATUTORY_MF_2025_04",
-                        "STATUTORY_ACCOUNT_2025_04",
-                        "STATUTORY_EQ_FUTURES_2025_04",
-                        "STATUTORY_EQ_FUTURES_2026_03",
-                        "STATUTORY_EQ_OPTIONS_2025_04",
-                        "STATUTORY_EQ_OPTIONS_2026_03");
+                .containsExactlyInAnyOrderElementsOf(CARDS_OF_NO_EXCHANGE);
         assertThat(seededCatalogue()).hasSize(13);
     }
 
@@ -341,7 +360,7 @@ class ChargeSeederServiceTest {
         // Then
         assertThat(report.seededBy()).isEqualTo(AUDITOR);
         assertThat(report.catalogueCreated()).hasSize(13);
-        assertThat(report.schedulesCreated()).hasSize(65);
+        assertThat(report.schedulesCreated()).hasSize(81);
         assertThat(report.instrumentsCreated()).containsExactlyInAnyOrderElementsOf(SHIPPED_PROFILES);
         assertThat(report.schedulesSkipped()).isEmpty();
         assertThat(report.wroteNothing()).isFalse();
@@ -365,7 +384,7 @@ class ChargeSeederServiceTest {
 
         // Then
         assertThat(report.wroteNothing()).isTrue();
-        assertThat(report.schedulesSkipped()).hasSize(65);
+        assertThat(report.schedulesSkipped()).hasSize(81);
         assertThat(report.drift()).isEmpty();
     }
 
@@ -908,7 +927,7 @@ class ChargeSeederServiceTest {
                 .filter(schedule -> schedule.getBrokerName() == null)
                 .flatMap(schedule -> schedule.getRules().stream())
                 .toList();
-        assertThat(statutoryRules).hasSize(35).allSatisfy(rule -> assertThat(rule.getNotes())
+        assertThat(statutoryRules).hasSize(41).allSatisfy(rule -> assertThat(rule.getNotes())
                 .as("notes of %s", rule.getCode())
                 .contains("Law: ")
                 .contains("sources/2026-10-28-statutory-charge-rates.md row "));

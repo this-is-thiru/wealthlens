@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.78; §1.81 on is session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.79; §1.81 on is session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -283,6 +283,26 @@ log; their text, with the way back, is in git at `92a7a327`): two Fyers cards co
 `m1.62` ran on dev, staging and prod on 2026-12-23 via `deploy-m1.62.sh`, and §1.77 (W-540q6) was applied and removed (run log; its text, with the way
 back, is in git at `328dabc0`): the same 45 company events on each, wrong dates corrected, staging's test entry deleted, 4,455 rows in the review list.
 Prod's load outlived its 15-minute sign-in, so a second, shorter run added the last file.
+
+### 1.78 W-540q9 (D-1623) — Upstox's and Zerodha's charges before April 2025, and Zerodha's depository fee · owner · **every database · right after the release that carries it, before a Zerodha or Upstox file is uploaded**
+
+Three stored Zerodha cards charge a depository fee of ₹13.50 where it is ₹13, two more only change a note, and 16 cards are new. **Before**
+(read-only), the Zerodha charges already recorded in those cards' windows:
+
+```zsh
+PSQL <<< "SELECT count(*) FROM user_charges WHERE broker_name = 'ZERODHA' AND transaction_date BETWEEN '2025-04-01' AND '2026-06-18';"
+```
+
+Note the count: a trade already priced keeps its charge (ADR-32, D-1623 C3).
+
+**Apply** by §3's steps, backups included: `ZERODHA_EQ_DELIVERY_2025_04`, `ZERODHA_EQ_DELIVERY_2026_03`, `ZERODHA_EQ_DELIVERY_2026_06`,
+`ZERODHA_BSE_EQ_DELIVERY_2025_04` and `ZERODHA_BSE_EQ_DELIVERY_2026_06`, then the seed.
+
+- **The drift before** names these five (`rules`) and the 16 as `absent from the database`.
+- **The seed** creates 16 (65 → 81). **The drift after** is `[]`.
+
+**A second run is safe:** the apply answers `"differingFields":[]` and the seed creates nothing. **Way back**, before any trade is priced on
+the new cards: restore the dump taken before the start. No migration.
 
 ## 2. On every start — automatic; confirm in the log
 

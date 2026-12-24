@@ -1,0 +1,25 @@
+{
+  "name": "upstox-bse-equity-delivery-buy-500-on-2024-11-01",
+  "describes": "The first day of a flat Rs 20: GST is 18% of 20.02.",
+  "context": {
+    "brokerName": "UPSTOX",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "BSE",
+    "event": "BUY",
+    "price": 500,
+    "quantity": 1,
+    "transactionDate": "2024-11-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 1,
+      "EXCHANGE_TXN": 0.02,
+      "SEBI_FEE": 0,
+      "STAMP_DUTY": 0,
+      "GST": 3.6
+    },
+    "total": 24.62
+  }
+}

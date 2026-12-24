@@ -1,0 +1,33 @@
+{
+  "scheduleCode": "ZERODHA_MF_2023_04",
+  "brokerName": "ZERODHA",
+  "assetType": "MUTUAL_FUND",
+  "segment": null,
+  "exchange": null,
+  "planCode": null,
+  "startDate": "2023-04-01",
+  "endDate": "2025-03-31",
+  "status": "ACTIVE",
+  "requiresInstrumentProfile": true,
+  "sourceUrl": "https://zerodha.com/charges",
+  "verifiedOn": "2026-12-24",
+  "rules": [
+    {
+      "code": "BROKERAGE",
+      "displayName": "Brokerage",
+      "category": "BROKERAGE",
+      "basis": "FLAT",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "flatAmount": 0.0,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 5,
+      "notes": "Nil on mutual funds. Read 2026-12-24; docs/taxplanning-build/sources/2026-12-24-upstox-zerodha-charges-2023-2025.md row 7."
+    }
+  ]
+}

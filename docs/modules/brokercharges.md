@@ -202,9 +202,9 @@ rounded by its own policy, and GST is 18 % of the rounded taxable lines.
 | SEBI_FEE (40) | 0.0001 % | 0.01 | 0.011 → 0.01 |
 | IPFT (50) | 0.0001 % | 0.01 | 0.011 → 0.01 |
 | STAMP_DUTY (60) | 0.015 %, buy only, to the rupee | 1.5 → 2 | — |
-| DP (70) | ₹13.50 per scrip per day, sale only | — | 13.50 |
-| GST (100) | 18 % of BROKERAGE, EXCHANGE_TXN, SEBI_FEE, IPFT, DP | 18 % × 0.32 = 0.0576 → 0.06 | 18 % × 13.85 = 2.493 → 2.49 |
-| **Total** | | **₹12.38** | **₹27.34** |
+| DP (70) | ₹13 per scrip per day, sale only | — | 13.00 |
+| GST (100) | 18 % of BROKERAGE, EXCHANGE_TXN, SEBI_FEE, IPFT, DP | 18 % × 0.32 = 0.0576 → 0.06 | 18 % × 13.35 = 2.403 → 2.40 |
+| **Total** | | **₹12.38** | **₹26.75** |
 
 The other figures `ChargeGapAuditIntegrationTest` asserts:
 

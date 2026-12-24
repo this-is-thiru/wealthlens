@@ -1,0 +1,24 @@
+{
+  "name": "upstox-mutual-fund-buy-100k-in-2023",
+  "describes": "A Rs 1,00,000 fund purchase pays stamp duty of 0.005% and nothing to Upstox.",
+  "context": {
+    "brokerName": "UPSTOX",
+    "assetType": "MUTUAL_FUND",
+    "segment": null,
+    "exchange": null,
+    "event": "BUY",
+    "price": 100,
+    "quantity": 1000,
+    "transactionDate": "2023-09-04"
+  },
+  "instrument": {
+    "equityOriented": true
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STAMP_DUTY": 5
+    },
+    "total": 5
+  }
+}

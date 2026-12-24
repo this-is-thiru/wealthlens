@@ -1,0 +1,26 @@
+{
+  "name": "zerodha-equity-delivery-sell-100k-on-2024-10-01",
+  "describes": "A Rs 1,00,000 delivery sell: GST is 18% of 16.17, NSE at Rs 2.97.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-10-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 2.97,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "DP": 13,
+      "GST": 2.91
+    },
+    "total": 119.08
+  }
+}

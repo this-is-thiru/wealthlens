@@ -1,0 +1,26 @@
+{
+  "name": "zerodha-equity-delivery-sell-100k-on-2024-06-01",
+  "describes": "A Rs 1,00,000 delivery sell: GST is 18% of 16.42, the first day of the Rs 13 depository fee.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-06-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.22,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "DP": 13,
+      "GST": 2.96
+    },
+    "total": 119.38
+  }
+}
