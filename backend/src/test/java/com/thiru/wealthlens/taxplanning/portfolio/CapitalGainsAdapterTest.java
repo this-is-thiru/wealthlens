@@ -24,7 +24,7 @@ import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -359,7 +359,7 @@ class CapitalGainsAdapterTest {
     void inputFor_whenBucketCarriesBusinessTrustKind_publishesBusinessTrustAssetKind() {
         // Given — W-600 C2: a registered REIT/InvIT unit publishes capitalgains.asset = BUSINESS_TRUST
         CapitalGainsBucket trust = new CapitalGainsBucket(AssetType.EQUITY, Optional.empty(), Optional.empty(),
-                Optional.of(BusinessTrustKind.REIT), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID,
+                Optional.of(InstrumentKind.REIT), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID,
                 TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON,
                 Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty(), amounts(3500.0), Optional.empty(), AcquisitionDateBound.EXACT,

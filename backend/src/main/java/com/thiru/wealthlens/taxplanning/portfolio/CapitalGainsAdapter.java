@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
@@ -74,8 +75,8 @@ public class CapitalGainsAdapter {
     /** The item fact a land/building sale reaches the rule data under: 0 for non-residential, 1 for residential/unknown (W-088i4). */
     static final String PROPERTY_RESIDENTIAL = "capitalgains.property.residential";
 
-    /** The {@code capitalgains.asset} code published for a registered business-trust unit (REIT or InvIT; W-600, D-1501). */
-    static final String BUSINESS_TRUST = "BUSINESS_TRUST";
+    /** The {@code capitalgains.asset} code of a business trust's unit (REIT or InvIT; W-600, D-1501). */
+    private static final String BUSINESS_TRUST = "BUSINESS_TRUST";
 
     private final CapitalGainsSummaryService capitalGainsSummaryService;
     private final HeldTradeService heldTradeService;
@@ -147,8 +148,7 @@ public class CapitalGainsAdapter {
 
     /** The bucket as the engine reads it; portfolio's own term is not passed — the engine decides it (D-305). */
     private static CapitalGainsInput.Bucket engineBucket(CapitalGainsBucket bucket) {
-        String assetKind = bucket.businessTrustKind().isPresent() ? BUSINESS_TRUST : bucket.assetType().name();
-        BucketFacts facts = new BucketFacts(assetKind, bucket.sttOnAcquisition().name(),
+        BucketFacts facts = new BucketFacts(assetCodeOf(bucket.assetType(), bucket.instrumentKind()), bucket.sttOnAcquisition().name(),
                 bucket.sttOnTransfer().name(), bucket.acquisition().mode().name(),
                 bucket.acquisition().corporateAction().map(Enum::name), bucket.acquiredOn(), bucket.transferredOn(),
                 sideVenueOf(bucket.acquisitionVenue()), sideVenueOf(bucket.transferVenue()),
@@ -162,6 +162,18 @@ public class CapitalGainsAdapter {
                 bucket.stampDutyValueRupees().map(MoneyBridge::fromTMoney), agreementOf(bucket), improvementsOf(bucket),
                 valuationOf(bucket), previousOwnerOf(bucket),
                 Optional.empty(), bucket.taxedOnReceiptRupees().map(MoneyBridge::fromTMoney));
+    }
+
+    /**
+     * The {@code capitalgains.asset} code of what was sold or is held: an exchange-traded fund's unit is a fund's and a REIT's or an InvIT's a
+     * business trust's, though each is traded, charged and stored as a share (W-650h). What a law makes of either is the rule data's.
+     */
+    public static String assetCodeOf(AssetType assetType, Optional<InstrumentKind> kind) {
+        return kind.map(known -> switch (known) {
+            case EXCHANGE_TRADED_FUND, MUTUAL_FUND -> AssetType.MUTUAL_FUND.name();
+            case REIT, INVIT -> BUSINESS_TRUST;
+            case COMPANY_SHARE, BOND, GOLD_BOND -> known.assetType().name();
+        }).orElse(assetType.name());
     }
 
     private static CapitalGainsInput.DateBound dateBoundOf(AcquisitionDateBound bound) {

@@ -3,7 +3,6 @@ package com.thiru.wealthlens.portfolio.service;
 import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.InstrumentResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
@@ -107,10 +106,11 @@ public class InstrumentService {
         return instrumentRepository.findById(stockCode).flatMap(InstrumentEntity::bondFacts);
     }
 
-    /** Which business trust the instrument is a unit of; empty for every other kind, and while its kind is not on file. */
+    /** What each instrument is, by stock code; one whose kind is not on file is left out. */
     @Transactional(readOnly = true)
-    public Optional<BusinessTrustKind> businessTrustKindOf(String stockCode) {
-        return instrumentRepository.findById(stockCode).map(InstrumentEntity::getKind).flatMap(InstrumentKind::businessTrust);
+    public Map<String, InstrumentKind> kindsOf(Collection<String> stockCodes) {
+        return instrumentRepository.findAllById(stockCodes).stream().filter(instrument -> instrument.getKind() != null)
+                .collect(Collectors.toMap(InstrumentEntity::getStockCode, InstrumentEntity::getKind));
     }
 
     /** The day on file alone; empty when the owner has not stated one. */

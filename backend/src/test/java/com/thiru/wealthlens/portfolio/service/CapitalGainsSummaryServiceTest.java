@@ -23,8 +23,8 @@ import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
@@ -45,6 +45,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -446,6 +447,30 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
+    void summaryFor_whenAnExchangeTradedFundIsSold_publishesTheFundsSharesOrNamesThemAsMissing() {
+        // Given — W-650h: two of them, stored as shares are; one's figures for 2025-2026 are registered
+        TradeOutcomeEntity known = charged(row("D", AssetType.EQUITY, 50, 40, 10), 0, 0);
+        TradeOutcomeEntity unknown = charged(row("E", AssetType.EQUITY, 50, 40, 10), 0, 0);
+        FundShares shares = new FundShares(9_990, 10, 0, 0, 0);
+        when(instrumentService.kindsOf(Set.of("STOCK-D", "STOCK-E"))).thenReturn(
+                Map.of("STOCK-D", InstrumentKind.EXCHANGE_TRADED_FUND, "STOCK-E", InstrumentKind.EXCHANGE_TRADED_FUND));
+        when(instrumentFundSharesService.sharesFor("STOCK-D", new FinancialYear(2025))).thenReturn(Optional.of(shares));
+        when(instrumentFundSharesService.sharesFor("STOCK-E", new FinancialYear(2025))).thenReturn(Optional.empty());
+
+        // When
+        CapitalGainsSummary summary = summaryOf(List.of(known, unknown));
+
+        // Then
+        assertThat(summary.buckets()).singleElement().satisfies(bucket -> {
+            assertThat(bucket.assetType()).isEqualTo(AssetType.EQUITY);
+            assertThat(bucket.instrumentKind()).contains(InstrumentKind.EXCHANGE_TRADED_FUND);
+            assertThat(bucket.fundShares()).contains(shares);
+        });
+        assertThat(summary.salesWithoutFacts()).singleElement().satisfies(sale -> assertThat(sale.missing())
+                .contains("The fund STOCK-E was sold in 2025-2026 but its holdings shares for that year are not registered"));
+    }
+
+    @Test
     void summaryFor_whenABondIsSold_publishesItsOwnBucketWithTheBondsFacts() {
         // Given -- the bond's facts registered (W-437c, D-1088)
         TradeOutcomeEntity bond = charged(row("E", AssetType.BOND, 1_050, 1_000, 2), 0, 0);
@@ -715,15 +740,14 @@ class CapitalGainsSummaryServiceTest {
         share.setStockCode("INFY");
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
                 .thenReturn(List.of(reit, share));
-        when(instrumentService.businessTrustKindOf("EMBASSY")).thenReturn(Optional.of(BusinessTrustKind.REIT));
-        when(instrumentService.businessTrustKindOf("INFY")).thenReturn(Optional.empty());
+        when(instrumentService.kindsOf(Set.of("EMBASSY", "INFY"))).thenReturn(Map.of("EMBASSY", InstrumentKind.REIT));
 
         // When
         CapitalGainsSummary summary = service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER);
 
         // Then
-        assertThat(summary.buckets()).extracting(CapitalGainsBucket::businessTrustKind)
-                .containsExactlyInAnyOrder(Optional.of(BusinessTrustKind.REIT), Optional.empty());
+        assertThat(summary.buckets()).extracting(CapitalGainsBucket::instrumentKind)
+                .containsExactlyInAnyOrder(Optional.of(InstrumentKind.REIT), Optional.empty());
     }
 
     @Test

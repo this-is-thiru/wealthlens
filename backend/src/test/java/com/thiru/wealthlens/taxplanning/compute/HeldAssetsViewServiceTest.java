@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
@@ -36,10 +37,14 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -220,6 +225,26 @@ class HeldAssetsViewServiceTest {
         // When / Then
         assertThatThrownBy(() -> service.view(EMAIL, "p1", Optional.empty(), Optional.empty()))
                 .isInstanceOf(BadRequestException.class).hasMessage("This profile names no account holder; name one of GET /api/v1/me/portfolio/account-holders");
+    }
+
+    /** W-650h: a lot stored as a share is read as what its instrument is, a fund's unit by the fund's shares. */
+    @ParameterizedTest(name = "{0} is read as {1}")
+    @CsvSource({"EXCHANGE_TRADED_FUND, MUTUAL_FUND, 9990", "REIT, BUSINESS_TRUST,", "COMPANY_SHARE, EQUITY,"})
+    void view_whenALotStoredAsAShareIsAnotherKind_readsItAsThatKind(InstrumentKind kind, String asset, Long listedEquity) {
+        // Given
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(lot("UNIT", "2025-06-01", 4)));
+        when(instrumentService.kindsOf(Set.of("UNIT"))).thenReturn(Map.of("UNIT", kind));
+        lenient().when(instrumentFundSharesService.sharesFor("UNIT", new FinancialYear(2026)))
+                .thenReturn(Optional.of(new FundShares(9_990, 10, 0, 0, 0)));
+        when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null && facts.assetKind().equals(asset)
+                && Objects.equals(facts.counts().get("capitalgains.fund.equity.listed"), listedEquity))))
+                .thenReturn(new TaxCalculator.HeldTerm("LONG_TERM", ROW, Optional.of(12), Optional.of(LocalDate.of(2026, 6, 2))));
+
+        // When
+        HeldAssetsView view = service.view(EMAIL, "p1", Optional.empty(), Optional.empty());
+
+        // Then
+        assertThat(view.lots()).singleElement().satisfies(held -> assertThat(held.term()).isEqualTo("LONG_TERM"));
     }
 
     @Test

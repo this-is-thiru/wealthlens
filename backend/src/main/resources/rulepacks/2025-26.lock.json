@@ -3,8 +3,8 @@
   "taxYear": "2025-26",
   "layers": {
     "law": {
-      "version": "2025-26.law.172",
-      "checksum": "sha256:c00997a3c007a1b1341942175ad5d163c2cabc22533a692ea3f092e97d8b0da5"
+      "version": "2025-26.law.173",
+      "checksum": "sha256:6b67bf39469e0df54f9b1c2b20b5654bc60e4fa4bc4960f2f5faa3499e245ec0"
     },
     "exec": {
       "version": "2025-26.exec.42",
@@ -54,7 +54,7 @@
     "CG-PART-SHORT-SLAB": "sha256:948e41f8d5b023213d93ec147d9d1ea3e64f91c79f39ec30b97ff9e6db709de5",
     "CG-PART-SHORT-SLAB-LAND-BUILDING": "sha256:02198a0ab38841eabaa7e89acbe7d5e1b8e2a78b2b26a568670b6466840f994c",
     "CG-PARTS": "sha256:df9c301644c979920dfd0a09171a30c73d853b4599168f5f94a21f9cb297c547",
-    "CG-SPECULATIVE": "sha256:60340530dceb22e3c6d4bd51742bf48824c16621061fda5115111824a5fe4ca7",
+    "CG-SPECULATIVE": "sha256:d4fdd362886818138ef9ecb7ff8207461ae208ed9284b35f56b50d2fa00f66c8",
     "CG-TERM-BOND-LISTED": "sha256:5bb241609cb6ed952f3011e0d8ba26d094a07d3bdd9a1ac7a06abbe0c767a34e",
     "CG-TERM-BOND-MARKET-LINKED": "sha256:e32bc0328c09cc1b961ab6f3fd825b54c315e592a6df331b43668c513242ac04",
     "CG-TERM-BOND-UNLISTED": "sha256:7e40905fb92d71b26ee25608c40245fdccd5ea9bce7f8b1db2aeb001045b1c3a",

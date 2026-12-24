@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.compute;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
@@ -141,8 +142,9 @@ public class HeldAssetsViewService {
 
     private TermRead termIfSold(WhatIf sale) {
         AssetEntity lot = sale.lot();
-        Counts counts = countsOf(lot, sale.year());
-        CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts(lot.getAssetType().name(), "UNKNOWN", "UNKNOWN",
+        Optional<InstrumentKind> kind = Optional.ofNullable(instrumentService.kindsOf(Set.of(lot.getStockCode())).get(lot.getStockCode()));
+        Counts counts = countsOf(lot, kind, sale.year());
+        CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts(CapitalGainsAdapter.assetCodeOf(lot.getAssetType(), kind), "UNKNOWN", "UNKNOWN",
                 "PURCHASE", Optional.empty(), lot.getTransactionDate(), sale.soldOn(), CapitalGainsInput.SideVenue.UNRECORDED,
                 new CapitalGainsInput.SideVenue(sale.exchange(), Optional.empty()), counts.byFact(),
                 Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
@@ -155,14 +157,14 @@ public class HeldAssetsViewService {
      * A bond lot's registered facts, or a fund lot's holdings shares for the year read (W-437a, D-1073); refused, as the lot's note,
      * where the owner has not registered them. None for any other asset.
      */
-    private Counts countsOf(AssetEntity lot, TaxYearId year) {
+    private Counts countsOf(AssetEntity lot, Optional<InstrumentKind> kind, TaxYearId year) {
         if (lot.getAssetType() == AssetType.BOND) {
             return new Counts(instrumentService.bondFactsOf(lot.getStockCode()).map(CapitalGainsAdapter::countsOf)
                     .orElseThrow(() -> new IllegalArgumentException("The bond " + lot.getStockCode() + "'s facts are not"
                             + " registered, so whether it is listed or a market-linked debenture is unknown")), null);
         }
-        return lot.getAssetType() == AssetType.MUTUAL_FUND ? fundCountsOf(lot.getStockCode(), new FinancialYear(year.startYear()))
-                : new Counts(Map.of(), null);
+        boolean fund = lot.getAssetType() == AssetType.MUTUAL_FUND || kind.equals(Optional.of(InstrumentKind.EXCHANGE_TRADED_FUND));
+        return fund ? fundCountsOf(lot.getStockCode(), new FinancialYear(year.startYear())) : new Counts(Map.of(), null);
     }
 
     /**

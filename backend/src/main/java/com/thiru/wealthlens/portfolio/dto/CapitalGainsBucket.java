@@ -3,7 +3,7 @@ package com.thiru.wealthlens.portfolio.dto;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
@@ -30,9 +30,10 @@ import java.util.stream.Stream;
  * the tax side's too (W-162a, D-375).
  *
  * @param assetType what was disposed of
- * @param fundShares a mutual fund's holdings shares for the sale's tax year (W-437a, D-1073); empty for any other asset
+ * @param fundShares a mutual fund's or exchange-traded fund's holdings shares for the sale's tax year (W-437a, D-1073; W-650h); empty for any other asset
  * @param bondFacts a bond or debenture's registered facts (W-437c, D-1088); empty for any other asset
- * @param businessTrustKind a business-trust unit's registered kind (REIT or InvIT; W-600, D-1501); empty when unregistered
+ * @param instrumentKind which of the instruments traded as a share it is, such as an exchange-traded fund or a REIT (W-600, W-650h); empty
+ *         while its kind is not on file, and for any other asset
  * @param sttOnAcquisition what the records say of securities transaction tax on the buys these gains came from
  * @param sttOnTransfer what they say of it on the sales
  * @param acquisitionVenue where and how the buys were traded, as recorded
@@ -64,7 +65,7 @@ public record CapitalGainsBucket(
         AssetType assetType,
         Optional<FundShares> fundShares,
         Optional<BondFacts> bondFacts,
-        Optional<BusinessTrustKind> businessTrustKind,
+        Optional<InstrumentKind> instrumentKind,
         Optional<PropertyKind> propertyKind,
         SttEvidence sttOnAcquisition,
         SttEvidence sttOnTransfer,
@@ -87,14 +88,14 @@ public record CapitalGainsBucket(
         PreviousOwnerAcquisition previousOwnerAcquisition) {
 
     public CapitalGainsBucket {
-        if (Stream.of(assetType, fundShares, bondFacts, businessTrustKind, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
+        if (Stream.of(assetType, fundShares, bondFacts, instrumentKind, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
                 transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, agreement, improvements,
                 valuation, previousOwner, taxedOnReceiptRupees, saleId, amounts, disposalCorporateAction, acquiredOnBound,
                 previousOwnerAcquisition)
                 .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"
-                    + " with no fund shares, bond facts, business trust kind or property kind, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
+                    + " with no fund shares, bond facts, instrument kind or property kind, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
                     + " Optional.empty() for no maturity, no stamp duty value, no agreement, no valuation, no previous owner, no amount taxed on receipt or no sale of its own, and an empty list for no improvements");
         }
         improvements = List.copyOf(improvements);

@@ -833,26 +833,24 @@ class CapitalGainsNodeTest {
     }
 
     /**
-     * CG-SPECULATIVE reaches equity sold intraday only, the reach portfolio's TradeClassifier gave (W-160a C3a): a fund
-     * unit sold the day it was bought is not left out as speculative but taken by the head — an equity-oriented fund's unit
-     * (65% in listed equity, W-437a2) held a day, sold with STT, is the short-term listed part (s.111A; s.196).
+     * A unit of a fund or of a business trust trades on an exchange as a share does, so one sold intraday is a speculative transaction as a
+     * share's is ("any commodity, including stocks and shares"; "scrips"): refused, never taxed as a gain (W-650h, D-1632).
      */
-    @ParameterizedTest(name = "TY {0}")
-    @ValueSource(ints = {2025, 2026})
-    void evaluate_whenAFundUnitIsSoldIntraday_isTakenByTheHeadNotLeftOutAsSpeculative(int year) {
+    @ParameterizedTest(name = "TY {0} {1}")
+    @CsvSource({"2025, MUTUAL_FUND", "2026, MUTUAL_FUND", "2025, BUSINESS_TRUST", "2026, BUSINESS_TRUST"})
+    void evaluate_whenAUnitIsSoldIntraday_isRefusedAsSpeculative(int year, String asset) {
         // Given
         LocalDate bought = LocalDate.of(year, 4, 10);
-        CapitalGainsInput.Bucket fund = new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), new BucketFacts("MUTUAL_FUND",
+        CapitalGainsInput.Bucket unit = new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), new BucketFacts(asset,
                 PAID, PAID, "PURCHASE", Optional.empty(), bought, bought, SideVenue.UNRECORDED, venue("NSE/INTRADAY"),
                 Map.of("capitalgains.fund.equity.listed", 6500L, "capitalgains.fund.debt", 0L, "capitalgains.fund.etf.units", 0L,
-                        "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
+                        "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L), Optional.empty(), Optional.empty(),
+                CapitalGainsInput.DateBound.EXACT, "UNSTATED"), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty());
 
-        // When
-        CapitalGainsHead head = run(year, fund);
-
-        // Then
-        assertThat(head.part(SHORT_TERM_LISTED_EQUITY)).isEqualTo(Money.of("1000"));
+        // When / Then
+        assertThatThrownBy(() -> run(year, unit)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("are reached by CG-SPECULATIVE");
     }
 
     /**
