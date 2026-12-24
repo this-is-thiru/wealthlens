@@ -1,9 +1,10 @@
 package com.thiru.wealthlens.corporate.repository;
 
+import com.thiru.wealthlens.corporate.dto.StagedSourceKey;
 import com.thiru.wealthlens.corporate.dto.enums.StagedCorporateActionStatus;
 import com.thiru.wealthlens.corporate.entity.StagedCorporateActionEntity;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,19 +22,8 @@ public interface StagedCorporateActionRepository extends JpaRepository<StagedCor
     @Query("SELECT s FROM StagedCorporateActionEntity s WHERE s.id = :id")
     Optional<StagedCorporateActionEntity> findForDecision(@Param("id") String id);
 
-    boolean existsBySourceExchangeAndStockCodeAndExDateAndRawPurpose(
-            String sourceExchange, String stockCode, LocalDate exDate, String rawPurpose);
-
-    boolean existsBySourceExchangeAndStockCodeAndExDateIsNullAndRawPurpose(
-            String sourceExchange, String stockCode, String rawPurpose);
-
-    /**
-     * Whether the source row is already staged (promoted or rejected included); branches on null ex-date so PostgreSQL
-     * never sees an untyped {@code :exDate IS NULL} parameter (W-571).
-     */
-    default boolean existsSource(String sourceExchange, String stockCode, LocalDate exDate, String rawPurpose) {
-        return exDate == null
-                ? existsBySourceExchangeAndStockCodeAndExDateIsNullAndRawPurpose(sourceExchange, stockCode, rawPurpose)
-                : existsBySourceExchangeAndStockCodeAndExDateAndRawPurpose(sourceExchange, stockCode, exDate, rawPurpose);
-    }
+    /** Every row of an exchange already staged, promoted and rejected ones included, in one read (W-540q7). */
+    @Query("SELECT new com.thiru.wealthlens.corporate.dto.StagedSourceKey(s.stockCode, s.exDate, s.rawPurpose)"
+            + " FROM StagedCorporateActionEntity s WHERE s.sourceExchange = :sourceExchange")
+    List<StagedSourceKey> findSourceKeys(@Param("sourceExchange") String sourceExchange);
 }

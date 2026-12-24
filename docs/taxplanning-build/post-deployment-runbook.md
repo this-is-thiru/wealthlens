@@ -250,9 +250,10 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.79 W-540q12 (D-1628) — the day a gold bond matures: V74, and the owner's bonds · owner · **every database · with the next release, and for each new gold bond**
+### 1.79 W-540q12 (D-1628, D-1629) — the day a gold bond matures: the owner's bonds · owner · **every database · for each new gold bond**
 
-**Why.** V74 creates `portfolio.instrument_maturities`, empty. From tax year 2026-27 a gold bond's redemption is left out of capital gains
+**Why.** V74 (`portfolio.instrument_maturities`) ran with `m1.70` on dev, staging and prod, and the one bond held was registered (run log,
+2026-12-24). From tax year 2026-27 a gold bond's redemption is left out of capital gains
 only when it was held from issue till maturity; a bond the issue allotted carries no day of its own, so a draft holding its redemption is
 refused until the day is registered here.
 
@@ -263,7 +264,8 @@ PSQL <<< "SELECT DISTINCT stock_code, maturity_date FROM portfolio.assets WHERE 
 ```
 
 **Register (after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `maturities.json` in a folder of your own, each bond under the
-code above, the day as its holding certificate or demat statement gives it:
+code above, the day as its holding certificate or demat statement gives it — eight years from the RBI's issue date, not from the
+demat credit. A stored row naming another day (the list above) is corrected first, or a sale of it is refused:
 `{"maturities": [{"stockCode": "<code>", "maturesOn": "<yyyy-mm-dd>"}, …]}`
 
 ```zsh
@@ -586,3 +588,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-24 | dev | the owner's Upstox history in the second account (D-1593), `load-upstox.sh dev` on `m1.66` | owner (scripted) | dump `dev-pre-upstox-20261224T071432Z.dump` 1217614 B; an earlier start, dump `dev-pre-upstox-20261224T071118Z.dump`; the owner reports it done; its output was not brought back, and the app's log of the run holds no error |
 | 2026-12-24 | staging | the owner's Upstox history in the second account (D-1593), `load-upstox.sh staging` on `m1.66` | owner (scripted) | dump `staging-pre-upstox-20261224T072301Z.dump` 788011 B; a first start (dump `staging-pre-upstox-20261224T072031Z.dump`) stopped before any file was sent, its 44 codes and ISINs kept; five files recorded in 39 s in all, 1 held; the buyback answered as accepted in full; 132 Upstox rows; a second load of the last file 0; waiting 0; rebuild differences 0; share trades without a rate card 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |
 | 2026-12-24 | prod | the owner's Upstox history in the second account (D-1593), `load-upstox.sh prod` on `m1.66` | owner (scripted) | dump `prod-pre-upstox-20261224T072943Z.dump` 793706 B; 22 codes and ISINs added, 22 already there; five files recorded in 179 s in all, 1 held; the buyback answered as accepted in full; 132 Upstox rows; a second load of the last file 0; waiting 0; rebuild differences 0; share trades without a rate card 0; sales and profit by year as rehearsed; every other login's rows unchanged; **OK** |
+| 2026-12-24 | dev | start `m1.70` (a9b54367; PRs #163 to #165: W-634, W-540q11, W-540q12, records; V74), §1.79, `deploy-m1.70.sh` | owner (scripted) | dump `dev-pre-m1.70.dump` 1294590 B; v74 before and after, V74 having been applied by an earlier start of the same build; 0 failed; portfolio 20 tables, others unchanged; pending trades 0; §1.79: 1 created, then 0, the maturity on file; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.66), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-24 | staging | start `m1.70` (a9b54367; PRs #163 to #165: W-634, W-540q11, W-540q12, records; V74), §1.79, `deploy-m1.70.sh` | owner (scripted) | dump `staging-pre-m1.70.dump` 855199 B; v73 → v74, applied in 0.134 s; 0 failed; portfolio 20 tables, others unchanged; pending trades 0; §1.79: 1 created, then 0, the maturity on file; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.66), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-24 | prod | start `m1.70` (a9b54367; PRs #163 to #165: W-634, W-540q11, W-540q12, records; V74), §1.79, `deploy-m1.70.sh` | owner (scripted) | dump `prod-pre-m1.70.dump` 860587 B; v73 → v74, applied in 0.205 s; 0 failed; portfolio 20 tables, others unchanged; pending trades 0; one lot and its buy of the bond, entered by hand with eight years counted from the demat date, corrected from 2032-03-01 to 2032-02-21 (D-1629), copied first to `prod-gold-bond-assets-pre-m1.70.csv` and `prod-gold-bond-transactions-pre-m1.70.csv`; §1.79: 1 created, then 0, the maturity on file; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.66), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.70 now on every database |
