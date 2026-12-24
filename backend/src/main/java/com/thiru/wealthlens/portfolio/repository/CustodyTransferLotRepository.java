@@ -10,4 +10,6 @@ public interface CustodyTransferLotRepository extends JpaRepository<CustodyTrans
     List<CustodyTransferLotEntity> findByTransferId(String transferId);
 
     List<CustodyTransferLotEntity> findByTransferIdIn(Collection<String> transferIds);
+
+    List<CustodyTransferLotEntity> findByDestinationLotIdIn(Collection<String> destinationLotIds);
 }

@@ -25,21 +25,28 @@ import com.thiru.wealthlens.portfolio.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.dto.analytics.XirrResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
+import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferLotRepository;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.AnalyticsService;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.Clock;
@@ -47,9 +54,9 @@ import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -78,8 +85,25 @@ class AnalyticsServiceTest {
     @Spy
     private Clock clock = Clock.systemUTC();
 
-    @InjectMocks
+    @Mock
+    private SecurityMovementRepository securityMovementRepository;
+
+    @Mock
+    private CustodyTransferRepository custodyTransferRepository;
+
+    @Mock
+    private CustodyTransferLotRepository custodyTransferLotRepository;
+
     private AnalyticsService analyticsService;
+
+    /** The real ledger over the mocked tables, so each figure is tested from the rows it comes from. */
+    @BeforeEach
+    void setUp() {
+        HoldingLedger holdingLedger = new HoldingLedger(transactionRepository, securityMovementRepository, custodyTransferRepository,
+                custodyTransferLotRepository, userChargeService);
+        analyticsService = new AnalyticsService(portfolioRepository, holdingLedger, profitAndLossRepository, tradeOutcomeRepository,
+                accountHolders, clock);
+    }
 
     @Test
     void getPortfolioSummary_whenCorrectData_returnsCorrectSummary() {
@@ -96,7 +120,7 @@ class AnalyticsServiceTest {
         buyTxn.setTransactionType(TransactionType.BUY);
         TransactionEntity sellTxn = new TransactionEntity();
         sellTxn.setTransactionType(TransactionType.SELL);
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buyTxn, sellTxn));
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buyTxn, sellTxn));
 
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
 
@@ -122,7 +146,7 @@ class AnalyticsServiceTest {
         UserMail userMail = UserMail.from(email);
 
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of());
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of());
 
         ProfitAndLossEntity pnl = new ProfitAndLossEntity();
         pnl.setAccountHolderId("own-holder");
@@ -152,7 +176,7 @@ class AnalyticsServiceTest {
         // Given — own ₹500 and Ravi's ₹300: ₹500 is the login's own
         String email = "test@example.com";
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of());
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of());
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(rowOf("own-holder", 500.0), rowOf("ravi", 300.0)));
         ownHolderIs(email, "own-holder");
 
@@ -246,7 +270,7 @@ class AnalyticsServiceTest {
         asset.setPrice(100.0);
         asset.setQuantity(0.0); // No holdings
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(asset));
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of());
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of());
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
 
         ownHolderIs(email, "own-holder");
@@ -449,7 +473,7 @@ class AnalyticsServiceTest {
         sell.setMiscCharges(5.0);
         sell.setTransactionDate(LocalDate.of(2024, 1, 1));
 
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, sell));
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, sell));
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
 
         XirrResponse result = analyticsService.calculateXirr(userMail, new XirrRequest());
@@ -475,7 +499,7 @@ class AnalyticsServiceTest {
         asset.setStockCode("INFY");
         asset.setQuantity(10.0);
 
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy));
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy));
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(asset));
 
         XirrRequest request = new XirrRequest();
@@ -493,7 +517,7 @@ class AnalyticsServiceTest {
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
 
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of());
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of());
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
 
         XirrResponse result = analyticsService.calculateXirr(userMail, new XirrRequest());
@@ -529,7 +553,7 @@ class AnalyticsServiceTest {
         asset.setStockCode("INFY");
         asset.setQuantity(5.0); // Still have open position
 
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, sell));
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, sell));
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(asset));
 
         XirrResponse result = analyticsService.calculateXirr(userMail, new XirrRequest());
@@ -597,7 +621,7 @@ class AnalyticsServiceTest {
         child.setStockCode("ITCHOTELS");
         child.setQuantity(10.0);
 
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, demergerAllotment));
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, demergerAllotment));
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(parent, child));
 
         XirrRequest request = new XirrRequest();
@@ -626,7 +650,7 @@ class AnalyticsServiceTest {
         AssetEntity holding = new AssetEntity();
         holding.setStockCode("NEWCO");
         holding.setQuantity(100.0);
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, credit));
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, credit));
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(holding));
         XirrRequest request = new XirrRequest();
         request.setCurrentPrices(List.of(new MarketPriceEntry("NEWCO", 2500.0)));
@@ -646,7 +670,7 @@ class AnalyticsServiceTest {
         String email = "test@example.com";
         TransactionEntity buy = trade("B1", TransactionType.BUY, 100.0, LocalDate.of(2025, 1, 1), 0.0, 0.0);
         TransactionEntity sell = trade("S1", TransactionType.SELL, 114.40, LocalDate.of(2026, 1, 1), 0.0, 0.0);
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, sell));
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, sell));
         when(userChargeService.findForTransactions(eq(email), anyCollection())).thenReturn(Map.of(
                 "B1", recordedCharge(ChargeResolution.RESOLVED, 20.0), "S1", recordedCharge(ChargeResolution.RESOLVED, 22.0)));
 
@@ -665,7 +689,7 @@ class AnalyticsServiceTest {
         String email = "test@example.com";
         TransactionEntity buy = trade("B1", TransactionType.BUY, 100.0, LocalDate.of(2025, 1, 1), 15.0, 5.0);
         TransactionEntity sell = trade("S1", TransactionType.SELL, 112.40, LocalDate.of(2026, 1, 1), 2.0, 0.0);
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, sell));
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, sell));
         when(userChargeService.findForTransactions(eq(email), anyCollection())).thenReturn(Map.of(
                 "B1", recordedCharge(ChargeResolution.NO_SCHEDULE, 0.0)));
 
@@ -692,7 +716,7 @@ class AnalyticsServiceTest {
         AccountHolderEntity own = new AccountHolderEntity();
         own.setId("own-id");
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(tcs, infy));
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of());
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of());
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
         when(accountHolders.own(email)).thenReturn(own);
 
@@ -714,7 +738,7 @@ class AnalyticsServiceTest {
         infy.setStockCode("INFY");
         infy.setQuantity(150.0);
         infy.setCostEvidence(CostEvidence.UNKNOWN_COST);
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, sell));
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, sell));
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(infy));
         XirrRequest request = new XirrRequest();
         request.setCurrentPrices(List.of(new MarketPriceEntry("INFY", 1500.0)));
@@ -741,7 +765,7 @@ class AnalyticsServiceTest {
         TradeOutcomeEntity statedRow = new TradeOutcomeEntity();
         statedRow.setStockCode("TCS");
         statedRow.setCostEvidence(CostEvidence.STATED_OPENING);
-        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buyX, sellX, sellTcs));
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buyX, sellX, sellTcs));
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
         when(tradeOutcomeRepository.findByEmail(email)).thenReturn(List.of(statedRow));
 
@@ -753,6 +777,80 @@ class AnalyticsServiceTest {
         assertEquals(2, result.getCashFlowsCount());
         assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));
         assertThat(result.getMessage()).contains("TCS");
+    }
+
+    @Test
+    void calculateXirr_whenTheSharesWereAllotted_countsWhatTheAllotmentCost() {
+        // Given — 100 allotted at ₹100 on 2025-01-01, sold at ₹110 on 2026-01-01, 365 days, no charges
+        String email = "test@example.com";
+        TransactionEntity sale = trade("S1", TransactionType.SELL, 110.0, LocalDate.of(2026, 1, 1), 0.0, 0.0);
+        sale.setQuantity(100.0);
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(sale));
+        when(securityMovementRepository.findByEmailAndVoidedFalse(email))
+                .thenReturn(List.of(credit("X", MovementReasonCode.IPO_CREDIT)));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
+
+        // Then — 11,000 / 10,000 − 1 = 10 %
+        assertEquals(2, result.getCashFlowsCount());
+        assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));
+    }
+
+    @Test
+    void calculateXirr_whenWhatWasPaidIsNotRecorded_leavesTheStockOutAndNamesIt() {
+        // Given — X bought and sold for 10 %; ESOPCO credited by an employer and partly sold
+        String email = "test@example.com";
+        TransactionEntity buyX = trade("B1", TransactionType.BUY, 100.0, LocalDate.of(2025, 1, 1), 0.0, 0.0);
+        TransactionEntity sellX = trade("S1", TransactionType.SELL, 110.0, LocalDate.of(2026, 1, 1), 0.0, 0.0);
+        TransactionEntity sellEsop = trade("S2", TransactionType.SELL, 900.0, LocalDate.of(2025, 6, 1), 0.0, 0.0);
+        sellEsop.setStockCode("ESOPCO");
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buyX, sellEsop, sellX));
+        when(securityMovementRepository.findByEmailAndVoidedFalse(email))
+                .thenReturn(List.of(credit("ESOPCO", MovementReasonCode.ESOP_CREDIT)));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
+
+        // Then
+        assertEquals(2, result.getCashFlowsCount());
+        assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));
+        assertThat(result.getMessage()).contains("not recorded: ESOPCO.");
+    }
+
+    @Test
+    void getPortfolioSummary_whenSharesArrivedWithoutATrade_countsThemApartFromTrades() {
+        // Given — one allotment and one sale of it
+        String email = "test@example.com";
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
+        when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
+        when(transactionRepository.findRecordedInTradeOrder(email))
+                .thenReturn(List.of(trade("S1", TransactionType.SELL, 110.0, LocalDate.of(2026, 1, 1), 0.0, 0.0)));
+        when(securityMovementRepository.findByEmailAndVoidedFalse(email))
+                .thenReturn(List.of(credit("X", MovementReasonCode.IPO_CREDIT)));
+        ownHolderIs(email, "own-holder");
+
+        // When
+        PortfolioSummaryResponse summary = analyticsService.getPortfolioSummary(UserMail.from(email));
+
+        // Then
+        assertEquals(1L, summary.getTotalTrades());
+        assertEquals(0L, summary.getBuyTrades());
+        assertEquals(1L, summary.getSellTrades());
+        assertEquals(1L, summary.getMovementCredits());
+    }
+
+    /** 100 shares credited on 2025-01-01, ₹100 stated for each. */
+    private static SecurityMovementEntity credit(String stockCode, MovementReasonCode reason) {
+        SecurityMovementEntity credit = new SecurityMovementEntity();
+        credit.setId("credit-" + stockCode);
+        credit.setStockCode(stockCode);
+        credit.setDirection(MovementDirection.CREDIT);
+        credit.setReasonCode(reason);
+        credit.setMovementDate(LocalDate.of(2025, 1, 1));
+        credit.setQuantity(100.0);
+        credit.setUnitCost(100.0);
+        return credit;
     }
 
     private static TransactionEntity trade(String id, TransactionType type, double price, LocalDate date, double brokerCharges,

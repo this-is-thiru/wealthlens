@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.service.parser.AssetRequestParser;
 import java.io.IOException;
 import java.time.Clock;
@@ -23,7 +24,7 @@ class EntityExportServiceTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-06-10T04:30:00Z"), ZoneId.of("Asia/Kolkata"));
 
     private final EntityExportService service = new EntityExportService(mock(Environment.class),
-            mock(PortfolioQueryService.class), mock(TransactionService.class), clock);
+            mock(PortfolioQueryService.class), mock(TransactionService.class), mock(HoldingLedger.class), clock);
 
     @Test
     void template_whenReadBackByTheUpload_givesItsSampleTradeWithTheOrderColumns() throws IOException {

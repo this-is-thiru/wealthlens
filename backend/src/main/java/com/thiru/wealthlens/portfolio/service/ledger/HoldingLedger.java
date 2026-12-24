@@ -1,0 +1,99 @@
+package com.thiru.wealthlens.portfolio.service.ledger;
+
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.portfolio.dto.HoldingAcquisition;
+import com.thiru.wealthlens.portfolio.dto.enums.HoldingEntryKind;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferLotRepository;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * How a user's shares came and went, from every table that records it (W-540q11). A reader of a holding's history asks here and not
+ * {@link TransactionRepository}, which holds trades alone: an allotted share's sale is there and its arrival is not.
+ */
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class HoldingLedger {
+
+    private static final Comparator<HoldingEntry> OLDEST_FIRST = Comparator.comparing(HoldingEntry::date,
+            Comparator.nullsFirst(Comparator.naturalOrder()));
+
+    private final TransactionRepository transactionRepository;
+    private final SecurityMovementRepository securityMovementRepository;
+    private final CustodyTransferRepository custodyTransferRepository;
+    private final CustodyTransferLotRepository custodyTransferLotRepository;
+    private final UserChargeService userChargeService;
+
+    /** Every live entry, oldest first; within a day movements, then transfers, then trades in the order they were made. */
+    public List<HoldingEntry> entriesOf(String email) {
+        List<HoldingEntry> entries = new ArrayList<>();
+        securityMovementRepository.findByEmailAndVoidedFalse(email).forEach(row -> entries.add(new HoldingEntry.Movement(row)));
+        custodyTransferRepository.findByEmailAndVoidedFalse(email).forEach(row -> entries.add(new HoldingEntry.Transfer(row)));
+        List<TransactionEntity> trades = transactionRepository.findRecordedInTradeOrder(email).stream()
+                .filter(trade -> trade.getVoidedAt() == null).toList();
+        Map<String, UserChargeEntity> charges = userChargeService.findForTransactions(email,
+                trades.stream().map(TransactionEntity::getId).toList());
+        trades.forEach(trade -> entries.add(new HoldingEntry.Trade(trade, Optional.ofNullable(charges.get(trade.getId())))));
+        entries.sort(OLDEST_FIRST);
+        return List.copyOf(entries);
+    }
+
+    public Page<HoldingEntry> newestFirst(String email, Pageable pageable) {
+        List<HoldingEntry> entries = entriesOf(email).reversed();
+        List<HoldingEntry> page = entries.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList();
+        return new PageImpl<>(page, pageable, entries.size());
+    }
+
+    /** One live entry of the user, whichever table holds it; empty for another user's. */
+    public Optional<HoldingEntry> entryOf(String email, String id) {
+        Optional<HoldingEntry> trade = transactionRepository.findById(id)
+                .filter(row -> email.equals(row.getEmail()) && row.getVoidedAt() == null && isRecorded(row))
+                .map(row -> new HoldingEntry.Trade(row, userChargeService.findOptionalForTransaction(email, id)));
+        return trade
+                .or(() -> securityMovementRepository.findById(id).filter(row -> email.equals(row.getEmail()) && !row.isVoided())
+                        .map(HoldingEntry.Movement::new))
+                .or(() -> custodyTransferRepository.findById(id).filter(row -> email.equals(row.getEmail()) && !row.isVoided())
+                        .map(HoldingEntry.Transfer::new));
+    }
+
+    /**
+     * The entry behind each id of {@code AssetEntity.buyTransactionIds}, which names a trade, a movement or, for a lot moved between
+     * brokers, the lot itself. An id no record explains is left out. The ids are read as given, so they come from the caller's own lots.
+     */
+    public Map<String, HoldingAcquisition> acquisitionsOf(Collection<String> buyIds) {
+        if (buyIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, HoldingAcquisition> acquisitions = new HashMap<>();
+        custodyTransferLotRepository.findByDestinationLotIdIn(buyIds).forEach(lot -> acquisitions.put(lot.getDestinationLotId(),
+                new HoldingAcquisition(HoldingEntryKind.TRANSFER, lot.getTransferId())));
+        securityMovementRepository.findAllById(buyIds)
+                .forEach(row -> acquisitions.put(row.getId(), new HoldingAcquisition(HoldingEntryKind.MOVEMENT, row.getId())));
+        transactionRepository.findAllById(buyIds)
+                .forEach(row -> acquisitions.put(row.getId(), new HoldingAcquisition(HoldingEntryKind.TRADE, row.getId())));
+        return Map.copyOf(acquisitions);
+    }
+
+    /** A trade stored before statuses were written has none. */
+    private static boolean isRecorded(TransactionEntity trade) {
+        return trade.getStatus() == null || trade.getStatus() == TransactionStatus.PROCESSED;
+    }
+}

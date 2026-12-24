@@ -51,6 +51,10 @@ override convenience. Where the build enforces one, the enforcing check is named
   categories pass through as themselves (carry the `CorporateActionType`, don't collapse it into a catch-all).
   Existing violations are listed in `docs/taxplanning-build/reviews/2026-10-21-law-in-code-audit.md`
   (`W-088l`), each placed as a row; a new one is a defect.
+- **One fact, one source.** How a user's shares came and went is read from `HoldingLedger` (trades, security movements, custody
+  transfers), never from `TransactionRepository` alone, which holds trades only. A new kind of entry is a new case of the sealed
+  `HoldingEntry`, switched on with no `default`; a sum nobody recorded is said to be not recorded, never zero (W-540q11;
+  `ArchitectureTest.only_listed_classes_read_trades_alone`, `HoldingEntriesIntegrationTest`).
 
 ### 5. Tests
 

@@ -37,4 +37,16 @@ public class ExcelHeaders {
     /** What a held lot's cost and acquisition date rest on (W-606, D-1488). */
     public static final String COST_EVIDENCE = "COST EVIDENCE";
     public static final String ACQUISITION_DATE_BOUND = "ACQUISITION DATE BOUND";
+
+    /** One entry of a holding's history, a trade or not (W-540q11). */
+    public static final String DATE = "DATE";
+    public static final String ENTRY_KIND = "ENTRY KIND";
+    public static final String FROM_BROKER = "FROM BROKER";
+    public static final String TO_BROKER = "TO BROKER";
+    public static final String DIRECTION = "DIRECTION";
+    public static final String REASON_CODE = "REASON CODE";
+    public static final String CORPORATE_ACTION = "CORPORATE ACTION";
+    public static final String CHARGES = "CHARGES";
+    public static final String CASH_RECORD = "CASH RECORD";
+    public static final String CASH_FLOW = "CASH FLOW RUPEES";
 }

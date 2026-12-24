@@ -153,7 +153,7 @@ public class TradeOutcomeRecorder {
 
             @Override
             public double originalBuyPrice(AssetEntity lot) {
-                return originalBuyPriceOf(lot);
+                return originalBuyPriceOf(userMail, lot);
             }
         };
     }
@@ -166,13 +166,14 @@ public class TradeOutcomeRecorder {
      * adjusted figure — which is what happened until now, both fields being assigned the same
      * value — loses that permanently once the lot is consumed.
      */
-    private double originalBuyPriceOf(AssetEntity asset) {
+    private double originalBuyPriceOf(UserMail userMail, AssetEntity asset) {
         return asset.getBuyTransactionIds().stream()
                 .findFirst()
                 .flatMap(transactionRepository::findById)
                 .map(TransactionEntity::getPrice)
+                .or(() -> movementOf(userMail, asset).flatMap(SecurityMovementEntity::statedUnitCost))
                 .orElseGet(() -> {
-                    log.debug("No source buy transaction for lot {}; recording the adjusted price as"
+                    log.debug("No source buy or movement for lot {}; recording the adjusted price as"
                             + " the original", asset.getId());
                     return asset.getPrice();
                 });

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service.export;
 
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
+import com.thiru.wealthlens.portfolio.dto.HoldingEntryResponse;
 import com.thiru.wealthlens.portfolio.dto.charges.AssetCharges;
 import com.thiru.wealthlens.portfolio.dto.charges.ChargeNote;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
@@ -68,6 +69,25 @@ public final class PortfolioExportColumns {
             ExcelColumn.text("costEvidence", ExcelHeaders.COST_EVIDENCE, row -> name(row.costEvidence())),
             ExcelColumn.text("acquisitionDateBound", ExcelHeaders.ACQUISITION_DATE_BOUND,
                     row -> name(row.acquisitionDateBound())));
+
+    /** An entry of the holdings' history, trade or not; an unrecorded sum is an empty cell beside what {@code cashRecord} says. */
+    public static final List<ExcelColumn<HoldingEntryResponse>> HOLDING_ENTRIES = List.of(
+            ExcelColumn.date("date", ExcelHeaders.DATE, HoldingEntryResponse::date),
+            ExcelColumn.text("kind", ExcelHeaders.ENTRY_KIND, entry -> name(entry.kind())),
+            ExcelColumn.text("stockCode", ExcelHeaders.STOCK_CODE, HoldingEntryResponse::stockCode),
+            ExcelColumn.text("stockName", ExcelHeaders.STOCK_NAME, HoldingEntryResponse::stockName),
+            ExcelColumn.text("assetType", ExcelHeaders.ASSET_TYPE, entry -> name(entry.assetType())),
+            ExcelColumn.text("brokerName", ExcelHeaders.BROKER_NAME, entry -> name(entry.brokerName())),
+            ExcelColumn.text("fromBroker", ExcelHeaders.FROM_BROKER, entry -> name(entry.fromBroker())),
+            ExcelColumn.text("toBroker", ExcelHeaders.TO_BROKER, entry -> name(entry.toBroker())),
+            ExcelColumn.text("direction", ExcelHeaders.DIRECTION, entry -> name(entry.direction())),
+            ExcelColumn.text("reasonCode", ExcelHeaders.REASON_CODE, entry -> name(entry.reasonCode())),
+            ExcelColumn.text("corporateActionType", ExcelHeaders.CORPORATE_ACTION, entry -> name(entry.corporateActionType())),
+            ExcelColumn.quantity("quantity", ExcelHeaders.QUANTITY, HoldingEntryResponse::quantity),
+            ExcelColumn.moneyIfKnown("price", ExcelHeaders.PRICE, HoldingEntryResponse::price),
+            ExcelColumn.moneyIfKnown("charges", ExcelHeaders.CHARGES, HoldingEntryResponse::charges),
+            ExcelColumn.text("cashRecord", ExcelHeaders.CASH_RECORD, entry -> name(entry.cashRecord())),
+            ExcelColumn.moneyIfKnown("cashFlowRupees", ExcelHeaders.CASH_FLOW, HoldingEntryResponse::cashFlowRupees));
 
     /** A recorded trade, for the transaction download. */
     public static final List<ExcelColumn<TransactionEntity>> TRANSACTIONS = List.of(

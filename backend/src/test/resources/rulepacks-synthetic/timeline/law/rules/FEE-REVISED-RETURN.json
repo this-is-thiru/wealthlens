@@ -1,7 +1,7 @@
 {
   "ruleId": "FEE-REVISED-RETURN",
   "ruleSet": "RS-FEE-REVISED-RETURN",
-  "_note": "Copied from the shipped timeline for W-146's synthetic pack; not law, never shipped. Original note: The fee for a return revised more than nine months after the tax year (W-631, D-1602): ₹1,000 where total income does not exceed ₹5,00,000, ₹5,000 otherwise. 1961 s.234-I, inserted by the Finance Act, 2026 s.16, counts the nine months from the end of the relevant assessment year, which ends after the last day s.139(5) allows; the notes on clauses to the Bill count them from the end of the previous year, and that reading is taken and said (C1a). The Corrigenda of 22 April 2026 (Gazette 2026/271980) leave the section as it is. Sources: sources/2026-12-23-late-return-forms.md.",
+  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: The fee for a return revised more than nine months after the tax year (W-631, D-1602): ₹1,000 where total income does not exceed ₹5,00,000, ₹5,000 otherwise. 1961 s.234-I, inserted by the Finance Act, 2026 s.16, counts the nine months from the end of the relevant assessment year, which ends after the last day s.139(5) allows; the notes on clauses to the Bill count them from the end of the previous year, and that reading is taken and said (C1a). The Corrigenda of 22 April 2026 (Gazette 2026/271980) leave the section as it is. Sources: sources/2026-12-23-late-return-forms.md.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [

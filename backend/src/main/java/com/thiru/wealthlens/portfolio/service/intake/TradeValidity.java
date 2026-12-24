@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.config.TradeExchangeProperties;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.service.InstrumentMaturityService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -26,6 +27,7 @@ public class TradeValidity implements IntakeCheck {
     private final TradeExchangeProperties tradeExchangeProperties;
     private final Clock clock;
     private final InstrumentAliasService instrumentAliasService;
+    private final InstrumentMaturityService instrumentMaturityService;
 
     @Override
     public boolean guards(IntakeRoute route) {
@@ -54,10 +56,8 @@ public class TradeValidity implements IntakeCheck {
      * <p>Zero price is deliberately allowed. Bonus shares and split allotments are issued free, and
      * refusing them here would block the corporate-action flow that creates them.
      *
-     * <p>A Gold Bond's maturity is a fact of the tranche it belongs to; no instrument data is held to
-     * read it from, so the trade carries it rather than have one assumed (D-315 T5). The Excel upload
-     * enforces the same rule per row ({@code AssetRequestParser.setMaturityDate}); this is its JSON
-     * twin, at the one point both trade paths pass (D-386).
+     * <p>A Gold Bond's maturity is a fact of the tranche it belongs to: the registry's, or the trade's own
+     * where none is registered, and never one assumed (D-315 T5, D-386, D-1628).
      *
      * <p>A land or building is refused outright, on the same twin footing ({@link AssetType#NOT_A_BROKER_TRADE};
      * W-088g5, D-433): the broker path cannot carry its purchase expenses into its cost, and its sale is entered through
@@ -79,6 +79,7 @@ public class TradeValidity implements IntakeCheck {
         checkPriceAndQuantity(assetRequest);
         checkStockCodeAndDate(assetRequest);
         checkAssetTypeConstraints(assetRequest);
+        settleMaturity(assetRequest);
         checkExchange(assetRequest);
         settleIsin(assetRequest);
     }
@@ -94,6 +95,15 @@ public class TradeValidity implements IntakeCheck {
             assetRequest.setIsin(instrumentAliasService.tradedIsin(assetRequest.getStockCode(), assetRequest.getTransactionDate(), named));
         } else if (named.isPresent()) {
             throw new BadRequestException("A " + assetType + " has no ISIN, but this trade names " + named.get());
+        }
+    }
+
+    private void settleMaturity(AssetRequest assetRequest) {
+        if (assetRequest.getAssetType() == AssetType.GOLD_BOND) {
+            assetRequest.setMaturityDate(instrumentMaturityService
+                    .maturityOf(assetRequest.getStockCode(), Optional.ofNullable(assetRequest.getMaturityDate()))
+                    .orElseThrow(() -> new BadRequestException(
+                            "A GOLD_BOND needs its " + ExcelHeaders.MATURITY_DATE + "; it is not assumed")));
         }
     }
 
@@ -129,11 +139,6 @@ public class TradeValidity implements IntakeCheck {
     }
 
     private static void checkAssetTypeConstraints(AssetRequest assetRequest) {
-        if (assetRequest.getAssetType() == AssetType.GOLD_BOND && assetRequest.getMaturityDate() == null) {
-            throw new BadRequestException(
-                    "A GOLD_BOND needs its " + ExcelHeaders.MATURITY_DATE + "; it is not assumed");
-        }
-
         if (assetRequest.getAssetType() == AssetType.LAND_OR_BUILDING) {
             throw new BadRequestException(AssetType.NOT_A_BROKER_TRADE);
         }

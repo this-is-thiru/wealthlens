@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.Clock;
 import java.time.Instant;
@@ -14,6 +16,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -43,6 +46,12 @@ class PortfolioQueryServiceTest {
     private HeldTradeService heldTradeService;
 
     @Mock
+    private HoldingLedger holdingLedger;
+
+    @Mock
+    private InstrumentMaturityService instrumentMaturityService;
+
+    @Mock
     private AccountHolders accountHolders;
 
     @InjectMocks
@@ -64,6 +73,21 @@ class PortfolioQueryServiceTest {
                 holdings.getFirst().getDaysHeld());
         assertEquals(List.copyOf(holdings.getFirst().getTransactionQuantities().keySet()),
                 List.copyOf(holdings.getFirst().getDaysHeld().keySet()));
+    }
+
+    @Test
+    void getAllStocks_whenAnAllottedGoldBondRecordedNoMaturity_showsTheRegisteredOne() {
+        // Given
+        AssetEntity bond = lot(LocalDate.of(2024, 2, 28), 16.0);
+        bond.setAssetType(AssetType.GOLD_BOND);
+        when(portfolioRepository.findByEmail(userMail.getEmail())).thenReturn(List.of(bond));
+        when(instrumentMaturityService.registered("STOCK1")).thenReturn(Optional.of(LocalDate.of(2032, 2, 28)));
+
+        // When
+        List<AssetResponse> holdings = portfolioQueryService.getAllStocks(userMail);
+
+        // Then
+        assertEquals(LocalDate.of(2032, 2, 28), holdings.getFirst().getMaturityDate());
     }
 
     private static AssetEntity lot(LocalDate boughtOn, double quantity) {

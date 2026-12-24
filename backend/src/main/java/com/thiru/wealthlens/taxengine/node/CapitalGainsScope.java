@@ -48,6 +48,8 @@ final class CapitalGainsScope {
 
     private static final ItemFactId ACQUISITION_EXCHANGE = new ItemFactId("trade.acquisition.exchange");
 
+    private static final ItemFactId ACQUISITION = new ItemFactId("capitalgains.acquisition");
+
     private static final ItemFactId ACQUIRED_ON = new ItemFactId("capitalgains.acquired.on");
 
     private static final ItemFactId TRANSFERRED_ON = new ItemFactId("capitalgains.transferred.on");
@@ -87,11 +89,11 @@ final class CapitalGainsScope {
         return elsewhere.map(RuleRow::id);
     }
 
-    /** The bucket's facts the scope rows read: the asset, the venues, and its dates, the maturity where the record has one. */
+    /** The bucket's facts the scope rows read: the asset, how it was acquired, the venues, and its dates, the maturity where the record has one. */
     private static ItemFacts itemOf(BucketFacts facts) {
         Map<ItemFactId, LocalDate> dates = new HashMap<>(Map.of(ACQUIRED_ON, facts.acquiredOn(), TRANSFERRED_ON, facts.transferredOn()));
         facts.maturesOn().ifPresent(maturesOn -> dates.put(MATURES_ON, maturesOn));
-        return new ItemFacts(Map.of(ASSET, facts.assetKind(),
+        return new ItemFacts(Map.of(ASSET, facts.assetKind(), ACQUISITION, facts.acquisitionMode(),
                 TRANSFER_SEGMENT, facts.transferVenue().segment().orElse(UNRECORDED),
                 TRANSFER_EXCHANGE, facts.transferVenue().exchange().orElse(UNRECORDED),
                 ACQUISITION_EXCHANGE, facts.acquisitionVenue().exchange().orElse(UNRECORDED)), Map.of(), dates);

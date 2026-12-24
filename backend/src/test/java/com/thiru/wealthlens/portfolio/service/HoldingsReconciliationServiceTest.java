@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -66,6 +67,9 @@ class HoldingsReconciliationServiceTest {
 
     @Mock
     private TransactionRepository transactionRepository;
+
+    @Mock
+    private HoldingLedger holdingLedger;
 
     @Mock
     private AccountHolders accountHolders;

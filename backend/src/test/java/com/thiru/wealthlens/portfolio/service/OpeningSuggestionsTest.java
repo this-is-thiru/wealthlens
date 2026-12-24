@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
@@ -16,10 +17,12 @@ import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferLotRepository;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import java.time.LocalDate;
 import java.util.List;
@@ -47,6 +50,10 @@ class OpeningSuggestionsTest {
     @Mock
     private CustodyTransferRepository custodyTransferRepository;
     @Mock
+    private CustodyTransferLotRepository custodyTransferLotRepository;
+    @Mock
+    private UserChargeService userChargeService;
+    @Mock
     private CorporateActionRepository corporateActionRepository;
     @Mock
     private CoveredPeriods coveredPeriods;
@@ -57,8 +64,9 @@ class OpeningSuggestionsTest {
 
     @BeforeEach
     void setUp() {
-        service = new OpeningSuggestions(pendingTradeRepository, transactionRepository, securityMovementRepository,
-                custodyTransferRepository, corporateActionRepository, coveredPeriods, securityMovementService);
+        service = new OpeningSuggestions(pendingTradeRepository, new HoldingLedger(transactionRepository, securityMovementRepository,
+                custodyTransferRepository, custodyTransferLotRepository, userChargeService), corporateActionRepository,
+                coveredPeriods, securityMovementService);
         lenient().when(coveredPeriods.blockingGaps(USER, BrokerName.ZERODHA, HOLDER)).thenReturn(List.of());
         lenient().when(transactionRepository.findRecordedInTradeOrder(USER)).thenReturn(List.of());
         lenient().when(securityMovementRepository.findByEmailAndVoidedFalse(USER)).thenReturn(List.of());

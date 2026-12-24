@@ -166,6 +166,34 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void reconcile_whenTheSharesWereAllottedAndNeverBought_namesActionNotApplied() {
+        // Given — 10 ACME allotted in an IPO, an unapplied 2:1 split after it, and a statement claiming 20
+        Map<String, Object> allotment = new HashMap<>();
+        allotment.put("brokerName", "FYERS");
+        allotment.put("accountHolderId", holderId(USER, HOLDER));
+        allotment.put("assetType", "EQUITY");
+        allotment.put("stockCode", "ACME");
+        allotment.put("stockName", "Acme Ltd");
+        allotment.put("isin", "INE000A01011");
+        allotment.put("direction", "CREDIT");
+        allotment.put("reasonCode", "IPO_CREDIT");
+        allotment.put("quantity", 10.0);
+        allotment.put("movementDate", "2026-06-01");
+        allotment.put("unitCost", 100.0);
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(allotment)
+                .post("/api/v1/me/portfolio/movements").then().statusCode(201);
+        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
+                .body(Map.of("stockCode", "ACME", "stockName", "Acme Ltd", "type", "STOCK_SPLIT", "assetType", "EQUITY",
+                        "recordDate", "2026-06-10", "exDate", "2026-06-10", "ratio", "2:1"))
+                .post("/api/v1/admin/corporate-actions").then().statusCode(200);
+        byte[] statement = fyers("NSE:ACME-EQ,20.00,100.00,\"2,000.00\",0.00,0.00,0.00,0.00,INE000A01011");
+
+        // When / Then
+        reconcile(statement, "FYERS").statusCode(200)
+                .body("lines[0].likelyCauses", contains("ACTION_NOT_APPLIED"));
+    }
+
+    @Test
     void reconcile_whenTheSplitPredatesTheFirstBuy_doesNotNameActionNotApplied() {
         // Given — a 2:1 split ex 2026-06-10, ACME first bought after it on 2026-06-20 (10), and a statement claiming 20
         buyThroughV2("ACME", 10, 100, "2026-06-20");

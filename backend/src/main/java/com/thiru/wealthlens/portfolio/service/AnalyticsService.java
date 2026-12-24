@@ -1,8 +1,5 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
-import com.thiru.wealthlens.brokercharges.service.UserChargeService;
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.dto.analytics.CashFlow;
 import com.thiru.wealthlens.portfolio.dto.analytics.MarketPriceEntry;
@@ -13,7 +10,7 @@ import com.thiru.wealthlens.portfolio.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.dto.analytics.XirrResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
@@ -23,7 +20,8 @@ import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
-import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingEntry;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.calculator.XirrCalculator;
 import java.time.Clock;
@@ -32,6 +30,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -48,10 +47,9 @@ import org.springframework.stereotype.Service;
 public class AnalyticsService {
 
     private final PortfolioRepository portfolioRepository;
-    private final TransactionRepository transactionRepository;
+    private final HoldingLedger holdingLedger;
     private final ProfitAndLossRepository profitAndLossRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
-    private final UserChargeService userChargeService;
     private final AccountHolders accountHolders;
     private final Clock clock;
 
@@ -59,7 +57,9 @@ public class AnalyticsService {
         String email = userMail.getEmail();
 
         List<AssetEntity> assets = portfolioRepository.findByEmail(email);
-        List<TransactionEntity> transactions = recorded(transactionRepository.findByEmail(email));
+        List<HoldingEntry> entries = holdingLedger.entriesOf(email);
+        List<TransactionEntity> transactions = entries.stream().filter(HoldingEntry.Trade.class::isInstance)
+                .map(HoldingEntry.Trade.class::cast).map(HoldingEntry.Trade::row).toList();
         List<ProfitAndLossEntity> pnlList = profitAndLossRepository.findAllByEmail(email);
 
         double totalInvested = assets.stream()
@@ -89,6 +89,8 @@ public class AnalyticsService {
         long totalTrades = transactions.size();
         long buyTrades = transactions.stream().filter(t -> t.getTransactionType() == TransactionType.BUY).count();
         long sellTrades = transactions.stream().filter(t -> t.getTransactionType() == TransactionType.SELL).count();
+        long movementCredits = entries.stream().filter(HoldingEntry.Movement.class::isInstance).map(HoldingEntry.Movement.class::cast)
+                .filter(movement -> movement.row().getDirection() == MovementDirection.CREDIT).count();
         long holdingCount = assets.stream().filter(a -> a.getQuantity() != null && a.getQuantity() > 0).count();
 
         return PortfolioSummaryResponse.builder()
@@ -100,6 +102,7 @@ public class AnalyticsService {
                 .totalTrades(totalTrades)
                 .buyTrades(buyTrades)
                 .sellTrades(sellTrades)
+                .movementCredits(movementCredits)
                 .holdingCount(holdingCount)
                 .unknownCostStocks(unknownCostStocks)
                 .lastUpdated(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)))
@@ -206,9 +209,10 @@ public class AnalyticsService {
     }
 
     /**
-     * The return on the user's recorded trades. A holding is valued at the price the caller gives; a holding with no price
-     * is left out whole, its trades as well as its value, and named, because counting what it cost and not what it is
-     * worth reads as a loss of all of it (W-318). Held trades are not recorded yet, so they are not cash flows (W-319).
+     * The return on the user's recorded holdings, an allotment's cost as well as a trade's (W-540q11). A holding is valued at the
+     * price the caller gives; a holding with no price is left out whole, its entries as well as its value, and named, because
+     * counting what it cost and not what it is worth reads as a loss of all of it (W-318). So is a stock some of whose shares came
+     * or went for a sum that was never recorded. Held trades are not recorded yet, so they are not cash flows (W-319).
      */
     public XirrResponse calculateXirr(UserMail userMail, XirrRequest request) {
         String email = userMail.getEmail();
@@ -217,23 +221,26 @@ public class AnalyticsService {
                 .filter(asset -> asset.getQuantity() != null && asset.getQuantity() > 0)
                 .toList();
         Set<String> incomplete = incompleteCostStocks(email, holdings);
+        List<HoldingEntry> entries = holdingLedger.entriesOf(email);
+        Set<String> cashNotRecorded = entries.stream()
+                .filter(entry -> entry.cash() instanceof HoldingEntry.Cash.NotRecorded)
+                .map(HoldingEntry::stockCode)
+                .filter(stockCode -> !incomplete.contains(stockCode))
+                .collect(Collectors.toSet());
+        Set<String> leftOut = new HashSet<>(incomplete);
+        leftOut.addAll(cashNotRecorded);
         Set<String> unpriced = holdings.stream()
                 .map(AssetEntity::getStockCode)
-                .filter(stockCode -> !incomplete.contains(stockCode))
+                .filter(stockCode -> !leftOut.contains(stockCode))
                 .filter(stockCode -> !prices.containsKey(stockCode))
                 .collect(Collectors.toSet());
 
-        List<TransactionEntity> trades = recorded(transactionRepository.findByEmail(email)).stream()
-                .filter(txn -> !unpriced.contains(txn.getStockCode()) && !incomplete.contains(txn.getStockCode()))
-                .toList();
-        Map<String, UserChargeEntity> recordedCharges = userChargeService.findForTransactions(email,
-                trades.stream().map(TransactionEntity::getId).toList());
-        List<CashFlow> cashFlows = new ArrayList<>();
-        for (TransactionEntity txn : trades) {
-            cashFlowOf(txn, Optional.ofNullable(recordedCharges.get(txn.getId()))).ifPresent(cashFlows::add);
-        }
+        List<CashFlow> cashFlows = entries.stream()
+                .filter(entry -> !unpriced.contains(entry.stockCode()) && !leftOut.contains(entry.stockCode()))
+                .flatMap(entry -> cashFlowOf(entry).stream())
+                .collect(Collectors.toCollection(ArrayList::new));
         double currentValue = holdings.stream()
-                .filter(asset -> !incomplete.contains(asset.getStockCode()))
+                .filter(asset -> !leftOut.contains(asset.getStockCode()))
                 .filter(asset -> prices.containsKey(asset.getStockCode()))
                 .mapToDouble(asset -> prices.get(asset.getStockCode()) * asset.getQuantity())
                 .sum();
@@ -241,7 +248,7 @@ public class AnalyticsService {
         if (includesOpenPositions) {
             cashFlows.add(new CashFlow(currentValue, LocalDate.now(clock)));
         }
-        String message = xirrExclusionMessage(unpriced, incomplete);
+        String message = xirrExclusionMessage(unpriced, incomplete, cashNotRecorded);
         return xirrOf(cashFlows, includesOpenPositions, message);
     }
 
@@ -260,7 +267,7 @@ public class AnalyticsService {
         return incomplete;
     }
 
-    private static String xirrExclusionMessage(Set<String> unpriced, Set<String> incomplete) {
+    private static String xirrExclusionMessage(Set<String> unpriced, Set<String> incomplete, Set<String> cashNotRecorded) {
         List<String> parts = new ArrayList<>();
         if (!unpriced.isEmpty()) {
             parts.add("Left out for want of a current price: " + String.join(", ", unpriced.stream().sorted().toList())
@@ -269,6 +276,10 @@ public class AnalyticsService {
         if (!incomplete.isEmpty()) {
             parts.add("Left out without complete trade history: "
                     + String.join(", ", incomplete.stream().sorted().toList()) + ".");
+        }
+        if (!cashNotRecorded.isEmpty()) {
+            parts.add("Left out because what was paid for some of the shares is not recorded: "
+                    + String.join(", ", cashNotRecorded.stream().sorted().toList()) + ".");
         }
         return parts.isEmpty() ? null : String.join(" ", parts);
     }
@@ -289,24 +300,11 @@ public class AnalyticsService {
         return prices;
     }
 
-    /**
-     * A trade's charges as its lot and its P&L carry them (W-478): the engine's total where it stands behind one, else the
-     * charge entered; misc charges, which the engine does not produce, always.
-     */
-    private static Optional<CashFlow> cashFlowOf(TransactionEntity txn, Optional<UserChargeEntity> recordedCharge) {
-        CorporateActionType action = txn.getCorporateActionType();
-        if (action == CorporateActionType.DEMERGER
-                || (action != null && CorporateActionType.CONVERSION_ACTIONS.contains(action))) {
-            // A demerger or conversion credit splits or moves an already-recorded buy's cost; it is not a new cash outflow (W-476, W-573).
-            return Optional.empty();
-        }
-        double grossAmount = txn.getPrice() * txn.getQuantity();
-        double charges = recordedCharge.filter(UserChargeEntity::hasFigure).map(UserChargeEntity::getTotalCharges)
-                .orElse(txn.getBrokerCharges()) + txn.getMiscCharges();
-        return switch (txn.getTransactionType()) {
-            case BUY -> Optional.of(new CashFlow(-(grossAmount + charges), txn.getTransactionDate()));
-            case SELL -> Optional.of(new CashFlow(grossAmount - charges, txn.getTransactionDate()));
-            default -> Optional.empty();
+    private static Optional<CashFlow> cashFlowOf(HoldingEntry entry) {
+        return switch (entry.cash()) {
+            case HoldingEntry.Cash.Flow(double amountRupees) -> Optional.of(new CashFlow(amountRupees, entry.date()));
+            case HoldingEntry.Cash.None() -> Optional.empty();
+            case HoldingEntry.Cash.NotRecorded() -> Optional.empty();
         };
     }
 
@@ -326,10 +324,5 @@ public class AnalyticsService {
         } catch (IllegalArgumentException e) {
             return response.xirr(0.0).xirrPercentage(0.0).converged(false).message(e.getMessage()).build();
         }
-    }
-
-    /** The trades that happened: one held behind a corporate action is not recorded yet (W-319). */
-    private static List<TransactionEntity> recorded(List<TransactionEntity> transactions) {
-        return transactions.stream().filter(txn -> txn.getStatus() != TransactionStatus.TEMPORARY).toList();
     }
 }

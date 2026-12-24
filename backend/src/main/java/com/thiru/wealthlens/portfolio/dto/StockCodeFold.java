@@ -5,11 +5,11 @@ package com.thiru.wealthlens.portfolio.dto;
  * second fold of the same code answers 0 everywhere.
  */
 public record StockCodeFold(int lots, int transactions, int heldTrades, int saleOutcomes, int aliases, int fundShares, int bondFacts,
-        int chargeProfiles, int recordedCharges, int corporateActions, int guards, int securityMovements, int custodyTransfers) {
+        int maturities, int chargeProfiles, int recordedCharges, int corporateActions, int guards, int securityMovements, int custodyTransfers) {
 
     /** These counts with the corporate side's, which the corporate module moves. */
     public StockCodeFold withCorporate(int movedActions, int movedGuards) {
-        return new StockCodeFold(lots, transactions, heldTrades, saleOutcomes, aliases, fundShares, bondFacts, chargeProfiles,
+        return new StockCodeFold(lots, transactions, heldTrades, saleOutcomes, aliases, fundShares, bondFacts, maturities, chargeProfiles,
                 recordedCharges, movedActions, movedGuards, securityMovements, custodyTransfers);
     }
 }

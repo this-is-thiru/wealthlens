@@ -306,7 +306,7 @@ public final class HoldingReplay {
         if (isUnknownCostOpening(movement)) {
             return 0.0;
         }
-        return movement.getUnitCost() != null ? movement.getUnitCost() : movement.getTotalCost() / movement.getQuantity();
+        return movement.statedUnitCost().orElseThrow();
     }
 
     private static boolean isUnknownCostOpening(SecurityMovementEntity movement) {
@@ -363,6 +363,8 @@ public final class HoldingReplay {
             this.storedLots = storedLots;
             this.pendingActions = new ArrayDeque<>(entries.actions());
             entries.trades().forEach(trade -> buyPrices.put(trade.getId(), trade.getPrice()));
+            entries.movements().forEach(movement -> movement.statedUnitCost()
+                    .ifPresent(unitCost -> buyPrices.put(movement.getId(), unitCost)));
             for (SecurityMovementEntity movement : entries.movements()) {
                 if (movement.getDirection() == MovementDirection.CREDIT && !movement.isVoided()
                         && movement.getCounterpartyMovementId() != null) {

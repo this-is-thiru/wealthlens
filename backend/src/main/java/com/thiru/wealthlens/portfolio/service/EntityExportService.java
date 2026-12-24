@@ -1,11 +1,13 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.portfolio.dto.HoldingEntryResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.export.PortfolioExcelExporter;
+import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.shared.dto.EntityExportRequest;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -42,13 +44,14 @@ public class EntityExportService {
     private final Environment env;
     private final PortfolioQueryService portfolioQueryService;
     private final TransactionService transactionService;
+    private final HoldingLedger holdingLedger;
     private final Clock clock;
 
     public FileStream export(UserMail userMail, EntityExportRequest exportRequest) {
         String entityName = exportRequest.getEntityName();
         List<String> columns = exportRequest.getSelectedColumns();
         if (entityName == null) {
-            throw new BadRequestException("Name the entity to export: one of assets, transactions, transactions-template");
+            throw new BadRequestException("Name the entity to export: one of assets, transactions, holding-entries, transactions-template");
         }
 
         return switch (entityName) {
@@ -56,10 +59,20 @@ public class EntityExportService {
                     portfolioQueryService.getExportEntities(userMail, exportRequest.getQueryFilters()), columns, false));
             case "transactions" -> stream("transaction-", PortfolioExcelExporter.transactions(
                     transactionService.exportedTransactions(userMail, exportRequest.getQueryFilters()), columns));
+            case "holding-entries" -> stream("holding-entries-", holdingEntries(userMail, exportRequest));
             case "transactions-template" -> template(columns);
             default -> throw new BadRequestException("Invalid entity name: " + entityName
-                    + ". Expected one of assets, transactions, transactions-template");
+                    + ". Expected one of assets, transactions, holding-entries, transactions-template");
         };
+    }
+
+    private ByteArrayInputStream holdingEntries(UserMail userMail, EntityExportRequest exportRequest) {
+        if (exportRequest.getQueryFilters() != null && !exportRequest.getQueryFilters().isEmpty()) {
+            throw new BadRequestException("holding-entries is exported whole: it takes no queryFilters");
+        }
+        return PortfolioExcelExporter.holdingEntries(
+                holdingLedger.entriesOf(userMail.getEmail()).stream().map(HoldingEntryResponse::from).toList(),
+                exportRequest.getSelectedColumns());
     }
 
     /**

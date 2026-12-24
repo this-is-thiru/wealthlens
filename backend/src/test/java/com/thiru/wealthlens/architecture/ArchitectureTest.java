@@ -9,12 +9,14 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.pack.RegimeApplicability;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -122,6 +124,45 @@ class ArchitectureTest {
                     .should().dependOnClassesThat().haveFullyQualifiedName("com.itextpdf.text.pdf.PdfReader")
                     .orShould().dependOnClassesThat().resideInAPackage("com.itextpdf.text.pdf.parser..")
                     .because("DR 14 O6: a hostile PDF may reach only a child process under limits, never the application");
+
+    /**
+     * The classes that may read {@link TransactionRepository}, each with why (W-540q11). It holds trades alone, so a class that asks
+     * it how shares came misses every allotment, gift, opening and transfer; such a class reads {@code HoldingLedger} instead.
+     */
+    private static final Map<String, String> READERS_OF_TRADES_ALONE = Map.ofEntries(
+            Map.entry("HoldingLedger", "joins the trades with the movements and transfers for everyone else"),
+            Map.entry("HoldingRebuildDryRun", "reads all three tables to replay a holding"),
+            Map.entry("LateTradeRebuild", "asks for the last trade dates of a broker"),
+            Map.entry("SecurityMovementService", "reads all three tables to refuse an opening after an earlier entry"),
+            Map.entry("HeldInstrumentsLookup", "collects codes from the lots, the trades and the movements"),
+            Map.entry("TradeOutcomeRecorder", "looks up one lot's buy, then its movement"),
+            Map.entry("CapitalGainsSummaryService", "looks up one lot's movement, then its buy"),
+            Map.entry("HoldingsReconciliationService", "sets a broker's last trade dates beside its statement"),
+            Map.entry("PortfolioService", "records trades"),
+            Map.entry("TransactionService", "records trades and lists them as trades"),
+            Map.entry("BrokerTradebookImport", "records a broker file's trades and finds the ones already there"),
+            Map.entry("HeldTradeService", "matches a held trade against the trades already recorded"),
+            Map.entry("TradeAmendmentService", "corrects a trade"),
+            Map.entry("DeliveryTradeCorrection", "corrects a trade"),
+            Map.entry("IntradayTradesService", "reads squared-off trades, which never reach a holding"),
+            Map.entry("ChargeReconciliationService", "sets a trade's charges beside the broker's"),
+            Map.entry("BrokerHolderResetService", "deletes every table's rows of a broker and holder"),
+            Map.entry("AccountHolderRows", "moves every table's rows to another holder"),
+            Map.entry("StockRenameService", "renames a stock in every table"));
+
+    /** Exact both ways: a new reader fails until it is listed with its reason, and a listed one that stopped reading comes off. */
+    @ArchTest
+    static void only_listed_classes_read_trades_alone(JavaClasses classes) {
+        Set<String> readers = classes.stream()
+                .filter(javaClass -> !javaClass.isAssignableTo(TransactionRepository.class))
+                .filter(javaClass -> javaClass.getDirectDependenciesFromSelf().stream()
+                        .anyMatch(dependency -> dependency.getTargetClass().isEquivalentTo(TransactionRepository.class)))
+                .map(javaClass -> javaClass.getName().replaceAll("^.*\\.|\\$.*$", ""))
+                .collect(Collectors.toSet());
+
+        assertThat(readers).as("read HoldingLedger for how shares came; list a class here only if it means trades alone")
+                .isEqualTo(READERS_OF_TRADES_ALONE.keySet());
+    }
 
     @ArchTest
     static final ArchRule repositories_are_interfaces =
