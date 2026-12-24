@@ -79,9 +79,7 @@ public class CapitalGainsSummaryService {
 
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final InstrumentFundSharesService instrumentFundSharesService;
-    private final InstrumentBondFactsService instrumentBondFactsService;
-    private final InstrumentBusinessTrustService instrumentBusinessTrustService;
-    private final InstrumentMaturityService instrumentMaturityService;
+    private final InstrumentService instrumentService;
     private final Clock clock;
     private final InstrumentValuationService instrumentValuationService;
     private final SecurityMovementRepository securityMovementRepository;
@@ -220,7 +218,7 @@ public class CapitalGainsSummaryService {
                 instrumentFundSharesService.sharesFor(code, year).ifPresent(shares -> fundShares.put(code, shares)));
         Map<String, BondFacts> bondFacts = new HashMap<>();
         codesSold(rows, AssetType.BOND).forEach(code ->
-                instrumentBondFactsService.factsFor(code).ifPresent(facts -> bondFacts.put(code, facts)));
+                instrumentService.bondFactsOf(code).ifPresent(facts -> bondFacts.put(code, facts)));
         return new InstrumentFacts(fundShares, bondFacts);
     }
 
@@ -241,8 +239,8 @@ public class CapitalGainsSummaryService {
         }
         if (row.getAssetType() == AssetType.BOND && facts.bondFactsOf(row).isEmpty()) {
             return Optional.of(saleWithoutFacts(row, "The bond " + row.getStockCode() + " was sold but its facts are not registered, so"
-                    + " whether it is listed or a market-linked debenture is unknown; register them at"
-                    + " POST /api/v1/admin/portfolio/instrument-bond-facts"));
+                    + " whether it is listed or a market-linked debenture is unknown; confirm the instrument with them at "
+                    + InstrumentAliasService.CONFIRMATION_ROUTE));
         }
         return Optional.empty();
     }
@@ -267,15 +265,15 @@ public class CapitalGainsSummaryService {
     private Optional<LocalDate> maturityOf(TradeOutcomeEntity row) {
         Optional<LocalDate> recorded = Optional.ofNullable(row.getMaturityDate());
         return row.getAssetType() == AssetType.GOLD_BOND
-                ? instrumentMaturityService.maturityOf(row.getStockCode(), recorded) : recorded;
+                ? instrumentService.maturityOf(row.getStockCode(), recorded) : recorded;
     }
 
-    /** A registered business-trust unit's kind (REIT or InvIT; W-600, D-1501); empty for an unregistered instrument. */
+    /** A business-trust unit's kind (REIT or InvIT; W-600, D-1501); empty for every other instrument. */
     private Optional<BusinessTrustKind> businessTrustKindOf(TradeOutcomeEntity row) {
         if (row.getAssetType() != AssetType.EQUITY || row.getStockCode() == null) {
             return Optional.empty();
         }
-        return instrumentBusinessTrustService.kindFor(row.getStockCode());
+        return instrumentService.businessTrustKindOf(row.getStockCode());
     }
 
     /** Every row's cost and charges are quantifiable before the year computes (W-586c C6; bounded dates are decided by the engine, W-597). */

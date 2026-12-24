@@ -49,7 +49,7 @@ class PortfolioQueryServiceTest {
     private HoldingLedger holdingLedger;
 
     @Mock
-    private InstrumentMaturityService instrumentMaturityService;
+    private InstrumentService instrumentService;
 
     @Mock
     private AccountHolders accountHolders;
@@ -81,7 +81,7 @@ class PortfolioQueryServiceTest {
         AssetEntity bond = lot(LocalDate.of(2024, 2, 28), 16.0);
         bond.setAssetType(AssetType.GOLD_BOND);
         when(portfolioRepository.findByEmail(userMail.getEmail())).thenReturn(List.of(bond));
-        when(instrumentMaturityService.registered("STOCK1")).thenReturn(Optional.of(LocalDate.of(2032, 2, 28)));
+        when(instrumentService.maturityOnFile("STOCK1")).thenReturn(Optional.of(LocalDate.of(2032, 2, 28)));
 
         // When
         List<AssetResponse> holdings = portfolioQueryService.getAllStocks(userMail);

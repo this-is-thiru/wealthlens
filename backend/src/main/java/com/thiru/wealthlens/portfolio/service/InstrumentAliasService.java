@@ -1,10 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRegistration;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
-import com.thiru.wealthlens.portfolio.dto.InstrumentAliasResponse;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasesRegistered;
-import com.thiru.wealthlens.portfolio.dto.IsinValidityRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
@@ -22,10 +19,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,7 +38,8 @@ public class InstrumentAliasService {
     /** Two letters, nine letters or digits, a digit: all twelve ISINs of the owner's Zerodha equity and fund tradebooks. */
     private static final Pattern ISIN = Pattern.compile("[A-Z]{2}[A-Z0-9]{9}[0-9]");
 
-    static final String VALIDITY_ROUTE = "PUT /api/v1/admin/portfolio/instrument-aliases/isins/%s/validity";
+    /** Where the owner states what an instrument is, what names it and when an ISIN was its own. */
+    public static final String CONFIRMATION_ROUTE = "POST /api/v1/admin/portfolio/instruments/confirmations";
 
     private final InstrumentAliasRepository instrumentAliasRepository;
     private final InstrumentService instrumentService;
@@ -56,12 +50,10 @@ public class InstrumentAliasService {
      * Writes each alias not yet on file and skips each already naming the same code. Any refusal refuses the whole list, so a
      * correction is never half applied.
      */
-    public InstrumentAliasRegistration register(List<InstrumentAliasRequest> aliases) {
+    public void register(List<InstrumentAliasRequest> aliases) {
         Map<AliasKey, String> inThisList = new HashMap<>();
         aliases.forEach(alias -> requireShape(alias, inThisList));
 
-        List<String> created = new ArrayList<>();
-        List<String> skipped = new ArrayList<>();
         List<InstrumentAliasEntity> toWrite = new ArrayList<>();
         for (InstrumentAliasRequest alias : aliases) {
             InstrumentAliasEntity onFile =
@@ -69,16 +61,12 @@ public class InstrumentAliasService {
             if (onFile == null) {
                 toWrite.add(new InstrumentAliasEntity(null, alias.kind(), alias.brokerName(), alias.value(), alias.stockCode(),
                         alias.validFrom(), alias.validTo(), null));
-                created.add(alias.describe());
             } else if (!onFile.getStockCode().equals(alias.stockCode())) {
                 throw new BadRequestException(alias.kind() + " " + alias.value() + " already names " + onFile.getStockCode()
                         + ", so it cannot name " + alias.stockCode() + "; nothing was registered.");
             } else if (!IsinDays.of(onFile).equals(IsinDays.of(alias))) {
                 throw new BadRequestException(alias.describe() + " is on file " + IsinDays.of(onFile).describe() + ", not "
-                        + IsinDays.of(alias).describe() + "; change its days at " + VALIDITY_ROUTE.formatted(alias.value())
-                        + "; nothing was registered.");
-            } else {
-                skipped.add(alias.describe());
+                        + IsinDays.of(alias).describe() + "; nothing was registered.");
             }
         }
         requireOneIsinPerDay(toWrite);
@@ -87,8 +75,7 @@ public class InstrumentAliasService {
         if (!toWrite.isEmpty()) {
             applicationEventPublisher.publishEvent(new InstrumentAliasesRegistered());
         }
-        log.info("Instrument aliases: {} registered, {} already on file", created.size(), skipped.size());
-        return new InstrumentAliasRegistration(created, skipped);
+        log.info("Instrument aliases: {} registered, {} already on file", toWrite.size(), aliases.size() - toWrite.size());
     }
 
     /**
@@ -113,7 +100,6 @@ public class InstrumentAliasService {
                 .collect(Collectors.toMap(InstrumentAliasEntity::getValue, InstrumentAliasEntity::getStockCode));
     }
 
-
     /** The whole registry in one read, for a caller with a list to resolve (W-540q7). */
     @Transactional(readOnly = true)
     public RegisteredAliases registeredAliases() {
@@ -121,23 +107,33 @@ public class InstrumentAliasService {
     }
 
     /**
-     * The days a registered ISIN was its code's (W-521, C2a), from a corporate action's notice. Refused, changing nothing, when the
-     * start is after the end, the ISIN is not registered, or another ISIN of the code would then be its code's on one of those days.
+     * Registers what the owner states names each instrument, an ISIN on file taking the days now stated for it (W-521, C2a) and
+     * keeping its own where none are. Refused,
+     * changing nothing, where {@link #register} refuses, or two ISINs of one code would share a day.
      */
-    public InstrumentAliasResponse setValidity(String isin, IsinValidityRequest validity) {
-        IsinDays days = new IsinDays(validity.validFrom(), validity.validTo());
-        days.requireInOrder(isin);
-        InstrumentAliasEntity alias = instrumentAliasRepository.findAlias(InstrumentAliasKind.ISIN, null, isin)
-                .orElseThrow(() -> new BadRequestException("ISIN " + isin + " is not registered; register it at POST"
-                        + " /api/v1/admin/portfolio/instrument-aliases"));
-        requireNoOverlap(isin, days, alias.getStockCode(),
+    public void state(List<InstrumentAliasRequest> aliases) {
+        List<InstrumentAliasRequest> toRegister = new ArrayList<>();
+        for (InstrumentAliasRequest alias : aliases) {
+            Optional<InstrumentAliasEntity> itsOwn = instrumentAliasRepository.findAlias(alias.kind(), alias.brokerName(), alias.value())
+                    .filter(onFile -> alias.kind() == InstrumentAliasKind.ISIN && onFile.getStockCode().equals(alias.stockCode()));
+            if (itsOwn.isEmpty()) {
+                toRegister.add(alias);
+            } else if (alias.validFrom() != null || alias.validTo() != null) {
+                setDays(itsOwn.get(), IsinDays.of(alias));
+            }
+        }
+        register(toRegister);
+    }
+
+    private void setDays(InstrumentAliasEntity alias, IsinDays days) {
+        days.requireInOrder(alias.getValue());
+        requireNoOverlap(alias.getValue(), days, alias.getStockCode(),
                 instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, alias.getStockCode()), "nothing was changed");
         alias.setValidFrom(days.from());
         alias.setValidTo(days.to());
         instrumentAliasRepository.save(alias);
         applicationEventPublisher.publishEvent(new InstrumentAliasesRegistered());
         log.info("Instrument aliases: an ISIN's days set");
-        return InstrumentAliasResponse.from(alias);
     }
 
     /**
@@ -158,7 +154,7 @@ public class InstrumentAliasService {
     @Transactional(readOnly = true)
     public String tradedIsin(String stockCode, LocalDate day, Optional<String> named) {
         String inForce = isinOn(stockCode, day).orElseThrow(() -> new BadRequestException(stockCode + " has no ISIN registered for "
-                + day + "; register it at POST /api/v1/admin/portfolio/instrument-aliases"));
+                + day + "; confirm the instrument at " + CONFIRMATION_ROUTE));
         if (named.isPresent() && !named.get().equals(inForce)) {
             throw new BadRequestException("ISIN " + named.get() + " is not " + stockCode + "'s on " + day + "; the registry's is "
                     + inForce);
@@ -195,7 +191,7 @@ public class InstrumentAliasService {
             }
             if (!IsinDays.of(existing).equals(targetDays)) {
                 throw new BadRequestException("ISIN " + toIsin + " is on file " + IsinDays.of(existing).describe() + ", not "
-                        + targetDays.describe() + "; change its days at " + VALIDITY_ROUTE.formatted(toIsin)
+                        + targetDays.describe() + "; state its days at " + CONFIRMATION_ROUTE
                         + "; nothing was changed.");
             }
             return;
@@ -207,7 +203,7 @@ public class InstrumentAliasService {
         if (prior.size() > 1) {
             List<String> names = prior.stream().map(InstrumentAliasEntity::getValue).sorted().toList();
             throw new BadRequestException("ISINs " + String.join(", ", names) + " are each " + stockCode + "'s on " + previousDay
-                    + "; set their days at " + VALIDITY_ROUTE.formatted("<isin>"));
+                    + "; state their days at " + CONFIRMATION_ROUTE);
         }
 
         InstrumentAliasEntity closed = null;
@@ -232,14 +228,6 @@ public class InstrumentAliasService {
     /** Registers a newly issued ISIN (such as a demerged company's) from {@code validFrom} open-ended (W-523). */
     public void registerIsinFrom(String stockCode, String isin, LocalDate validFrom) {
         register(List.of(new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null, isin, stockCode, validFrom, null)));
-    }
-
-    /** Every alias, by stock code then value, so the owner reads one instrument's together. */
-    @Transactional(readOnly = true)
-    public Page<InstrumentAliasResponse> aliases(Pageable pageable) {
-        Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                Sort.by("stockCode", "value", "kind", "brokerName"));
-        return instrumentAliasRepository.findAll(ordered).map(InstrumentAliasResponse::from);
     }
 
     private static void requireShape(InstrumentAliasRequest alias, Map<AliasKey, String> inThisList) {

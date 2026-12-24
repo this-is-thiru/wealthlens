@@ -70,13 +70,7 @@ class CapitalGainsSummaryServiceTest {
     private InstrumentFundSharesService instrumentFundSharesService;
 
     @Mock
-    private InstrumentBondFactsService instrumentBondFactsService;
-
-    @Mock
-    private InstrumentBusinessTrustService instrumentBusinessTrustService;
-
-    @Mock
-    private InstrumentMaturityService instrumentMaturityService;
+    private InstrumentService instrumentService;
 
     @Mock
     private InstrumentValuationService instrumentValuationService;
@@ -382,7 +376,7 @@ class CapitalGainsSummaryServiceTest {
         TradeOutcomeEntity matured = row("N", AssetType.GOLD_BOND, 120, 100, 1);
         matured.setMaturityDate(LocalDate.of(2025, 6, 1));
         TradeOutcomeEntity unrecorded = row("O", AssetType.GOLD_BOND, 130, 100, 1);
-        when(instrumentMaturityService.maturityOf(any(), any())).thenAnswer(call -> call.getArgument(1));
+        when(instrumentService.maturityOf(any(), any())).thenAnswer(call -> call.getArgument(1));
 
         // When
         CapitalGainsSummary summary = summaryOf(List.of(matured, unrecorded));
@@ -398,7 +392,7 @@ class CapitalGainsSummaryServiceTest {
         LocalDate maturesOn = LocalDate.of(2025, 6, 1);
         TradeOutcomeEntity allotted = row("N", AssetType.GOLD_BOND, 120, 100, 1);
         TradeOutcomeEntity share = row("O", AssetType.EQUITY, 130, 100, 1);
-        when(instrumentMaturityService.maturityOf(allotted.getStockCode(), Optional.empty())).thenReturn(Optional.of(maturesOn));
+        when(instrumentService.maturityOf(allotted.getStockCode(), Optional.empty())).thenReturn(Optional.of(maturesOn));
 
         // When
         CapitalGainsSummary summary = summaryOf(List.of(allotted, share));
@@ -406,7 +400,7 @@ class CapitalGainsSummaryServiceTest {
         // Then
         assertThat(summary.buckets()).extracting(CapitalGainsBucket::maturesOn)
                 .containsExactlyInAnyOrder(Optional.of(maturesOn), Optional.empty());
-        verify(instrumentMaturityService, times(1)).maturityOf(any(), any());
+        verify(instrumentService, times(1)).maturityOf(any(), any());
     }
 
     @Test
@@ -456,7 +450,7 @@ class CapitalGainsSummaryServiceTest {
         // Given -- the bond's facts registered (W-437c, D-1088)
         TradeOutcomeEntity bond = charged(row("E", AssetType.BOND, 1_050, 1_000, 2), 0, 0);
         BondFacts facts = new BondFacts(true, false);
-        when(instrumentBondFactsService.factsFor("STOCK-E")).thenReturn(Optional.of(facts));
+        when(instrumentService.bondFactsOf("STOCK-E")).thenReturn(Optional.of(facts));
 
         // When
         CapitalGainsSummary summary = summaryOf(List.of(rowsAtoC().get(2), bond));
@@ -473,7 +467,7 @@ class CapitalGainsSummaryServiceTest {
     void summaryFor_whenABondsFactsAreNotRegistered_listsTheSaleNamingTheBondAndTheRoute() {
         // Given
         TradeOutcomeEntity bond = row("F", AssetType.BOND, 1_050, 1_000, 1);
-        when(instrumentBondFactsService.factsFor("STOCK-F")).thenReturn(Optional.empty());
+        when(instrumentService.bondFactsOf("STOCK-F")).thenReturn(Optional.empty());
 
         // When
         CapitalGainsSummary summary = summaryOf(List.of(bond));
@@ -483,7 +477,7 @@ class CapitalGainsSummaryServiceTest {
         assertThat(summary.salesWithoutFacts()).singleElement().satisfies(sale -> {
             assertThat(sale.stockCode()).isEqualTo("STOCK-F");
             assertThat(sale.missing()).contains("The bond STOCK-F was sold but its facts are not registered")
-                    .contains("POST /api/v1/admin/portfolio/instrument-bond-facts");
+                    .contains("POST /api/v1/admin/portfolio/instruments/confirmations");
         });
     }
 
@@ -721,8 +715,8 @@ class CapitalGainsSummaryServiceTest {
         share.setStockCode("INFY");
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
                 .thenReturn(List.of(reit, share));
-        when(instrumentBusinessTrustService.kindFor("EMBASSY")).thenReturn(Optional.of(BusinessTrustKind.REIT));
-        when(instrumentBusinessTrustService.kindFor("INFY")).thenReturn(Optional.empty());
+        when(instrumentService.businessTrustKindOf("EMBASSY")).thenReturn(Optional.of(BusinessTrustKind.REIT));
+        when(instrumentService.businessTrustKindOf("INFY")).thenReturn(Optional.empty());
 
         // When
         CapitalGainsSummary summary = service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER);

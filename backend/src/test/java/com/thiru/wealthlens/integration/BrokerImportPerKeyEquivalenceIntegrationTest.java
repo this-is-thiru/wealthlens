@@ -54,7 +54,7 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
         given().header("Authorization", "Bearer " + admin).post("/api/v1/admin/charges/seed").then().statusCode(200);
         List<Map<String, String>> aliases = IntStream.range(0, 5).mapToObj(index -> "PRB" + index)
                 .map(stock -> Map.of("kind", "ISIN", "value", isin(stock), "stockCode", stock)).toList();
-        registerAliases(admin, aliases);
+        putOnFile(aliases);
     }
 
     @Test
@@ -94,8 +94,7 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
 
     @Test
     void importTrades_whenAnIntradayPairSquaresOff_recordsWhatTheRowRouteRecords() throws IOException, InterruptedException {
-        registerAliases(generateToken(ADMIN_USER, "SUPER_USER"),
-                List.of(Map.of("kind", "BROKER_SYMBOL", "brokerName", "FYERS", "value", "PRB0", "stockCode", "PRB0")));
+        putOnFile(List.of(Map.of("kind", "BROKER_SYMBOL", "brokerName", "FYERS", "value", "PRB0", "stockCode", "PRB0")));
         String[] buy = equity("PRB0", "2025-05-02", "buy", "5", "100", "I1");
         String[] sell = equity("PRB0", "2025-05-02", "sell", "5", "120", "I2");
         buy[12] = "2025-05-02T10:00:00";
@@ -187,11 +186,6 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
         Integer timed = new JdbcTemplate(postgresDataSource).queryForObject(
                 "SELECT count(*) FROM portfolio.transactions WHERE email = ? AND order_execution_time IS NOT NULL", Integer.class, FILE_USER);
         assertThat(timed - timedBefore).as("file rows that kept their execution time").isEqualTo(count);
-    }
-
-    private static void registerAliases(String admin, List<Map<String, String>> aliases) {
-        given().header("Authorization", "Bearer " + admin).contentType(ContentType.JSON)
-                .body(Map.of("aliases", aliases)).post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
     }
 
     private static CorporateActionEntity action(CorporateActionType type) {

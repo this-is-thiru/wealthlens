@@ -70,15 +70,14 @@ public class ChargeInstrumentResolver {
     }
 
     /**
-     * The profile carrying the trade's stock code; failing that, the profile carrying the ISIN the registry names for that code on
-     * the trade date (W-452, D-1186 C1a; W-521), so a fund held under the person's own code meets its shipped profile. The registry
-     * holds one ISIN per code per day, so one scheme is reached.
+     * The profile of the instrument traded: the one carrying the ISIN that was the code's on the trade date (W-452, W-521), so a fund held
+     * under the person's own code meets its shipped profile and no other scheme's that happens to share the code (W-650f, D-1631); failing
+     * that, the one carrying the code, as a profile entered without an ISIN does.
      */
     private Optional<ChargeInstrumentEntity> select(InstrumentKey key) {
-        List<ChargeInstrumentEntity> candidates =
-                chargeInstrumentRepository.findCandidates(key.stockCode(), key.transactionDate());
+        List<ChargeInstrumentEntity> candidates = byRegisteredIsin(key);
         if (candidates.isEmpty()) {
-            candidates = byRegisteredIsin(key);
+            candidates = chargeInstrumentRepository.findCandidates(key.stockCode(), key.transactionDate());
         }
 
         if (candidates.isEmpty()) {

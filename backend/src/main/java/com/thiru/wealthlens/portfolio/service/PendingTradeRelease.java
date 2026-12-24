@@ -84,8 +84,8 @@ public class PendingTradeRelease {
         }
 
         if (row.getReasonCode() == PendingReasonCode.UNKNOWN_INSTRUMENT && row.getInstrumentKind() != null) {
-            throw new BadRequestException("Pending trade " + row.getId() + " names unregistered " + row.getInstrumentKind()
-                    + " \"" + row.getStockCode() + "\"; register its alias at /api/v1/admin/portfolio/instrument-aliases"
+            throw new BadRequestException("Pending trade " + row.getId() + " names an unknown " + row.getInstrumentKind()
+                    + " \"" + row.getStockCode() + "\"; confirm its instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE
                     + " first, or answer NOT_A_TRADE");
         }
 

@@ -77,7 +77,7 @@ public class InstrumentProposalService {
         } else {
             List<Identifier> identifiers = new ArrayList<>(List.of(new Identifier(InstrumentAliasKind.ISIN, null, isin, null, null)));
             identifiers.addAll(newIdentifiers(listed, List.of()));
-            answer.settle(new InstrumentEntity(stockCode.get(), null, null, null, null, null, null), listed, identifiers);
+            answer.settle(InstrumentEntity.of(stockCode.get()), listed, identifiers);
         }
     }
 
@@ -96,7 +96,7 @@ public class InstrumentProposalService {
                 return;
             }
             InstrumentConfirmationRequest proposal = new InstrumentConfirmationRequest(instrument.getStockCode(), name(instrument, listed),
-                    kinds.getFirst(), category(listed), identifiers);
+                    kinds.getFirst(), category(listed), identifiers, null, null);
             if (isConfirmedAs(instrument, proposal)) {
                 unchanged++;
             } else {

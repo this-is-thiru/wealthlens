@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.entity;
 
+import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
@@ -11,9 +12,10 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -24,7 +26,6 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * Its ISINs and what exchanges and brokers call it are its {@link InstrumentAliasEntity} rows.
  */
 @Data
-@AllArgsConstructor
 @NoArgsConstructor
 @Entity
 @Table(schema = "portfolio", name = "instruments")
@@ -53,6 +54,18 @@ public class InstrumentEntity {
     @Column(name = "category")
     private String category;
 
+    /** Whether a bond is listed in a recognised stock exchange in India; null for one whose facts nobody has stated, as for every other kind. */
+    @Column(name = "listed")
+    private Boolean listed;
+
+    /** Whether a bond is a market-linked debenture; stated with {@link #listed}. */
+    @Column(name = "market_linked")
+    private Boolean marketLinked;
+
+    /** The day a bond or gold bond matures: the bond's, not one buy's (D-1628). */
+    @Column(name = "matures_on")
+    private LocalDate maturesOn;
+
     /** When the owner confirmed the name and kind; null until then. */
     @Column(name = "confirmed_at")
     private LocalDateTime confirmedAt;
@@ -60,4 +73,33 @@ public class InstrumentEntity {
     @Embedded
     @Setter(value = AccessLevel.NONE)
     private AuditColumns auditMetadata = new AuditColumns();
+
+    /** A code with nothing known of it yet. */
+    public static InstrumentEntity of(String stockCode) {
+        InstrumentEntity instrument = new InstrumentEntity();
+        instrument.setStockCode(stockCode);
+        return instrument;
+    }
+
+    /** What the instrument is; a fact only another kind has goes with the kind it was stated for. */
+    public void is(InstrumentKind stated) {
+        this.kind = stated;
+        this.assetType = stated.assetType();
+        if (stated != InstrumentKind.BOND) {
+            this.listed = null;
+            this.marketLinked = null;
+        }
+        if (stated != InstrumentKind.BOND && stated != InstrumentKind.GOLD_BOND) {
+            this.maturesOn = null;
+        }
+    }
+
+    public Optional<BondFacts> bondFacts() {
+        return listed == null ? Optional.empty() : Optional.of(new BondFacts(listed, marketLinked));
+    }
+
+    public void setBondFacts(BondFacts facts) {
+        this.listed = facts.listed();
+        this.marketLinked = facts.marketLinked();
+    }
 }

@@ -39,7 +39,7 @@ import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
 import com.thiru.wealthlens.portfolio.service.CoveredPeriods;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
-import com.thiru.wealthlens.portfolio.service.InstrumentMaturityService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.service.RoundedUnitsSale;
@@ -119,7 +119,7 @@ class PortfolioServiceTest {
     private InstrumentAliasService instrumentAliasService;
 
     @Mock
-    private InstrumentMaturityService instrumentMaturityService;
+    private InstrumentService instrumentService;
 
     @Mock
     private RoundedUnitsSale roundedUnitsSale;
@@ -152,12 +152,12 @@ class PortfolioServiceTest {
         lenient().when(transactionService.recordTransaction(any(), any(), any()))
                 .thenAnswer(invocation -> TransactionRecord.created("txn-new"));
         lenient().when(instrumentAliasService.tradedIsin(any(), any(), any())).thenReturn("INE000A01011");
-        lenient().when(instrumentMaturityService.maturityOf(any(), any())).thenAnswer(call -> call.getArgument(1));
+        lenient().when(instrumentService.maturityOf(any(), any())).thenAnswer(call -> call.getArgument(1));
     }
 
     private PortfolioService newService() {
         TradeValidity tradeValidity = new TradeValidity(stockRenameService, EXCHANGES, Clock.systemUTC(), instrumentAliasService,
-                instrumentMaturityService);
+                instrumentService);
         TradeIntake tradeIntake = new TradeIntake(List.of(new AlreadySettled(heldTradeService),
                 new WaitingBehind(heldTradeService), tradeValidity, new ResemblesRecorded(heldTradeService)));
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService,

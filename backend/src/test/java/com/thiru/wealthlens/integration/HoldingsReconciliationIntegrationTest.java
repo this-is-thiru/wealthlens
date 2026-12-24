@@ -40,9 +40,7 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheInstruments() {
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias("INE000A01011", "ACME"), alias("INE000B01011", "BETA"))))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(alias("INE000A01011", "ACME"), alias("INE000B01011", "BETA")));
     }
 
     @Test

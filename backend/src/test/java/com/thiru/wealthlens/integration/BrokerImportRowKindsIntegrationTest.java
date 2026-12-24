@@ -296,9 +296,7 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> brokersOwn = alias(value, stockCode);
         brokersOwn.put("kind", kind);
         brokersOwn.put("brokerName", broker);
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias(isinFor(stockCode), stockCode), brokersOwn)))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(alias(isinFor(stockCode), stockCode), brokersOwn));
     }
 
     /** Sent through {@link HttpClient}: a RestAssured call other than POST throws inside its Groovy dispatch in this suite. */

@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.InstrumentConfirmationRequest;
 import com.thiru.wealthlens.portfolio.dto.InstrumentResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentEntity;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +38,8 @@ public class InstrumentConfirmationService {
     /**
      * Confirms every instrument sent, or none.
      *
-     * @throws BadRequestException where a code is listed twice, a new code brings no ISIN, or its trades are of another asset type
+     * @throws BadRequestException where a code is listed twice, a new code brings no ISIN, a bond's facts are given for another kind, or
+     *         its trades are of another asset type
      */
     public List<InstrumentResponse> confirm(List<InstrumentConfirmationRequest> confirmations) {
         List<String> stockCodes = confirmations.stream().map(InstrumentConfirmationRequest::stockCode).distinct().toList();
@@ -45,7 +48,7 @@ public class InstrumentConfirmationService {
         }
         Map<String, InstrumentEntity> onFile = byCode(stockCodes);
         confirmations.forEach(confirmation -> requireConfirmable(confirmation, onFile.get(confirmation.stockCode())));
-        instrumentAliasService.register(confirmations.stream()
+        instrumentAliasService.state(confirmations.stream()
                 .flatMap(confirmation -> confirmation.identifiers().stream().map(identifier -> identifier.of(confirmation.stockCode())))
                 .toList());
         Map<String, InstrumentEntity> instruments = byCode(stockCodes);
@@ -53,9 +56,10 @@ public class InstrumentConfirmationService {
         confirmations.forEach(confirmation -> {
             InstrumentEntity instrument = instruments.get(confirmation.stockCode());
             instrument.setName(confirmation.name());
-            instrument.setAssetType(confirmation.kind().assetType());
-            instrument.setKind(confirmation.kind());
+            instrument.is(confirmation.kind());
             instrument.setCategory(confirmation.category());
+            Optional.ofNullable(confirmation.bondFacts()).ifPresent(instrument::setBondFacts);
+            Optional.ofNullable(confirmation.maturesOn()).ifPresent(instrument::setMaturesOn);
             instrument.setConfirmedAt(now);
         });
         instrumentRepository.saveAll(instruments.values());
@@ -72,6 +76,11 @@ public class InstrumentConfirmationService {
     }
 
     private static void requireConfirmable(InstrumentConfirmationRequest confirmation, InstrumentEntity onFile) {
+        InstrumentKind kind = confirmation.kind();
+        if (confirmation.bondFacts() != null && kind != InstrumentKind.BOND
+                || confirmation.maturesOn() != null && kind != InstrumentKind.BOND && kind != InstrumentKind.GOLD_BOND) {
+            throw new BadRequestException(confirmation.stockCode() + " is a " + kind + ", which has no bond's facts; nothing was confirmed");
+        }
         if (onFile == null) {
             if (confirmation.identifiers().stream().noneMatch(identifier -> identifier.kind() == InstrumentAliasKind.ISIN)) {
                 throw new BadRequestException(confirmation.stockCode() + " is not on file, so it needs its ISIN; nothing was confirmed");

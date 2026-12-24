@@ -7,8 +7,8 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
-import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
@@ -58,7 +58,7 @@ public class HeldAssetsViewService {
     private final TaxCalculator taxCalculator;
     private final TaxLaw taxLaw;
     private final InstrumentFundSharesService instrumentFundSharesService;
-    private final InstrumentBondFactsService instrumentBondFactsService;
+    private final InstrumentService instrumentService;
     private final Clock clock;
 
     /**
@@ -157,7 +157,7 @@ public class HeldAssetsViewService {
      */
     private Counts countsOf(AssetEntity lot, TaxYearId year) {
         if (lot.getAssetType() == AssetType.BOND) {
-            return new Counts(instrumentBondFactsService.factsFor(lot.getStockCode()).map(CapitalGainsAdapter::countsOf)
+            return new Counts(instrumentService.bondFactsOf(lot.getStockCode()).map(CapitalGainsAdapter::countsOf)
                     .orElseThrow(() -> new IllegalArgumentException("The bond " + lot.getStockCode() + "'s facts are not"
                             + " registered, so whether it is listed or a market-linked debenture is unknown")), null);
         }

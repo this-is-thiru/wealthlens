@@ -6,7 +6,7 @@ import com.thiru.wealthlens.portfolio.config.TradeExchangeProperties;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
-import com.thiru.wealthlens.portfolio.service.InstrumentMaturityService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.Clock;
@@ -36,7 +36,7 @@ class TradeIntakeTest {
     @Mock
     private InstrumentAliasService instrumentAliasService;
     @Mock
-    private InstrumentMaturityService instrumentMaturityService;
+    private InstrumentService instrumentService;
 
     /** Each route's checks in the order Spring injects them (plans/W-540a.md, plans/W-540b3.md). */
     @Test
@@ -44,7 +44,7 @@ class TradeIntakeTest {
         // Given: the four checks, sorted as Spring sorts an injected list
         List<IntakeCheck> checks = new ArrayList<>(List.of(
                 new ResemblesRecorded(heldTradeService), new TradeValidity(stockRenameService, tradeExchangeProperties,
-                        Clock.systemUTC(), instrumentAliasService, instrumentMaturityService), new WaitingBehind(heldTradeService),
+                        Clock.systemUTC(), instrumentAliasService, instrumentService), new WaitingBehind(heldTradeService),
                 new AlreadySettled(heldTradeService)));
         AnnotationAwareOrderComparator.sort(checks);
 

@@ -53,7 +53,7 @@ public class PortfolioQueryService {
     private final ProfitAndLossService profitAndLossService;
     private final HeldTradeService heldTradeService;
     private final HoldingLedger holdingLedger;
-    private final InstrumentMaturityService instrumentMaturityService;
+    private final InstrumentService instrumentService;
     private final ChargeViewAssembler chargeViewAssembler;
     private final AccountHolders accountHolders;
     private final Clock clock;
@@ -126,7 +126,7 @@ public class PortfolioQueryService {
         if (lot.getMaturityDate() != null || lot.getAssetType() != AssetType.GOLD_BOND) {
             return lot.getMaturityDate();
         }
-        return instrumentMaturityService.registered(lot.getStockCode()).orElse(null);
+        return instrumentService.maturityOnFile(lot.getStockCode()).orElse(null);
     }
 
     private static List<String> buyIdsOf(List<AssetEntity> lots) {

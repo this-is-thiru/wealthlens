@@ -64,7 +64,7 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
     void addTransactionV2_whenTheCodeHasNoIsinOnTheDay_isRefusedNamingIt() {
         // When
         trade(buy("NOISIN", "2024-05-31")).statusCode(400)
-                .body("detail", allOf(containsString("NOISIN"), containsString("2024-05-31"), containsString("instrument-aliases")));
+                .body("detail", allOf(containsString("NOISIN"), containsString("2024-05-31"), containsString("instruments/confirmations")));
 
         // Then
         assertThat(transactionRepository.findByEmail(OWNER)).isEmpty();

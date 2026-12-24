@@ -92,7 +92,7 @@ class InstrumentAliasServiceTest {
 
         // When / Then
         assertThatThrownBy(() -> instrumentAliasService.isinOn(CODE, LocalDate.of(2024, 6, 1)))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining(OLD + ", " + NEW).hasMessageContaining("/validity");
+                .isInstanceOf(BadRequestException.class).hasMessageContaining(OLD + ", " + NEW).hasMessageContaining("instruments/confirmations");
     }
 
     @Test

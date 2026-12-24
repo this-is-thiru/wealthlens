@@ -13,7 +13,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
 import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
-import io.restassured.http.ContentType;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -55,9 +54,7 @@ class HoldingsOpeningIntegrationTest extends AbstractIntegrationTest {
         alias.put("kind", "ISIN");
         alias.put("value", INFY_ISIN);
         alias.put("stockCode", "INFY");
-        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias)))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(alias));
     }
 
     @Test

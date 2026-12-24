@@ -304,6 +304,18 @@ public abstract class AbstractIntegrationTest {
                 isinFor(code), code, null, null)).toList());
     }
 
+    /** Puts on file what names each instrument, each entry written with the keys of {@link InstrumentAliasRequest}. */
+    protected void putOnFile(List<? extends Map<String, ?>> aliases) {
+        instrumentAliasService.register(aliases.stream().map(alias -> new InstrumentAliasRequest(
+                InstrumentAliasKind.valueOf((String) alias.get("kind")),
+                alias.get("brokerName") == null ? null : BrokerName.valueOf((String) alias.get("brokerName")), (String) alias.get("value"),
+                (String) alias.get("stockCode"), day(alias.get("validFrom")), day(alias.get("validTo")))).toList());
+    }
+
+    private static LocalDate day(Object written) {
+        return written == null ? null : LocalDate.parse((String) written);
+    }
+
     /** The login's own account holder's id, made on first use (W-502a). */
     protected String ownHolderId(String email) {
         return accountHolders.own(email).getId();

@@ -26,7 +26,6 @@ class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
 
     private static final String SEED_PATH = "/api/v1/admin/portfolio/instrument-valuations/seed";
     private static final String VALUATIONS_PATH = "/api/v1/admin/portfolio/instrument-valuations";
-    private static final String ALIASES_PATH = "/api/v1/admin/portfolio/instrument-aliases";
     private static final String ADMIN = "valuation-seed-admin@example.com";
 
     @Autowired
@@ -37,16 +36,14 @@ class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
         // Given — INFY active on 2018-01-31; ABB active with a pre-existing hand row; AEGISCHEM active only after 2018-01-31;
         // 20MICRONS active only before 2018-01-31
         String admin = generateToken(ADMIN, "SUPER_USER");
-        given().header("Authorization", "Bearer " + admin).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(
+        putOnFile(List.of(
                         Map.of("kind", "ISIN", "value", "INE009A01021", "stockCode", "INFY",
                                 "validFrom", "2010-01-01", "validTo", "2025-12-31"),
                         Map.of("kind", "ISIN", "value", "INE117A01022", "stockCode", "ABB"),
                         Map.of("kind", "ISIN", "value", "INE208C01025", "stockCode", "AEGISCHEM",
                                 "validFrom", "2019-01-01"),
                         Map.of("kind", "ISIN", "value", "INE144J01027", "stockCode", "20MICRONS",
-                                "validTo", "2017-12-31"))))
-                .post(ALIASES_PATH).then().statusCode(200);
+                                "validTo", "2017-12-31")));
 
         given().header("Authorization", "Bearer " + admin).contentType(ContentType.JSON)
                 .body(Map.of("valuations", List.of(
@@ -96,12 +93,10 @@ class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
         // Given — an unlisted fund (AMFI NAV 46.7762); an ETF quoted on NSE that day at a high of 114, AMFI NAV 113.2617;
         // an unlisted fund (AMFI NAV 13.4574) whose value was entered by hand as 13
         String admin = generateToken(ADMIN, "SUPER_USER");
-        given().header("Authorization", "Bearer " + admin).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(
+        putOnFile(List.of(
                         Map.of("kind", "ISIN", "value", "INF209K01XB7", "stockCode", "ABSLMIP"),
                         Map.of("kind", "ISIN", "value", "INF109K012R6", "stockCode", "NIFTYIWIN"),
-                        Map.of("kind", "ISIN", "value", "INF209K01R21", "stockCode", "ABSLMIPB"))))
-                .post(ALIASES_PATH).then().statusCode(200);
+                        Map.of("kind", "ISIN", "value", "INF209K01R21", "stockCode", "ABSLMIPB")));
         given().header("Authorization", "Bearer " + admin).contentType(ContentType.JSON)
                 .body(Map.of("valuations", List.of(
                         Map.of("stockCode", "ABSLMIPB", "valuedOn", "2018-01-31", "basis", "NAV",

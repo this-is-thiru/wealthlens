@@ -266,7 +266,7 @@ public class HeldTradeService {
     private void holdUnknown(UserMail userMail, AssetRequest request, Origin origin, InstrumentAliasKind instrumentKind,
                              Consumer<PendingTradeEntity> fact) {
         String reason = instrumentKind + " \"" + request.getStockCode()
-                + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases";
+                + "\" is not on file; confirm its instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE;
         holdingKeyLock.holdFor(keyOf(userMail, request));
         PendingTradeEntity pending = buildPending(userMail, request, origin, PendingReasonCode.UNKNOWN_INSTRUMENT, reason);
         pending.setInstrumentKind(instrumentKind);

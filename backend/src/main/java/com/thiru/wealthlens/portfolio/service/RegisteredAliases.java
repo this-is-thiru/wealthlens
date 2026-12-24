@@ -44,7 +44,7 @@ public final class RegisteredAliases {
         List<String> inForce = isinsOn(stockCode, day);
         if (inForce.size() > 1) {
             throw new BadRequestException("ISINs " + String.join(", ", inForce) + " are each " + stockCode + "'s on " + day
-                    + "; set their days at " + InstrumentAliasService.VALIDITY_ROUTE.formatted("<isin>"));
+                    + "; state their days at " + InstrumentAliasService.CONFIRMATION_ROUTE);
         }
         return inForce.stream().findFirst();
     }

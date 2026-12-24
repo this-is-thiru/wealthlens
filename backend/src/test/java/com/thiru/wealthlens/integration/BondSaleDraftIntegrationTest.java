@@ -123,9 +123,11 @@ class BondSaleDraftIntegrationTest extends AbstractIntegrationTest {
 
     private void registerFacts() {
         ResponseEntity<String> registered = call(HttpMethod.POST, generateToken(ADMIN, "SUPER_USER"),
-                "/api/v1/admin/portfolio/instrument-bond-facts", """
-                {"bonds": [{"stockCode": "LISTED-NCD", "listed": true, "marketLinked": false},
-                  {"stockCode": "UNLISTED-DEB", "listed": false, "marketLinked": false}]}""");
+                "/api/v1/admin/portfolio/instruments/confirmations", """
+                {"instruments": [{"stockCode": "LISTED-NCD", "name": "Listed debenture", "kind": "BOND", "identifiers": [{"kind": "ISIN", "value": "%s"}],
+                    "bondFacts": {"listed": true, "marketLinked": false}},
+                  {"stockCode": "UNLISTED-DEB", "name": "Unlisted debenture", "kind": "BOND", "identifiers": [{"kind": "ISIN", "value": "%s"}],
+                    "bondFacts": {"listed": false, "marketLinked": false}}]}""".formatted(isinFor("LISTED-NCD"), isinFor("UNLISTED-DEB")));
         assertThat(registered.getStatusCode()).as(registered.getBody()).isEqualTo(HttpStatus.OK);
     }
 

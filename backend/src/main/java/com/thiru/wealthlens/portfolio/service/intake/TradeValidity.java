@@ -4,7 +4,7 @@ import com.thiru.wealthlens.portfolio.config.TradeExchangeProperties;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
-import com.thiru.wealthlens.portfolio.service.InstrumentMaturityService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -27,7 +27,7 @@ public class TradeValidity implements IntakeCheck {
     private final TradeExchangeProperties tradeExchangeProperties;
     private final Clock clock;
     private final InstrumentAliasService instrumentAliasService;
-    private final InstrumentMaturityService instrumentMaturityService;
+    private final InstrumentService instrumentService;
 
     @Override
     public boolean guards(IntakeRoute route) {
@@ -100,7 +100,7 @@ public class TradeValidity implements IntakeCheck {
 
     private void settleMaturity(AssetRequest assetRequest) {
         if (assetRequest.getAssetType() == AssetType.GOLD_BOND) {
-            assetRequest.setMaturityDate(instrumentMaturityService
+            assetRequest.setMaturityDate(instrumentService
                     .maturityOf(assetRequest.getStockCode(), Optional.ofNullable(assetRequest.getMaturityDate()))
                     .orElseThrow(() -> new BadRequestException(
                             "A GOLD_BOND needs its " + ExcelHeaders.MATURITY_DATE + "; it is not assumed")));

@@ -29,7 +29,6 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
 import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
 import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -267,11 +266,8 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void importFyers(byte[] file) {
-        given().header("Authorization", "Bearer " + generateToken("tender-admin@example.com", "SUPER_USER"))
-                .contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(Map.of("kind", "BROKER_SYMBOL", "brokerName", "FYERS", "value", BAJAJ,
-                        "stockCode", BAJAJ))))
-                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        putOnFile(List.of(Map.of("kind", "BROKER_SYMBOL", "brokerName", "FYERS", "value", BAJAJ,
+                        "stockCode", BAJAJ)));
         assertThat(call(HttpMethod.PUT, "/api/v1/me/portfolio/broker-import-starts", Map.of("brokerName", "FYERS",
                 "accountHolderId", ownHolderId(EMAIL), "startsOn", "2023-04-01")).getStatusCode().value()).isEqualTo(200);
         given().header("Authorization", "Bearer " + generateToken(EMAIL)).multiPart("file", "tradebook.csv", file)

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.dto.InstrumentConfirmationRequest;
 import com.thiru.wealthlens.portfolio.dto.InstrumentConfirmationRequest.Identifier;
@@ -20,6 +21,7 @@ import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -96,7 +98,7 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static InstrumentConfirmationRequest confirmation(String stockCode, String name, InstrumentKind kind, Identifier... identifiers) {
-        return new InstrumentConfirmationRequest(stockCode, name, kind, null, List.of(identifiers));
+        return new InstrumentConfirmationRequest(stockCode, name, kind, null, List.of(identifiers), null, null);
     }
 
     @Test
@@ -152,6 +154,78 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
                 .satisfies(acme -> assertThat(acme.kind()).isEqualTo(InstrumentKind.BOND));
     }
 
+    /** A bond's facts are the instrument's (W-650f): stated once, kept by a later confirmation that leaves them out, corrected by one that does not. */
+    @Test
+    void confirm_whenABondsFactsAreStated_keepsThemUntilStatedAgain() {
+        // Given
+        registerIsins("NCD");
+
+        // When
+        call(HttpMethod.POST, "/confirmations", "SUPER_USER", bond("\"bondFacts\": {\"listed\": true, \"marketLinked\": false}, \"maturesOn\": \"2032-02-28\""));
+        JsonNode left = JSON.readTree(call(HttpMethod.POST, "/confirmations", "SUPER_USER", bond("\"category\": null")).getBody()).get(0);
+        JsonNode corrected = JSON.readTree(call(HttpMethod.POST, "/confirmations", "SUPER_USER", bond("\"maturesOn\": \"2032-02-21\"")).getBody())
+                .get(0);
+
+        // Then
+        assertThat(left.at("/bondFacts/listed").asBoolean()).isTrue();
+        assertThat(left.at("/bondFacts/marketLinked").asBoolean()).isFalse();
+        assertThat(left.get("maturesOn").asString()).isEqualTo("2032-02-28");
+        assertThat(corrected.at("/bondFacts/listed").asBoolean()).isTrue();
+        assertThat(corrected.get("maturesOn").asString()).isEqualTo("2032-02-21");
+    }
+
+    @Test
+    void confirm_whenABondWasReallyAGoldBond_dropsTheListingAndKeepsTheDay() {
+        // Given
+        registerIsins("NCD");
+        instrumentConfirmationService.confirm(List.of(new InstrumentConfirmationRequest("NCD", "Acme", InstrumentKind.BOND, null, List.of(),
+                new BondFacts(true, false), LocalDate.of(2032, 2, 28))));
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET asset_type = NULL, kind = NULL, confirmed_at = NULL");
+
+        // When / Then
+        assertThat(instrumentConfirmationService.confirm(List.of(confirmation("NCD", "Acme", InstrumentKind.GOLD_BOND)))).singleElement()
+                .satisfies(gold -> assertThat(gold.bondFacts() + "|" + gold.maturesOn()).isEqualTo("null|2032-02-28"));
+    }
+
+    private static String bond(String facts) {
+        return "{\"instruments\": [{\"stockCode\": \"NCD\", \"name\": \"Acme NCD\", \"kind\": \"BOND\", \"identifiers\": [], " + facts + "}]}";
+    }
+
+    @Test
+    void confirm_whenABondsFactsAreGivenForAShareOrOneIsMissing_refuses() {
+        // Given
+        registerIsins("ACME", "NCD");
+
+        // When / Then
+        assertThatThrownBy(() -> instrumentConfirmationService.confirm(List.of(new InstrumentConfirmationRequest("ACME", "Acme",
+                InstrumentKind.COMPANY_SHARE, null, List.of(), null, LocalDate.of(2032, 2, 28))))).isInstanceOf(BadRequestException.class)
+                .hasMessage("ACME is a COMPANY_SHARE, which has no bond's facts; nothing was confirmed");
+        assertThatThrownBy(() -> instrumentConfirmationService.confirm(List.of(new InstrumentConfirmationRequest("ACME", "Acme",
+                InstrumentKind.GOLD_BOND, null, List.of(), new BondFacts(true, false), null)))).isInstanceOf(BadRequestException.class);
+        assertThat(instrumentRepository.findAll()).allSatisfy(instrument -> assertThat(instrument.getConfirmedAt()).isNull());
+    }
+
+    /** ACME's ISIN changed on 2024-06-01: the old one's last day and the new one's first are stated in one confirmation (W-521). */
+    @Test
+    void confirm_whenAnIsinChanged_datesTheOneOnFileAndAddsTheNext() {
+        // Given
+        registerIsins("ACME");
+        Identifier closed = new Identifier(InstrumentAliasKind.ISIN, null, isinFor("ACME"), null, LocalDate.of(2024, 5, 31));
+        Identifier next = new Identifier(InstrumentAliasKind.ISIN, null, isinFor("ACMENEW"), LocalDate.of(2024, 6, 1), null);
+        Identifier undated = new Identifier(InstrumentAliasKind.ISIN, null, isinFor("ACME"), null, null);
+
+        // When — the second, naming the old ISIN with no days, leaves its days
+        instrumentConfirmationService.confirm(List.of(confirmation("ACME", "Acme", InstrumentKind.COMPANY_SHARE, closed, next)));
+        instrumentConfirmationService.confirm(List.of(confirmation("ACME", "Acme", InstrumentKind.COMPANY_SHARE, undated)));
+
+        // Then
+        assertThat(instrumentAliasService.isinOn("ACME", LocalDate.of(2024, 5, 31))).contains(isinFor("ACME"));
+        assertThat(instrumentAliasService.isinOn("ACME", LocalDate.of(2024, 6, 1))).contains(isinFor("ACMENEW"));
+        assertThatThrownBy(() -> instrumentConfirmationService.confirm(List.of(confirmation("ACME", "Acme", InstrumentKind.COMPANY_SHARE,
+                new Identifier(InstrumentAliasKind.ISIN, null, isinFor("ACME"), null, LocalDate.of(2024, 6, 1))))))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining(isinFor("ACME")).hasMessageContaining(isinFor("ACMENEW"));
+    }
+
     @Test
     void confirm_whenACodeIsListedTwice_refuses() {
         // Given
@@ -193,12 +267,12 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(first.proposals()).containsExactly(
                 new InstrumentConfirmationRequest("FUND", "Acme Index Fund - Direct Plan - Growth", InstrumentKind.MUTUAL_FUND,
-                        "Index Funds - Equity Funds", List.of()),
-                new InstrumentConfirmationRequest("GBOND", "My gold bond", InstrumentKind.GOLD_BOND, null, List.of(bse("800001"))),
-                new InstrumentConfirmationRequest("SHARE", "Share Limited", InstrumentKind.COMPANY_SHARE, null, List.of(nse("SHR"), bse("500001"))),
-                new InstrumentConfirmationRequest("SILVER", "Acme Silver ETF", InstrumentKind.EXCHANGE_TRADED_FUND, "COMMODITY", List.of(nse("SLV"))),
+                        "Index Funds - Equity Funds", List.of(), null, null),
+                new InstrumentConfirmationRequest("GBOND", "My gold bond", InstrumentKind.GOLD_BOND, null, List.of(bse("800001")), null, null),
+                new InstrumentConfirmationRequest("SHARE", "Share Limited", InstrumentKind.COMPANY_SHARE, null, List.of(nse("SHR"), bse("500001")), null, null),
+                new InstrumentConfirmationRequest("SILVER", "Acme Silver ETF", InstrumentKind.EXCHANGE_TRADED_FUND, "COMMODITY", List.of(nse("SLV")), null, null),
                 new InstrumentConfirmationRequest("NEW", "New Limited", InstrumentKind.COMPANY_SHARE, null,
-                        List.of(new Identifier(InstrumentAliasKind.ISIN, null, isinFor("NEWCO"), null, null), nse("NEW"))));
+                        List.of(new Identifier(InstrumentAliasKind.ISIN, null, isinFor("NEWCO"), null, null), nse("NEW")), null, null));
         assertThat(first.unsettled()).containsExactly(
                 new Unsettled("CLASH", "Its trades are recorded as MUTUAL_FUND, but the lists say COMPANY_SHARE"),
                 new Unsettled("GONE", "None of its ISINs is in the lists sent"),
@@ -249,17 +323,23 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     /**
      * V75's fill, by hand: ACME has two EQUITY trades and one MUTUAL_FUND, so EQUITY, named as its latest trade names it, its kind left to
      * the owner; FUND's type settles its kind; TRUST is a registered REIT; ONLYISIN has no record, so nothing but its code; land is none.
+     * V78's, over the three tables it then drops: NCD's facts and day are its own; LATER is a trust registered since V75.
      */
     @Test
-    void v75Fill_whenRecordsNameCodes_takesTheMostUsedTypeAndTheLatestName() throws IOException {
+    void fills_whenRecordsNameCodes_takeTheMostUsedTypeTheLatestNameAndTheRegisteredFacts() throws IOException {
         // Given
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        jdbc.execute("CREATE TABLE portfolio.instrument_bond_facts (stock_code TEXT, listed BOOLEAN, market_linked BOOLEAN);"
+                + " CREATE TABLE portfolio.instrument_maturities (stock_code TEXT, matures_on DATE);"
+                + " CREATE TABLE portfolio.instrument_business_trusts (stock_code TEXT, kind TEXT);"
+                + " INSERT INTO portfolio.instrument_bond_facts VALUES ('NCD', TRUE, FALSE);"
+                + " INSERT INTO portfolio.instrument_maturities VALUES ('NCD', DATE '2032-02-28');"
+                + " INSERT INTO portfolio.instrument_business_trusts VALUES ('TRUST', 'REIT')");
         trade(jdbc, "t1", "ACME", "Acme Old", "EQUITY", "2023-01-02");
         trade(jdbc, "t2", "ACME", "Acme New", "EQUITY", "2025-01-02");
         trade(jdbc, "t3", "ACME", "Acme Fund", "MUTUAL_FUND", "2024-01-02");
         trade(jdbc, "t4", "FUND", "A Fund", "MUTUAL_FUND", "2024-01-02");
         trade(jdbc, "t5", "TRUST", "A Trust", "EQUITY", "2024-01-02");
-        jdbc.update("INSERT INTO portfolio.instrument_business_trusts (id, stock_code, kind) VALUES ('b1', 'TRUST', 'REIT')");
         jdbc.update("INSERT INTO portfolio.instrument_valuations (id, stock_code, valued_on, basis) VALUES ('v1', 'ONLYISIN',"
                 + " DATE '2018-01-31', 'NOT_LISTED')");
         jdbc.update("INSERT INTO portfolio.trade_outcomes (id, email, account_holder_id, stock_code, asset_type, sell_date)"
@@ -268,13 +348,19 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
 
         // When
         jdbc.execute(script.substring(script.indexOf("WITH records AS"), script.indexOf("-- An identifier names an instrument")));
+        jdbc.update("INSERT INTO portfolio.instrument_business_trusts VALUES ('LATER', 'INVIT')");
+        String facts = new ClassPathResource("db/migration/portfolio/V78__instrument_facts.sql").getContentAsString(StandardCharsets.UTF_8);
+        jdbc.execute(facts.substring(facts.indexOf("INSERT INTO portfolio.instruments")));
 
         // Then
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT stock_code, name, asset_type, kind, confirmed_at FROM portfolio.instruments ORDER BY stock_code");
+                "SELECT stock_code, name, asset_type, kind, confirmed_at, listed, market_linked, matures_on FROM portfolio.instruments ORDER BY stock_code");
         assertThat(rows).extracting(row -> row.get("stock_code") + "|" + row.get("name") + "|" + row.get("asset_type") + "|" + row.get("kind")
                 + "|" + row.get("confirmed_at")).containsExactly("ACME|Acme New|EQUITY|null|null", "FUND|A Fund|MUTUAL_FUND|MUTUAL_FUND|null",
+                        "LATER|null|EQUITY|INVIT|null", "NCD|null|null|null|null",
                         "ONLYISIN|null|null|null|null", "TRUST|A Trust|EQUITY|REIT|null");
+        assertThat(rows).filteredOn(row -> row.get("stock_code").equals("NCD")).singleElement().satisfies(ncd -> assertThat(
+                ncd.get("listed") + "|" + ncd.get("market_linked") + "|" + ncd.get("matures_on")).isEqualTo("true|false|2032-02-28"));
     }
 
     private static void trade(JdbcTemplate jdbc, String id, String stockCode, String name, String assetType, String date) {

@@ -15,7 +15,7 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-650 | P | **One instrument record, read by every trade, event, charge and tax**: a BSE number stood as a stock code, a REIT was taxed as a share, and one missing fund figure hid a year's gains. `W-650a` – `W-650e` built; next `W-650f`, the facts on the instrument (`plans/W-650.md`) | D-1631, 2026-12-24 | now, before W-622c and W-540q5 |
+| W-650 | P | **One instrument record, read by every trade, event, charge and tax**: a BSE number stood as a stock code, a REIT was taxed as a share, and one missing fund figure hid a year's gains. `W-650a` – `W-650f` built; next `W-650g`, the links to it (`plans/W-650.md`) | D-1631, 2026-12-24 | now, before W-622c and W-540q5 |
 | W-540q5 | · | **A merger prices each new lot from its own lot alone** (`CorporateActionEffects.convertAtRatio`), so when a new share is made up of several lots' parts the whole cost is not kept; the demerger's half was W-540q4 | D-1598, 2026-12-23 | before the first merger is recorded |
 
 ## Phase 2 — Operations
