@@ -8,6 +8,60 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.55(2)(b)(i) and its proviso",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.90(9)(a), (10)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "FairMarketValueOption",
+        "baseDate": "2001-04-01",
+        "capByStampDutyValue": true
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.asset",
+          "code": "LAND_OR_BUILDING"
+        },
+        {
+          "type": "ItemDateBefore",
+          "fact": "capitalgains.acquired.on",
+          "date": "2001-04-01"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2020 (12 of 2020), s.28 — Income-tax Act, 1961 s.55(2)(b): the proviso capping the fair market value of land or building on 1-4-2001 at its stamp-duty value, applicable from 1-4-2021",
+        "gazetteRef": "CG-DL-E-27032020-218938",
+        "notifiedOn": "2020-03-27",
+        "effectiveFrom": "2021-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2020/218938.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2020/218938.pdf",
+        "sourceDescription": "Gazette CG-DL-E-27032020-218938, Finance Act, 2020 s.28, p.24; Income-tax Act, 1961 s.55(2)(b)(i) as on thc.nic.in (current to Act 7 of 2019), p.302 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 10–11); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

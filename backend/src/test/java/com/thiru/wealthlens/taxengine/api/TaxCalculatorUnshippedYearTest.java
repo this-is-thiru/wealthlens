@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
  */
 class TaxCalculatorUnshippedYearTest {
 
-    private static final String REFUSAL = "No rule pack ships for 2026-27; the application ships [2025-26]";
+    private static final String REFUSAL = "Tax rules for 2026-27 are not available yet; the years available are [2025-26]";
     private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks",
             Set.of(TaxYearId.of(2025))));
     private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);

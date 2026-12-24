@@ -28,6 +28,7 @@ class TaxEngineConfigTest {
     void shippedRulePacks_whenTheContextStarts_servesEveryShippedYear(@Autowired ShippedRulePacks packs) {
         // Then
         assertThat(packs.availableYears()).containsExactlyInAnyOrder(TaxYearId.of(2025), TaxYearId.of(2026));
+        assertThat(packs.gainsOnlyYears()).containsExactly(TaxYearId.of(2024));
     }
 
     @Test
@@ -42,7 +43,8 @@ class TaxEngineConfigTest {
         }
 
         // When
-        Set<String> shipped = ClasspathRulePackProvider.shippedYears(TaxEngineConfig.ROOT).stream()
+        Set<String> shipped = Stream.of(ClasspathRulePackProvider.shippedYears(TaxEngineConfig.ROOT),
+                        ClasspathRulePackProvider.gainsOnlyYears(TaxEngineConfig.ROOT)).flatMap(Set::stream)
                 .map(TaxYearId::label)
                 .collect(Collectors.toSet());
 

@@ -8,6 +8,104 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.54F(1), (4)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.86(1)–(3)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "ExemptReinvestment",
+        "monthsBeforePurchase": 12,
+        "monthsAfterPurchase": 24,
+        "monthsBeforeConstruction": 0,
+        "monthsAfterConstruction": 36,
+        "newAssetCostCap": "100000000",
+        "depositBy": [
+          "RETURN_DUE",
+          "RETURN_FURNISHED"
+        ]
+      },
+      "conditions": [
+        {
+          "type": "HasPersonType",
+          "types": [
+            "INDIVIDUAL",
+            "HUF"
+          ]
+        },
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.term",
+          "code": "LONG_TERM"
+        },
+        {
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "EQUITY"
+            },
+            {
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "LAND_OR_BUILDING"
+                },
+                {
+                  "type": "ItemFactAtMost",
+                  "fact": "capitalgains.property.residential",
+                  "limit": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "ItemFactAtMost",
+          "fact": "capitalgains.reinvestment.other.houses.owned",
+          "limit": 1
+        },
+        {
+          "type": "ItemFactAtMost",
+          "fact": "capitalgains.reinvestment.other.houses.acquired",
+          "limit": 0
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2023 (7 of 2023), s.30 — Income-tax Act, 1961 s.54F(1): the second proviso inserted, ignoring so much of the cost of the new house as exceeds ten crore rupees, applicable from 1-4-2024; s.54F(4) made subject to it. The exemption's earlier history stands on the thc copy's footnotes: inserted by Act 14 of 1982 s.12 (1-4-1983); \"two years\" inserted by Act 11 of 1987 s.23 (1-4-1988); \"one residential house in India\" substituted by Act 25 of 2014 s.24 (1-4-2015)",
+        "gazetteRef": "CG-DL-E-31032023-244830",
+        "notifiedOn": "2023-03-31",
+        "effectiveFrom": "2024-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2023/244830.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2023/244830.pdf",
+        "sourceDescription": "Gazette CG-DL-E-31032023-244830, Finance Act, 2023 s.30, p.28 (s.54F(1)'s second proviso and s.54F(4)); Income-tax Act, 1961 s.54F(1)–(4), thc.nic.in copy pp.292–293 (current to Act 7 of 2019, so the 2023 proviso is not in it); no other amendment of s.54F in the Acts of 2019–2026 searched (docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 2–5); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "accessedOn": "2026-10-31",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

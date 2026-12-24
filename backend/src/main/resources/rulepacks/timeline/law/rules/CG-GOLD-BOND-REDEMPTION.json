@@ -8,6 +8,66 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.47(viic)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.70(1)(x)",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "GOLD_BOND"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "trade.transfer.exchange",
+              "code": "OFF_EXCHANGE"
+            },
+            {
+              "type": "HasPersonType",
+              "types": [
+                "INDIVIDUAL"
+              ]
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 s.47(viic), inserted by the Finance Act, 2016 (28 of 2016) s.28 w.e.f. 1-4-2017, as in the thc.nic.in consolidation",
+        "gazetteRef": "Act 28 of 2016 s.28 as footnoted in the thc.nic.in consolidation; the Finance Act, 2016 Gazette issue not read",
+        "notifiedOn": "2016-05-14",
+        "effectiveFrom": "2017-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.47(viic) and its footnote, p.267; amending Acts 2019 – 2026 searched for \"(viic)\" and \"gold bond\" (docs/taxplanning-build/sources/2026-11-29-sovereign-gold-bond.md G1, G2); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

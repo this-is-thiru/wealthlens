@@ -22,6 +22,7 @@ public final class RuleIds {
     public static final RuleId BUS_CHARGE_STT = new RuleId("BUS-CHARGE-STT");
     public static final RuleId BUS_DERIVATIVE = new RuleId("BUS-DERIVATIVE");
     public static final RuleId BUS_SPECULATION = new RuleId("BUS-SPECULATION");
+    public static final RuleId CG_BUYBACK_EXEMPT = new RuleId("CG-BUYBACK-EXEMPT");
     public static final RuleId CG_BUYBACK_NIL = new RuleId("CG-BUYBACK-NIL");
     public static final RuleId CG_BUYBACK_PROMOTER = new RuleId("CG-BUYBACK-PROMOTER");
     public static final RuleId CG_CHARGE_COST = new RuleId("CG-CHARGE-COST");
@@ -55,12 +56,16 @@ public final class RuleIds {
     public static final RuleId CG_TERM_BOND_LISTED = new RuleId("CG-TERM-BOND-LISTED");
     public static final RuleId CG_TERM_BOND_MARKET_LINKED = new RuleId("CG-TERM-BOND-MARKET-LINKED");
     public static final RuleId CG_TERM_BOND_UNLISTED = new RuleId("CG-TERM-BOND-UNLISTED");
+    public static final RuleId CG_TERM_BOND_UNLISTED_EARLIER = new RuleId("CG-TERM-BOND-UNLISTED-EARLIER");
+    public static final RuleId CG_TERM_GOLD_BOND_EARLIER = new RuleId("CG-TERM-GOLD-BOND-EARLIER");
     public static final RuleId CG_TERM_GOLD_BOND_LISTED = new RuleId("CG-TERM-GOLD-BOND-LISTED");
     public static final RuleId CG_TERM_GOLD_BOND_OTHER = new RuleId("CG-TERM-GOLD-BOND-OTHER");
     public static final RuleId CG_TERM_LAND_BUILDING = new RuleId("CG-TERM-LAND-BUILDING");
     public static final RuleId CG_TERM_LISTED_SECURITY = new RuleId("CG-TERM-LISTED-SECURITY");
+    public static final RuleId CG_TERM_TRUST_UNIT_EARLIER = new RuleId("CG-TERM-TRUST-UNIT-EARLIER");
     public static final RuleId CG_TERM_UNIT_EQUITY_ORIENTED = new RuleId("CG-TERM-UNIT-EQUITY-ORIENTED");
     public static final RuleId CG_TERM_UNIT_OTHER = new RuleId("CG-TERM-UNIT-OTHER");
+    public static final RuleId CG_TERM_UNIT_OTHER_EARLIER = new RuleId("CG-TERM-UNIT-OTHER-EARLIER");
     public static final RuleId CG_TERM_UNIT_SPECIFIED = new RuleId("CG-TERM-UNIT-SPECIFIED");
     public static final RuleId CREDIT_TAX_PAID = new RuleId("CREDIT-TAX-PAID");
     public static final RuleId DED_AGNIVEER_GOVERNMENT = new RuleId("DED-AGNIVEER-GOVERNMENT");

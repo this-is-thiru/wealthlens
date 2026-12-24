@@ -25,6 +25,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_CG_CHARGEBACK = new RuleSetId("RS-CG-CHARGEBACK");
     public static final RuleSetId RS_CG_COST_GRANDFATHER = new RuleSetId("RS-CG-COST-GRANDFATHER");
     public static final RuleSetId RS_CG_ELSEWHERE = new RuleSetId("RS-CG-ELSEWHERE");
+    public static final RuleSetId RS_CG_EXEMPT_INCOME = new RuleSetId("RS-CG-EXEMPT-INCOME");
     public static final RuleSetId RS_CG_EXEMPTION = new RuleSetId("RS-CG-EXEMPTION");
     public static final RuleSetId RS_CG_FAIR_MARKET_VALUE = new RuleSetId("RS-CG-FAIR-MARKET-VALUE");
     public static final RuleSetId RS_CG_FULL_VALUE = new RuleSetId("RS-CG-FULL-VALUE");

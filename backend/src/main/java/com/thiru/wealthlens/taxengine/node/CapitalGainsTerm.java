@@ -48,6 +48,9 @@ public final class CapitalGainsTerm {
 
     private static final ItemFactId ACQUIRED_ON = new ItemFactId("capitalgains.acquired.on");
 
+    /** The day of the sale, on which a period changed inside a year turns (W-636). */
+    static final ItemFactId TRANSFERRED_ON = new ItemFactId("capitalgains.transferred.on");
+
     private CapitalGainsTerm() {
     }
 
@@ -71,7 +74,8 @@ public final class CapitalGainsTerm {
         LocalDate heldSince = CapitalGainsPreviousOwner.heldSince(ctx, bucket);
         String exchange = facts.transferVenue().exchange().orElse(UNRECORDED);
         Optional<RuleRow> row = ctx.optionalRuleOf(HOLDING_PERIOD, new ItemFacts(Map.of(ASSET, facts.assetKind(),
-                TRANSFER_EXCHANGE, exchange), countsOf(facts), Map.of(ACQUIRED_ON, heldSince)));
+                TRANSFER_EXCHANGE, exchange), countsOf(facts), Map.of(ACQUIRED_ON, heldSince,
+                        TRANSFERRED_ON, facts.transferredOn())));
         if (row.isEmpty()) {
             throw new IllegalArgumentException("No rule on file says how long " + facts.assetKind() + " sold at " + exchange + " is held before"
                     + " it is long-term, so its gain is not computed. Capital gains of " + gain + " (" + facts + ") fall in no row"

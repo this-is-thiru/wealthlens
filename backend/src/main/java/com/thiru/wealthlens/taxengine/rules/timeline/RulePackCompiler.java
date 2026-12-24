@@ -76,6 +76,26 @@ public final class RulePackCompiler {
     }
 
     public static CompiledPack compile(Timeline timeline, TaxYearId taxYear) {
+        return compile(timeline, taxYear, regimes(timeline, taxYear));
+    }
+
+    /**
+     * A year held for capital gains only (W-636): its regimes name no disallowance set, since the year states none. That
+     * is safe only while no set, in any year, lists a rule this year holds, so one that does is refused.
+     */
+    static CompiledPack compileGainsOnly(Timeline timeline, TaxYearId taxYear) {
+        ArrayNode regimes = regimes(timeline, taxYear);
+        regimes.forEach(regime -> ((ObjectNode) regime).putArray("disallowances"));
+        CompiledPack compiled = compile(timeline, taxYear, regimes);
+        timeline.disallowanceSetSources().forEach((set, source) -> compiled.ruleChecksums().keySet().stream()
+                .filter(rule -> source.contains('"' + rule.value() + '"')).findFirst().ifPresent(rule -> {
+                    throw new PackValidationException(taxYear.label() + " is held for capital gains only, but " + set
+                            + " disallows its rule " + rule + "; the year must then state the set");
+                }));
+        return compiled;
+    }
+
+    private static CompiledPack compile(Timeline timeline, TaxYearId taxYear, ArrayNode regimes) {
         requireComponentReferencesOnTheTimeline(timeline);
         Map<RuleId, String> ruleChecksums = new HashMap<>();
         ArrayNode rules = MAPPER.createArrayNode();
@@ -88,7 +108,6 @@ public final class RulePackCompiler {
             rules.add(rule);
             ruleChecksums.put(id, RulePackRef.checksumOf(MAPPER.writeValueAsString(rule)));
         }
-        ArrayNode regimes = regimes(timeline, taxYear);
         ArrayNode disallowanceSets = disallowanceSets(timeline, taxYear);
         ArrayNode conditionSets = conditionSets(timeline, taxYear);
         ArrayNode components = components(timeline, taxYear, ruleChecksums.keySet());

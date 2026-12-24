@@ -234,6 +234,19 @@ public class TaxCalculator {
     }
 
     /**
+     * Each sale's gain and term, by the capital-gains step alone: the same as {@link #compute}'s in a whole year, and all there
+     * is in a year held for capital gains only (W-636).
+     *
+     * @throws IllegalArgumentException where the year ships neither way, or a sale is one no row covers
+     */
+    public List<ComputedTax.Bucket> gains(EngineInputs inputs) {
+        RulePack pack = law.packForGains(inputs.taxYear());
+        CapitalGainsNode node = new CapitalGainsNode();
+        NodeContext context = NodeContext.forRun(pack, TaxLaw.regime(pack, inputs.regime()), inputs).forNode(node);
+        return buckets((CapitalGainsHead) node.evaluate(context).value());
+    }
+
+    /**
      * The term of a lot with these facts, by the row the year's pack holds for it: what a sale on the facts' date would be (W-160g).
      * The term alone, since whether anything is charged turns on a sale that has not happened.
      *
@@ -241,7 +254,7 @@ public class TaxCalculator {
      * @throws IllegalArgumentException where no row covers the lot
      */
     public HeldTerm termIfSold(EngineInputs inputs, CapitalGainsInput.BucketFacts facts) {
-        RulePack pack = law.pack(inputs.taxYear());
+        RulePack pack = law.packForGains(inputs.taxYear());
         NodeContext context = NodeContext.forRun(pack, TaxLaw.regime(pack, inputs.regime()), inputs).forNode(new CapitalGainsNode());
         CapitalGainsInput.Bucket bucket = new CapitalGainsInput.Bucket(Money.ZERO, Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         BucketOutcome.TermDecision decision = CapitalGainsTerm.of(context, bucket, Money.ZERO, new ArrayList<>());

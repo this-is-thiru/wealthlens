@@ -142,7 +142,7 @@ public class TaxLaw {
      * @throws IllegalArgumentException where no pack ships for the year
      */
     public RegimeCode defaultRegime(TaxYearId year) {
-        return pack(year).regimes().values().stream().filter(RegimeSpec::isDefault).map(RegimeSpec::code)
+        return packForGains(year).regimes().values().stream().filter(RegimeSpec::isDefault).map(RegimeSpec::code)
                 .findFirst().orElseThrow(() -> new IllegalStateException("The pack for " + year.label() + " has no default"));
     }
 
@@ -404,11 +404,27 @@ public class TaxLaw {
      * mistake and names the years they may ask for (W-263).
      */
     RulePack pack(TaxYearId year) {
+        if (rulePacks.gainsOnlyYears().contains(year)) {
+            throw new IllegalArgumentException("Only capital gains are worked out for " + year.label() + ", without their tax; a tax, a draft"
+                    + " or a form is worked out for " + shippedLabels());
+        }
         if (!rulePacks.availableYears().contains(year)) {
-            throw new IllegalArgumentException("No rule pack ships for " + year.label() + "; the application ships "
-                    + new TreeSet<>(rulePacks.availableYears().stream().map(TaxYearId::label).toList()));
+            throw new IllegalArgumentException("Tax rules for " + year.label() + " are not available yet; the years available are " + shippedLabels());
         }
         return rulePacks.load(year);
+    }
+
+    /**
+     * The pack a year's gains and terms are read from: a whole year's, or that of a year held for capital gains only (W-636).
+     *
+     * @throws IllegalArgumentException where neither ships for the year
+     */
+    RulePack packForGains(TaxYearId year) {
+        return rulePacks.gainsOnlyYears().contains(year) ? rulePacks.loadForGains(year) : pack(year);
+    }
+
+    private Set<String> shippedLabels() {
+        return new TreeSet<>(rulePacks.availableYears().stream().map(TaxYearId::label).toList());
     }
 
     static RegimeSpec regime(RulePack pack, RegimeCode code) {

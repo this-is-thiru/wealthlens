@@ -1114,6 +1114,11 @@
     "SAL-ALW-UNIFORM"
   ],
   "notAClaim": [
+    {"rule": "CG-BUYBACK-EXEMPT", "because": "APPLIES_WITHOUT_A_CLAIM"},
+    {"rule": "CG-TERM-UNIT-OTHER-EARLIER", "because": "NOT_A_DEDUCTION_OR_EXEMPTION"},
+    {"rule": "CG-TERM-TRUST-UNIT-EARLIER", "because": "NOT_A_DEDUCTION_OR_EXEMPTION"},
+    {"rule": "CG-TERM-BOND-UNLISTED-EARLIER", "because": "NOT_A_DEDUCTION_OR_EXEMPTION"},
+    {"rule": "CG-TERM-GOLD-BOND-EARLIER", "because": "NOT_A_DEDUCTION_OR_EXEMPTION"},
     {"rule": "CG-BUYBACK-NIL", "because": "NOT_A_DEDUCTION_OR_EXEMPTION"},
     {"rule": "CG-BUYBACK-PROMOTER", "because": "NOT_A_DEDUCTION_OR_EXEMPTION"},
     {"rule": "OS-BUYBACK-DIVIDEND", "because": "NOT_A_DEDUCTION_OR_EXEMPTION"},

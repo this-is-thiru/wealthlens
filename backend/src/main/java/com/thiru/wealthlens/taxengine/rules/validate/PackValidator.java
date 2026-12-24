@@ -13,6 +13,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
+import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.rules.pack.ConditionSet;
 import com.thiru.wealthlens.taxengine.rules.pack.DisallowanceSet;
 import com.thiru.wealthlens.taxengine.rules.pack.MidYearCombination;
@@ -99,6 +100,34 @@ public final class PackValidator {
             throw new PackValidationException(
                     "Pack " + pack.taxYear().label() + " has " + problems.size()
                             + " unresolved reference(s):\n  - " + String.join("\n  - ", problems));
+        }
+    }
+
+    /**
+     * A year held for capital gains only (W-636): its days are covered, its mid-year changes declared, and it holds a row
+     * of every set a gain cannot do without. A rule of any other set is refused: it would say the year holds law that
+     * nothing checks as a whole.
+     *
+     * @throws PackValidationException listing every violation found, not just the first
+     */
+    public static void validateGainsOnly(RulePack pack, Set<RuleSetId> gainsRuleSets) {
+        List<String> problems = new ArrayList<>();
+        checkExactlyOneDefaultPerPersonType(pack, problems);
+        checkYearIsCoveredWithoutGapOrOverlap(pack, problems);
+        checkMidYearChangesAreDeclared(pack, problems);
+        checkVerificationFollowsPublication(pack, problems);
+        CapitalGainsPartReferences.check(pack, problems);
+        pack.ruleSets().values().stream().filter(set -> gainsRuleSets.contains(set.id()))
+                .filter(set -> set.selection() == RuleSelection.EXACTLY_ONE && set.members().isEmpty())
+                .map(set -> "rule set " + set.id() + " takes exactly one row, and " + pack.taxYear().label() + " holds none of its rows")
+                .sorted().forEach(problems::add);
+        Set<RuleId> read = new LinkedHashSet<>(pack.membersOf(gainsRuleSets));
+        pack.rules().keySet().stream().filter(rule -> !read.contains(rule))
+                .map(rule -> "rule " + rule + " is not one a capital gain reads, and " + pack.taxYear().label() + " is held for capital gains only")
+                .sorted().forEach(problems::add);
+        if (!problems.isEmpty()) {
+            throw new PackValidationException("Pack " + pack.taxYear().label() + ", held for capital gains only, has "
+                    + problems.size() + " problem(s):\n  - " + String.join("\n  - ", problems));
         }
     }
 

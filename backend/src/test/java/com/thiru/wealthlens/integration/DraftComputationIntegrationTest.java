@@ -618,7 +618,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         assertRefused(call(HttpMethod.GET, OWNER, "/profiles/" + id + "/capital-gains/2026?asOf=2027-06-01", null, null),
-                "No rule pack ships for 2027-28; the application ships [2025-26, 2026-27]");
+                "Tax rules for 2027-28 are not available yet; the years available are [2025-26, 2026-27]");
     }
 
     @Test
@@ -628,12 +628,12 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         assertRefused(call(HttpMethod.GET, OWNER, "/profiles/" + id + "/capital-gains/2030", null, null),
-                "No rule pack ships for 2030-31; the application ships [2025-26, 2026-27]");
+                "Tax rules for 2030-31 are not available yet; the years available are [2025-26, 2026-27]");
     }
 
     @Test
-    void compute_whenTheDraftIsForAYearNoPackShipsFor_expected400NamingTheYearsShipped() {
-        // Given — a draft for TY 2024-25, which a person may keep though the application ships 2025-26 and 2026-27 only
+    void compute_whenTheDraftIsForAYearHeldForGainsOnly_expected400NamingTheYearsComputed() {
+        // Given — a draft for TY 2024-25, which a person may keep though only its capital gains are worked out (W-636)
         String profileId = holderId();
         call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2024/drafts", "{\"label\": \"Old\"}", null);
         String draftId = filingDraftRepository.findAll().getFirst().getId();
@@ -641,7 +641,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(HttpStatus.OK);
 
         // When / Then
-        String refusal = "No rule pack ships for 2024-25; the application ships [2025-26, 2026-27]";
+        String refusal = "Only capital gains are worked out for 2024-25, without their tax; a tax, a draft or a form is worked out for [2025-26, 2026-27]";
         assertRefused(call(HttpMethod.POST, OWNER, "/drafts/" + draftId + "/compute", REGIME, null), refusal);
         assertRefused(call(HttpMethod.POST, OWNER, "/drafts/" + draftId + "/compare-regimes", null, null), refusal);
     }

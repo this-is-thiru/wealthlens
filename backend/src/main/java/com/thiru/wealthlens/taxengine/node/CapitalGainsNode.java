@@ -110,7 +110,7 @@ public final class CapitalGainsNode implements ComputationNode {
     @Override
     public Set<RuleSetId> ruleSets() {
         return Set.of(ROW, RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS, PARTS, RuleSetIds.RS_RATE_CG_SPECIAL, DeclaredCapitalGainsParts.PARTS, CapitalGainsStt.CHARGEABILITY,
-                CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER,
+                CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER, CapitalGainsScope.EXEMPT_INCOME,
                 CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
                 NOT_MODELLED, CapitalGainsFullValue.DEEMING, RuleSetIds.RS_CG_BUYBACK, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION,
@@ -340,7 +340,7 @@ public final class CapitalGainsNode implements ComputationNode {
     private static Optional<List<Notice>> noticesOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
         Map<ItemFactId, String> codes = new HashMap<>();
         codes.put(ASSET, bucket.facts().assetKind());
-        codes.put(DisposalActionFacts.ACTION, DisposalActionFacts.actionOf(bucket));
+        codes.put(DisposalActionFacts.ACTION, DisposalActionFacts.actionOf(bucket.facts()));
         codes.put(ACQUISITION, bucket.facts().acquisitionMode());
         bucket.facts().corporateAction().ifPresent(action -> codes.put(CORPORATE_ACTION, action));
         ItemFacts facts = new ItemFacts(codes, CapitalGainsTerm.countsOf(bucket.facts()),
@@ -409,7 +409,7 @@ public final class CapitalGainsNode implements ComputationNode {
         Map<ItemFactId, String> codes = new HashMap<>();
         codes.put(TERM, term.name());
         codes.put(ASSET, facts.assetKind());
-        codes.put(DisposalActionFacts.ACTION, DisposalActionFacts.actionOf(bucket));
+        codes.put(DisposalActionFacts.ACTION, DisposalActionFacts.actionOf(bucket.facts()));
         codes.put(STT_ON_ACQUISITION, stt.acquisition());
         codes.put(STT_ON_TRANSFER, stt.transfer());
         codes.put(ACQUISITION, facts.acquisitionMode());

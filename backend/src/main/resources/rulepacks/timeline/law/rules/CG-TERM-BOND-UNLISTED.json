@@ -8,6 +8,76 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.50AA(b)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.76(1), (2)(b)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeemedShortTerm"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "BOND"
+            },
+            {
+              "type": "ItemFactAtMost",
+              "fact": "capitalgains.bond.listed",
+              "limit": 0
+            },
+            {
+              "type": "ItemFactAtMost",
+              "fact": "capitalgains.bond.marketlinked",
+              "limit": 0
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.transferred.on",
+                "date": "2024-07-23"
+              }
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance (No. 2) Act, 2024 (15 of 2024), s.21(a) — Income-tax Act, 1961 s.50AA: the opening substituted, deemed w.e.f. 23-7-2024, (b) an unlisted bond or an unlisted debenture transferred, redeemed or maturing on or after 23-7-2024",
+        "gazetteRef": "CG-DL-E-16082024-256436",
+        "notifiedOn": "2024-08-16",
+        "effectiveFrom": "2024-07-23",
+        "retrospective": true,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "sourceDescription": "Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 s.21(a), p.23; no later amendment of s.50AA's clause (b) (Finance Act, 2025; Taxation Laws (Amendment) Act, 2025; Finance Act, 2026 searched; docs/taxplanning-build/sources/2026-11-29-bonds-and-debentures.md B2; docs/taxplanning-build/sources/2026-10-21-holding-period.md rows 5, 6); TY 2024-25 (W-636): a transfer, redemption or maturity from 23-7-2024, the section's own words",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

@@ -1,0 +1,130 @@
+{
+  "ruleId": "CG-TERM-UNIT-OTHER-EARLIER",
+  "ruleSet": "RS-CG-TERM",
+  "_note": "A fund unit neither of an equity-oriented fund nor deemed short-term by s.50AA, sold before 23-7-2024, is short-term if held for not more than thirty-six months; listed or not, since the first proviso's twelve months were for \"a security (other than a unit)\". TY 2024-25 only: the Finance (No. 2) Act, 2024 s.3(b) put twenty-four months from 23-7-2024, and no later year holds an earlier transfer (W-636, D-1610).",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.2(42A)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "presence": "ABSENT_IN_THIS_ACT"
+      },
+      "definition": {
+        "type": "ShortTermHoldingPeriod",
+        "months": 36
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "MUTUAL_FUND"
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "AnyOf",
+                "any": [
+                  {
+                    "type": "Not",
+                    "condition": {
+                      "type": "ItemFactAtMost",
+                      "fact": "capitalgains.fund.equity.listed",
+                      "limit": 6499
+                    }
+                  },
+                  {
+                    "type": "AllOf",
+                    "all": [
+                      {
+                        "type": "Not",
+                        "condition": {
+                          "type": "ItemFactAtMost",
+                          "fact": "capitalgains.fund.etf.units",
+                          "limit": 8999
+                        }
+                      },
+                      {
+                        "type": "Not",
+                        "condition": {
+                          "type": "ItemFactAtMost",
+                          "fact": "capitalgains.fund.etf.equity.listed",
+                          "limit": 8999
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "AllOf",
+                "all": [
+                  {
+                    "type": "ItemFactAtMost",
+                    "fact": "capitalgains.fund.equity.listed",
+                    "limit": 3500
+                  },
+                  {
+                    "type": "Not",
+                    "condition": {
+                      "type": "ItemDateBefore",
+                      "fact": "capitalgains.acquired.on",
+                      "date": "2023-04-01"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ItemDateBefore",
+              "fact": "capitalgains.transferred.on",
+              "date": "2024-07-23"
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 (43 of 1961), s.2(42A), \"thirty-six months\", as in the thc.nic.in consolidation",
+        "gazetteRef": "Act 43 of 1961 (assent 13-9-1961), the date the repo's other as-enacted rows carry; the clause's later insertion and substitution (Acts 20 of 1962 and 29 of 1977) as footnoted there, p.49; the Gazette issue not read",
+        "notifiedOn": "1961-09-13",
+        "effectiveFrom": "1962-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in, s.2(42A), p.49, before the Finance (No. 2) Act, 2024 s.3(b) (Gazette CG-DL-E-16082024-256436, p.17) put twenty-four months from 23-7-2024 (docs/taxplanning-build/sources/2026-10-21-holding-period.md rows 1, 2)",
+        "accessedOn": "2026-12-24",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+    "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in, s.2(42A), p.49, before the Finance (No. 2) Act, 2024 s.3(b) (Gazette CG-DL-E-16082024-256436, p.17) put twenty-four months from 23-7-2024 (docs/taxplanning-build/sources/2026-10-21-holding-period.md rows 1, 2)",
+    "accessedOn": "2026-12-24",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

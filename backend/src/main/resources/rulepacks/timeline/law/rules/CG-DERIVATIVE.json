@@ -8,6 +8,60 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.43(5) proviso (d)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.66(31)(a), (33)",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "trade.transfer.segment",
+              "code": "FUTURES"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "trade.transfer.segment",
+              "code": "OPTIONS"
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2020 (12 of 2020), s.21 — Income-tax Act, 1961 s.43(5): \"recognised stock exchange\" for \"recognised association\" in proviso (e), and Explanation 2 clause (iii) substituted, w.e.f. 1-4-2020; proviso (d) ins. by Act 18 of 2005, s.14 (w.e.f. 1-4-2006), as the thc copy's footnote states",
+        "gazetteRef": "CG-DL-E-27032020-218938",
+        "notifiedOn": "2020-03-27",
+        "effectiveFrom": "2020-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2020/218938.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.43(5) and its provisos and Explanation 1, pp.236–237; the amending Acts from the Finance (No. 2) Act, 2019 to the Finance Act, 2026 searched for s.43 — only the Finance Act, 2020 s.21 touches clause (5), proviso (e) and Explanation 2 (Gazette CG-DL-E-27032020-218938, p.23) (docs/taxplanning-build/sources/2026-10-24-speculative-transaction.md); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "accessedOn": "2026-10-24",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

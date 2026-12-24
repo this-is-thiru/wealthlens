@@ -7,6 +7,62 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.46A",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "presence": "ABSENT_IN_THIS_ACT"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.disposal.action",
+          "code": "BUYBACK"
+        },
+        {
+          "type": "Not",
+          "condition": {
+            "type": "ItemDateBefore",
+            "fact": "capitalgains.transferred.on",
+            "date": "2024-10-01"
+          }
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance (No. 2) Act, 2024 (15 of 2024), s.18",
+        "gazetteRef": "CG-DL-E-16082024-256436",
+        "notifiedOn": "2024-08-16",
+        "effectiveFrom": "2024-10-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "sourceDescription": "CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 (15 of 2024) s.18; docs/taxplanning-build/sources/2026-12-11-tender-events.md Q6; TY 2024-25 (W-636): a buy-back on or after 1-10-2024, the proviso's own words",
+        "accessedOn": "2026-12-11",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "cap": {
+        "type": "PercentOfBase",
+        "percent": "0",
+        "base": "CONSIDERATION"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

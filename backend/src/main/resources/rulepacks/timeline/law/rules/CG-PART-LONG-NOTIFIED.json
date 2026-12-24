@@ -8,6 +8,132 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.112A(4), with S.O. 5054(E)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.198(5)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "BucketPart",
+        "part": "LONG_TERM_LISTED_EQUITY"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.term",
+              "code": "LONG_TERM"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "EQUITY"
+            },
+            {
+              "type": "AnyOf",
+              "any": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.stt.transfer",
+                  "code": "PAID"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.stt.transfer",
+                  "code": "CHARGEABLE"
+                }
+              ]
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "AnyOf",
+                "any": [
+                  {
+                    "type": "ItemFactIs",
+                    "fact": "capitalgains.stt.acquisition",
+                    "code": "PAID"
+                  },
+                  {
+                    "type": "ItemFactIs",
+                    "fact": "capitalgains.stt.acquisition",
+                    "code": "CHARGEABLE"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "AnyOf",
+              "any": [
+                {
+                  "type": "ItemDateBefore",
+                  "fact": "capitalgains.acquired.on",
+                  "date": "2004-10-01"
+                },
+                {
+                  "type": "AllOf",
+                  "all": [
+                    {
+                      "type": "ItemFactIs",
+                      "fact": "capitalgains.acquisition",
+                      "code": "CORPORATE_ACTION"
+                    },
+                    {
+                      "type": "AnyOf",
+                      "any": [
+                        {
+                          "type": "ItemFactIs",
+                          "fact": "capitalgains.corporate.action",
+                          "code": "BONUS"
+                        },
+                        {
+                          "type": "ItemFactIs",
+                          "fact": "capitalgains.corporate.action",
+                          "code": "DEMERGER"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "S.O. 5054(E), CBDT Notification No. 60/2018 (F. No. 370142/9/2017-TPL), under Income-tax Act, 1961 s.112A(4)",
+        "gazetteRef": "Gazette of India Extraordinary Part II s.3(ii) No. 3875, 1-10-2018",
+        "notifiedOn": "2018-10-01",
+        "effectiveFrom": "2019-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2018/190360.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2018/190360.pdf",
+        "sourceDescription": "Gazette of India Extraordinary Part II s.3(ii) No. 3875, 1-10-2018 (egazette 2018/190360), S.O. 5054(E) pp.3–4, clauses (I), (II) and para 2; no amendment, supersession or rescission through 19-10-2026 — REPORTED, accepted by the owner (D-249; docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md rows 26, 28); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "accessedOn": "2026-10-20",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

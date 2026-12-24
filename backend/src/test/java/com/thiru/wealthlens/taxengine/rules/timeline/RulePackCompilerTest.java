@@ -130,8 +130,15 @@ class RulePackCompilerTest {
 
     @Test
     void compile_whenARegimeHasNoElectionInTheYear_isRefused() throws IOException {
-        // When / Then — the shipped elections start at 2025-26; the regimes are in force from 2024-25 (D-133)
-        Timeline timeline = TimelineReader.read(timelineCopy());
+        // Given — a regime in force from 2024-25 (D-133) whose first election starts a year late
+        Path root = timelineCopy();
+        Path regimeFile = root.resolve("law/regimes/NEW_TAX_REGIME.json");
+        ObjectNode regime = (ObjectNode) tree(regimeFile);
+        ((ObjectNode) regime.path("elections").get(0).path("validity")).put("from", "2025-04-01");
+        write(regimeFile, regime);
+        Timeline timeline = TimelineReader.read(root);
+
+        // When / Then
         assertThatThrownBy(() -> RulePackCompiler.compile(timeline, new TaxYearId(2024)))
                 .isInstanceOf(PackValidationException.class)
                 .hasMessageContaining("0 election versions are in force in 2024-25");

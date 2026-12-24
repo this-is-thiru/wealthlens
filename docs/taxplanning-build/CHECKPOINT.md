@@ -3,13 +3,13 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-650, one instrument record (plans/W-650.md, D-1631), ten parts on m1.73. Built: W-650a, W-650b, W-650c, W-650d, W-650e, W-650f, W-650g, W-650h, W-650i, W-650j.
-Stage           : Not released: W-622a, W-622b (PR #166) and W-540q7 (PR #167) and W-635 (PR #168, B), on master; W-650 goes with them in one release.
-Last item commit: "taxengine W-650j: give the fund unit's STT test its holdings shares, and tell the UI of the nil state — the pipeline was red (D-1633)"
-Branch / PR     : m1.73, master at 387bdf59 merged in; PR #169 for all ten parts. Session B holds m1.74 on; its next is tax year 2024-25 (W-636), on the owner's approval.
-Current position: m1.70 (master at a9b54367) on dev, staging, prod, at Flyway V74. Session A uses W-650 – W-659, D-1634 on, runbook §1.90 on, Flyway V75 on; B has W-636 – W-649, D-1610 – D-1619, runbook §1.81 – §1.89.
+Item            : W-636, capital gains for 2024-25 (plans/W-636.md, D-1610), done, session B on m1.74. W-650 (session A, ten parts) is merged, PR #169.
+Stage           : Not released, on master: W-622a, W-622b (PR #166), W-540q7 (PR #167), W-635 (PR #168), W-650 (PR #169); W-636 follows on its own PR.
+Last item commit: "taxengine W-636: work out each 2024-25 sale's gain and term — the capital gains page refused the year (D-1610)"
+Branch / PR     : B: m1.74 from master at b0f2e9a7c, its PR waits for the owner's word to merge. A: m1.73 merged.
+Current position: m1.70 (master at a9b54367) on dev, staging, prod, at Flyway V74. Session A uses W-650 – W-659, D-1634 on, runbook §1.90 on, Flyway V75 on; B has W-637 – W-649, D-1611 – D-1619, runbook §1.81 – §1.89.
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
-Next step       : Merge PR #169 on the owner's word, build the release jar from master, hand `ui-changes-W-650.md` to the UI session, then the owner runs the release on dev, staging and prod. Waiting on the owner: the merge, a CDSL or NSDL statement (W-588, then W-589), W-210 (is any Fyers account on Prime?).
+Next step       : B: merge W-636's PR on the owner's word, then plan W-637. A: build the release jar from master, hand `ui-changes-W-650.md` to the UI session, then the owner runs the release on dev, staging and prod. Waiting on the owner: a CDSL or NSDL statement (W-588, then W-589), W-210 (is any Fyers account on Prime?).
 Rules learned   : Before staging or batching trade-path writes, map every write to one step from the code (8 revision rounds in e2/e3a). Test-only fixes are the builder's, reported (D-1454). Guard a check by locking what it reads, never by listing writers (D-1458). A change to lock order runs every *ConcurrencyIntegrationTest (D-1463). A plan names every delete by table and method, leaves no point a read can settle, and refolds only the rows the original writer wrote (W-586g g3).
 Flags for owner : Dev: one old-order BAJAJ-AUTO pair waits until the owner deletes that user's data; correct nothing there. Old-symbol intake is W-596. m1.38 on dev: §1.64 lists three gaps in one Fyers holder's test uploads; left as they are.
 ```
@@ -19,7 +19,7 @@ Flags for owner : Dev: one old-order BAJAJ-AUTO pair waits until the owner delet
 ```
 git log --oneline -E --grep='^[a-z]+ W-[0-9]' -1   # must name "Last item commit"
 git status --short                              # must match "Files touched"
-git branch --show-current                       # m1.73
+git branch --show-current                       # m1.74
 ```
 
 Mismatch -> stop and report both outputs. Match -> do **Next step** and nothing else.

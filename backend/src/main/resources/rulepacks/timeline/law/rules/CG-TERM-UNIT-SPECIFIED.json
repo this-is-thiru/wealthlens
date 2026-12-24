@@ -8,6 +8,108 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.50AA(a), Explanation (ii)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.76(1), (2)(a)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeemedShortTerm"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "MUTUAL_FUND"
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "AnyOf",
+                "any": [
+                  {
+                    "type": "Not",
+                    "condition": {
+                      "type": "ItemFactAtMost",
+                      "fact": "capitalgains.fund.equity.listed",
+                      "limit": 6499
+                    }
+                  },
+                  {
+                    "type": "AllOf",
+                    "all": [
+                      {
+                        "type": "Not",
+                        "condition": {
+                          "type": "ItemFactAtMost",
+                          "fact": "capitalgains.fund.etf.units",
+                          "limit": 8999
+                        }
+                      },
+                      {
+                        "type": "Not",
+                        "condition": {
+                          "type": "ItemFactAtMost",
+                          "fact": "capitalgains.fund.etf.equity.listed",
+                          "limit": 8999
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ItemFactAtMost",
+              "fact": "capitalgains.fund.equity.listed",
+              "limit": 3500
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.acquired.on",
+                "date": "2023-04-01"
+              }
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2023 (8 of 2023), s.24 — Income-tax Act, 1961 s.50AA inserted w.e.f. 1-4-2024: a unit of a Specified Mutual Fund acquired on or after 1-4-2023, with its Explanation (ii)",
+        "gazetteRef": "CG-DL-E-31032023-244830",
+        "notifiedOn": "2023-03-31",
+        "effectiveFrom": "2024-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2023/244830.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "sourceDescription": "Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 s.21(a), (b), p.23; no later amendment of s.50AA (Finance Act, 2025; Taxation Laws (Amendment) Act, 2025; Finance Act, 2026 searched; docs/taxplanning-build/sources/2026-11-29-fund-classification.md S2, S3, S5; docs/taxplanning-build/sources/2026-10-21-holding-period.md rows 5, 6); TY 2024-25 (W-636): the Specified Mutual Fund of Finance Act, 2023 s.24, p.27 (Gazette CG-DL-E-31032023-244830), \"not more than thirty five per cent. of its total proceeds is invested in the equity shares of domestic companies\" (docs/taxplanning-build/sources/2026-11-29-fund-classification.md S1, S6), since the later definition is substituted only w.e.f. 1-4-2026 (S2)",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

@@ -8,6 +8,54 @@
     {
       "validity": {
         "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.48(i), (ii)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.72(1)(a), (b)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "ChargeDeduction",
+        "limb": "NOT_DEDUCTED"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "charge.code",
+          "code": "MISC"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 1992 (18 of 1992), s.24 — Income-tax Act, 1961 s.48 substituted, clauses (i) and (ii), w.e.f. 1-4-1993",
+        "gazetteRef": "Gazette issue not read; Act No. 18 of 1992 and its assent of 14-5-1992 read in Acts of the Parliament of India 1992 (Wikimedia Commons), DjVu pp.97, 114 (D-215)",
+        "notifiedOn": "1992-05-14",
+        "effectiveFrom": "1993-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Acts_of_the_Parliament_of_India_1992.djvu",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Acts_of_the_Parliament_of_India_1992.djvu",
+        "sourceDescription": "Income-tax Act, 1961 s.48, thc.nic.in copy p.272; Finance Act, 1992 s.24 (Acts of the Parliament of India 1992, D-215); no amendment of clause (i), (ii) or the securities-transaction-tax proviso in the Acts of 2019–2026 (docs/taxplanning-build/sources/2026-10-27-capital-gains-computation.md rows C4, C5, C7, C8); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "accessedOn": "2026-10-27",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
         "from": "2025-04-01",
         "to": "2026-03-31"
       },

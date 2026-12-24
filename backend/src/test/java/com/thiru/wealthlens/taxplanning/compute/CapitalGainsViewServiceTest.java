@@ -3,14 +3,11 @@ package com.thiru.wealthlens.taxplanning.compute;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
@@ -59,9 +56,7 @@ class CapitalGainsViewServiceTest {
         RegimeCode regime = new RegimeCode("NEW_TAX_REGIME");
         when(taxProfileService.owned("user@example.com", "p1")).thenReturn(profile);
         when(taxLaw.defaultRegime(year)).thenReturn(regime);
-        ComputedTax computed = mock(ComputedTax.class, RETURNS_DEEP_STUBS);
-        when(computed.workings().capitalGainsBuckets()).thenReturn(List.of());
-        when(taxCalculator.compute(any())).thenReturn(computed);
+        when(taxCalculator.gains(any())).thenReturn(List.of());
 
         SaleWithoutFacts left = new SaleWithoutFacts(AssetType.MUTUAL_FUND, "FUND", LocalDate.of(2026, 9, 1), 4, "not registered");
         when(capitalGainsAdapter.gainsFor(eq("user@example.com"), any(), eq(year))).thenReturn(new CapitalGainsAdapter.PortfolioGains(
