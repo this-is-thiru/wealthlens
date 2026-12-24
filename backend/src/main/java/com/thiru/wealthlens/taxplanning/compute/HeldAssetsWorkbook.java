@@ -25,7 +25,12 @@ public final class HeldAssetsWorkbook {
             ExcelColumn.text("termRow", "RULE ROW", HeldAssetsView.Lot::termRow),
             new ExcelColumn<>("monthsRead", "HOLDING PERIOD (MONTHS)", HeldAssetsView.Lot::monthsRead),
             ExcelColumn.date("longTermFrom", "LONG TERM FROM", HeldAssetsView.Lot::longTermFrom),
-            ExcelColumn.text("note", "NOTE", HeldAssetsView.Lot::note));
+            ExcelColumn.text("note", "NOTE", HeldAssetsView.Lot::note),
+            ExcelColumn.text("estimatedFromYear", "ESTIMATED FROM YEAR", HeldAssetsView.Lot::estimatedFromYear),
+            ExcelColumn.date("longTermFromOnExchange", "LONG TERM FROM (SOLD ON EXCHANGE)",
+                    lot -> lot.saleRoutes() == null ? null : lot.saleRoutes().onExchange().longTermFrom()),
+            ExcelColumn.date("longTermFromOffExchange", "LONG TERM FROM (OFF EXCHANGE)",
+                    lot -> lot.saleRoutes() == null ? null : lot.saleRoutes().offExchange().longTermFrom()));
 
     private static final List<ExcelColumn<HeldAssetsView.StockTotal>> TOTAL_COLUMNS = List.of(
             ExcelColumn.text("stockCode", "STOCK CODE", HeldAssetsView.StockTotal::stockCode),

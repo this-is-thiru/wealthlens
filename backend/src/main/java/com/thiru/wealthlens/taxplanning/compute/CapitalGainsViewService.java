@@ -42,17 +42,18 @@ public class CapitalGainsViewService {
         RegimeCode regime = taxLaw.defaultRegime(year);
         // The realised gains are the year's: nothing this view returns depends on today, so it reads on the year's last day (W-396c)
         LocalDate readOn = year.endsOn();
+        CapitalGainsAdapter.PortfolioGains gains = capitalGainsAdapter.gainsFor(email, holder, year);
         List<ComputedTax.Bucket> realised = taxCalculator.compute(assembler.forCapitalGains(profile, year, regime, readOn,
-                capitalGainsAdapter.inputFor(email, holder, year))).workings().capitalGainsBuckets();
+                gains.input())).workings().capitalGainsBuckets();
         List<CapitalGainsView.HeldLot> held = heldAsOf
                 .map(date -> heldAssetsViewService.lots(email, profile, holder, date).stream().map(CapitalGainsViewService::heldLot).toList())
                 .orElseGet(List::of);
-        return new CapitalGainsView(realised, heldAsOf.orElse(null), held);
+        return new CapitalGainsView(realised, gains.salesWithoutFacts(), heldAsOf.orElse(null), held);
     }
 
     /** A held lot as this view has always shown it; the note is the refusal only where the rows gave no term. */
     private static CapitalGainsView.HeldLot heldLot(HeldAssetsView.Lot lot) {
         return new CapitalGainsView.HeldLot(lot.stockCode(), lot.quantity(), lot.acquiredOn(), lot.term(), lot.termRow(),
-                lot.monthsRead(), lot.term() == null ? lot.note() : null);
+                lot.monthsRead(), lot.term() == null ? lot.note() : null, lot.estimatedFromYear());
     }
 }

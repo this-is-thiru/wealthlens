@@ -21,11 +21,12 @@ import java.util.Set;
  * @param asOf when {@code portfolio} computed this, so a computation can pin what it ran against
  * @param portfolioComputationRef {@code portfolio}'s reference for the run that produced it
  * @param valuationsByBucket instrument valuation facts by zero-based bucket index
+ * @param salesWithoutFacts the year's sales in no bucket, since a registered fact their tax turns on is missing (W-650a)
  */
 public record CapitalGainsSummary(
         String email, String financialYear, List<CapitalGainsBucket> buckets, Instant asOf,
         String portfolioComputationRef, Map<Integer, SaleValuations> valuationsByBucket,
-        List<CapitalGainsGift> giftsMade) {
+        List<CapitalGainsGift> giftsMade, List<SaleWithoutFacts> salesWithoutFacts) {
 
     public CapitalGainsSummary {
         if (email == null || email.isBlank() || financialYear == null || buckets == null || asOf == null
@@ -36,17 +37,18 @@ public record CapitalGainsSummary(
         buckets = List.copyOf(buckets);
         valuationsByBucket = Map.copyOf(valuationsByBucket);
         giftsMade = giftsMade == null ? List.of() : List.copyOf(giftsMade);
+        salesWithoutFacts = List.copyOf(salesWithoutFacts);
         requireOneBucketPerKey(buckets);
     }
 
     public CapitalGainsSummary(String email, String financialYear, List<CapitalGainsBucket> buckets, Instant asOf,
                                String portfolioComputationRef) {
-        this(email, financialYear, buckets, asOf, portfolioComputationRef, Map.of(), List.of());
+        this(email, financialYear, buckets, asOf, portfolioComputationRef, Map.of(), List.of(), List.of());
     }
 
     public CapitalGainsSummary(String email, String financialYear, List<CapitalGainsBucket> buckets, Instant asOf,
                                String portfolioComputationRef, Map<Integer, SaleValuations> valuationsByBucket) {
-        this(email, financialYear, buckets, asOf, portfolioComputationRef, valuationsByBucket, List.of());
+        this(email, financialYear, buckets, asOf, portfolioComputationRef, valuationsByBucket, List.of(), List.of());
     }
 
     /** Two buckets of one key would be one amount split, which a reader summing by key would get right only by luck. */

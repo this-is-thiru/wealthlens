@@ -18,6 +18,7 @@ import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsGift;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
+import com.thiru.wealthlens.portfolio.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
@@ -127,6 +128,25 @@ class CapitalGainsAdapterTest {
         assertThatThrownBy(() -> adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("held for your answer");
         verifyNoInteractions(capitalGainsSummaryService);
+    }
+
+    /** W-650a: a view may show the rest of the year, a tax may not be computed without the sale. */
+    @Test
+    void inputFor_whenASaleLacksAFact_refusesWhatGainsForShows() {
+        // Given
+        SaleWithoutFacts sale = new SaleWithoutFacts(AssetType.MUTUAL_FUND, "FUND", TRANSFERRED_ON, 4, "FUND's shares are not registered");
+        when(capitalGainsSummaryService.summaryFor(anyString(), anyString(), any())).thenReturn(new CapitalGainsSummary(EMAIL,
+                "2025-2026", List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 100)), AS_OF, "trade_outcomes:ref",
+                Map.of(), List.of(), List.of(sale)));
+
+        // When
+        CapitalGainsAdapter.PortfolioGains gains = adapter.gainsFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR);
+
+        // Then
+        assertThat(gains.input().buckets()).hasSize(1);
+        assertThat(gains.salesWithoutFacts()).containsExactly(sale);
+        assertThatThrownBy(() -> adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("FUND's shares are not registered");
     }
 
     @Test
@@ -357,7 +377,7 @@ class CapitalGainsAdapterTest {
         // Given — W-581 C2
         LocalDate giftDate = LocalDate.of(2025, 6, 1);
         CapitalGainsSummary summary = new CapitalGainsSummary(EMAIL, "2025-2026", List.of(), AS_OF, "trade_outcomes:g",
-                Map.of(), List.of(new CapitalGainsGift(AssetType.EQUITY, AcquisitionMode.ESOP, 10.0, giftDate)));
+                Map.of(), List.of(new CapitalGainsGift(AssetType.EQUITY, AcquisitionMode.ESOP, 10.0, giftDate)), List.of());
         when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any())).thenReturn(summary);
 
         // When

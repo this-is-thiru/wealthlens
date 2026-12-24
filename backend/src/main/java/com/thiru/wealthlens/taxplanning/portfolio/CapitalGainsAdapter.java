@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.SaleValuations;
+import com.thiru.wealthlens.portfolio.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
@@ -81,9 +82,19 @@ public class CapitalGainsAdapter {
 
     /**
      * The capital gains of {@code email}'s trades that {@code holder} takes (W-485) for {@code year}, pinned to the summary they were read from; refused while a trade is held
-     * for the owner's answer, since a held buy or sale would change the gains of this year or a later one (W-440e3, D-1063 C16).
+     * for the owner's answer, since a held buy or sale would change the gains of this year or a later one (W-440e3, D-1063 C16), and
+     * while a sale lacks a registered fact its tax turns on, since a tax without it would be short of that sale (W-650a).
      */
     public CapitalGainsInput inputFor(String email, TradeHolder holder, TaxYearId year) {
+        PortfolioGains gains = gainsFor(email, holder, year);
+        if (!gains.salesWithoutFacts().isEmpty()) {
+            throw new IllegalArgumentException(gains.salesWithoutFacts().getFirst().missing());
+        }
+        return gains.input();
+    }
+
+    /** The gains that can be read and the sales that cannot yet, for showing a year; never for a tax, which {@link #inputFor} feeds. */
+    public PortfolioGains gainsFor(String email, TradeHolder holder, TaxYearId year) {
         heldTradeService.requireNoneOpen(UserMail.from(email), "computing tax on the portfolio's capital gains");
         CapitalGainsSummary summary =
                 capitalGainsSummaryService.summaryFor(email, new FinancialYear(year.startYear()).label(), holder);
@@ -103,7 +114,12 @@ public class CapitalGainsAdapter {
                 .map(gift -> new GiftMade(gift.assetType().name(), gift.acquisitionMode().name(),
                         gift.quantity(), gift.givenOn()))
                 .toList();
-        return new CapitalGainsInput(buckets, summary.asOf(), summary.portfolioComputationRef(), values, giftsMade);
+        return new PortfolioGains(new CapitalGainsInput(buckets, summary.asOf(), summary.portfolioComputationRef(), values, giftsMade),
+                summary.salesWithoutFacts());
+    }
+
+    /** A year's gains as the engine takes them, and the sales left out of them for want of a registered fact. */
+    public record PortfolioGains(CapitalGainsInput input, List<SaleWithoutFacts> salesWithoutFacts) {
     }
 
     private static InstrumentValues instrumentValues(SaleValuations facts) {

@@ -8,15 +8,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.dto.SaleWithoutFacts;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
 import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
 import com.thiru.wealthlens.taxplanning.profile.TaxProfileService;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfile;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -59,10 +63,15 @@ class CapitalGainsViewServiceTest {
         when(computed.workings().capitalGainsBuckets()).thenReturn(List.of());
         when(taxCalculator.compute(any())).thenReturn(computed);
 
+        SaleWithoutFacts left = new SaleWithoutFacts(AssetType.MUTUAL_FUND, "FUND", LocalDate.of(2026, 9, 1), 4, "not registered");
+        when(capitalGainsAdapter.gainsFor(eq("user@example.com"), any(), eq(year))).thenReturn(new CapitalGainsAdapter.PortfolioGains(
+                CapitalGainsInput.none(Instant.parse("2026-11-06T06:30:00Z"), "ref"), List.of(left)));
+
         // When
-        service.view("user@example.com", "p1", 2026, Optional.empty());
+        CapitalGainsView view = service.view("user@example.com", "p1", 2026, Optional.empty());
 
         // Then
+        assertThat(view.salesWithoutFacts()).containsExactly(left);
         ArgumentCaptor<LocalDate> readOn = ArgumentCaptor.forClass(LocalDate.class);
         verify(assembler).forCapitalGains(eq(profile), eq(year), eq(regime), readOn.capture(), any());
         assertThat(readOn.getValue()).isEqualTo(LocalDate.of(2027, 3, 31));

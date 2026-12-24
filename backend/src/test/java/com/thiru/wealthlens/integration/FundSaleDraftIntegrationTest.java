@@ -177,4 +177,50 @@ class FundSaleDraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(JSON.readTree(computed.getBody()).get("detail").asString())
                 .contains("The fund " + FUND + " was sold in 2026-2027").contains("not registered");
     }
+
+    /** W-650a: one fund without its shares no longer hides the year's other sales; the draft above still refuses. */
+    @Test
+    void capitalGains_whenTheFundsSharesAreNotRegistered_showsTheShareAndNamesTheFund() {
+        // Given
+        fundRedemption();
+        shareSale();
+        draft();
+        String profileId = taxpayerProfileRepository.findAll().getFirst().getId();
+
+        // When
+        ResponseEntity<String> answered = call(HttpMethod.GET, generateToken(OWNER), "/api/v1/me/tax/profiles/" + profileId
+                + "/capital-gains/2026", null);
+
+        // Then
+        assertThat(answered.getStatusCode()).as(answered.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode view = JSON.readTree(answered.getBody());
+        assertThat(view.get("realised")).hasSize(1);
+        assertThat(view.at("/realised/0/termRow").asString()).isEqualTo("CG-TERM-LISTED-SECURITY");
+        assertThat(view.get("salesWithoutFacts")).hasSize(1);
+        assertThat(view.at("/salesWithoutFacts/0/stockCode").asString()).isEqualTo(FUND);
+        assertThat(view.at("/salesWithoutFacts/0/soldOn").asString()).isEqualTo("2026-09-01");
+    }
+
+    private void shareSale() {
+        TradeOutcomeEntity row = new TradeOutcomeEntity();
+        row.setId("share-lot");
+        row.setEmail(OWNER);
+        row.setAccountHolderId(ownHolderId(OWNER));
+        row.setStockCode("SHARE-X");
+        row.setAssetType(AssetType.EQUITY);
+        row.setBuyDate(LocalDate.of(2024, 4, 1));
+        row.setSellDate(LocalDate.of(2026, 9, 1));
+        row.setBuyQuantity(1.0);
+        row.setSellQuantity(1.0);
+        row.setBuyExchangeName("NSE");
+        row.setSellExchangeName("NSE");
+        row.setCorporateActionAdjustedBuyPrice(100);
+        row.setSellPrice(150);
+        row.setBuyChargeBreakup(Map.of("STT", 1.0));
+        row.setSellChargeBreakup(Map.of("STT", 1.0));
+        row.setBuyBrokerCharges(1.0);
+        row.setSellBrokerCharges(1.0);
+        row.setAcquisitionMode(AcquisitionMode.PURCHASE);
+        saveTradeOutcome(row);
+    }
 }

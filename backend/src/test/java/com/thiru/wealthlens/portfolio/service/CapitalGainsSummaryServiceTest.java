@@ -470,28 +470,41 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
-    void summaryFor_whenABondsFactsAreNotRegistered_isRefusedNamingTheBondAndTheRoute() {
+    void summaryFor_whenABondsFactsAreNotRegistered_listsTheSaleNamingTheBondAndTheRoute() {
         // Given
         TradeOutcomeEntity bond = row("F", AssetType.BOND, 1_050, 1_000, 1);
         when(instrumentBondFactsService.factsFor("STOCK-F")).thenReturn(Optional.empty());
 
-        // When / Then
-        assertThatThrownBy(() -> summaryOf(List.of(bond)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("The bond STOCK-F was sold but its facts are not registered")
-                .hasMessageContaining("POST /api/v1/admin/portfolio/instrument-bond-facts");
+        // When
+        CapitalGainsSummary summary = summaryOf(List.of(bond));
+
+        // Then
+        assertThat(summary.buckets()).isEmpty();
+        assertThat(summary.salesWithoutFacts()).singleElement().satisfies(sale -> {
+            assertThat(sale.stockCode()).isEqualTo("STOCK-F");
+            assertThat(sale.missing()).contains("The bond STOCK-F was sold but its facts are not registered")
+                    .contains("POST /api/v1/admin/portfolio/instrument-bond-facts");
+        });
     }
 
     @Test
-    void summaryFor_whenAFundsSharesAreNotRegisteredForTheYear_isRefusedNamingTheFundAndYear() {
+    void summaryFor_whenAFundsSharesAreNotRegisteredForTheYear_listsTheSaleAndKeepsTheOthers() {
         // Given — W-437a: a fund's term and rate turn on its shares, so none is never read as a default
         TradeOutcomeEntity fund = charged(row("D", AssetType.MUTUAL_FUND, 50, 40, 10), 0, 0);
         when(instrumentFundSharesService.sharesFor("STOCK-D", new FinancialYear(2025))).thenReturn(Optional.empty());
 
-        // When / Then
-        assertThatThrownBy(() -> summaryOf(List.of(fund)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("The fund STOCK-D was sold in 2025-2026 but its holdings shares for that year are not registered");
+        // When — sold beside the share row C
+        CapitalGainsSummary summary = summaryOf(List.of(rowsAtoC().get(2), fund));
+
+        // Then — the share's bucket stands; the fund's sale of 2 June 2025 is named, in no bucket
+        assertThat(summary.buckets()).singleElement().satisfies(bucket -> assertThat(bucket.assetType()).isEqualTo(AssetType.EQUITY));
+        assertThat(summary.salesWithoutFacts()).singleElement().satisfies(sale -> {
+            assertThat(sale.assetType()).isEqualTo(AssetType.MUTUAL_FUND);
+            assertThat(sale.soldOn()).isEqualTo(LocalDate.of(2025, 6, 2));
+            assertThat(sale.quantity()).isEqualTo(10.0);
+            assertThat(sale.missing())
+                    .contains("The fund STOCK-D was sold in 2025-2026 but its holdings shares for that year are not registered");
+        });
     }
 
     @Test
