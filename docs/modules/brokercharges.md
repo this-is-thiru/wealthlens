@@ -52,7 +52,6 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 | `GET /api/v1/admin/charges/charge-accounts/due?frequency=&billedThrough=` | admin | → the accounts a cycle would bill; writes nothing | `controller/AmcCycleController.java:40` – `:46` |
 | `POST /api/v1/admin/charges/amc/impose?frequency=&billedThrough=` | admin | → the accounts it billed | `AmcCycleController.java:56` – `:62` |
 | `GET /api/v1/admin/charges/user-charges/users/{email}/transaction/{transactionId}`, `…/gaps`, `…/reconciliation` | admin | the three `/me` reads, for one named user | `controller/UserChargesAdminController.java:23` – `:46` |
-| `POST /api/v1/admin/charges/user-charges/profile-gaps/review` | admin | → `ProfileGapReport`: how many stored charges are gaps no more, and those left with why; changes no amount (W-666; removed after use, W-666a) | `controller/ProfileGapController.java`; `service/ProfileGapReview.java` |
 
 Every admin route also carries `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`AmcCycleController.java:40`, `:56`;
 `ChargeSchedulePublishingController.java:41`, `:48`, `:69`, `:88`; `UserChargesAdminController.java:30`, `:36`, `:42`).

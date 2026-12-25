@@ -27,7 +27,7 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
     /** The codes these tests trade, so each trade carries an ISIN (W-522). */
     @BeforeEach
     void registerTheTradedIsins() {
-        registerIsins("INFY", "TCS", "PARAGPARIKHFLEXICAP");
+        registerIsins("INFY", "TCS", "PARAGPARIKHFLEXICAP", "UNKNOWNFUND");
     }
 
     @Test
@@ -278,6 +278,21 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
         // Then -- held 325 days, inside the year: 2 % of 36 × ₹110 = ₹79.20, as for the profile's own code above
         assertMoney(79.20, amounts(sale).get("EXIT_LOAD"));
+    }
+
+    @Test
+    void tradeV2_whenAFundHasNoProfile_marksItsSaleAndNotItsPurchase() {
+        // Given -- a fund whose terms are not on file (W-666)
+        assertEquals(200, tradeV2(fund("UNKNOWNFUND", "BUY", 90, 100, "2023-09-12")).getStatusCode().value());
+
+        // When
+        assertEquals(200, tradeV2(fund("UNKNOWNFUND", "SELL", 60, 120, "2024-09-19")).getStatusCode().value());
+
+        // Then -- a purchase bears no charge of the fund's own; the sale may bear an exit load nobody can work out
+        JsonNode gaps = json(get("/api/v1/me/charges/user-charges/gaps"));
+        assertEquals(1, gaps.size(), gaps::toString);
+        assertEquals("SELL", gaps.get(0).get("event").asString());
+        assertEquals("NO_INSTRUMENT_PROFILE", gaps.get(0).get("resolution").asString());
     }
 
     private static Map<String, Object> fund(String side, double quantity, double price, String date) {
