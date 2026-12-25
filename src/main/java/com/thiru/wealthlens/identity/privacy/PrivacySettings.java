@@ -9,6 +9,7 @@ import java.time.Period;
 import java.util.HexFormat;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * The app's privacy notice and the person who answers questions about processing, for every module (W-237a). The
@@ -28,6 +29,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param consent what the notice before consent adds (Act s.5(1); Rules r.3; W-250)
  */
 @ConfigurationProperties(prefix = "app.privacy")
+@NamedInterface(name = "retention", propagate = false)
 public record PrivacySettings(String contact, String identifier, List<PrivacyRight> rights, GrievancePeriod grievance,
         BreachReporting breach, Period erasureHold, Period logRetention, Period purposeLapse, ConsentNotice consent) {
 

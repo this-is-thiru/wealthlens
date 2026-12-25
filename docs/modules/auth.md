@@ -12,7 +12,7 @@ server, configured here.
 
 ## 2. Boundaries
 
-- A package of the `identity` module (`OPEN`, `allowedDependencies = {"shared"}`), beside `privacy`; it was the module `auth` until W-679
+- A package of the `identity` module (`CLOSED`, `allowedDependencies = {"shared"}`), beside `privacy`; it was the module `auth` until W-679
   (D-1654). Its tables stay in the schema `auth`.
 - **From `shared` and `identity.privacy` it uses:**
   - `ApiZones` (`config/AuthConfig.java:4`);
@@ -20,8 +20,8 @@ server, configured here.
   - `HeldAccounts`, `PrivacyConsents` and `PrivacyNotice` (`service/AuthService.java:10` – `:12`);
   - the password encoder and the clock (`shared/config/InvestmentTrackerConfig.java:22` – `:25`, `:35`);
   - `PersonalDataHolder` and `RegisteredUsers` (`service/LoginErasure.java:4`, `service/RegisteredUserDirectory.java:9`).
-- **What other modules depend on:** `shared` lists `auth` nowhere. `portfolio` and `tax.planning` list it (CLAUDE.md's table), and
-  `SecurityAuditorAware` is the auditor every module's `audit_metadata` gets its actor from.
+- **What other modules see:** `SecurityAuditorAware` alone, the named interface `audit` (W-692), which `tax`'s job runner uses. It is
+  the auditor every module's `audit_metadata` gets its actor from.
 - URL segment `auth` (`shared/web/ApiZones.java:26` – `:27`).
 
 ## 3. Routes

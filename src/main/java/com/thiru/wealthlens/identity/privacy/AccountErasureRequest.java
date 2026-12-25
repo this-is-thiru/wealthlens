@@ -16,6 +16,7 @@ import java.util.UUID;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * A user's request to erase their whole account (Digital Personal Data Protection Act, 2023 s.12(3); W-237d C2a;
@@ -27,6 +28,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Entity
 @Table(schema = "shared", name = "privacy_erasure_requests")
 @EntityListeners(AuditingEntityListener.class)
+@NamedInterface(name = "erasure", propagate = false)
 public class AccountErasureRequest {
 
     @Id

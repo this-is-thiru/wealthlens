@@ -3,6 +3,7 @@ package com.thiru.wealthlens.identity.privacy;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.core.Ordered;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * A module that stores a person's personal data, and so takes part in erasing their account (Digital Personal Data Protection
@@ -10,6 +11,7 @@ import org.springframework.core.Ordered;
  * personal data depend on {@code identity} and the reverse would be a cycle. {@link #erase} deletes by email, so a second call changes nothing and a run
  * cut off part-way is completed by the next.
  */
+@NamedInterface(name = "erasure", propagate = false)
 public interface PersonalDataHolder extends Ordered {
 
     /**

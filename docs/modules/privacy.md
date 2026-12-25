@@ -12,6 +12,9 @@ breach notices, whole-account erasure, the processing log and its retention.
 
 - A package of the `identity` module, beside `auth`; it was part of `shared` until W-679 (D-1654). Its tables stay in the schema
   `shared`. `identity` depends on `shared` alone (`package-info.java`).
+- **Other modules see only two named interfaces** (W-692, D-1657): `erasure` (`PersonalDataHolder`, `HeldAccounts`,
+  `AccountErasureService`, `AccountErasureRequest`), which `portfolio` and `tax` use, and `retention` (`LogRetention`,
+  `PrivacySettings`), which `tax` uses.
 - **It declares what other modules implement**, since the reverse would be a cycle:
   - `PersonalDataHolder` (`privacy/PersonalDataHolder.java:7` – `:13`), implemented by `auth`'s `LoginErasure`, `portfolio`'s
     `PortfolioRecordErasure`, `tax.planning`'s `TaxAccountErasure` and its own

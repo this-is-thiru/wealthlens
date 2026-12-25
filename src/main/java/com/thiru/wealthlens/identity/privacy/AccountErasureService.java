@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Log4j2
 @Transactional
 @RequiredArgsConstructor
+@NamedInterface(name = "erasure", propagate = false)
 public class AccountErasureService {
 
     private final AccountErasureRequestRepository requests;

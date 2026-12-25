@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.identity.privacy;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Component;
 
 /**
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
+@NamedInterface(name = "erasure", propagate = false)
 public class HeldAccounts {
 
     private final AccountErasureRequestRepository requests;
