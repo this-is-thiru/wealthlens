@@ -1665,6 +1665,10 @@
       "what": "On {in} of short-term gain on listed shares and equity funds, the tax is {out}."
     },
     {
+      "rule": "RATE-CG-BY-TRANSFER-DATE",
+      "what": "The flat rates your capital gains of the year are taxed at, each sale at the rate of the day it was made."
+    },
+    {
       "rule": "RATE-CG-SHORTFALL-ORDER",
       "what": "This line takes from your gains taxed at special rates any part of the basic exemption your other income leaves unused."
     },

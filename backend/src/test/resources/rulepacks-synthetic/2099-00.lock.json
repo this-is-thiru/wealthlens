@@ -2,8 +2,8 @@
   "taxYear" : "2099-00",
   "layers" : {
     "law" : {
-      "version" : "2099-00.law.1",
-      "checksum" : "sha256:1eaa293716f72fcaa8f19f5c11c8cc8691d5a30d966a9a83f7826b18583be22e"
+      "version" : "2099-00.law.2",
+      "checksum" : "sha256:0bd17c591563952bd58046ea4ddd5f4ecae3356f8d19760e963cad49f67d1ae5"
     },
     "exec" : {
       "version" : "2099-00.exec.1",

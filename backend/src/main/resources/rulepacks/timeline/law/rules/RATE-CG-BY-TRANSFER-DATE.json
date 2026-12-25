@@ -1,0 +1,267 @@
+{
+  "ruleId": "RATE-CG-BY-TRANSFER-DATE",
+  "ruleSet": "RS-RATE-CG-BY-TRANSFER-DATE",
+  "_note": "The flat rates of TY 2024-25's capital gains, which changed inside the year (W-639, D-1615). Finance (No. 2) Act, 2024 (Gazette 256436): s.29 (p.26), 1961 s.111A(1)(i), 15% before 23-7-2024 and 20% from it; s.30 (pp.26-27), s.112(1), 20% and 12.5%; s.31 (pp.27-28), s.112A(2)(i), 10% and 12.5% on gains exceeding Rs. 1,25,000, 'Provided that the limit of one lakh twenty-five thousand rupees shall apply on aggregate of the long-term capital gains under sub-clauses (a) and (b)'. Declared defaults, no provision prescribing either: a loss takes the bands in the order listed (highest rate first, the s.112A bands last, as SETOFF-WITHIN-CAPITAL-GAINS; OQ-32), and the Rs. 1,25,000 is used in the same order, so by the 12.5% gains first. The first band whose part and conditions a sale meets is its band. NOT_WORKED_OUT marks a sale whose tax the Act caps by a second measure the band cannot state: s.112(1)'s proviso for listed securities other than a unit (10% of the gain before indexation) where the gain is indexed, s.112(1)(c)(iii) for a non-resident's unlisted securities, an unlisted bond since no fact says whether it is a zero coupon bond, which the same proviso covers, and s.112(1)(a)'s second proviso for a resident individual's or HUF's land or building acquired before 23-7-2024. A listed bond is not indexed, so 10% of its gain is always the lesser. Read by CapitalGainsTaxByDate for a year held for gains only; surcharge, cess, rebate, the unused basic exemption and earlier years' losses are not in it.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.111A(1), s.112(1), s.112A(2)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.196(1), s.197(1), s.198(2)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "RatesByTransferDate",
+        "bands": [
+          {
+            "name": "Short-term gains taxed at your slab rates",
+            "part": "SHORT_TERM_SLAB",
+            "when": [],
+            "basis": "SLAB"
+          },
+          {
+            "name": "Short-term gains on listed shares and equity funds sold from 23 July 2024",
+            "part": "SHORT_TERM_LISTED_EQUITY",
+            "when": [
+              {
+                "type": "Not",
+                "condition": {
+                  "type": "ItemDateBefore",
+                  "fact": "capitalgains.transferred.on",
+                  "date": "2024-07-23"
+                }
+              }
+            ],
+            "basis": "PERCENT",
+            "percent": "20"
+          },
+          {
+            "name": "Long-term gains on shares or gold bonds outside section 112A sold before 23 July 2024",
+            "part": "LONG_TERM_OTHER",
+            "when": [
+              {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.transferred.on",
+                "date": "2024-07-23"
+              },
+              {
+                "type": "AnyOf",
+                "any": [
+                  {
+                    "type": "ItemFactIs",
+                    "fact": "capitalgains.asset",
+                    "code": "EQUITY"
+                  },
+                  {
+                    "type": "ItemFactIs",
+                    "fact": "capitalgains.asset",
+                    "code": "GOLD_BOND"
+                  }
+                ]
+              }
+            ],
+            "basis": "NOT_WORKED_OUT"
+          },
+          {
+            "name": "Long-term gains of a non-resident outside section 112A sold before 23 July 2024",
+            "part": "LONG_TERM_OTHER",
+            "when": [
+              {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.transferred.on",
+                "date": "2024-07-23"
+              },
+              {
+                "type": "Not",
+                "condition": {
+                  "type": "IsResident"
+                }
+              }
+            ],
+            "basis": "NOT_WORKED_OUT"
+          },
+          {
+            "name": "Long-term gains on land or building bought before and sold from 23 July 2024",
+            "part": "LONG_TERM_OTHER",
+            "when": [
+              {
+                "type": "Not",
+                "condition": {
+                  "type": "ItemDateBefore",
+                  "fact": "capitalgains.transferred.on",
+                  "date": "2024-07-23"
+                }
+              },
+              {
+                "type": "ItemFactIs",
+                "fact": "capitalgains.asset",
+                "code": "LAND_OR_BUILDING"
+              },
+              {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.acquired.on",
+                "date": "2024-07-23"
+              },
+              {
+                "type": "IsResident"
+              },
+              {
+                "type": "HasPersonType",
+                "types": [
+                  "INDIVIDUAL",
+                  "HUF"
+                ]
+              }
+            ],
+            "basis": "NOT_WORKED_OUT"
+          },
+          {
+            "name": "Long-term gains on listed bonds sold before 23 July 2024",
+            "part": "LONG_TERM_OTHER",
+            "when": [
+              {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.transferred.on",
+                "date": "2024-07-23"
+              },
+              {
+                "type": "ItemFactIs",
+                "fact": "capitalgains.asset",
+                "code": "BOND"
+              },
+              {
+                "type": "Not",
+                "condition": {
+                  "type": "ItemFactAtMost",
+                  "fact": "capitalgains.bond.listed",
+                  "limit": 0
+                }
+              }
+            ],
+            "basis": "PERCENT",
+            "percent": "10"
+          },
+          {
+            "name": "Long-term gains on unlisted bonds sold before 23 July 2024",
+            "part": "LONG_TERM_OTHER",
+            "when": [
+              {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.transferred.on",
+                "date": "2024-07-23"
+              },
+              {
+                "type": "ItemFactIs",
+                "fact": "capitalgains.asset",
+                "code": "BOND"
+              }
+            ],
+            "basis": "NOT_WORKED_OUT"
+          },
+          {
+            "name": "Other long-term gains on sales before 23 July 2024",
+            "part": "LONG_TERM_OTHER",
+            "when": [
+              {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.transferred.on",
+                "date": "2024-07-23"
+              }
+            ],
+            "basis": "PERCENT",
+            "percent": "20"
+          },
+          {
+            "name": "Short-term gains on listed shares and equity funds sold before 23 July 2024",
+            "part": "SHORT_TERM_LISTED_EQUITY",
+            "when": [
+              {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.transferred.on",
+                "date": "2024-07-23"
+              }
+            ],
+            "basis": "PERCENT",
+            "percent": "15"
+          },
+          {
+            "name": "Other long-term gains on sales from 23 July 2024",
+            "part": "LONG_TERM_OTHER",
+            "when": [],
+            "basis": "PERCENT",
+            "percent": "12.5"
+          },
+          {
+            "name": "Long-term gains on listed shares and equity funds sold from 23 July 2024",
+            "part": "LONG_TERM_LISTED_EQUITY",
+            "when": [
+              {
+                "type": "Not",
+                "condition": {
+                  "type": "ItemDateBefore",
+                  "fact": "capitalgains.transferred.on",
+                  "date": "2024-07-23"
+                }
+              }
+            ],
+            "basis": "PERCENT",
+            "percent": "12.5"
+          },
+          {
+            "name": "Long-term gains on listed shares and equity funds sold before 23 July 2024",
+            "part": "LONG_TERM_LISTED_EQUITY",
+            "when": [
+              {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.transferred.on",
+                "date": "2024-07-23"
+              }
+            ],
+            "basis": "PERCENT",
+            "percent": "10"
+          }
+        ],
+        "exemptPart": "LONG_TERM_LISTED_EQUITY",
+        "exemptAmount": "125000"
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Finance (No. 2) Act, 2024 (15 of 2024), ss.29, 30, 31 — Income-tax Act, 1961 ss.111A(1), 112(1), 112A(2), deemed substituted w.e.f. 23-7-2024",
+        "gazetteRef": "CG-DL-E-16082024-256436",
+        "notifiedOn": "2024-08-16",
+        "effectiveFrom": "2024-07-23",
+        "retrospective": true,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "sourceDescription": "Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 ss.29-31, pp.26-28 (docs/taxplanning-build/sources/2026-12-24-capital-gains-ty-2024-25.md row 8)",
+        "accessedOn": "2026-12-25",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+    "sourceDescription": "Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 ss.29-31, pp.26-28 (docs/taxplanning-build/sources/2026-12-24-capital-gains-ty-2024-25.md row 8)",
+    "accessedOn": "2026-12-25",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

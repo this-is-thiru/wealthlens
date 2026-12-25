@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.portfolio.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
+import com.thiru.wealthlens.taxengine.api.GainsTax;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -12,11 +13,13 @@ import java.util.List;
  * @param realised what was sold in the year, with each charge's limb
  * @param salesWithoutFacts the year's sales not among {@code realised}, each saying what is not registered; while one is there the year
  *     has no total, since {@code realised} is short of it (W-650a)
+ * @param tax the flat-rate tax on {@code realised}, for a year held for gains only whose rates changed inside it (W-639); null for any
+ *     other year, whose drafts work out the whole tax, and while {@code salesWithoutFacts} is not empty
  * @param heldAsOf the date the held lots are read as if sold on; null where none was asked for
  * @param held each held lot's term if it were sold then. A what-if, not a sale
  */
-public record CapitalGainsView(List<ComputedTax.Bucket> realised, List<SaleWithoutFacts> salesWithoutFacts, LocalDate heldAsOf,
-        List<HeldLot> held) {
+public record CapitalGainsView(List<ComputedTax.Bucket> realised, List<SaleWithoutFacts> salesWithoutFacts, GainsTax tax,
+        LocalDate heldAsOf, List<HeldLot> held) {
 
     /**
      * One held lot.

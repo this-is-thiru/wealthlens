@@ -117,7 +117,9 @@ public final class CapitalGainsNode implements ComputationNode {
                 NOT_MODELLED, CapitalGainsFullValue.DEEMING, RuleSetIds.RS_CG_BUYBACK, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION,
                 CapitalGainsPreviousOwner.STANDING, CapitalGainsPreviousOwner.VALUE,
                 CapitalGainsTaxedOnReceipt.RECEIPT, CapitalGainsLiquidationValue.DISTRIBUTION,
-                CapitalGainsGrandfathering.COST, GIFT_TRANSFER);
+                CapitalGainsGrandfathering.COST, GIFT_TRANSFER,
+                // Read beside this node, over the outcomes it decided: CapitalGainsTaxByDate (W-639)
+                RuleSetIds.RS_RATE_CG_BY_TRANSFER_DATE);
     }
 
     @Override

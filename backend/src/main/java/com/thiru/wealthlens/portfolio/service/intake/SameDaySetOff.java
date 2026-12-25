@@ -32,7 +32,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class SameDaySetOff {
 
-    private static final String INTRADAY_KEY_SUFFIX = ":intraday";
+    /** Added to a row's idempotency key for the intraday part split from it. */
+    public static final String INTRADAY_KEY_SUFFIX = ":intraday";
     /** Upstox's and Fyers' files name no series, so such a share cannot be told from the row; Zerodha's rows of one are left out. */
     private static final String TRADE_FOR_TRADE_NOTE = "Check those days if a share was in the trade-for-trade segment that day:"
             + " there every trade is delivered, so none is intraday";

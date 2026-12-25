@@ -135,6 +135,11 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         assertThat(realised.at("/0/gain/amountInRupees").decimalValue()).isEqualByComparingTo("50000");
         assertThat(realised.at("/0/term").asString()).isEqualTo("LONG_TERM");
         assertThat(realised.at("/0/termRow").asString()).isEqualTo("CG-TERM-LISTED-SECURITY");
+        // 50,000 is under the year's untaxed 1,25,000, at the 10% of a sale before 23-7-2024 (W-639)
+        JsonNode tax = JsonMapper.builder().build().readTree(view.getBody()).at("/tax");
+        assertThat(tax.at("/tax/amountInRupees").decimalValue()).isEqualByComparingTo("0");
+        assertThat(tax.at("/lines/0/rate").asString()).isEqualTo("10%");
+        assertThat(tax.at("/lines/0/exempt/amountInRupees").decimalValue()).isEqualByComparingTo("50000");
     }
 
     @Test

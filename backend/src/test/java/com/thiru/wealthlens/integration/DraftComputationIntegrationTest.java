@@ -641,7 +641,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(HttpStatus.OK);
 
         // When / Then
-        String refusal = "Only capital gains are worked out for 2024-25, without their tax; a tax, a draft or a form is worked out for [2025-26, 2026-27]";
+        String refusal = "Only capital gains are worked out for 2024-25; a whole year's tax, a draft or a form is worked out for [2025-26, 2026-27]";
         assertRefused(call(HttpMethod.POST, OWNER, "/drafts/" + draftId + "/compute", REGIME, null), refusal);
         assertRefused(call(HttpMethod.POST, OWNER, "/drafts/" + draftId + "/compare-regimes", null, null), refusal);
     }

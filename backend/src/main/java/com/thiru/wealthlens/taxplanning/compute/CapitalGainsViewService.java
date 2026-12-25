@@ -3,8 +3,10 @@ package com.thiru.wealthlens.taxplanning.compute;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
+import com.thiru.wealthlens.taxengine.api.GainsTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
@@ -43,11 +45,13 @@ public class CapitalGainsViewService {
         // The realised gains are the year's: nothing this view returns depends on today, so it reads on the year's last day (W-396c)
         LocalDate readOn = year.endsOn();
         CapitalGainsAdapter.PortfolioGains gains = capitalGainsAdapter.gainsFor(email, holder, year);
-        List<ComputedTax.Bucket> realised = taxCalculator.gains(assembler.forCapitalGains(profile, year, regime, readOn, gains.input()));
+        EngineInputs inputs = assembler.forCapitalGains(profile, year, regime, readOn, gains.input());
+        List<ComputedTax.Bucket> realised = taxCalculator.gains(inputs);
+        GainsTax tax = gains.salesWithoutFacts().isEmpty() ? taxCalculator.gainsTax(inputs).orElse(null) : null;
         List<CapitalGainsView.HeldLot> held = heldAsOf
                 .map(date -> heldAssetsViewService.lots(email, profile, holder, date).stream().map(CapitalGainsViewService::heldLot).toList())
                 .orElseGet(List::of);
-        return new CapitalGainsView(realised, gains.salesWithoutFacts(), heldAsOf.orElse(null), held);
+        return new CapitalGainsView(realised, gains.salesWithoutFacts(), tax, heldAsOf.orElse(null), held);
     }
 
     /** A held lot as this view has always shown it; the note is the refusal only where the rows gave no term. */

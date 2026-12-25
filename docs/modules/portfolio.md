@@ -285,6 +285,13 @@ trades; the delivered part keeps the row's key and the intraday part's is that k
 twice. The day's intraday buys are recorded before its sales. A day is left as the file has it, and the answer says so, when part of it was
 imported before or was entered by hand; a day inside a buyback's window, or with a buy and a sale equal in quantity and price, is left to the
 returned-tender checks.
+**Setting off a day already recorded** (W-641, D-1616; `POST /api/v1/me/portfolio/transactions/same-day-set-offs`, and the admin's under
+`/users/{email}`): `RecordedDaySetOff` does the same for one share, broker, holder, exchange and day the owner names, since no recorded field
+says whether the share was in the trade-for-trade segment. The matched trades become `INTRADAY`, a partly matched one is split as above with
+the recorded row keeping its id, the day's deliveries are priced again (the depository charge moves to a sale still delivered), the key is
+rebuilt and each changed trade gets a `SAME_DAY_SET_OFF` row in `trade_amendments`. It refuses, changing nothing, where a buyback was open, an
+entry of the day came from a company event, or the rebuild refuses the holding, as it does one with a trade recorded before the flow was kept.
+A second run finds nothing to set off.
 **Correcting an intraday trade** (W-624, D-1572; `POST /api/v1/me/portfolio/transactions/{id}/amendments`): the holding's rebuild passes an
 intraday trade by, so `IntradayTradeCorrection` prices an amended one again, deletes the `user_charges` row of a voided one, folds the charge
 summary of the years it was and is in from the rows left, and publishes `HoldingCorrected` for them, which marks their tax drafts.

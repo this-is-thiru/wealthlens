@@ -59,6 +59,16 @@ public class DeliveryTradeCorrection {
     }
 
     /**
+     * Prices one day's deliveries again once some of its trades became intraday (W-641): the split rows, and the sale the once-a-day
+     * depository charge now falls on. The delivery charges of the trades that became intraday are dropped.
+     */
+    public void priceDayAgain(UserMail userMail, HoldingKey key, LocalDate day, Set<String> becameIntraday) {
+        replayable(key).ifPresent(replay -> priceAgain(userMail, key, replay, (candidate, charge) -> becameIntraday.contains(candidate.getId())
+                || candidate.getVoidedAt() == null && candidate.getTradeNature() != TradeNature.INTRADAY
+                        && key.equals(HoldingKey.of(candidate)) && candidate.getTransactionDate().equals(day), Set.of(day)));
+    }
+
+    /**
      * Prices a scheme's sales from {@code tradeDate} on again when a trade of that day is recorded late: it can give them other lots
      * and use up free units before them. Every other charge rests on the trade alone, so a holder with no scheme charge is not
      * replayed for it.
@@ -93,7 +103,7 @@ public class DeliveryTradeCorrection {
         userChargeRepository.deleteAll(affected.stream().map(row -> recorded.get(row.getId())).toList());
         userChargeRepository.flush();
         List<String> tradeOrder = trades.stream().map(TransactionEntity::getId).toList();
-        affected.stream().filter(row -> row.getVoidedAt() == null)
+        affected.stream().filter(row -> row.getVoidedAt() == null && row.getTradeNature() != TradeNature.INTRADAY)
                 .forEach(row -> chargeRecordingGateway.record(userMail, contextOf(row, ReplayedSaleLots.of(replay.replayed(), row.getId(),
                         other -> tradeOrder.indexOf(other) < tradeOrder.indexOf(row.getId())))));
 
