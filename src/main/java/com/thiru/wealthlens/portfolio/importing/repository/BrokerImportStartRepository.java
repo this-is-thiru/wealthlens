@@ -49,6 +49,8 @@ public interface BrokerImportStartRepository extends JpaRepository<BrokerImportS
 
     Optional<BrokerImportStartEntity> findByEmailAndBrokerNameAndAccountHolderId(String email, BrokerName brokerName, String accountHolderId);
 
+    List<BrokerImportStartEntity> findByEmailOrderByBrokerNameAscAccountHolderIdAsc(String email);
+
     void deleteByEmail(String email);
 
     long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);

@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.holding.service.CoveredPeriods;
 import com.thiru.wealthlens.portfolio.holding.service.OpeningSuggestions;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartRequest;
+import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartResponse;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerTradebookImport;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -62,6 +63,11 @@ public class BrokerImportController {
     @GetMapping("/opening-suggestions")
     public List<OpeningSuggestion> openingSuggestions(@CallerEmail String email) {
         return openingSuggestions.suggest(email);
+    }
+
+    @GetMapping("/broker-import-starts")
+    public List<BrokerImportStartResponse> starts(@CallerEmail String email) {
+        return brokerImportStartService.starts(UserMail.from(email));
     }
 
     @PutMapping("/broker-import-starts")

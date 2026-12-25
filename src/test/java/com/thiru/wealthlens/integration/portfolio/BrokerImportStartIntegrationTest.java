@@ -78,6 +78,23 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void starts_whenTwoBrokersAndAnotherUserHaveOne_listsTheCallersAlone() {
+        // Given
+        setStart(BrokerName.FYERS);
+        String other = "import-start-other@example.com";
+        starts.setStart(UserMail.from(other), new BrokerImportStartRequest(BrokerName.UPSTOX, holderId(other, "Other"), EARLIER));
+
+        // When / Then
+        client.get().uri("/api/v1/me/portfolio/broker-import-starts").header("Authorization", "Bearer " + generateToken(EMAIL))
+                .exchange().expectStatus().isEqualTo(200).expectBody()
+                .jsonPath("$.length()").isEqualTo(2)
+                .jsonPath("$[0].brokerName").isEqualTo("FYERS")
+                .jsonPath("$[1].brokerName").isEqualTo("ZERODHA")
+                .jsonPath("$[1].accountHolderId").isEqualTo(holder)
+                .jsonPath("$[1].startsOn").isEqualTo("2025-04-01");
+    }
+
+    @Test
     void importTrades_whenAnotherStockHasAnEarlierHandTrade_refusesNamingTheTrade() {
         // Given
         buyTcs(BrokerName.ZERODHA, "2024-06-01");

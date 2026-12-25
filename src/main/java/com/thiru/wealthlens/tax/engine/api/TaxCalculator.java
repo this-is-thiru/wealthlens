@@ -52,7 +52,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
@@ -115,8 +114,7 @@ public class TaxCalculator {
         ReturnKindTiming.refusal(TaxLaw.returnDueDates(pack, inputs.taxYear()), inputs, kind).ifPresent(reason -> {
             throw new IllegalArgumentException(reason);
         });
-        Set<String> kinds = new TreeSet<>(pack.itrForms().values().stream()
-                .flatMap(form -> form.returnKinds().stream()).map(ReturnKind::value).toList());
+        Set<String> kinds = TaxLaw.returnKinds(pack);
         if (!kinds.contains(kind.value())) {
             throw new IllegalArgumentException("No form for " + inputs.taxYear().label() + " serves the return kind "
                     + kind.value() + "; the year's kinds are " + kinds);

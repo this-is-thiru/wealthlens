@@ -71,6 +71,21 @@ class InstrumentValuationIntegrationTest extends AbstractIntegrationTest {
         post(admin, List.of(futureQuotedOn)).expectStatus().isEqualTo(400);
     }
 
+    @Test
+    void valuations_whenSeveralAreOnFile_listsThemByStockAPageAtATime() {
+        // Given
+        String admin = generateToken(ADMIN, "SUPER_USER");
+        post(admin, List.of(quoted("OTHER", 200), quoted("INFY", 1150))).expectStatus().isEqualTo(200);
+
+        // When / Then
+        client.get().uri(PATH + "?size=1").header("Authorization", "Bearer " + admin).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.page.totalElements").isEqualTo(2)
+                .jsonPath("$.content.length()").isEqualTo(1)
+                .jsonPath("$.content[0].stockCode").isEqualTo("INFY")
+                .jsonPath("$.content[0].valuedOn").isEqualTo("2018-01-31")
+                .jsonPath("$.content[0].valuePerUnitRupees").isEqualTo(1150.0);
+    }
+
     private static Map<String, Object> quoted(String stock, int rupees) {
         return Map.of("stockCode", stock, "valuedOn", "2018-01-31", "basis", "QUOTED_HIGH", "valuePerUnitRupees", rupees);
     }

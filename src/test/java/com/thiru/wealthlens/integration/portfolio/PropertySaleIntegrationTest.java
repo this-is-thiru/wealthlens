@@ -109,6 +109,16 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void sales_whenTheHolderWasLeftOut_namesTheLoginsOwn() {
+        // Given
+        post(SALE).expectStatus().isEqualTo(200);
+
+        // When / Then
+        client.get().uri("/api/v1/me/portfolio/properties/sales").header("Authorization", "Bearer " + generateToken(EMAIL)).exchange()
+                .expectStatus().isEqualTo(200).expectBody().jsonPath("$.content[0].accountHolderId").isEqualTo(ownHolderId(EMAIL));
+    }
+
+    @Test
     void recordSale_whenWellFormed_writesNothingForABrokerTrade() {
         // When
         post(SALE).expectStatus().isEqualTo(200);
