@@ -27,4 +27,4 @@ for root in sys.argv[2:]:
                         if n>int(sys.argv[1]): out.append((n,p.split('wealthlens/')[-1],m.group(2),i+1))
                         i=k
                 i+=1
-for n,p,name,line in sorted(out,reverse=True): print(n,p.replace('backend/src/main/java/com/thiru/wealthlens/',''),name,line)
+for n,p,name,line in sorted(out,reverse=True): print(n,p.replace('src/main/java/com/thiru/wealthlens/',''),name,line)

@@ -52,7 +52,7 @@ jobs:
       - name: Run the named classes
         env:
           TESTS: ${{ steps.tests.outputs.names }}
-        run: ./mvnw -B test -pl backend "-Dtest=$TESTS" -Dcheckstyle.skip -Dspotless.check.skip=true
+        run: ./mvnw -B test "-Dtest=$TESTS" -Dcheckstyle.skip -Dspotless.check.skip=true
 
       - name: Report each class
         if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
@@ -62,7 +62,7 @@ jobs:
           python3 - <<'PY'
           import glob, os, sys, xml.etree.ElementTree as ET
           ran, lines = set(), ["| Class | Tests | Failed | Skipped |", "|---|---|---|---|"]
-          for path in sorted(glob.glob("backend/target/surefire-reports/TEST-*.xml")):
+          for path in sorted(glob.glob("target/surefire-reports/TEST-*.xml")):
               suite = ET.parse(path).getroot()
               name = suite.get("name").rsplit(".", 1)[-1]
               ran.add(name.split("$")[0])
@@ -89,5 +89,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: probe-reports
-          path: backend/target/surefire-reports/
+          path: target/surefire-reports/
           retention-days: 7

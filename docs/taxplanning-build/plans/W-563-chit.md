@@ -6,17 +6,17 @@
 
 **Files to create**
 
-- `backend/src/main/java/com/thiru/wealthlens/finance/chit/ChitMirr.java` for the dated MIRR formula and its result.
-- `backend/src/test/java/com/thiru/wealthlens/finance/chit/ChitMirrTest.java` for independently derived formula and outcome tests.
+- `src/main/java/com/thiru/wealthlens/finance/chit/ChitMirr.java` for the dated MIRR formula and its result.
+- `src/test/java/com/thiru/wealthlens/finance/chit/ChitMirrTest.java` for independently derived formula and outcome tests.
 
 **Files to modify**
 
-- `backend/src/main/java/com/thiru/wealthlens/finance/chit/ChitMonthlyRequest.java` to add optional `mirrAssumptions` with required `fundingRate` and `reinvestmentRate` when provided.
-- `backend/src/main/java/com/thiru/wealthlens/finance/chit/ChitMonthlyResponse.java` to add the optional `mirr` result with its status, annual rate when available, and the supplied rates. Include the first and last non-zero cash-flow dates when a rate is available.
-- `backend/src/main/java/com/thiru/wealthlens/finance/chit/ChitMonthlyCalculator.java` to apply MIRR to the reconciled cash flows and report incomplete settlement when assumptions are supplied but the prize gap is unexplained.
-- `backend/src/main/java/com/thiru/wealthlens/finance/chit/ChitXirr.java` to let both rate calculations reuse the aggregation of exact cash flows by date.
-- `backend/src/test/java/com/thiru/wealthlens/finance/chit/ChitMonthlyCalculatorTest.java` for request construction and tests of the new calculation through the calculator.
-- `backend/src/test/java/com/thiru/wealthlens/integration/ChitMonthlyIntegrationTest.java` for the optional request and response, validation, and the existing response shape when assumptions are omitted.
+- `src/main/java/com/thiru/wealthlens/finance/chit/ChitMonthlyRequest.java` to add optional `mirrAssumptions` with required `fundingRate` and `reinvestmentRate` when provided.
+- `src/main/java/com/thiru/wealthlens/finance/chit/ChitMonthlyResponse.java` to add the optional `mirr` result with its status, annual rate when available, and the supplied rates. Include the first and last non-zero cash-flow dates when a rate is available.
+- `src/main/java/com/thiru/wealthlens/finance/chit/ChitMonthlyCalculator.java` to apply MIRR to the reconciled cash flows and report incomplete settlement when assumptions are supplied but the prize gap is unexplained.
+- `src/main/java/com/thiru/wealthlens/finance/chit/ChitXirr.java` to let both rate calculations reuse the aggregation of exact cash flows by date.
+- `src/test/java/com/thiru/wealthlens/finance/chit/ChitMonthlyCalculatorTest.java` for request construction and tests of the new calculation through the calculator.
+- `src/test/java/com/thiru/wealthlens/integration/ChitMonthlyIntegrationTest.java` for the optional request and response, validation, and the existing response shape when assumptions are omitted.
 - `docs/modules/calculator.md` for the API fields and a copy-paste curl comparison that ranks the poster's offered payout months by XNPV.
 
 **Inputs and reference values**
@@ -37,7 +37,7 @@
 
 ```sh
 ./mvnw validate
-nice -n 19 ./mvnw test -pl backend -Punit -Dtest=ChitMirrTest,ChitMonthlyCalculatorTest,ChitXirrTest,RequestContractTest,ResponseContractTest,FinishedPlanTest
+nice -n 19 ./mvnw test -Punit -Dtest=ChitMirrTest,ChitMonthlyCalculatorTest,ChitXirrTest,RequestContractTest,ResponseContractTest,FinishedPlanTest
 ```
 
 The CI integration tier runs `ChitMonthlyIntegrationTest`. During verification, temporarily bypass the same-day aggregation or the incomplete-settlement status and confirm the matching regression test fails, then restore the implementation and rerun. The baseline run on `master` passed 33 existing tests in `ChitMonthlyCalculatorTest`, `ChitXirrTest`, `RequestContractTest`, and `ResponseContractTest`. The independent numerical probe reproduced both poster examples and the 365-day reference without modifying source.

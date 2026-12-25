@@ -1,4 +1,4 @@
-"""W-590: builds backend/src/main/resources/data/portfolio/valuations-2018-01-31.json from January 2018 NSE and BSE bhavcopies (D-1513).
+"""W-590: builds src/main/resources/data/portfolio/valuations-2018-01-31.json from January 2018 NSE and BSE bhavcopies (D-1513).
 
 Usage from the repo root:
     python3 -I docs/taxplanning-build/tools/w590_valuations_2018.py <repo> <dir>
@@ -103,7 +103,7 @@ def main():
                     )
 
     ordered_quotes = [quotes[k] for k in sorted(quotes.keys())]
-    out_path = os.path.join(repo, "backend/src/main/resources/data/portfolio/valuations-2018-01-31.json")
+    out_path = os.path.join(repo, "src/main/resources/data/portfolio/valuations-2018-01-31.json")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     payload = {
         "valuedOn": VALUED_ON,

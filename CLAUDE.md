@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 WealthLens — a Spring Boot 4 + Spring Modulith portfolio tracker for the Indian stock market (transactions, corporate actions, P&L, broker/AMC charges, tax planning), backed by PostgreSQL (Spring Data JPA, Flyway, a schema per module). Single deployable JAR.
 
-Java 25, Maven (one module, `backend`), Lombok, Log4j2, Spring Security + JWT, Apache POI (Excel), Flying Saucer (writes PDFs) + PDFBox (reads them), Thymeleaf.
+Java 25, Maven (one `pom.xml`, `src/` at the root), Lombok, Log4j2, Spring Security + JWT, Apache POI (Excel), Flying Saucer (writes PDFs) + PDFBox (reads them), Thymeleaf.
 
 ## Engineering standards — apply to every line, in every module
 
@@ -84,33 +84,33 @@ override convenience. Where the build enforces one, the enforcing check is named
 
 ```bash
 # Build (skip tests)
-./mvnw clean install -pl backend -am -DskipTests
+./mvnw clean install -DskipTests
 
 # Run the app (default profile → dev's PostgreSQL, -Dspring-boot.run.profiles=staging|prod for the others; needs DATABASE_URL, DATABASE_USERNAME, DATABASE_PASSWORD, JWT_SECURITY_KEY, PRIVACY_CONTACT)
-./mvnw spring-boot:run -pl backend
+./mvnw spring-boot:run
 
 # All tests (unit + integration; integration needs Docker)
-./mvnw test -pl backend
+./mvnw test
 
 # Unit tier only — no Docker, ~160 tests in ~7s. The fast inner loop.
-./mvnw test -pl backend -Punit
+./mvnw test -Punit
 
 # Integration tier only (module-level tests against Testcontainers PostgreSQL)
-./mvnw test -pl backend -Pintegration
+./mvnw test -Pintegration
 
 # Mutation testing — scoped to the calculation engines only
-./mvnw test-compile org.pitest:pitest-maven:mutationCoverage -Pmutation -pl backend
+./mvnw test-compile org.pitest:pitest-maven:mutationCoverage -Pmutation
 
 # Performance budgets (PRD §5 N1 – N3; W-143) — machine-dependent, so never in the default build; no coverage agent
-./mvnw test -pl backend -Pbenchmark
+./mvnw test -Pbenchmark
 
 # Single test class / single method
-./mvnw test -pl backend -Dtest=PortfolioServiceTest
-./mvnw test -pl backend -Dtest=PortfolioServiceTest#addTransaction_whenBuy_createsAsset
+./mvnw test -Dtest=PortfolioServiceTest
+./mvnw test -Dtest=PortfolioServiceTest#addTransaction_whenBuy_createsAsset
 
 # Full local equivalent of CI: every check once, both tiers, the coverage gates, the HTML test report
 ./mvnw clean verify
-# → backend/target/reports/surefire.html
+# → target/reports/surefire.html
 
 # Format — spotless:check runs in `validate` and fails an unformatted build; apply fixes it
 ./mvnw spotless:apply
@@ -118,18 +118,18 @@ override convenience. Where the build enforces one, the enforcing check is named
 
 ### Build gotchas
 
-- **A failing test now fails the build.** `maven.test.failure.ignore` defaults to `false`; CI passes `-Dmaven.test.failure.ignore=true` so its reports are always uploaded. **CI runs three jobs** (W-420): `unit` (`clean package -Punit`: format and Checkstyle, the unit tier, the jar) and `integration` (`clean test -pl backend -Pintegration`) side by side, then `gate`, which merges their JaCoCo data (`jacoco:merge@merge-tiers`), applies the four coverage checks to it, runs the surefire-XML gate (`failures="[1-9]"` / `errors="[1-9]"`, plus a minimum report count) — what fails the pipeline — writes the HTML test report (Surefire's own, W-674), and builds the image (pushed from `master` only).
+- **A failing test now fails the build.** `maven.test.failure.ignore` defaults to `false`; CI passes `-Dmaven.test.failure.ignore=true` so its reports are always uploaded. **CI runs three jobs** (W-420): `unit` (`clean package -Punit`: format and Checkstyle, the unit tier, the jar) and `integration` (`clean test -Pintegration`) side by side, then `gate`, which merges their JaCoCo data (`jacoco:merge@merge-tiers`), applies the four coverage checks to it, runs the surefire-XML gate (`failures="[1-9]"` / `errors="[1-9]"`, plus a minimum report count) — what fails the pipeline — writes the HTML test report (Surefire's own, W-674), and builds the image (pushed from `master` only).
 - **Claude Code sessions run every test on GitHub, trials included** (W-611, D-1532): `.github/workflows/probe.yaml` runs on a push to a `probe/<name>` branch and runs only the classes named by the commit message's line `Probe-tests: FirstTest,SecondIntegrationTest#method`; no list, or a package pattern, is refused, and a named class that did not run fails. It skips format and Checkstyle, which stay the pull request's. The repository is public: a probe never carries a broker file, a real trade or a secret. Delete the branch once its run is read.
 - **Integration tests require Docker** and are tagged `integration` via `AbstractIntegrationTest` (Testcontainers `postgres:18`, started with `max_connections=400` since every class shares it). They still run by default; use `-Punit` to exclude them for a fast loop or when Docker is unavailable.
-- **Tests run in parallel by class** (`backend/src/test/resources/junit-platform.properties`); methods within a class share a thread. `AbstractIntegrationTest` is `@Isolated` — every integration class runs alone, because its `serverUrl` and `client` (Spring's `RestTestClient`, W-672) are static and all integration classes share one PostgreSQL container. Do not remove that annotation.
-- **Coverage** is measured by JaCoCo (`backend/target/site/jacoco/`). The `check` gates run at `verify` and are scoped where they are meant to bite rather than failing globally: `com.thiru.wealthlens.brokercharges.engine*` at 90% line / 85% branch; `taxengine` outside `rules` at 95% line and `taxengine.rules` at 90% line (`DR 07` X5.5), with **branch minimums at X5.5's 90% and 85%** (W-144 measured 81% and 76%; W-240a – d closed the gap) — never lower them. `-Pmutation-taxengine` holds the cap shapes and marginal reliefs to a 90% PIT score (100% at W-144).
+- **Tests run in parallel by class** (`src/test/resources/junit-platform.properties`); methods within a class share a thread. `AbstractIntegrationTest` is `@Isolated` — every integration class runs alone, because its `serverUrl` and `client` (Spring's `RestTestClient`, W-672) are static and all integration classes share one PostgreSQL container. Do not remove that annotation.
+- **Coverage** is measured by JaCoCo (`target/site/jacoco/`). The `check` gates run at `verify` and are scoped where they are meant to bite rather than failing globally: `com.thiru.wealthlens.brokercharges.engine*` at 90% line / 85% branch; `taxengine` outside `rules` at 95% line and `taxengine.rules` at 90% line (`DR 07` X5.5), with **branch minimums at X5.5's 90% and 85%** (W-144 measured 81% and 76%; W-240a – d closed the gap) — never lower them. `-Pmutation-taxengine` holds the cap shapes and marginal reliefs to a 90% PIT score (100% at W-144).
 - **Money is never asserted with a bare `assertEquals`.** Use `com.thiru.wealthlens.testsupport.MoneyAssert` — exact double comparison on rupee amounts is a latent failure.
 - **`ArchitectureTest`** encodes the conventions below as ArchUnit rules (no field injection, controllers do not reach repositories, snake_case `@Table` and `@Column` names, no console printing, no JUnit `assertEquals` on a `double` in tests — W-496). Introducing a violation fails the build.
-- **Checkstyle fails the build** (14.x, `validate`, main and test sources) with the rule set in `checkstyle.xml` — the enforced half of "Engineering standards". Code that predates it is listed in `checkstyle-suppressions.xml` between the `BASELINE` markers; that list may only shrink (`CheckstyleBaselineTest`). Fix a violation rather than suppressing it. `ArchitectureTest` adds the naming rules (no generic class suffixes, no duplicate simple class names).
+- **Checkstyle fails the build** (14.x, `validate`, main and test sources) with the rule set in `config/checkstyle/checkstyle.xml` — the enforced half of "Engineering standards". Code that predates it is listed in `config/checkstyle/checkstyle-suppressions.xml` between the `BASELINE` markers; that list may only shrink (`CheckstyleBaselineTest`). Fix a violation rather than suppressing it. `ArchitectureTest` adds the naming rules (no generic class suffixes, no duplicate simple class names).
 - **Docs:** `docs/README.md` is the index. Decisions (D-rows) and blockers live in `docs/taxplanning-build/DECISIONS.md`; `BACKLOG.md` lists every open item (an item not in it is finished) and `CHECKPOINT.md` where the work stands; earlier tracking is in git tags `docs-history-m1` – `docs-history-m6`.
 - **`FinishedPlanTest` fails the build** when a plan in `docs/taxplanning-build/plans/` belongs to a finished item — not in `BACKLOG.md`, or marked `D` or `—` there — but still has an open `- [ ]` step that does not say "not taken" (W-200, D-399, W-435). Tick the step with the commit that did it, or mark it "not taken" with why.
 - **The commit gate checks standards, not tests:** `.claude/hooks/pre-commit-gate.sh` runs `./mvnw validate` (Checkstyle and `spotless:check`, a few seconds) before any `git commit` from a Claude Code session and blocks it on failure; `.claude/hooks/pre-commit-gate-test.sh` tests it. It runs no test — the pipeline runs every tier, so a failing test is found there (W-267, D-534). `.claude/hooks/unit-tier.sh` runs the unit tier by hand at low priority (JUnit parallel factor 0.5).
-- Third-party versions not managed by the Spring Boot parent live in the root `pom.xml` `<dependencyManagement>`; module poms declare deps without versions.
+- A library the Spring Boot parent does not manage has its version as a property at the top of `pom.xml`.
 
 ## Architecture
 
@@ -190,4 +190,3 @@ Within every module: `controller/` (no business logic) → `service/` (`@Transac
 ## Notes
 
 - `api-collection/` is an OpenCollection-format HTTP request collection covering the API surface.
-- The root `README.md` documents the data model in detail but predates the tax-planning build-out; trust the code over it.

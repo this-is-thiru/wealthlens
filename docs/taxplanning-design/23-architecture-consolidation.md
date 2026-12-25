@@ -267,11 +267,11 @@ public record FilingPosition(
 > either. Each arrives with the item that owns its type. What ships is enough to carry A6's point:
 > `asOf` is the date-dependent field, and `TaxComputation` has none — asserted structurally against
 > every JDK date type, not by inspection.
-> Verified by: `./mvnw test -pl backend -Dtest=TaxComputationTest` — 21 tests;
+> Verified by: `./mvnw test -Dtest=TaxComputationTest` — 21 tests;
 > `grep -rc 'ItrSelection\|CalendarEntry' docs/` → this file only.
 
 > **Erratum (W-090c1b1, 2026-11-09):** the `TaxComputation` record above ends at `netPayableBeforeFilingEffects`, but a return form's selection needs the year's facts of the computed return — each head's income or loss, the capital gains by part, the rows that allowed a deduction — and they are date-independent, so they belong on this half: `TaxComputation` gains a tenth component, `ReturnFacts returnFacts` (D-526 C3a, D-527). `FilingPosition` keeps the date-dependent `form`; A6's rule is unchanged and still asserted against every JDK date type.
-> Verified by: `./mvnw test -pl backend -Dtest=TaxComputationTest` (`theComponentsAreA6sList`, `noComponentIsADateOrATime`).
+> Verified by: `./mvnw test -Dtest=TaxComputationTest` (`theComponentsAreA6sList`, `noComponentIsADateOrATime`).
 
 | | |
 |---|---|
@@ -377,8 +377,8 @@ public record Computation(..., List<TraceLine> trace, List<TraceAnnotation> anno
 > render time, so re-wording a label must not invalidate a cached `TaxComputation` — the same
 > argument A8 makes for moving annotations out. `W-036`'s Verify names rule id and provenance, not
 > label. Recorded because four sections still show the field.
-> Verified by: `backend/src/main/java/com/thiru/wealthlens/taxengine/trace/TraceLine.java`;
-> `./mvnw test -pl backend -Dtest=TraceLineTest` — 19/19.
+> Verified by: `src/main/java/com/thiru/wealthlens/taxengine/trace/TraceLine.java`;
+> `./mvnw test -Dtest=TraceLineTest` — 19/19.
 
 | | |
 |---|---|

@@ -173,7 +173,8 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | W-672, W-673, W-674 | A, `m1.90` | none | Nothing: tests, the build, and how three classes check for blank text |
 | W-666, W-667 | B, `m1.75` | none | §1.84: seed four fund profiles, then one call that takes false gaps off |
 | W-668, W-669 | B, `m1.75` | none | Nothing |
-| W-675 | A, `m1.91`, after m1.88 | none | Nothing: classes and tests moved, routes and tables unchanged |
+| W-675 | A, #190, after m1.88 | none | Nothing: classes and tests moved, routes and tables unchanged |
+| W-676 | A, `m1.92`, after m1.88 | none | Nothing. The jar is built with `./mvnw clean package` and is `target/wealthlens.jar`, no longer under `backend/`: a deploy script that names the old path needs the new one |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -480,8 +481,8 @@ back, is in git at `5b68f966`): five Zerodha cards applied, 16 cards created (65
 
 ## 3. On demand — a shipped rate card or scheme profile changed (W-221, D-1180; W-221a, D-1380)
 
-**When.** A release carries a changed file under `backend/src/main/resources/data/charges/` (a corrected card, or a new generation,
-which also edits the old card's `endDate`) or under `backend/src/main/resources/data/charges/instruments/` (a corrected scheme
+**When.** A release carries a changed file under `src/main/resources/data/charges/` (a corrected card, or a new generation,
+which also edits the old card's `endDate`) or under `src/main/resources/data/charges/instruments/` (a corrected scheme
 profile), on a database that was seeded before it. The commit that changes a card adds a §1 entry naming its cards and pointing here.
 **Who:** the owner, with `$ADMIN_TOKEN` (§0.1.2). The seed never overwrites a stored card or profile; this applies one, by code.
 
@@ -506,7 +507,7 @@ profile), on a database that was seeded before it. The commit that changes a car
 4. **Read the drift again**: expected `[]` for the applied cards.
 
 **Scheme (instrument) profiles (W-221a).** A release may also carry a changed file under
-`backend/src/main/resources/data/charges/instruments/`. The same read-back-up-apply-read sequence applies, keyed by the scrip and
+`src/main/resources/data/charges/instruments/`. The same read-back-up-apply-read sequence applies, keyed by the scrip and
 the day its version took effect (`STOCKCODE` and `YYYY-MM-DD`):
 
 1. **Read the drift** (read-only):

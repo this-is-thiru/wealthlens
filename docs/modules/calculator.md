@@ -223,16 +223,16 @@ None: no `@ConfigurationProperties` and no `app.*` key is read in the package.
 
 | Class | What it covers |
 |---|---|
-| `backend/src/test/java/com/thiru/wealthlens/service/FinancesServiceTest.java` (12) | each calculation type with and without interest, and the `NONE` and too-low-EMI refusals |
-| `backend/src/test/java/com/thiru/wealthlens/integration/portfolio/FinancesIntegrationTest.java` (6) | `/calculate` through the app (`:53`, `:80`, `:106`, `:130`, `:155`) |
+| `src/test/java/com/thiru/wealthlens/service/FinancesServiceTest.java` (12) | each calculation type with and without interest, and the `NONE` and too-low-EMI refusals |
+| `src/test/java/com/thiru/wealthlens/integration/portfolio/FinancesIntegrationTest.java` (6) | `/calculate` through the app (`:53`, `:80`, `:106`, `:130`, `:155`) |
 | `CallerMistakeIntegrationTest` (2 cases) | the two required fields (W-365) |
-| `backend/src/test/java/com/thiru/wealthlens/portfolio/calculator/service/StepUpSIPCalculatorTest.java` (4) | three rates worked by hand, and the refusal of a solve that does not settle (W-371a) |
-| `backend/src/test/java/com/thiru/wealthlens/portfolio/calculator/dto/StepUpSIPRequestTest.java` (2) | the SIP's field checks (W-371a) |
-| `backend/src/test/java/com/thiru/wealthlens/portfolio/calculator/chit/ChitMonthlyCalculatorTest.java` (24) | the four independent reference cases, calendar anchors, irregular amounts, settlement, dated receipts, XNPV boundaries and MIRR with and without complete settlement |
-| `backend/src/test/java/com/thiru/wealthlens/portfolio/calculator/chit/ChitXirrTest.java` (10) | investment and financing labels, a cancelled first cash-flow day, zero and extreme rates, long cash-flow intervals and the mixed, one-sign and thin-data statuses |
-| `backend/src/test/java/com/thiru/wealthlens/portfolio/calculator/chit/ChitMirrTest.java` (5) | annualization, same-day netting, both assumptions, one-sign flows and numerical overflow |
-| `backend/src/test/java/com/thiru/wealthlens/shared/util/money/RupeeAmountTest.java` (8) | paise exactness, value equality, the rounding boundary and the size limit |
-| `backend/src/test/java/com/thiru/wealthlens/integration/portfolio/ChitMonthlyIntegrationTest.java` (10 cases) | `/chits/monthly` through the app with reference totals, a conditional gap, XIRR labels, the optional MIRR result and validation |
+| `src/test/java/com/thiru/wealthlens/portfolio/calculator/service/StepUpSIPCalculatorTest.java` (4) | three rates worked by hand, and the refusal of a solve that does not settle (W-371a) |
+| `src/test/java/com/thiru/wealthlens/portfolio/calculator/dto/StepUpSIPRequestTest.java` (2) | the SIP's field checks (W-371a) |
+| `src/test/java/com/thiru/wealthlens/portfolio/calculator/chit/ChitMonthlyCalculatorTest.java` (24) | the four independent reference cases, calendar anchors, irregular amounts, settlement, dated receipts, XNPV boundaries and MIRR with and without complete settlement |
+| `src/test/java/com/thiru/wealthlens/portfolio/calculator/chit/ChitXirrTest.java` (10) | investment and financing labels, a cancelled first cash-flow day, zero and extreme rates, long cash-flow intervals and the mixed, one-sign and thin-data statuses |
+| `src/test/java/com/thiru/wealthlens/portfolio/calculator/chit/ChitMirrTest.java` (5) | annualization, same-day netting, both assumptions, one-sign flows and numerical overflow |
+| `src/test/java/com/thiru/wealthlens/shared/util/money/RupeeAmountTest.java` (8) | paise exactness, value equality, the rounding boundary and the size limit |
+| `src/test/java/com/thiru/wealthlens/integration/portfolio/ChitMonthlyIntegrationTest.java` (10 cases) | `/chits/monthly` through the app with reference totals, a conditional gap, XIRR labels, the optional MIRR result and validation |
 
 `FinancesIntegrationTest` (6) also sends `months` 0 to `/interest-rate`.
 

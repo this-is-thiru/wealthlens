@@ -319,8 +319,8 @@ public record Materiality(Money taxEffect, MaterialityBand band) {
 > each claim made carries both and whether they differ, with the year's content sentence where they do not (owner, W-121
 > C1a, C3a, C4a). No band and no `Materiality` type; "below typical effort" is not built — the worth is shown in rupees
 > and the person judges the effort (C2a). Nothing is suppressed: every claim made is listed whatever the outcome.
-> Verified by: `backend/src/test/java/com/thiru/wealthlens/taxengine/optimise/ClaimFinalAmountTest.java`,
-> `backend/src/main/java/com/thiru/wealthlens/taxengine/optimise/ClaimPricing.java` (`finalAmount`).
+> Verified by: `src/test/java/com/thiru/wealthlens/taxengine/optimise/ClaimFinalAmountTest.java`,
+> `src/main/java/com/thiru/wealthlens/taxengine/optimise/ClaimPricing.java` (`finalAmount`).
 
 `RECOMMENDATION`: **materiality never suppresses an item that increases income.** A small *deduction*
 may be skipped on a cost-benefit basis; small *income* must still be reported, because C1's

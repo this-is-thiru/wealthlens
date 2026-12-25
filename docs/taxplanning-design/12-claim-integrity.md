@@ -81,7 +81,7 @@ For **every** claim, the product computes three numbers and the two gaps between
 | **D** | **Declared amount** | what the draft currently claims | `DraftInputs` (`11-filing-drafts.md` F4) |
 
 > **Erratum (W-119, 2026-11-15):** the product has no declared amount `D` apart from the facts, and no `ProofOfClaim` — the engine takes facts and computes each claim already capped, so what a draft claims is `S` and a statutory overshoot cannot be entered; the panel shows two amounts (allowed on the facts, evidenced) and one gap (allowed less evidenced, with what closes it), room under a ceiling stays F33's, and evidence is a `taxplanning` record on the draft, not an engine input (owner, W-119 C2a, C4a, C5a; D-700).
-> Verified by: `backend/src/main/java/com/thiru/wealthlens/taxengine/input/EnteredFacts.java:17` (`DeclaredClaim` and `ProofOfClaim` named as types no item produces); `grep -rn 'DeclaredClaim\|ProofOfClaim' backend/src/main` returns that line only.
+> Verified by: `src/main/java/com/thiru/wealthlens/taxengine/input/EnteredFacts.java:17` (`DeclaredClaim` and `ProofOfClaim` named as types no item produces); `grep -rn 'DeclaredClaim\|ProofOfClaim' src/main` returns that line only.
 
 Two derived quantities, and they mean opposite things:
 
@@ -167,7 +167,7 @@ precisely the behaviour to avoid.
 that includes a statutorily impossible claim (`D-NOSILENT` applied to inputs, not just to rules).
 
 > **Erratum (W-119, 2026-11-15):** "refuse to produce a total" is not what happens for most of these rows — a claim the law forbids on the facts computes to a nil line carrying its reason in words, and the total excludes it; only facts that contradict each other are refused, in words, before anything is computed (three houses each entered as an own residence, a house with rent entered as an own residence, an insured senior's medical expenditure, interest left out of house property that differs from the loans under ss.130 – 131). Either way no total holds a forbidden claim and nothing is silent (owner, W-119 C3a, "as today"; D-700).
-> Verified by: `RegimeVerdict.java:25-29` (`whyNot()`: "What a nil line says where the rule is not applied"); `ExemptionNodeTest.java:168` and `RentPaidDeductionTest.java:178` (nil lines); `HousePropertyNodeTest.java:149`, `:186`, `HealthInsuranceDeductionTest.java:206`, `HousePropertyInterestTest.java:306` (refusals) — all under `backend/src/test/java/com/thiru/wealthlens/taxengine/node/`.
+> Verified by: `RegimeVerdict.java:25-29` (`whyNot()`: "What a nil line says where the rule is not applied"); `ExemptionNodeTest.java:168` and `RentPaidDeductionTest.java:178` (nil lines); `HousePropertyNodeTest.java:149`, `:186`, `HealthInsuranceDeductionTest.java:206`, `HousePropertyInterestTest.java:306` (refusals) — all under `src/test/java/com/thiru/wealthlens/taxengine/node/`.
 
 ### C3.2 Payment-mode and documentation rules — verified, and frequently missed
 
@@ -389,8 +389,8 @@ turns a compliance tool into an evasion tool, and the engineering is identical e
 > the engine's notice on the first HRA line; the panel says whether the draft's landlords' particulars are on file.
 > **Erratum (W-464, 2026-12-05):** said per rented tenancy, not for the draft's landlords together: each tenancy whose
 > linked landlords lack name, address or PAN, or that is linked to none, is named by its period; all on file reads as before.
-> Verified by: `./mvnw test -pl backend -Dtest='DraftClaimIntegrityServiceTest,T12ClaimIntegrityPanelTest'`.
+> Verified by: `./mvnw test -Dtest='DraftClaimIntegrityServiceTest,T12ClaimIntegrityPanelTest'`.
 > **T12-13** reads without "declared": allowed on the facts ₹1,50,000, evidenced ₹40,000. **T12-8** is a new engine case:
 > ₹1,500 in cash to a charitable institution that has not reported — no cash bar (s.133(5)), the share nil naming the
 > report bar (s.133(6)).
-> Verified by: the three test classes named, and `grep -rn '163(1)' backend/src/main/resources/rulepacks/timeline` (nothing).
+> Verified by: the three test classes named, and `grep -rn '163(1)' src/main/resources/rulepacks/timeline` (nothing).

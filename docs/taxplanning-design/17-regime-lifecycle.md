@@ -159,7 +159,7 @@ public sealed interface AfterWithdrawal {
 > profession"* — so the record also carries `List<VehicleRoute> vehicleWhen` (each
 > `VehicleRoute(List<Condition> appliesWhen, ElectionVehicle vehicle, Optional<FormRef> form)`, first
 > match wins, empty = everyone uses `vehicle`), the same idiom as `bindingAppliesWhen`.
-> Verified by: egazette 2023/246719 p.6; `backend/src/main/java/com/thiru/wealthlens/taxengine/rules/regime/VehicleRoute.java`.
+> Verified by: egazette 2023/246719 p.6; `src/main/java/com/thiru/wealthlens/taxengine/rules/regime/VehicleRoute.java`.
 
 The s.202(4) case, entirely in data:
 
@@ -185,7 +185,7 @@ The s.202(4) case, entirely in data:
 
 > **Erratum (W-489a, 2026-12-10):** `DueDateUnder` is no longer a deadline type — a return's due date is
 > `{ "type": "ReturnDueDate", "section": "263(1)" }` (W-389b), and a pack stating `DueDateUnder` is refused at load.
-> Verified by: `backend/src/main/java/com/thiru/wealthlens/taxengine/rules/json/RegimeJson.java` `deadline`;
+> Verified by: `src/main/java/com/thiru/wealthlens/taxengine/rules/json/RegimeJson.java` `deadline`;
 > `PackJsonTest.deadline_whenAPackStatesDueDateUnder_isRefusedAtLoad`.
 
 > **Erratum (W-026, 2026-09-19):** this JSON names the head **`"PGBP"`**, but the implemented
@@ -198,7 +198,7 @@ The s.202(4) case, entirely in data:
 > serves both s.202(4)(a) and s.202(4)(b), because the same regime locks in a person **with**
 > business income and leaves a free annual choice to a person without — which is what the section
 > says, and what the previous enum forced into a footnote.
-> Verified by: `backend/src/main/java/com/thiru/wealthlens/taxrules/condition/HeadCode.java`;
+> Verified by: `src/main/java/com/thiru/wealthlens/taxrules/condition/HeadCode.java`;
 > `01-rulebook.md:67`.
 
 `INFERENCE`: `bindingAppliesWhen` is what makes one `RegimeSpec` serve both s.202(4)(a) and
@@ -372,7 +372,7 @@ public final class DataDrivenRegimeBehaviour implements RegimeBehaviour { /* all
 > unimplemented behaviour, and a registered behaviour no pack references. The second is reachability
 > that *is* checkable at load, unlike invariant I3, because the registry is in hand and a behaviour
 > is referenced by a regime directly rather than through a node.
-> Verified by: `./mvnw test -pl backend -Dtest=RegimeBehaviourRegistryTest,PackValidatorTest`.
+> Verified by: `./mvnw test -Dtest=RegimeBehaviourRegistryTest,PackValidatorTest`.
 
 Three guard rails, because this is the tier that can rot:
 

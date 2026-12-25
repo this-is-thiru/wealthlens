@@ -179,7 +179,7 @@ What changed:
 Reading the codebase rather than the statute turned up four things designed against conventions I had
 not checked. The one that matters:
 
-`FACT` (`backend/src/test/java/com/thiru/wealthlens/architecture/ArchitectureTest.java:102-107`): an
+`FACT` (`src/test/java/com/thiru/wealthlens/architecture/ArchitectureTest.java:102-107`): an
 ArchUnit rule already forbids `BigDecimal.setScale(int, RoundingMode)` **outside
 `..shared.util.money..`**. `M6` and `15` Part G specified a `BigDecimal` `Money` whose two rounding
 methods both call it. **The design would have failed the existing build on the first commit.**

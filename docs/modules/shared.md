@@ -1,7 +1,7 @@
 # Module `shared` — the privacy duties, and what every module stands on
 
 > W-357b8 (D-914), written from the code at `review/taxplanning` on 2026-11-22. Every claim cites the line it was read from; a bare
-> path is under `backend/src/main/java/com/thiru/wealthlens/shared/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a.
+> path is under `src/main/java/com/thiru/wealthlens/shared/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a.
 
 ## 1. Purpose
 
@@ -19,7 +19,7 @@
 ## 2. Boundaries
 
 - `OPEN` module, `allowedDependencies = {"portfolio"}`
-  (`backend/src/main/java/com/thiru/wealthlens/shared/package-info.java:1` – `:5`). The reverse dependency exists because shared types
+  (`src/main/java/com/thiru/wealthlens/shared/package-info.java:1` – `:5`). The reverse dependency exists because shared types
   name portfolio's: `XirrCalculator` and the asset and transaction prototypes in `dto`.
 - **Every module depends on it.**
 - **It declares what other modules implement**, since the reverse would be a cycle:
@@ -174,7 +174,7 @@ Unanswered grievances and breach notices stay.
 (`util/expression/SafeExpressions.java:37` – `:72`).
 
 **Transactions:** `@Transactional` runs on the JPA transaction manager Spring Boot configures for the PostgreSQL data source
-(`spring-boot-starter-data-jpa`, `backend/pom.xml:23`); no class of the app configures one, and there is no switch. The Mongo
+(`spring-boot-starter-data-jpa`, `pom.xml:23`); no class of the app configures one, and there is no switch. The Mongo
 transaction switch and `TransactionSafetyAuditor` went with the port to PostgreSQL (W-337e).
 
 **Utilities** (`util/`):

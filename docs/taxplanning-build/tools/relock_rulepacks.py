@@ -1,5 +1,5 @@
 # Rule-pack relock (session 26): rewrite both locks from a CKSUM listing printed by zz_print_checksums_test.java.txt.
-# Usage from the repo root: python3 -I relock_rulepacks.py <cksum.txt> backend/src/main/resources/rulepacks <BUMP 0|1>
+# Usage from the repo root: python3 -I relock_rulepacks.py <cksum.txt> src/main/resources/rulepacks <BUMP 0|1>
 # BUMP=1 bumps a layer's version only where its checksum changed (once per item); BUMP=0 for bite probes.
 # It asserts no rule was removed and prints the rules added and changed - check they are exactly the item's rows.
 # Full procedure: run_relock.sh beside it.

@@ -97,7 +97,7 @@ list can never give you.
 > `NodeContext.forRun(...)` once, `ctx.forNode(node)` per node. The same scoping applies to
 > `rule(RuleId)`: a node may not evaluate a rule it did not declare, or the rule would look
 > unreachable to **I3** while being applied.
-> Verified by: `./mvnw test -pl backend -Dtest=NodeRegistryTest` —
+> Verified by: `./mvnw test -Dtest=NodeRegistryTest` —
 > `aNodeMayNotReadWhatItDidNotDeclare`, `aNodeMayNotEvaluateARuleItDidNotDeclare`.
 
 ## B3 — The runner
@@ -712,7 +712,7 @@ neither the pack nor the regime.
 > (`W-081b`). `ProfileId` and `TaxYearId` are not visible to `portfolio`; the read-model is
 > `CapitalGainsSummary(email, financialYear, buckets, asOf, portfolioComputationRef)`, each bucket
 > `(CapitalGainsType, AssetType, Optional<String> instrumentSubClass, double gainRupees)` (D-237).
-> Verified by: `grep -rln "BroughtForward\|broughtForward\|carriedForward" backend/src/main/java/com/thiru/wealthlens/portfolio`
+> Verified by: `grep -rln "BroughtForward\|broughtForward\|carriedForward" src/main/java/com/thiru/wealthlens/portfolio`
 > → nothing; `coverage.json:114`.
 
 ## F6 — Fingerprint, corrected (D-9)
@@ -759,7 +759,7 @@ can read — and the DAG makes that checkable, because `requires()` enumerates e
 > and `EXEC` refs, readable so a miss is diagnosable, and excluding editorial layers so catalogue
 > revisions invalidate nothing (**G-11**). The full key is that composed with this fingerprint;
 > folding the pack in here would duplicate half of it inside an opaque digest and undo G-11.
-> Verified by: `./mvnw test -pl backend -Dtest=InputsFingerprintTest` — 26 tests, including a
+> Verified by: `./mvnw test -Dtest=InputsFingerprintTest` — 26 tests, including a
 > 14-case perturbation suite over every `EngineInputs` component.
 
 ---

@@ -1,7 +1,7 @@
 # Module `portfolio` — trades, holdings and what they earned
 
 > W-357b7a (D-911), written from the code at `review/taxplanning` on 2026-11-22. Every claim cites the line it was read from; a bare
-> path is under `backend/src/main/java/com/thiru/wealthlens/portfolio/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a. This
+> path is under `src/main/java/com/thiru/wealthlens/portfolio/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a. This
 > doc was written in two parts (D-910): **trades and holdings** (W-357b7a, D-911) and **outcomes and reports** — `profit_and_loss`,
 > `trade_outcomes`, analytics, the export, the property sale (W-357b7b, D-912). It also holds the hand-worked
 > figures `ProfitAndLossGapAuditIntegrationTest` asserts (§5), moved here from W-264d's plan, which W-357b7b removed with its review
@@ -20,7 +20,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 ## 2. Boundaries
 
 - `OPEN` module, `allowedDependencies = {"shared", "auth", "corporate", "brokercharges"}`
-  (`backend/src/main/java/com/thiru/wealthlens/portfolio/package-info.java:1` – `:5`).
+  (`src/main/java/com/thiru/wealthlens/portfolio/package-info.java:1` – `:5`).
 - **It calls** `corporate`'s repositories to hold trades (`service/TemporaryTransactionService.java:37` – `:40`); `brokercharges` through `ChargeRecordingGateway`
   (`service/PortfolioService.java:70`, `:480`, `:663`); `brokercharges`' `UserChargeService` and `ChargeAccountService` on erasure
   (`service/UserRecordsErasureService.java:50` – `:51`).

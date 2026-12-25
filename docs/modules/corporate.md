@@ -17,7 +17,7 @@ redrive until W-540m removes it.
 
 ## 2. Boundaries
 
-- `OPEN` module, `allowedDependencies = {"shared", "portfolio"}` (`backend/src/main/java/com/thiru/wealthlens/corporate/package-info.java:1` – `:5`).
+- `OPEN` module, `allowedDependencies = {"shared", "portfolio"}` (`src/main/java/com/thiru/wealthlens/corporate/package-info.java:1` – `:5`).
 - It reads and writes `portfolio`'s lots and transactions through `PortfolioService`, `TransactionService` and
   `TemporaryTransactionService` (`service/CorporateActionService.java:17` – `:19`, `:50` – `:52`).
 - `portfolio` lists `corporate` (CLAUDE.md's table) and reads `CorporateActionType.FILTERABLE_CORPORATE_ACTIONS` to hold trades.

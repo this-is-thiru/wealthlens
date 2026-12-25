@@ -126,7 +126,7 @@ public record RuleId(String value) {}     // "SAL-HRA-001" — matches ^[A-Z]{2,
 > `forms/` keeps its own version because CBDT notifies ITR forms on a different date from the Finance
 > Act and revised them again mid-year (G.S.R. 822(E) substituted Forms 169 and 171 in September).
 > Verified by: `23-architecture-consolidation.md` A2;
-> `./mvnw test -pl backend -Dtest=RulePackLayerTest` — `sevenEditorialRevisionsInvalidateNothing`.
+> `./mvnw test -Dtest=RulePackLayerTest` — `sevenEditorialRevisionsInvalidateNothing`.
 ava
 public record RuleRow(
         RuleId id,
@@ -234,7 +234,7 @@ not by a test.
 ### M1.4 On-disk shape
 
 ```
-backend/src/main/resources/rulepacks/
+src/main/resources/rulepacks/
   2025-26/
     manifest.json          # taxYear, packVersion, checksum, instruments
     regimes.json           # RegimeSpec[] incl. election mechanics and per-regime pipelines  (E3)

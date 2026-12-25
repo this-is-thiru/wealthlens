@@ -1,7 +1,7 @@
 # Module `brokercharges` — what a trade, an account or a redemption costs, priced from rate cards
 
 > W-357b6a (D-908), written from the code at `review/taxplanning` on 2026-11-22. Every claim cites the line it was read from; a bare
-> path is under `backend/src/main/java/com/thiru/wealthlens/brokercharges/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a.
+> path is under `src/main/java/com/thiru/wealthlens/brokercharges/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a.
 > This doc also holds the hand-worked figures `ChargeGapAuditIntegrationTest` asserts (§5), moved here from W-264b's review
 > (`reviews/2026-11-13-charge-engine-gap-audit.md` §2, deleted by W-357b6b and readable at tag `docs-history-m1`). The design notes it replaces, `docs/charges-engine/`, were deleted by W-357b6b
 > (D-909) and are still readable at tag `docs-history-m1`, e.g. `git show docs-history-m1:docs/charges-engine/decisions.md`. The code
@@ -17,7 +17,7 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 ## 2. Boundaries
 
 - `OPEN` module, `allowedDependencies = {"shared", "portfolio", "corporate"}`
-  (`backend/src/main/java/com/thiru/wealthlens/brokercharges/package-info.java:1` – `:5`).
+  (`src/main/java/com/thiru/wealthlens/brokercharges/package-info.java:1` – `:5`).
 - **`portfolio` depends on it** (11 classes, grep): `ChargeRecordingGateway` is declared in `portfolio`
   (`portfolio/service/ChargeRecordingGateway.java:8`) and implemented here (`service/ChargeRecordingGatewayImpl.java:49`).
   `PortfolioService` prices each buy and sale through it (`portfolio/service/PortfolioService.java:433`, `:533`); `ProfitAndLossService`

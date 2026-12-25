@@ -452,7 +452,7 @@ A test-resource pack for a fictional TY 2099-00 declaring **three** regimes for 
 > Verified by: `docs/taxplanning-build/plans/W-244.md`, "A second gap".
 
 > **Erratum (W-146, 2026-11-07):** the W-244 erratum's *"no income under the head … business or profession"* cannot fail when offers are made — the condition context carries no heads of income (`pipeline/NodeContext.java:335` – `345`) — so E8's *"2 for one who fails"* could not be shown — `SYN_FLAT` is open to residents only (`IsResident`); a non-resident is offered two regimes (owner, W-146 Revision 1 R2a).
-> Verified by: `backend/src/test/java/com/thiru/wealthlens/taxengine/golden/SyntheticPackTest.java`, `offers_whenANonResidentIn2099_barsTheFlatRegimeNamingItsCondition`.
+> Verified by: `src/test/java/com/thiru/wealthlens/taxengine/golden/SyntheticPackTest.java`, `offers_whenANonResidentIn2099_barsTheFlatRegimeNamingItsCondition`.
 
 ```
 assert  the pack loads and validates, including invariants I5, I6, I7

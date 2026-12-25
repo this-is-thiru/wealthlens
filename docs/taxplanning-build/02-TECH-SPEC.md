@@ -122,7 +122,7 @@ holder's module may see it (B-003, four times). `taxplanning` also contains the 
 **Name collisions to avoid** (the new `ArchitectureTest.simple_class_names_are_unique` enforces
 it): the legacy module already has `TaxComputationService`, `TaxComputationEntity`, `TaxEngine`,
 `RegimeAdvisor`. A new class may not reuse a simple name that exists anywhere in
-`backend/src/main/java`.
+`src/main/java`.
 
 ---
 
@@ -183,7 +183,7 @@ files). It is gone; the timeline and `<year>.lock.json` are the only source (D-0
 ### Timeline — ✅ `W-045f` (read, not yet compiled) · compile ○ `W-045g` (D-034)
 
 ```
-backend/src/main/resources/rulepacks/
+src/main/resources/rulepacks/
   timeline/
     law/rules/<RuleId>.json            ✅ one file per rule; versions inside (unchanged law = one version spanning years)
     law/regimes/<RegimeCode>.json      ✅ one file per regime; lifetime inside
@@ -246,7 +246,7 @@ no validator branch, because it would be unreachable.
 | I25 | every `EvidenceRequirement` names what closes it | pack load | ⚠ UNOWNED |
 | I26 | every `ClaimStep` with a deadline resolves against the tax calendar | pack load | ⚠ UNOWNED |
 | I27 | perturbing `content/` and `forms/` changes no computed number | property test | ✅ `W-146` (`ContentPerturbationTest`); `forms/` from `W-090c2` — its texts, limits and ages rewritten, or the layer removed, move only `forms/itr-forms.json` |
-| I28 | no occurrence of `ComputationStep` under `backend/src` | `ArchitectureTest` | ✅ `W-004` |
+| I28 | no occurrence of `ComputationStep` under `src` | `ArchitectureTest` | ✅ `W-004` |
 | I29 | every `TaxEngineException` declares a `TaxError`; the advice switch is exhaustive | build (sealed switch) | not built — closed by D-1198 |
 | I30 | `taxengine` depends on no repository, Spring Data or `taxplanning` type, and reads no clock | `ArchitectureTest` | ✅ `W-004` |
 | I31 | every node's `requires()` is produced by another node; a node may require nothing and read `EngineInputs` (D-031) | `TopologicalSort` | ✅ `W-040`, `W-042` |
@@ -428,7 +428,7 @@ alerting by class waits for monitoring (W-378). A pipeline cycle, a missing prod
 | no `ComputationStep` anywhere | `ArchitectureTest` (plain test) | ✅ `W-004` |
 | *(L5 guard 3, `adjustPipeline` overrides listed — removed by W-489e, D-1346, with `RegimeBehaviour`)* | — | — |
 | no generic class suffixes; unique simple class names | `classes_have_no_generic_suffix`, `simple_class_names_are_unique` | ✅ `W-045a` |
-| Checkstyle rule set; legacy baseline only shrinks | `checkstyle.xml`, `CheckstyleBaselineTest` | ✅ `W-045a` |
+| Checkstyle rule set; legacy baseline only shrinks | `config/checkstyle/checkstyle.xml`, `CheckstyleBaselineTest` | ✅ `W-045a` |
 | formatting | `spotless:check` on `validate` | ✅ `W-045a` |
 | a `taxengine.node` or `taxengine.election` class names no rule row: no `RuleIds`, no `new RuleId(String)` — it names a `RuleSetId` | `nodes_and_elections_reach_rules_through_rule_sets` | ✅ `W-088m3`, widened `W-088m4` |
 | no `taxengine/node` source declares a `Map<…, RuleSetId>` (an item is chosen by `ItemFactIs`) | `ArchitectureTest.nodes_hold_no_map_to_a_rule_set` (plain test) | ✅ `W-088m3` |
@@ -440,12 +440,12 @@ alerting by class waits for monitoring (W-378). A pipeline cycle, a missing prod
 ## T11 — Build and test commands
 
 ```bash
-./mvnw test -pl backend -Punit                  # the fast tier — every item; Checkstyle + spotless:check run in validate
-./mvnw test -pl backend -Dtest=ClassName        # one class
-./mvnw test -pl backend -Dtest=ClassName#method # one method
-./mvnw test -pl backend -Pintegration           # Testcontainers; Docker required
+./mvnw test -Punit                  # the fast tier — every item; Checkstyle + spotless:check run in validate
+./mvnw test -Dtest=ClassName        # one class
+./mvnw test -Dtest=ClassName#method # one method
+./mvnw test -Pintegration           # Testcontainers; Docker required
 ./mvnw spotless:apply                           # fixes formatting; the build refuses unformatted code
-./mvnw clean install -pl backend -am -DskipTests
+./mvnw clean install -DskipTests
 ```
 
 A Claude Code session cannot `git commit` unless `./mvnw validate` passes — Checkstyle and `spotless:check` (`.claude/hooks/pre-commit-gate.sh`). The gate runs no test; the pipeline does (W-267, D-534). `.claude/hooks/unit-tier.sh` runs the unit tier by hand at low priority (W-260).

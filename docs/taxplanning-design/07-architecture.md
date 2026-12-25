@@ -12,13 +12,13 @@ Code facts carry `path:line` from files read this session. Everything else is `R
 
 ### X1.1 Today
 
-`FACT (backend/src/main/java/com/thiru/wealthlens/taxplanning/package-info.java:1, read this session)`:
+`FACT (src/main/java/com/thiru/wealthlens/taxplanning/package-info.java:1, read this session)`:
 
 ```java
 @ApplicationModule(type = Type.OPEN, allowedDependencies = {"shared", "auth"})
 ```
 
-`FACT (backend/src/main/java/com/thiru/wealthlens/portfolio/package-info.java:1-4, read this session)`:
+`FACT (src/main/java/com/thiru/wealthlens/portfolio/package-info.java:1-4, read this session)`:
 `portfolio` allows `{"shared", "auth", "corporate", "brokercharges", "helper"}` — it does **not**
 depend on `taxplanning`, and nothing outside `taxplanning` imports it.
 
@@ -45,7 +45,7 @@ D3 requires capital gains from `portfolio`. Two options:
 
 | Option | Verdict |
 |---|---|
-| Add `portfolio` to `taxplanning`'s `allowedDependencies` and read its entities | **Rejected.** `FACT (backend/src/main/java/com/thiru/wealthlens/portfolio/entity/model/RealisedProfits.java:16-54, read this session)`: `RealisedProfits` carries two legacy fields (`shortTermCapitalGains`, `longTermCapitalGains`) **beside** `gainsByClassification`, with a Javadoc saying the pair goes when V1 goes. Binding a tax computation to a mid-cutover entity is binding it to a shape that is documented as temporary |
+| Add `portfolio` to `taxplanning`'s `allowedDependencies` and read its entities | **Rejected.** `FACT (src/main/java/com/thiru/wealthlens/portfolio/entity/model/RealisedProfits.java:16-54, read this session)`: `RealisedProfits` carries two legacy fields (`shortTermCapitalGains`, `longTermCapitalGains`) **beside** `gainsByClassification`, with a Javadoc saying the pair goes when V1 goes. Binding a tax computation to a mid-cutover entity is binding it to a shape that is documented as temporary |
 | Add `portfolio` to `allowedDependencies` and consume a **published read-model** | **Chosen** |
 
 ```java
@@ -62,7 +62,7 @@ public record CapitalGainsSummary(
 
 Three properties, each forced by something read this session:
 
-- `FACT (backend/src/main/java/com/thiru/wealthlens/portfolio/dto/enums/CapitalGainsType.java:39-44)`:
+- `FACT (src/main/java/com/thiru/wealthlens/portfolio/dto/enums/CapitalGainsType.java:39-44)`:
   `countsAsCapitalGains()` returns true only for `SHORT_TERM` and `LONG_TERM`. The read-model keeps the
   **full five-way partition** so `taxplanning` can apply that method rather than re-deciding.
 - `FACT (same file:21-24)`: `SPECULATIVE` is *"Intraday equity. Speculative business income taxed at
@@ -92,7 +92,7 @@ Three properties, each forced by something read this session:
 ### X1.4 Events
 
 `FACT`: `grep -rln "ApplicationEventPublisher|@ApplicationModuleListener|@EventListener"` over
-`backend/src/main/java/com/thiru/wealthlens` returned **nothing** this session — the codebase uses no
+`src/main/java/com/thiru/wealthlens` returned **nothing** this session — the codebase uses no
 Spring events today.
 
 `RECOMMENDATION`: **do not introduce events for the portfolio feed.** A synchronous published-interface
@@ -225,7 +225,7 @@ public interface RulePackProvider {
 > reads the manifest and verifies that the bytes hash to what the manifest declares; the assembler
 > knows the schema and nothing about where bytes came from. That split is what lets a future signed
 > remote provider reuse the whole schema, and lets the schema be tested without a filesystem.
-> Verified by: `./mvnw test -pl backend -Dtest=ClasspathRulePackProviderTest`.
+> Verified by: `./mvnw test -Dtest=ClasspathRulePackProviderTest`.
 
 One implementation at launch: `ClasspathRulePackProvider`. `D-IMMUTABLE` — no Mongo-backed provider,
 no admin write path (O-16). The SPI exists so a future provider (a signed remote pack, say) is a new
@@ -437,7 +437,7 @@ Following the repo's conventions: lowercase-hyphenated paths, user-scoped under
 | `GET`/`POST`/`DELETE` | `/tax-planning/user/{email}/scenarios...` | scenario CRUD | `F18` |
 
 > **Erratum (W-131d2, 2026-11-18):** the reconciliation row names `/tax-planning/user/{email}/context/{taxYear}/reconciliation`, a year's context that the build does not have — the reconciliation is a draft's, `GET /tax/user/{email}/drafts/{draftId}/reconciliation`, comparing the draft's profile-and-year confirmed certificates with a computation of that draft (D-765 C1a; W-131d2 C2a, C3a).
-> Verified by: `backend/src/main/java/com/thiru/wealthlens/taxplanning/compute/controller/DraftComputationController.java` (`@GetMapping("/drafts/{draftId}/reconciliation")`); `DraftReconciliationIntegrationTest`.
+> Verified by: `src/main/java/com/thiru/wealthlens/taxplanning/compute/controller/DraftComputationController.java` (`@GetMapping("/drafts/{draftId}/reconciliation")`); `DraftReconciliationIntegrationTest`.
 
 **Endpoints that deliberately do not exist:** anything that writes a slab policy, an allowance limit
 or a perquisite policy (`D-IMMUTABLE`, O-16).
@@ -568,7 +568,7 @@ the code.** O-3 is the cautionary case — two tests asserting `0` with comments
 was wrong.
 
 ```
-backend/src/test/resources/taxplanning/golden/
+src/test/resources/taxplanning/golden/
   2025-26/old/*.json      2025-26/new/*.json
   2026-27/old/*.json      2026-27/new/*.json
 ```

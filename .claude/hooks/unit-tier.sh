@@ -6,4 +6,4 @@ set -uo pipefail
 root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}"
 cd "$root" || exit 2
 
-nice -n 19 ./mvnw test -pl backend -Punit -Djunit.jupiter.execution.parallel.config.dynamic.factor=0.5 "$@"
+nice -n 19 ./mvnw test -Punit -Djunit.jupiter.execution.parallel.config.dynamic.factor=0.5 "$@"

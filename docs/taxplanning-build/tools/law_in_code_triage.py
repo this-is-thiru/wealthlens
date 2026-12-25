@@ -1,4 +1,4 @@
-# Law-in-code audit triage (W-088l1, session 28). Usage, from a module root (e.g. backend/src/main/java/com/thiru/wealthlens/taxengine):
+# Law-in-code audit triage (W-088l1, session 28). Usage, from a module root (e.g. src/main/java/com/thiru/wealthlens/taxengine):
 #   python3 -I <repo>/docs/taxplanning-build/tools/law_in_code_triage.py . <out.txt>
 # Runs G1-G7 with comments, strings and text blocks blanked (so a section number in a trace string is not a hit), G8 on the raw
 # text, skips rules/generated/, and writes every hit as path:line: text under a "## Gn count" heading.

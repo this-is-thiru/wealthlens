@@ -9,7 +9,7 @@ p=os.path.join(repo,f); bak=p+'.zzbak'
 s=open(p).read(); assert s.count(old)==1,('matches',s.count(old)); shutil.copy2(p,bak)
 open(p,'w').write(s.replace(old,new))
 try:
-    r=subprocess.run(['./mvnw','clean','test','-pl','backend','-Dtest='+tests,'-Dcheckstyle.skip','-Dspotless.check.skip=true','-Dsurefire.failIfNoSpecifiedTests=false'],cwd=repo,capture_output=True,text=True)
+    r=subprocess.run(['./mvnw','clean','test','-Dtest='+tests,'-Dcheckstyle.skip','-Dspotless.check.skip=true','-Dsurefire.failIfNoSpecifiedTests=false'],cwd=repo,capture_output=True,text=True)
     for line in r.stdout.splitlines():
         if re.search(r'Tests run: \d+, Fail.*(in |$)',line) and 'Time elapsed' in line or re.match(r'\[ERROR\]   \S',line): print(line.replace('[ERROR] ','').strip())
     print('totals:',[l for l in r.stdout.splitlines() if re.match(r'\[(INFO|ERROR)\] Tests run: \d+, Fail[^-]*$',l)][-1:])

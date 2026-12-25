@@ -1,4 +1,4 @@
-"""W-146: writes the synthetic pack's timeline to backend/src/test/resources/rulepacks-synthetic (D-463, D-464, D-466).
+"""W-146: writes the synthetic pack's timeline to src/test/resources/rulepacks-synthetic (D-463, D-464, D-466).
 
 It owns, and rewrites whole, OWNED below: law/rules, law/regimes, law/disallowances, law/condition-sets, exec/components,
 exec/pipelines, law/rule-sets.json and shipped-years.json. It keeps exec/funds, exec/declarations, forms/ and the three locks,
@@ -6,9 +6,9 @@ which are not its (W-259, D-777). SyntheticPackGeneratorTest runs it and fails i
 
 Usage from the repo root: python3 -I docs/taxplanning-build/tools/w146_synthetic_pack.py .
 then write the locks: copy zz_synthetic_spike_test.java.txt to
-backend/src/test/java/com/thiru/wealthlens/taxengine/rules/timeline/ZzSyntheticSpikeTest.java, delete
-backend/target/test-classes/rulepacks-synthetic, run
-./mvnw test -pl backend -Dtest=ZzSyntheticSpikeTest -Dcheckstyle.skip -Dspotless.check.skip=true -Djacoco.skip=true
+src/test/java/com/thiru/wealthlens/taxengine/rules/timeline/ZzSyntheticSpikeTest.java, delete
+target/test-classes/rulepacks-synthetic, run
+./mvnw test -Dtest=ZzSyntheticSpikeTest -Dcheckstyle.skip -Dspotless.check.skip=true -Djacoco.skip=true
 (it fails by design, printing each year's validation and computations, and writes the three locks), and delete the
 spike test. Run once per change to this file, and make the same full run (generator, then spike) whenever an item
 changes a shipped rule the synthetic pack copies — never a hand edit of a synthetic file (W-607, D-1510); the output is
@@ -22,9 +22,9 @@ renamed, each saying so in its _note.
 import json, os, shutil, sys
 
 REPO = sys.argv[1]
-ROOT = os.path.join(REPO, 'backend/src/test/resources/rulepacks-synthetic')
+ROOT = os.path.join(REPO, 'src/test/resources/rulepacks-synthetic')
 TL = os.path.join(ROOT, 'timeline')
-SHIPPED = os.path.join(REPO, 'backend/src/main/resources/rulepacks/timeline')
+SHIPPED = os.path.join(REPO, 'src/main/resources/rulepacks/timeline')
 
 NOTE = "Synthetic law for W-146 (DR 10 E8, DR 17 T17-11, DR 18 T18-13): not law, never shipped."
 COPIED = ("Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed"
