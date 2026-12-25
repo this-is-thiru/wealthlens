@@ -12,7 +12,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
@@ -23,7 +22,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The one ex-date boundary of trade intake (W-540e3, R-6): a split, bonus or demerger is due before a trade when its ex-date is on
@@ -105,8 +103,8 @@ class ExDateBoundaryIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(EMAIL));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return new RestTemplate().exchange(
-                URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/portfolio/transaction/v2"),
+        return exchangeSuccessfully(
+                URI.create(serverUrl + "/api/v1/me/portfolio/transaction/v2"),
                 HttpMethod.POST, new HttpEntity<>(request, headers), String.class);
     }
 

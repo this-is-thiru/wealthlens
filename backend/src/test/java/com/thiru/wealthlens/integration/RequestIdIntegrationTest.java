@@ -6,7 +6,6 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.thiru.wealthlens.shared.exception.ControllerAdviser;
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -84,7 +83,7 @@ class RequestIdIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static URI uri(String path) {
-        return URI.create(RestAssured.baseURI + ":" + RestAssured.port + path);
+        return URI.create(serverUrl + path);
     }
 
     private static HttpResponse<String> send(HttpRequest.Builder request) throws IOException, InterruptedException {

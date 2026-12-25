@@ -1,9 +1,6 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
 
 import com.thiru.wealthlens.auth.entity.UserDetail;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
@@ -15,16 +12,17 @@ import com.thiru.wealthlens.taxplanning.jobs.RetentionPurge;
 import com.thiru.wealthlens.taxplanning.jobs.TaxJobRunner;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfile;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 /**
  * A restore from a snapshot must not bring an erased person back (W-237f C2a′), on a clock the test sets. A restore is
@@ -102,8 +100,8 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
     private void accountErasedAt(String email, String asked, String erased) {
         restoredAccountOf(email);
         clock.set(asked);
-        given().header("Authorization", "Bearer " + generateToken(email)).when().post("/api/v1/me/privacy/erasure").then()
-                .statusCode(202);
+        client.post().uri("/api/v1/me/privacy/erasure").header("Authorization", "Bearer " + generateToken(email)).exchange()
+                .expectStatus().isEqualTo(202);
         clock.set(erased);
         runner.run(accountErasure);
     }
@@ -118,16 +116,17 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void profileErasureAskedByAnu() {
-        given().header("Authorization", "Bearer " + generateToken(ANU)).when()
-                .post("/api/v1/me/tax/profiles/" + PROFILE + "/erasure").then().statusCode(202);
+        client.post().uri("/api/v1/me/tax/profiles/" + PROFILE + "/erasure").header("Authorization", "Bearer " + generateToken(ANU))
+                .exchange().expectStatus().isEqualTo(202);
     }
 
-    private ValidatableResponse reapply(String body, String role) {
-        return given().header("Authorization", "Bearer " + generateToken(OWNER, role)).contentType(ContentType.JSON)
-                .body(body).when().post("/api/v1/admin/privacy/erasure/reapply").then();
+    private ResponseSpec reapply(String body, String role) {
+        return client.post().uri("/api/v1/admin/privacy/erasure/reapply")
+                .header("Authorization", "Bearer " + generateToken(OWNER, role)).contentType(MediaType.APPLICATION_JSON).body(body)
+                .exchange();
     }
 
-    private ValidatableResponse reapplySince(String snapshotTakenAt) {
+    private ResponseSpec reapplySince(String snapshotTakenAt) {
         return reapply("{\"snapshotTakenAt\": \"" + snapshotTakenAt + "\"}", "SUPER_USER");
     }
 
@@ -155,7 +154,8 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
         clock.set(AFTER_THE_RESTORE);
 
         // When
-        reapplySince(SNAPSHOT).statusCode(200).body("accountsErased", contains(ANU)).body("accountsHeld", empty());
+        reapplySince(SNAPSHOT).expectStatus().isEqualTo(200).expectBody().jsonPath("$.accountsErased").isEqualTo(List.of(ANU))
+                .jsonPath("$.accountsHeld").isEmpty();
 
         // Then
         assertThat(rowsOf(ANU)).isZero();
@@ -168,10 +168,10 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
         accountErasedAt(ANU, ASKED, ERASED);
         restoredAccountOf(ANU);
         clock.set(AFTER_THE_RESTORE);
-        reapplySince(SNAPSHOT).statusCode(200);
+        reapplySince(SNAPSHOT).expectStatus().isEqualTo(200);
 
         // When
-        reapplySince(SNAPSHOT).statusCode(200).body("accountsErased", contains(ANU));
+        reapplySince(SNAPSHOT).expectStatus().isEqualTo(200).expectBody().jsonPath("$.accountsErased").isEqualTo(List.of(ANU));
 
         // Then
         assertThat(rowsOf(ANU)).isZero();
@@ -187,7 +187,7 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
         clock.set(AFTER_THE_RESTORE);
 
         // When
-        reapplySince(SNAPSHOT).statusCode(200).body("accountsErased", empty());
+        reapplySince(SNAPSHOT).expectStatus().isEqualTo(200).expectBody().jsonPath("$.accountsErased").isEmpty();
 
         // Then
         assertThat(rowsOf(BALA)).isEqualTo(2);
@@ -197,13 +197,14 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
     void reapply_whenAnAccountWasAskedForAfterTheSnapshot_holdsItsRestoredProfileFromTheFirstRequest() {
         // Given — the snapshot predates the request, so the restored profile is not held
         restoredAccountOf(ANU);
-        given().header("Authorization", "Bearer " + generateToken(ANU)).when().post("/api/v1/me/privacy/erasure").then()
-                .statusCode(202);
+        client.post().uri("/api/v1/me/privacy/erasure").header("Authorization", "Bearer " + generateToken(ANU)).exchange()
+                .expectStatus().isEqualTo(202);
         restoredProfile(PROFILE);
         clock.set("2027-06-12T09:00:00Z");
 
         // When
-        reapplySince("2027-06-01T00:00:00").statusCode(200).body("accountsHeld", contains(ANU));
+        reapplySince("2027-06-01T00:00:00").expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.accountsHeld").isEqualTo(List.of(ANU));
 
         // Then
         assertThat(profiles.findById(PROFILE).orElseThrow().getErasureRequestedAt())
@@ -222,7 +223,8 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
         clock.set(AFTER_THE_RESTORE);
 
         // When
-        reapplySince(SNAPSHOT).statusCode(200).body("profiles", contains(PROFILE)).body("accountsErased", empty());
+        reapplySince(SNAPSHOT).expectStatus().isEqualTo(200).expectBody().jsonPath("$.profiles").isEqualTo(List.of(PROFILE))
+                .jsonPath("$.accountsErased").isEmpty();
 
         // Then
         assertThat(profiles.findById(PROFILE)).isEmpty();
@@ -238,7 +240,8 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
         clock.set("2027-06-12T09:00:00Z");
 
         // When
-        reapplySince("2027-06-01T00:00:00").statusCode(200).body("profiles", contains(PROFILE));
+        reapplySince("2027-06-01T00:00:00").expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.profiles").isEqualTo(List.of(PROFILE));
 
         // Then
         assertThat(profiles.findById(PROFILE).orElseThrow().getErasureRequestedAt())
@@ -274,13 +277,13 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
         clock.set(AFTER_THE_RESTORE);
 
         // When / Then
-        reapply("{}", "SUPER_USER").statusCode(400);
-        reapplySince("2028-06-12T09:00:01").statusCode(400);
+        reapply("{}", "SUPER_USER").expectStatus().isEqualTo(400);
+        reapplySince("2028-06-12T09:00:01").expectStatus().isEqualTo(400);
     }
 
     @Test
     void reapply_whenNotTheOwner_isForbidden() {
         // When / Then
-        reapply("{\"snapshotTakenAt\": \"" + SNAPSHOT + "\"}", "USER").statusCode(403);
+        reapply("{\"snapshotTakenAt\": \"" + SNAPSHOT + "\"}", "USER").expectStatus().isEqualTo(403);
     }
 }

@@ -15,7 +15,6 @@ import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -29,11 +28,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -68,14 +63,7 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(generateToken(OWNER, role));
-        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + path), method, new HttpEntity<>(body, headers),
+        return exchange(URI.create(serverUrl + path), method, new HttpEntity<>(body, headers),
                 String.class);
     }
 

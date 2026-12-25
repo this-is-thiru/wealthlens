@@ -8,7 +8,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
-import io.restassured.RestAssured;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -24,9 +23,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -55,25 +51,17 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
     private InstrumentFundSharesService instrumentFundSharesService;
 
     private <T> ResponseEntity<T> get(String path, Class<T> as) {
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(OWNER));
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax" + path), HttpMethod.GET,
+        return exchange(URI.create(serverUrl + "/api/v1/me/tax" + path), HttpMethod.GET,
                 new HttpEntity<>(null, headers), as);
     }
 
     private String profile(boolean namesAsha) {
-        RestTemplate client = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(OWNER));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/profiles"), HttpMethod.POST,
+        exchangeSuccessfully(URI.create(serverUrl + "/api/v1/me/tax/profiles"), HttpMethod.POST,
                 new HttpEntity<>("""
                         {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
                          "residentialStatus": "RESIDENT", "accountHolderId": %s}""".formatted(

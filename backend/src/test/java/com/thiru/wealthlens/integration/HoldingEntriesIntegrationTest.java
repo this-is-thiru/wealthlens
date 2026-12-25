@@ -10,7 +10,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
-import io.restassured.RestAssured;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -31,9 +30,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -238,16 +234,9 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
     }
 
     private <T> ResponseEntity<T> call(String email, String role, HttpMethod method, String path, Object body, Class<T> type) {
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(email, role));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + path), method, new HttpEntity<>(body, headers), type);
+        return exchange(URI.create(serverUrl + path), method, new HttpEntity<>(body, headers), type);
     }
 }

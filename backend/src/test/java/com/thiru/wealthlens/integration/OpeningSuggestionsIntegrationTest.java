@@ -1,10 +1,9 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 
+import com.jayway.jsonpath.DocumentContext;
+import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
@@ -12,10 +11,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.path.json.JsonPath;
-import io.restassured.response.ValidatableResponse;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -34,6 +30,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 /** W-586g g2 (D-1471): read-only opening suggestions from held EXCEEDS_HOLDING sales, confirmed only by posting an opening. */
 class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
@@ -64,19 +62,18 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
                 sell("2023-06-01", 100, 1300, "S2", "S2"));
 
         // When
-        importFile(file).statusCode(200)
-                .body(containsString("2 held for your answer at GET /api/v1/me/portfolio/pending-trades"))
-                .body(containsString("see GET /api/v1/me/portfolio/opening-suggestions"));
-        JsonPath suggestions = readSuggestions();
+        importFile(file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("2 held for your answer at GET /api/v1/me/portfolio/pending-trades").contains("see GET /api/v1/me/portfolio/opening-suggestions"));
+        DocumentContext suggestions = readSuggestions();
 
         // Then
-        assertThat(suggestions.getList("$")).hasSize(1);
-        assertThat(suggestions.getString("[0].stockCode")).isEqualTo("INFY");
-        assertThat(suggestions.getString("[0].brokerName")).isEqualTo("ZERODHA");
-        assertThat(suggestions.getString("[0].openOn")).isEqualTo("2023-05-01");
-        assertThat(suggestions.getDouble("[0].atLeast")).isEqualTo(150.0);
-        assertThat(suggestions.getString("[0].reason")).isNull();
-        assertThat(suggestions.getList("[0].pendingTradeIds")).hasSize(2);
+        assertThat(suggestions.<List<Object>>read("$")).hasSize(1);
+        assertThat(suggestions.read("$[0].stockCode", String.class)).isEqualTo("INFY");
+        assertThat(suggestions.read("$[0].brokerName", String.class)).isEqualTo("ZERODHA");
+        assertThat(suggestions.read("$[0].openOn", String.class)).isEqualTo("2023-05-01");
+        assertThat(suggestions.read("$[0].atLeast", Double.class)).isEqualTo(150.0);
+        assertThat(suggestions.read("$[0].reason", String.class)).isNull();
+        assertThat(suggestions.<List<Object>>read("$[0].pendingTradeIds")).hasSize(2);
     }
 
     @Test
@@ -84,21 +81,21 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
         // Given — recorded buy of 30 on 2023-05-20; then sales of 50 on 2023-05-02 and 100 on 2023-06-01 are held
         // Walk: -50 on 2023-05-02, +30 on 2023-05-20 (-20), -100 on 2023-06-01 (-120)
         setStart("2023-04-01");
-        importFile(tradebook(buy("2023-05-20", 30, 1280, "B1", "B1"))).statusCode(200);
+        importFile(tradebook(buy("2023-05-20", 30, 1280, "B1", "B1"))).expectStatus().isEqualTo(200);
         byte[] sales = tradebook(
                 sell("2023-05-02", 50, 1250, "S1", "S1"),
                 sell("2023-06-01", 100, 1300, "S2", "S2"));
 
         // When
-        importFile(sales).statusCode(200);
-        JsonPath suggestions = readSuggestions();
+        importFile(sales).expectStatus().isEqualTo(200);
+        DocumentContext suggestions = readSuggestions();
 
         // Then
-        assertThat(suggestions.getList("$")).hasSize(1);
-        assertThat(suggestions.getString("[0].openOn")).isEqualTo("2023-05-01");
-        assertThat(suggestions.getDouble("[0].atLeast")).isEqualTo(120.0);
-        assertThat(suggestions.getString("[0].reason")).isNull();
-        assertThat(suggestions.getList("[0].pendingTradeIds")).hasSize(2);
+        assertThat(suggestions.<List<Object>>read("$")).hasSize(1);
+        assertThat(suggestions.read("$[0].openOn", String.class)).isEqualTo("2023-05-01");
+        assertThat(suggestions.read("$[0].atLeast", Double.class)).isEqualTo(120.0);
+        assertThat(suggestions.read("$[0].reason", String.class)).isNull();
+        assertThat(suggestions.<List<Object>>read("$[0].pendingTradeIds")).hasSize(2);
     }
 
     @Test
@@ -108,19 +105,19 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
         byte[] file = tradebook(
                 sell("2023-05-02", 50, 1250, "S1", "S1"),
                 sell("2023-06-01", 100, 1300, "S2", "S2"));
-        importFile(file).statusCode(200);
+        importFile(file).expectStatus().isEqualTo(200);
         saveBonus("INFY", LocalDate.of(2023, 5, 15));
 
         // When
-        JsonPath suggestions = readSuggestions();
+        DocumentContext suggestions = readSuggestions();
 
         // Then
-        assertThat(suggestions.getList("$")).hasSize(1);
-        assertThat(suggestions.getString("[0].openOn")).isEqualTo("2023-05-01");
-        assertThat(suggestions.getObject("[0].atLeast", Double.class)).isNull();
-        assertThat(suggestions.getString("[0].reason"))
+        assertThat(suggestions.<List<Object>>read("$")).hasSize(1);
+        assertThat(suggestions.read("$[0].openOn", String.class)).isEqualTo("2023-05-01");
+        assertThat(suggestions.read("$[0].atLeast", Double.class)).isNull();
+        assertThat(suggestions.read("$[0].reason", String.class))
                 .isEqualTo("a corporate action falls between; enter the opening yourself");
-        assertThat(suggestions.getList("[0].pendingTradeIds")).hasSize(2);
+        assertThat(suggestions.<List<Object>>read("$[0].pendingTradeIds")).hasSize(2);
     }
 
     @Test
@@ -128,17 +125,16 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
         // Given — stated periods 2021-04-01..2022-03-31 and 2023-04-01..2024-03-31 leave a blocking gap 2022-04-01..2023-03-31
         setStart("2021-04-01");
         importCoveredFile(tradebook(buy("2021-05-02", 100, 1200, "B1", "B1")), "2021-04-01", "2022-03-31")
-                .statusCode(200);
+                .expectStatus().isEqualTo(200);
 
         // When
         importCoveredFile(tradebook(sell("2023-05-02", 50, 1300, "S1", "S1")), "2023-04-01", "2024-03-31")
-                .statusCode(200)
-                .body(containsString("1 held for your answer at GET /api/v1/me/portfolio/pending-trades"))
-                .body(not(containsString("opening-suggestions")));
-        JsonPath suggestions = readSuggestions();
+                .expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 held for your answer at GET /api/v1/me/portfolio/pending-trades").doesNotContain("opening-suggestions"));
+        DocumentContext suggestions = readSuggestions();
 
         // Then
-        assertThat(suggestions.getList("$")).isEmpty();
+        assertThat(suggestions.<List<Object>>read("$")).isEmpty();
     }
 
     @Test
@@ -148,11 +144,11 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
         byte[] file = tradebook(
                 sell("2023-05-02", 50, 1250, "S1", "S1"),
                 sell("2023-06-01", 100, 1300, "S2", "S2"));
-        importFile(file).statusCode(200);
-        JsonPath suggestions = readSuggestions();
-        String openOn = suggestions.getString("[0].openOn");
-        double atLeast = suggestions.getDouble("[0].atLeast");
-        String holderId = suggestions.getString("[0].accountHolderId");
+        importFile(file).expectStatus().isEqualTo(200);
+        DocumentContext suggestions = readSuggestions();
+        String openOn = suggestions.read("$[0].openOn", String.class);
+        double atLeast = suggestions.read("$[0].atLeast", Double.class);
+        String holderId = suggestions.read("$[0].accountHolderId", String.class);
 
         // When — confirm by posting an ordinary opening through /movements
         Map<String, Object> opening = new HashMap<>();
@@ -171,15 +167,14 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
         opening.put("acquisitionDateBound", "ON_OR_BEFORE");
         opening.put("acquisitionMode", "PURCHASE");
         opening.put("openingSource", "HAND");
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(opening)
-                .post("/api/v1/me/portfolio/movements").then().statusCode(201);
+        client.post().uri("/api/v1/me/portfolio/movements").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(opening).exchange().expectStatus().isEqualTo(201);
 
         // Then — both held sales are released and no suggestion remains
         List<PendingTradeEntity> stillPending = pendingTradeRepository.findByEmailAndStatusInOrder(
                 USER, PendingTradeStatus.PENDING);
         assertThat(stillPending).isEmpty();
-        assertThat(readSuggestions().getList("$")).isEmpty();
+        assertThat(readSuggestions().<List<Object>>read("$")).isEmpty();
     }
 
     private void saveBonus(String stockCode, LocalDate exDate) {
@@ -198,7 +193,7 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
 
     private void setStart(String date) {
         String body = "{\"brokerName\":\"ZERODHA\",\"startsOn\":\"" + date + "\"}";
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER))
                 .header("Content-Type", "application/json")
@@ -206,27 +201,26 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
         send(request, 200);
     }
 
-    private ValidatableResponse importFile(byte[] bytes) {
-        return given().header("Authorization", "Bearer " + generateToken(USER))
-                .multiPart("file", "tradebook.xlsx", bytes)
-                .queryParam("brokerName", "ZERODHA")
-                .post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    private ResponseSpec importFile(byte[] bytes) {
+        return client.post()
+                .uri(uri -> uri.path("/api/v1/me/portfolio/transactions/broker-imports").queryParam("brokerName", "ZERODHA").build())
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.xlsx", bytes).parts()).exchange();
     }
 
-    private ValidatableResponse importCoveredFile(byte[] bytes, String coversFrom, String coversTo) {
-        return given().header("Authorization", "Bearer " + generateToken(USER))
-                .multiPart("file", "tradebook.xlsx", bytes)
-                .multiPart("coversFrom", coversFrom)
-                .multiPart("coversTo", coversTo)
-                .queryParam("brokerName", "ZERODHA")
-                .post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    private ResponseSpec importCoveredFile(byte[] bytes, String coversFrom, String coversTo) {
+        return client.post()
+                .uri(uri -> uri.path("/api/v1/me/portfolio/transactions/broker-imports").queryParam("brokerName", "ZERODHA").build())
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.xlsx", bytes).with("coversFrom", coversFrom).with("coversTo", coversTo).parts())
+                .exchange();
     }
 
-    private JsonPath readSuggestions() {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+    private DocumentContext readSuggestions() {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/opening-suggestions"))
                 .header("Authorization", "Bearer " + generateToken(USER)).GET().build();
-        return new JsonPath(send(request, 200));
+        return JsonPath.parse(send(request, 200));
     }
 
     private static String send(HttpRequest request, int expectedStatus) {

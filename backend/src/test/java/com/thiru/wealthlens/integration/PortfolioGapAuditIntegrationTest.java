@@ -20,7 +20,6 @@ import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
-import io.restassured.RestAssured;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -54,11 +53,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * W-264a's scenarios: the portfolio module driven through its HTTP API, each expected answer worked by hand
@@ -80,7 +76,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     private static final LocalDate FEB_5 = LocalDate.of(2026, 2, 5);
     private static final LocalDate MAR_5 = LocalDate.of(2026, 3, 5);
 
-    private final RestTemplate rest = lenientRestTemplate();
 
     @Autowired
     private ChargeSeederService chargeSeederService;
@@ -176,7 +171,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         postV2(OTHER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
 
         // When — OWNER's token on the admin route that names OTHER (since W-358c1 a user's own route names nobody, D-855)
-        ResponseEntity<String> answer = rest.exchange(URI.create(url("/api/v1/admin/portfolio/users/" + OTHER + "/stocks")),
+        ResponseEntity<String> answer = exchange(URI.create(url("/api/v1/admin/portfolio/users/" + OTHER + "/stocks")),
                 HttpMethod.GET, new HttpEntity<>(headers(OWNER)), String.class);
 
         // Then — refused (401 or 403), nothing of OTHER's shown
@@ -209,7 +204,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         postV2(OWNER, trade(TransactionType.SELL, 15.0, 150.0, MAR_5));
 
         // When
-        ResponseEntity<byte[]> file = rest.exchange(URI.create(url("/api/v1/me/portfolio/stocks/download")),
+        ResponseEntity<byte[]> file = exchange(URI.create(url("/api/v1/me/portfolio/stocks/download")),
                 HttpMethod.POST, new HttpEntity<>(Map.of("entityName", "assets"), headers(OWNER)), byte[].class);
 
         // Then — one data row whose QUANTITY is 5, as /stocks says
@@ -356,7 +351,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         postV2(OTHER, trade(TransactionType.BUY, 7.0, 100.0, JAN_5));
 
         // When
-        ResponseEntity<String> cleared = rest.exchange(URI.create(url("/api/v1/me/portfolio")), HttpMethod.DELETE, new HttpEntity<>(headers(OWNER)),
+        ResponseEntity<String> cleared = exchange(URI.create(url("/api/v1/me/portfolio")), HttpMethod.DELETE, new HttpEntity<>(headers(OWNER)),
                 String.class);
 
         // Then — OWNER has nothing; OTHER keeps the lot of 7 and its transaction
@@ -416,7 +411,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
                 return "trades.xlsx";
             }
         });
-        int missing = rest.exchange(URI.create(url("/api/v1/me/portfolio/transactions/uploads")), HttpMethod.POST,
+        int missing = exchange(URI.create(url("/api/v1/me/portfolio/transactions/uploads")), HttpMethod.POST,
                 new HttpEntity<>(body, headers), String.class).getStatusCode().value();
 
         // Then
@@ -535,7 +530,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         postV2(OWNER, spouse);
 
         // When
-        ResponseEntity<byte[]> file = rest.exchange(URI.create(url("/api/v1/me/portfolio/stocks/download")),
+        ResponseEntity<byte[]> file = exchange(URI.create(url("/api/v1/me/portfolio/stocks/download")),
                 HttpMethod.POST, new HttpEntity<>(Map.of("entityName", "assets"), headers(OWNER)), byte[].class);
 
         // Then — two data rows, ACCOUNT HOLDER Self and Spouse
@@ -1056,17 +1051,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         return request;
     }
 
-    private static RestTemplate lenientRestTemplate() {
-        RestTemplate template = new RestTemplate();
-        template.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return template;
-    }
-
     private static Map<String, Object> trade(TransactionType type, double quantity, double price, LocalDate date) {
         Map<String, Object> body = new HashMap<>();
         body.put("stockCode", STOCK);
@@ -1082,7 +1066,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String url(String path) {
-        return "http://localhost:" + RestAssured.port + path;
+        return serverUrl + path;
     }
 
     private HttpHeaders headers(String email) {
@@ -1093,7 +1077,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<String> post(String email, String path, Object body) {
-        return rest.exchange(URI.create(url(path)), HttpMethod.POST, new HttpEntity<>(body, headers(email)), String.class);
+        return exchange(URI.create(url(path)), HttpMethod.POST, new HttpEntity<>(body, headers(email)), String.class);
     }
 
     private ResponseEntity<String> postV2(String email, Map<String, Object> body) {
@@ -1101,7 +1085,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     private <T> ResponseEntity<T> get(String email, String path, Class<T> type) {
-        return rest.exchange(URI.create(url(path)), HttpMethod.GET, new HttpEntity<>(headers(email)), type);
+        return exchange(URI.create(url(path)), HttpMethod.GET, new HttpEntity<>(headers(email)), type);
     }
 
     private ResponseEntity<String> upload(String email, byte[] content, String quarter) {
@@ -1115,7 +1099,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
             }
         });
         String path = "/api/v1/me/portfolio/transactions/uploads?quarter=" + quarter;
-        return rest.exchange(URI.create(url(path)), HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
+        return exchange(URI.create(url(path)), HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
     }
 
     private List<AssetEntity> lotsOf(String email) {

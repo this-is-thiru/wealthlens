@@ -1,18 +1,13 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.nullValue;
 
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
 import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -29,6 +24,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 
 /** W-591 (D-1434): POST /api/v1/me/portfolio/holdings/openings from a Zerodha holdings statement. */
 class HoldingsOpeningIntegrationTest extends AbstractIntegrationTest {
@@ -65,35 +61,23 @@ class HoldingsOpeningIntegrationTest extends AbstractIntegrationTest {
         byte[] workbook = zerodhaHoldings(today, "INFY", INFY_ISIN, 10.0, 1450.50);
 
         // When / Then — confirm=false previews without writing
-        given().header("Authorization", "Bearer " + generateToken(USER))
-                .multiPart("file", "holdings.xlsx", workbook)
-                .multiPart("brokerName", "ZERODHA")
-                .multiPart("accountHolderId", holderId(USER, HOLDER))
-                .multiPart("acquiredOnOrBefore", bound.toString())
-                .multiPart("confirm", "false")
-                .post("/api/v1/me/portfolio/holdings/openings")
-                .then().statusCode(200)
-                .body("confirmed", equalTo(false))
-                .body("importStartsOn", equalTo(today.plusDays(1).toString()))
-                .body("openings", hasSize(1))
-                .body("openings[0].stockCode", equalTo("INFY"))
-                .body("openings[0].totalCost", equalTo(14505.0f))
-                .body("openings[0].movementId", nullValue());
+        client.post().uri("/api/v1/me/portfolio/holdings/openings").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("holdings.xlsx", workbook).with("brokerName", "ZERODHA").with("accountHolderId", holderId(USER, HOLDER)).with("acquiredOnOrBefore", bound.toString()).with("confirm", "false").parts())
+                .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.confirmed").isEqualTo(false)
+                .jsonPath("$.importStartsOn").isEqualTo(today.plusDays(1).toString()).jsonPath("$.openings.length()").isEqualTo(1)
+                .jsonPath("$.openings[0].stockCode").isEqualTo("INFY").jsonPath("$.openings[0].totalCost").isEqualTo(14505.0)
+                .jsonPath("$.openings[0].movementId").doesNotExist();
         assertThat(securityMovementRepository.findByEmailAndStockCode(USER, "INFY")).isEmpty();
         assertThat(brokerImportStartRepository.findByEmailAndBrokerNameAndAccountHolderId(
                 USER, BrokerName.ZERODHA, holderId(USER, HOLDER))).isEmpty();
 
         // When / Then — confirm=true writes the opening and sets import start to tomorrow
-        given().header("Authorization", "Bearer " + generateToken(USER))
-                .multiPart("file", "holdings.xlsx", workbook)
-                .multiPart("brokerName", "ZERODHA")
-                .multiPart("accountHolderId", holderId(USER, HOLDER))
-                .multiPart("acquiredOnOrBefore", bound.toString())
-                .multiPart("confirm", "true")
-                .post("/api/v1/me/portfolio/holdings/openings")
-                .then().statusCode(200)
-                .body("confirmed", equalTo(true))
-                .body("openings[0].movementId", notNullValue());
+        client.post().uri("/api/v1/me/portfolio/holdings/openings").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("holdings.xlsx", workbook).with("brokerName", "ZERODHA").with("accountHolderId", holderId(USER, HOLDER)).with("acquiredOnOrBefore", bound.toString()).with("confirm", "true").parts())
+                .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.confirmed").isEqualTo(true)
+                .jsonPath("$.openings[0].movementId").exists();
 
         assertThat(securityMovementRepository.findByEmailAndStockCode(USER, "INFY")).singleElement().satisfies(mov -> {
             assertThat(mov.getOpeningSource()).isEqualTo(OpeningSource.HOLDINGS_STATEMENT);
@@ -114,15 +98,11 @@ class HoldingsOpeningIntegrationTest extends AbstractIntegrationTest {
         byte[] workbook = zerodhaHoldings(yesterday, "INFY", INFY_ISIN, 10.0, 1450.50);
 
         // When / Then
-        given().header("Authorization", "Bearer " + generateToken(USER))
-                .multiPart("file", "holdings.xlsx", workbook)
-                .multiPart("brokerName", "ZERODHA")
-                .multiPart("accountHolderId", holderId(USER, HOLDER))
-                .multiPart("acquiredOnOrBefore", yesterday.minusMonths(6).toString())
-                .multiPart("confirm", "false")
-                .post("/api/v1/me/portfolio/holdings/openings")
-                .then().statusCode(400)
-                .body("detail", containsString(yesterday.toString()));
+        client.post().uri("/api/v1/me/portfolio/holdings/openings").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("holdings.xlsx", workbook).with("brokerName", "ZERODHA").with("accountHolderId", holderId(USER, HOLDER)).with("acquiredOnOrBefore", yesterday.minusMonths(6).toString()).with("confirm", "false").parts())
+                .exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(yesterday.toString()));
     }
 
     /** Zerodha Console's layout, as {@code ZerodhaHoldingsTest} builds it: three sheets, the title on row 11, the header on row 23. */

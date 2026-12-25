@@ -19,7 +19,6 @@ import com.thiru.wealthlens.portfolio.service.InstrumentConfirmationService;
 import com.thiru.wealthlens.portfolio.service.InstrumentProposalService;
 import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -34,11 +33,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -65,17 +61,10 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     private InstrumentService instrumentService;
 
     private ResponseEntity<String> call(HttpMethod method, String path, String role, String body) {
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(ADMIN, role));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/admin/portfolio/instruments" + path), method,
+        return exchange(URI.create(serverUrl + "/api/v1/admin/portfolio/instruments" + path), method,
                 new HttpEntity<>(body, headers), String.class);
     }
 

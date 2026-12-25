@@ -1,10 +1,10 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
 
+import com.jayway.jsonpath.DocumentContext;
+import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
@@ -24,10 +24,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.path.json.JsonPath;
-import io.restassured.response.ValidatableResponse;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -54,6 +51,8 @@ import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 /**
  * A broker-import row resembling a trade entered by hand is held for the owner's answer (W-440e1; D-1063 C16 C17, D-1064). The
@@ -94,8 +93,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         byte[] file = tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), beta("2025-05-02", "buy", 3, 50, "T2"));
 
         // When
-        importFile(file).statusCode(200).body(containsString("1 recorded, 0 already recorded"))
-                .body(containsString("1 held for your answer"));
+        importFile(file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 recorded, 0 already recorded").contains("1 held for your answer"));
 
         // Then — BETA recorded; the ACME row held, naming the trade it resembles
         assertThat(transactionsOf(USER)).extracting(TransactionEntity::getStockCode).containsExactlyInAnyOrder("ACME", "BETA");
@@ -106,9 +105,9 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
             assertThat(row.getFileRow()).isEqualTo(16);
             assertThat(row.getReason()).contains(byHand).contains("100.5");
         });
-        JsonPath page = JsonPath.from(send("GET", USER, "/api/v1/me/portfolio/pending-trades", null).statusCode(200).body());
-        assertThat(page.getList("content.id")).containsExactly(held.getFirst().getId());
-        assertThat(page.getString("content[0].status")).isEqualTo("PENDING");
+        DocumentContext page = JsonPath.parse(send("GET", USER, "/api/v1/me/portfolio/pending-trades", null).statusCode(200).body());
+        assertThat(page.<List<Object>>read("$.content[*].id")).containsExactly(held.getFirst().getId());
+        assertThat(page.read("$.content[0].status", String.class)).isEqualTo("PENDING");
     }
 
     @Test
@@ -117,7 +116,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         enterByHand("BETA", "BUY", 2, 250.30, "2025-05-02");
 
         // When / Then
-        importFile(tradebook(beta("2025-05-02", "buy", 2, 250.25, "T1"))).statusCode(200).body(containsString("1 held"));
+        importFile(tradebook(beta("2025-05-02", "buy", 2, 250.25, "T1"))).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 held"));
     }
 
     @Test
@@ -126,7 +126,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
 
         // When / Then
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.44, "T1"))).statusCode(200).body(containsString("1 recorded"));
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.44, "T1"))).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 recorded"));
         assertThat(transactionsOf(USER)).hasSize(2);
         assertThat(heldOf(USER)).isEmpty();
     }
@@ -138,7 +139,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         byte[] file = tradebook(acme("2025-05-03", "buy", 10, 100.50, "T1"), acme("2025-05-02", "buy", 11, 100.50, "T2"));
 
         // When / Then
-        importFile(file).statusCode(200).body(containsString("2 recorded"));
+        importFile(file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("2 recorded"));
         assertThat(heldOf(USER)).isEmpty();
     }
 
@@ -157,11 +159,11 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         bonus.setTransactionDate(LocalDate.of(2025, 5, 2));
         bonus.setCorporateActionType(CorporateActionType.BONUS);
         saveTransaction(bonus);
-        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).expectStatus().isEqualTo(200);
 
         // When — the same BETA trade under another order id, and an ACME buy at 0.05 against the bonus's 0
         importFile(tradebook(acme("2025-05-02", "buy", 10, 0.05, "T2"), beta("2025-05-02", "buy", 3, 50, "T3")))
-                .statusCode(200).body(containsString("2 recorded"));
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("2 recorded"));
 
         // Then
         assertThat(heldOf(USER)).isEmpty();
@@ -176,7 +178,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         saveTransaction(row);
 
         // When / Then
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.50, "T1"))).statusCode(200).body(containsString("1 held"));
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.50, "T1"))).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 held"));
         assertThat(heldOf(USER)).singleElement().extracting(PendingTradeEntity::getResemblesId).isEqualTo(uploaded);
     }
 
@@ -187,7 +190,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         byte[] file = tradebook(acme("2025-06-10", "sell", 4, 120, "T2"), acme("2025-05-02", "buy", 10, 100.45, "T1"));
 
         // When
-        importFile(file).statusCode(200).body(containsString("0 recorded")).body(containsString("2 held"));
+        importFile(file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 recorded").contains("2 held"));
 
         // Then — the sale waits; the lot entered by hand is whole
         assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
@@ -198,18 +202,19 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     void whileARowIsHeld_otherStocksImportAndUploadWhileSameStockWaitsOrRefuses() {
         // Given — ACME has a held row (C3, R6: blocking is per holding key, never user-wide)
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200);
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).expectStatus().isEqualTo(200);
 
         // When / Then — BETA imports and uploads cleanly; V2 ACME is refused; another ACME import row waits behind
-        importFile(tradebook(beta("2025-05-03", "buy", 1, 50, "T9"))).statusCode(200)
-                .body(containsString("1 recorded"));
-        uploadFile(upload(new Object[] {"BETA", 55.0, 2.0, "BUY", "2025-05-04"})).statusCode(200)
-                .body(containsString("1 recorded"));
-        importFile(tradebook(acme("2025-05-05", "buy", 2, 102, "T10"))).statusCode(200)
-                .body(containsString("1 held"));
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(trade("ACME", "BUY", 1, 90, "2025-05-03")).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(400)
-                .body("detail", containsString("ACME with ZERODHA for this account holder"));
+        importFile(tradebook(beta("2025-05-03", "buy", 1, 50, "T9"))).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 recorded"));
+        uploadFile(upload(new Object[] {"BETA", 55.0, 2.0, "BUY", "2025-05-04"})).expectStatus().isEqualTo(200)
+                .expectBody(String.class).value(answer -> assertThat(answer).contains("1 recorded"));
+        importFile(tradebook(acme("2025-05-05", "buy", 2, 102, "T10"))).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 held"));
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(trade("ACME", "BUY", 1, 90, "2025-05-03")).exchange()
+                .expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("ACME with ZERODHA for this account holder"));
         enterByHand("BETA", "BUY", 1, 50, "2025-05-05");
     }
 
@@ -218,27 +223,30 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         // Given
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         byte[] file = tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-06-10", "sell", 4, 120, "T2"));
-        importFile(file).statusCode(200);
+        importFile(file).expectStatus().isEqualTo(200);
 
         // When
-        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200).body(containsString("resolved as SAME_TRADE"))
-                .body(containsString("1 waiting rows recorded"));
+        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("resolved as SAME_TRADE").contains("1 waiting rows recorded"));
 
         // Then — the sale took 4 of the lot entered by hand; the file again records nothing
         assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(6.0);
         assertThat(transactionsOf(USER)).hasSize(2);
         assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus).containsExactly(HeldTradeStatus.SAME_TRADE);
-        importFile(file).statusCode(200).body(containsString("0 recorded, 2 already recorded"));
+        importFile(file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 recorded, 2 already recorded"));
     }
 
     @Test
     void answer_whenADifferentTrade_recordsItThenTheWaitingRows() {
         // Given
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-06-10", "sell", 4, 120, "T2"))).statusCode(200);
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-06-10", "sell", 4, 120, "T2")))
+                .expectStatus().isEqualTo(200);
 
         // When
-        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("recorded"));
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("recorded"));
 
         // Then — 10 by hand, 10 imported, 4 sold; the two file rows keep 10:15:30 IST, 04:45:30 UTC, and the trade entered by
         // hand has no time (W-466)
@@ -254,11 +262,12 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         // Given — two trades by hand; the file's second waits behind its first
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         String second = enterByHand("ACME", "BUY", 5, 101, "2025-05-20");
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-05-20", "buy", 5, 101.02, "T2"))).statusCode(200);
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-05-20", "buy", 5, 101.02, "T2")))
+                .expectStatus().isEqualTo(200);
 
         // When
-        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200)
-                .body(containsString("0 waiting rows recorded")).body(containsString("is held"));
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 waiting rows recorded").contains("is held"));
 
         // Then
         assertThat(heldOf(USER)).singleElement().satisfies(row -> {
@@ -271,12 +280,15 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     void answer_whenTheRowWaitsOrIsAnotherUsers_refusesIt() {
         // Given
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-06-10", "sell", 4, 120, "T2"))).statusCode(200);
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-06-10", "sell", 4, 120, "T2")))
+                .expectStatus().isEqualTo(200);
         List<PendingTradeEntity> held = heldOf(USER);
 
         // When / Then
-        answer(USER, held.get(1).getId(), "SAME_TRADE").statusCode(400).body(containsString("waits behind an earlier ACME"));
-        answer(OTHER, held.getFirst().getId(), "SAME_TRADE").statusCode(400).body(containsString("No pending trade"));
+        answer(USER, held.get(1).getId(), "SAME_TRADE").expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("waits behind an earlier ACME"));
+        answer(OTHER, held.getFirst().getId(), "SAME_TRADE").expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("No pending trade"));
         assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
     }
 
@@ -284,11 +296,12 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     void answer_whenAWaitingBrokerSaleIsShortOnRelease_holdsItWithItsQuantities() {
         // Given — the waiting sale of 15 has only the 10 entered by hand once the imported buy is dropped
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-06-10", "sell", 15, 120, "T2"))).statusCode(200);
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-06-10", "sell", 15, 120, "T2")))
+                .expectStatus().isEqualTo(200);
 
         // When
-        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200)
-                .body(containsString("0 waiting rows recorded")).body(containsString("10 held on 2025-06-10, 15 sold"));
+        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 waiting rows recorded").contains("10 held on 2025-06-10, 15 sold"));
 
         // Then
         assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus)
@@ -304,7 +317,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         byte[] sheet = upload(new Object[] {"ACME", 120.0, 4.0, "SELL", "2025-06-10"});
 
         // When / Then
-        uploadFile(sheet).statusCode(400).body(containsString("Not enough DELIVERY holdings of ACME to sell: 0 held, 4 sold"));
+        uploadFile(sheet).expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Not enough DELIVERY holdings of ACME to sell: 0 held, 4 sold"));
         assertThat(heldOf(USER)).isEmpty();
         assertThat(transactionsOf(USER)).isEmpty();
     }
@@ -314,10 +328,12 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         // Given — everything bought by hand was sold by hand; the file's sale resembles that sale
         enterByHand("ACME", "BUY", 10, 100, "2025-05-01");
         enterByHand("ACME", "SELL", 10, 120, "2025-06-10");
-        importFile(tradebook(acme("2025-06-10", "sell", 10, 120.02, "T1"))).statusCode(200).body(containsString("1 held"));
+        importFile(tradebook(acme("2025-06-10", "sell", 10, 120.02, "T1"))).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 held"));
 
         // When / Then — a second sale of 10 has no lot
-        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(400).body(containsString("it stays pending"));
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("it stays pending"));
         assertThat(heldOf(USER)).singleElement().extracting(HeldTradeIntegrationTest::legacyStatus).isEqualTo(HeldTradeStatus.HELD);
     }
 
@@ -326,13 +342,16 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         // Given — the held row gone with its waiting rows left, as a release stopped part-way leaves them
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-05-20", "buy", 2, 99, "T2"),
-                acme("2025-06-10", "sell", 4, 120, "T3"))).statusCode(200);
+                acme("2025-06-10", "sell", 4, 120, "T3")))
+                .expectStatus().isEqualTo(200);
         pendingTradeRepository.delete(heldOf(USER).getFirst());
         List<PendingTradeEntity> waiting = heldOf(USER);
 
         // When / Then — the second waiting row still waits behind the first
-        answer(USER, waiting.get(1).getId(), "DIFFERENT_TRADE").statusCode(400).body(containsString("waits behind"));
-        answer(USER, waiting.getFirst().getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("1 waiting rows recorded"));
+        answer(USER, waiting.get(1).getId(), "DIFFERENT_TRADE").expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("waits behind"));
+        answer(USER, waiting.getFirst().getId(), "DIFFERENT_TRADE").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 waiting rows recorded"));
         assertThat(heldOf(USER)).isEmpty();
         assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(8.0);
     }
@@ -348,7 +367,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         split.setRecordDate(LocalDate.of(2025, 6, 20));
         corporateActionRepository.save(split);
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200);
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).expectStatus().isEqualTo(200);
 
         // When / Then
         send("PUT", USER, "/api/v1/me/corporate-actions/perform", "{\"month\":\"APRIL\",\"year\":2025,\"brokerName\":\"ZERODHA\"}")
@@ -359,7 +378,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     void performCorporateAction_whenANameChangeReachesAHeldRow_renamesIt() {
         // Given
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200);
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).expectStatus().isEqualTo(200);
         CorporateActionDto rename = new CorporateActionDto();
         rename.setStockCode("ACME");
         rename.setStockName("Acme Ltd");
@@ -382,13 +401,14 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void addTransactionV2_whenItResemblesAnImportedTrade_holdsIt() {
         // Given — imported at 50; entered by hand at 50.03
-        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).expectStatus().isEqualTo(200);
         String imported = transactionsOf(USER).getFirst().getId();
 
         // When
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(trade("BETA", "BUY", 3, 50.03, "2025-05-02")).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200)
-                .body(containsString("Held for your answer, not recorded")).body(containsString("imported from a broker's file"));
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(trade("BETA", "BUY", 3, 50.03, "2025-05-02")).exchange()
+                .expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Held for your answer, not recorded").contains("imported from a broker's file"));
 
         // Then
         assertThat(transactionsOf(USER)).hasSize(1);
@@ -398,8 +418,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
             assertThat(row.getResemblesId()).isEqualTo(imported);
             assertThat(row.getFileRow()).isNull();
         });
-        JsonPath page = JsonPath.from(send("GET", USER, "/api/v1/me/portfolio/pending-trades", null).statusCode(200).body());
-        assertThat(page.getString("content[0].source")).isEqualTo("BY_HAND");
+        DocumentContext page = JsonPath.parse(send("GET", USER, "/api/v1/me/portfolio/pending-trades", null).statusCode(200).body());
+        assertThat(page.read("$.content[0].source", String.class)).isEqualTo("BY_HAND");
     }
 
     @Test
@@ -412,8 +432,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         // When
         for (Map<String, Object> trade : List.of(first, second)) {
-            given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(trade)
-                    .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200);
+            client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(trade).exchange().expectStatus().isEqualTo(200);
         }
 
         // Then — two trades by hand are two trades
@@ -424,16 +444,18 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void addTransactionV2_whenAHeldTradeIsSentAgainWithItsKey_holdsItOnce() {
         // Given
-        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).expectStatus().isEqualTo(200);
         Map<String, Object> byHand = trade("BETA", "BUY", 3, 50, "2025-05-02");
         byHand.put("idempotencyKey", "by-hand-1");
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(byHand)
-                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200).body(containsString("Held for your answer"));
-        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(byHand).exchange().expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Held for your answer"));
+        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").expectStatus().isEqualTo(200);
 
         // When / Then — sent again once answered: neither held again nor recorded
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(byHand)
-                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200).body(containsString("Already held"));
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(byHand).exchange().expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Already held"));
         assertThat(heldOf(USER)).singleElement().extracting(HeldTradeIntegrationTest::legacyStatus).isEqualTo(HeldTradeStatus.SAME_TRADE);
         assertThat(transactionsOf(USER)).hasSize(1);
     }
@@ -441,16 +463,18 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void answer_whenATradeHeldAsV1IsADifferentTrade_recordsItThroughV2() {
         // Given — a trade held before W-416c, stored as V1's (at 50.02: at 50 its fingerprint would be the import's, a repeat)
-        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(trade("BETA", "BUY", 3, 50.02, "2025-05-02")).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200)
-                .body(containsString("Held for your answer"));
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).expectStatus().isEqualTo(200);
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(trade("BETA", "BUY", 3, 50.02, "2025-05-02")).exchange()
+                .expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Held for your answer"));
         PendingTradeEntity held = heldOf(USER).getFirst();
         held.setTradeFlow(TradeFlow.V1);
         pendingTradeRepository.save(held);
 
         // When
-        answer(USER, held.getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("recorded"));
+        answer(USER, held.getId(), "DIFFERENT_TRADE").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("recorded"));
 
         // Then — V2 keeps a lot per buy: the import's 3 and the answered 3
         assertThat(transactionsOf(USER)).extracting(TransactionEntity::getTradeFlow).containsExactly(TradeFlow.V2, TradeFlow.V2);
@@ -460,23 +484,25 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void uploadTransactions_whenARowResemblesAnImportedTrade_holdsItAndTheLaterRowsOfItsStock() {
         // Given — ACME imported at 100.45; the upload's ACME buy at 100.50, its sale after it, and a BETA buy
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200);
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).expectStatus().isEqualTo(200);
         byte[] sheet = upload(new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"}, new Object[] {"ACME", 120.0, 4.0, "SELL", "2025-06-10"},
                 new Object[] {"BETA", 50.0, 1.0, "BUY", "2025-05-03"});
 
         // When
-        uploadFile(sheet).statusCode(200).body(containsString("1 recorded, 0 already recorded"))
-                .body(containsString("2 held for your answer"));
+        uploadFile(sheet).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 recorded, 0 already recorded").contains("2 held for your answer"));
 
         // Then — the held buy and its waiting sale; the answer releases the sale through V2, the upload's flow (W-416b, D-1186 C2a)
         assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
         assertThat(heldOf(USER)).allSatisfy(row -> assertThat(row.getTradeFlow()).isEqualTo(TradeFlow.V2));
-        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200).body(containsString("1 waiting rows recorded"));
+        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 waiting rows recorded"));
         assertThat(lotsOf(USER).stream().filter(lot -> "ACME".equals(lot.getStockCode())).mapToDouble(AssetEntity::getQuantity).sum())
                 .isEqualTo(6.0);
 
         // And — the upload sent again records nothing
-        uploadFile(sheet).statusCode(200).body(containsString("0 recorded, 3 already recorded"));
+        uploadFile(sheet).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 recorded, 3 already recorded"));
         assertThat(transactionsOf(USER)).hasSize(3);
     }
 
@@ -487,7 +513,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
                 new Object[] {"ACME", 120.0, 4.0, "SELL", "2025-06-10"});
 
         // When
-        uploadFile(sheet).statusCode(200).body(containsString("3 recorded"));
+        uploadFile(sheet).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("3 recorded"));
 
         // Then — FIFO takes the 4 from the first lot: 10 − 4 = 6 left in it and the second untouched at 5. V1 merged the two buys into
         // one lot of 15 and left 11, and recorded no charge for its sale.
@@ -500,13 +527,15 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void answer_whenAWaitingUploadRowResemblesAnotherImportedTrade_holdsItInItsTurn() {
         // Given — two ACME buys imported; the upload's first resembles the first, its second waits behind it
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-05-20", "buy", 5, 101.02, "T2"))).statusCode(200);
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-05-20", "buy", 5, 101.02, "T2")))
+                .expectStatus().isEqualTo(200);
         String second = transactionsOf(USER).stream().filter(trade -> trade.getQuantity() == 5.0).findFirst().orElseThrow().getId();
         uploadFile(upload(new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"}, new Object[] {"ACME", 101.0, 5.0, "BUY", "2025-05-20"}))
-                .statusCode(200).body(containsString("2 held"));
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("2 held"));
 
         // When
-        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("imported from a broker's file"));
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("imported from a broker's file"));
 
         // Then
         assertThat(heldOf(USER)).singleElement().satisfies(row -> {
@@ -518,16 +547,18 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void addTransactionV2_whenAHeldTradeRecordedIsSentAgain_answersTheRepeat() {
         // Given — held, then answered as a trade of its own
-        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).expectStatus().isEqualTo(200);
         Map<String, Object> byHand = trade("BETA", "BUY", 3, 50.03, "2025-05-02");
         byHand.put("idempotencyKey", "by-hand-1");
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(byHand)
-                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200).body(containsString("Held for your answer"));
-        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(byHand).exchange().expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Held for your answer"));
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").expectStatus().isEqualTo(200);
 
         // When / Then — the flow answers the repeat; nothing is held again
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(byHand)
-                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200).body(containsString("already recorded"));
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(byHand).exchange().expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("already recorded"));
         assertThat(heldOf(USER)).isEmpty();
         assertThat(transactionsOf(USER)).hasSize(2);
     }
@@ -535,28 +566,32 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void uploadTransactions_whenAHeldRowRecordedIsSentAgain_recordsNothing() {
         // Given — held, then answered as a trade of its own
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200);
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).expectStatus().isEqualTo(200);
         byte[] sheet = upload(new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"});
-        uploadFile(sheet).statusCode(200).body(containsString("1 held"));
-        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200);
+        uploadFile(sheet).expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("1 held"));
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").expectStatus().isEqualTo(200);
 
         // When / Then
-        uploadFile(sheet).statusCode(200).body(containsString("0 recorded, 1 already recorded"));
+        uploadFile(sheet).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 recorded, 1 already recorded"));
         assertThat(heldOf(USER)).isEmpty();
     }
 
     @Test
     void whenATradeByHandIsRefusedByItsChecks_itIsNotHeld() {
         // Given — the imported trade, and the same trade by hand on an exchange equity is not accepted on
-        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).expectStatus().isEqualTo(200);
         Map<String, Object> onLse = trade("BETA", "BUY", 3, 50.03, "2025-05-02");
         onLse.put("exchangeName", "LSE");
 
         // When / Then
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(onLse)
-                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(400).body("detail", containsString("LSE"));
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(onLse).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("LSE"));
         byte[] sheet = upload(new Object[] {"BETA", 50.03, 3.0, "BUY", "2025-05-02"});
-        uploadFile(edited(sheet)).statusCode(400).body("detail", containsString("Trade 1")).body("detail", containsString("LSE"));
+        uploadFile(edited(sheet)).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("Trade 1"))
+                .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("LSE"));
         assertThat(heldOf(USER)).isEmpty();
     }
 
@@ -578,8 +613,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         recordAcmeRename();
 
         // When / Then
-        uploadFile(upload(new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"})).statusCode(400)
-                .body("detail", equalTo("Trade 1: ACME was renamed ACMEX (ex-date 2025-04-15); enter the trade under ACMEX"));
+        uploadFile(upload(new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"})).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").isEqualTo("Trade 1: ACME was renamed ACMEX (ex-date 2025-04-15); enter the trade under ACMEX");
         assertThat(transactionsOf(USER)).isEmpty();
     }
 
@@ -589,8 +624,9 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         recordAcmeRename();
 
         // When / Then -- the ACME row is the file's second, sheet row 17
-        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"), acme("2025-05-03", "buy", 10, 100.45, "T2"))).statusCode(400)
-                .body("detail", equalTo("Row 17: ACME was renamed ACMEX (ex-date 2025-04-15); enter the trade under ACMEX"));
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"), acme("2025-05-03", "buy", 10, 100.45, "T2")))
+                .expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").isEqualTo("Row 17: ACME was renamed ACMEX (ex-date 2025-04-15); enter the trade under ACMEX");
         assertThat(transactionsOf(USER)).isEmpty();
     }
 
@@ -613,7 +649,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         for (String route : routes) {
             assertThat(send("GET", USER, route, null).statusCode(200).header("X-Held-Trades")).as(route).isEqualTo("0");
         }
-        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200).body(containsString("1 held"));
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 held"));
 
         // When / Then — every holding read names it, the lists keep their shape
         for (String route : routes) {
@@ -621,18 +658,18 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         }
         Map<String, Object> inTheYear = Map.of("dateRange", Map.of("startDate", "2025-04-01", "endDate", "2026-03-31"));
         for (String route : new String[] {"/api/v1/me/portfolio/stocks/search", "/api/v1/me/portfolio/assets/search"}) {
-            given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(inTheYear)
-                    .post(route).then().statusCode(200).header("X-Held-Trades", "1");
+            client.post().uri(route).header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(inTheYear).exchange().expectStatus().isEqualTo(200).expectHeader().valueEquals("X-Held-Trades", "1");
         }
-        JsonPath profitAndLoss = JsonPath.from(send("GET", USER, "/api/v1/me/portfolio/profit-and-loss?financialYear=2025-2026", null)
+        DocumentContext profitAndLoss = JsonPath.parse(send("GET", USER, "/api/v1/me/portfolio/profit-and-loss?financialYear=2025-2026", null)
                 .statusCode(200).body());
-        assertThat(profitAndLoss.getLong("heldTrades")).isEqualTo(1L);
+        assertThat(profitAndLoss.read("$.heldTrades", Long.class)).isEqualTo(1L);
     }
 
-    private ValidatableResponse uploadFile(byte[] sheet) {
-        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "trades.xlsx", sheet,
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                .post("/api/v1/me/portfolio/transactions/uploads?quarter=Q1").then();
+    private ResponseSpec uploadFile(byte[] sheet) {
+        return client.post().uri("/api/v1/me/portfolio/transactions/uploads?quarter=Q1")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.ofWorkbook("trades.xlsx", sheet).parts()).exchange();
     }
 
     /** The template upload's Q1 sheet: each row a stock, price, quantity, side and date, with Zerodha and the holder. */
@@ -675,8 +712,9 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
     private String enterByHand(String stockCode, String side, double quantity, double price, String date) {
         List<String> before = transactionsOf(USER).stream().map(TransactionEntity::getId).toList();
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(trade(stockCode, side, quantity, price, date)).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(trade(stockCode, side, quantity, price, date)).exchange()
+                .expectStatus().isEqualTo(200);
         return transactionsOf(USER).stream().map(TransactionEntity::getId).filter(id -> !before.contains(id)).findFirst().orElseThrow();
     }
 
@@ -695,21 +733,22 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         return trade;
     }
 
-    private ValidatableResponse importFile(byte[] file) {
-        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holderId(USER, HOLDER))
-                .post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    private ResponseSpec importFile(byte[] file) {
+        return client.post().uri("/api/v1/me/portfolio/transactions/broker-imports")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.xlsx", file).with("brokerName", "ZERODHA").with("accountHolderId", holderId(USER, HOLDER)).parts())
+                .exchange();
     }
 
-    private ValidatableResponse answer(String email, String id, String answer) {
+    private ResponseSpec answer(String email, String id, String answer) {
         String resolution = "SAME_TRADE".equals(answer) ? "SAME_TRADE" : "RECORD";
-        return given().header("Authorization", "Bearer " + generateToken(email)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", resolution)).post("/api/v1/me/portfolio/pending-trades/" + id + "/resolution").then();
+        return client.post().uri("/api/v1/me/portfolio/pending-trades/" + id + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(email)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", resolution)).exchange();
     }
 
-    /** Sent through {@link HttpClient}: a RestAssured call other than POST throws inside its Groovy dispatch in this suite. */
     private Answer send(String method, String email, String path, String body) {
-        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path))
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(serverUrl + path))
                 .header("Authorization", "Bearer " + generateToken(email)).header("Content-Type", "application/json");
         request.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
         try (HttpClient client = HttpClient.newHttpClient()) {

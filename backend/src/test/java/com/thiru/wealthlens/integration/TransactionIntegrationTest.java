@@ -13,8 +13,6 @@ import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.BulkGetRequest;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import io.restassured.RestAssured;
-import java.io.IOException;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -22,9 +20,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 
 public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
@@ -35,18 +33,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
     private TransactionRepository transactionRepository;
 
     private String baseUrl() {
-        return "http://localhost:" + RestAssured.port;
-    }
-
-    private RestTemplate createNoErrorRestTemplate() {
-        RestTemplate rt = new RestTemplate();
-        rt.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) throws IOException {
-                return false;
-            }
-        });
-        return rt;
+        return serverUrl;
     }
 
     @Test
@@ -190,8 +177,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<BulkGetRequest> entity = new HttpEntity<>(bulkGetRequest, headers);
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("SBIN"));
@@ -233,8 +219,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("RELIANCE") || response.getBody().contains("TCS"));
@@ -302,8 +287,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("ADANIPORTS"));

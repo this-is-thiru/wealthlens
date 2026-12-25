@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
@@ -16,7 +15,6 @@ import com.thiru.wealthlens.shared.privacy.PersonalDataHolder;
 import com.thiru.wealthlens.shared.privacy.PrivacySettings;
 import com.thiru.wealthlens.taxplanning.jobs.AccountErasure;
 import com.thiru.wealthlens.taxplanning.jobs.TaxJobRunner;
-import io.restassured.http.ContentType;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -25,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
@@ -118,7 +117,8 @@ class PurposeLapseIntegrationTest extends AbstractIntegrationTest {
         LoginRequest request = new LoginRequest();
         request.setEmail(ANU);
         request.setPassword(PASSWORD);
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/login").then().statusCode(200);
+        client.post().uri("/api/v1/public/auth/login").contentType(MediaType.APPLICATION_JSON).body(request).exchange()
+                .expectStatus().isEqualTo(200);
     }
 
     private LocalDateTime lastSignedInAt(String email) {
@@ -139,7 +139,8 @@ class PurposeLapseIntegrationTest extends AbstractIntegrationTest {
         request.setPrivacyNoticeVersion(privacy.notice().version());
 
         // When
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(201);
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(request).exchange()
+                .expectStatus().isEqualTo(201);
 
         // Then
         assertThat(lastSignedInAt(ANU)).isEqualTo(LocalDateTime.parse("2027-06-10T08:00:00"));
@@ -256,8 +257,8 @@ class PurposeLapseIntegrationTest extends AbstractIntegrationTest {
         // Given — Anu asked on the day of the lapse; the hold ends a year later
         anAccount(ANU, LocalDateTime.parse("2027-06-10T08:00:00"));
         clock.set("2030-06-10T07:00:00Z");
-        given().header("Authorization", "Bearer " + generateToken(ANU)).when().post("/api/v1/me/privacy/erasure").then()
-                .statusCode(202);
+        client.post().uri("/api/v1/me/privacy/erasure").header("Authorization", "Bearer " + generateToken(ANU)).exchange()
+                .expectStatus().isEqualTo(202);
         clock.set(LAPSES);
 
         // When

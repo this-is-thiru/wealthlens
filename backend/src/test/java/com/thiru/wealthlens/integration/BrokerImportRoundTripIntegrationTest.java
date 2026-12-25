@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
@@ -17,8 +16,7 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import io.restassured.RestAssured;
-import io.restassured.specification.RequestSpecification;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import jakarta.persistence.EntityManagerFactory;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -44,6 +42,7 @@ import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -102,7 +101,7 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
 
     private void setImportStart(String broker) throws IOException, InterruptedException {
         String body = "{\"brokerName\":\"" + broker + "\",\"accountHolderId\":\"" + holder + "\",\"startsOn\":\"2025-04-01\"}";
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + token).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
@@ -124,11 +123,10 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
         }
         registerAliases(aliases);
         setImportStart("FYERS");
-        RequestSpecification request = given().header("Authorization", "Bearer " + token)
-                .multiPart("file", "tradebook.csv", BrokerImportIntegrationTest.fyers(realShapeRows()))
-                .multiPart("brokerName", "FYERS").multiPart("exchangeName", "NSE").multiPart("accountHolderId", holder);
+        UploadForm form = UploadForm.of("tradebook.csv", BrokerImportIntegrationTest.fyers(realShapeRows()))
+                .with("brokerName", "FYERS").with("exchangeName", "NSE").with("accountHolderId", holder);
 
-        assertWithinBudget(request, REAL_SHAPE_ROWS, 1, REAL_SHAPE_STATEMENTS_PER_ROW);
+        assertWithinBudget(form, REAL_SHAPE_ROWS, 1, REAL_SHAPE_STATEMENTS_PER_ROW);
         assertThat(pendingTradeRepository.findAll()).singleElement().satisfies(trade -> {
             assertThat(trade.getStockCode()).isEqualTo("PRB8");
             assertThat(trade.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
@@ -153,16 +151,16 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void assertWithinBudget(int firstRow, int rowCount) {
-        RequestSpecification request = upload(workbook(rows(firstRow, rowCount)));
-        assertWithinBudget(request, rowCount, 0, STATEMENTS_PER_ROW);
+        UploadForm form = upload(workbook(rows(firstRow, rowCount)));
+        assertWithinBudget(form, rowCount, 0, STATEMENTS_PER_ROW);
     }
 
-    private void assertWithinBudget(RequestSpecification request, int rowCount, int held, long statementsPerRow) {
+    private void assertWithinBudget(UploadForm form, int rowCount, int held, long statementsPerRow) {
         Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         statistics.clear();
 
         long start = System.nanoTime();
-        String answer = send(request);
+        String answer = send(form);
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
 
         assertThat(answer).contains((rowCount - held) + " recorded, 0 already recorded");
@@ -232,13 +230,14 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
         assertThat(send(upload(workbook(rows(40, 150))))).contains("150 recorded, 0 already recorded");
     }
 
-    private RequestSpecification upload(byte[] file) {
-        return given().header("Authorization", "Bearer " + token).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holder);
+    private UploadForm upload(byte[] file) {
+        return UploadForm.of("tradebook.xlsx", file).with("brokerName", "ZERODHA").with("accountHolderId", holder);
     }
 
-    private static String send(RequestSpecification request) {
-        return request.post("/api/v1/me/portfolio/transactions/broker-imports").then().log().ifValidationFails().statusCode(200).extract().asString();
+    private String send(UploadForm form) {
+        return client.post().uri("/api/v1/me/portfolio/transactions/broker-imports").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.MULTIPART_FORM_DATA).body(form.parts()).exchange().expectStatus().isEqualTo(200)
+                .expectBody(String.class).returnResult().getResponseBody();
     }
 
     private static String isin(int stock) {

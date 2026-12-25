@@ -1,11 +1,9 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasSize;
 
+import com.jayway.jsonpath.DocumentContext;
+import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
@@ -21,9 +19,6 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.path.json.JsonPath;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -37,6 +32,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 
 /**
  * End-to-end tests for {@code /api/v1/me/portfolio/pending-trades}: unified listing, all four resolutions, idempotency,
@@ -66,18 +62,18 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 LocalDate.of(2025, 5, 2));
 
         // When
-        HttpRequest req = HttpRequest.newBuilder(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/portfolio/pending-trades"))
+        HttpRequest req = HttpRequest.newBuilder(URI.create(serverUrl + "/api/v1/me/portfolio/pending-trades"))
                 .header("Authorization", "Bearer " + generateToken(USER)).GET().build();
         HttpResponse<String> res = HttpClient.newHttpClient().send(req, HttpResponse.BodyHandlers.ofString());
 
         // Then
         assertThat(res.statusCode()).isEqualTo(200);
-        JsonPath page = JsonPath.from(res.body());
-        assertThat(page.getList("content")).hasSize(2);
-        assertThat(page.getString("content[0].stockCode")).isEqualTo("INFY");
-        assertThat(page.getString("content[0].reasonCode")).isEqualTo("RESEMBLES_RECORDED");
-        assertThat(page.getString("content[1].stockCode")).isEqualTo("TCS");
-        assertThat(page.getString("content[1].reasonCode")).isEqualTo("AWAITING_CORPORATE_ACTION");
+        DocumentContext page = JsonPath.parse(res.body());
+        assertThat(page.<List<Object>>read("$.content")).hasSize(2);
+        assertThat(page.read("$.content[0].stockCode", String.class)).isEqualTo("INFY");
+        assertThat(page.read("$.content[0].reasonCode", String.class)).isEqualTo("RESEMBLES_RECORDED");
+        assertThat(page.read("$.content[1].stockCode", String.class)).isEqualTo("TCS");
+        assertThat(page.read("$.content[1].reasonCode", String.class)).isEqualTo("AWAITING_CORPORATE_ACTION");
     }
 
     @Test
@@ -87,9 +83,8 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
 
         // When
-        given().header("Authorization", "Bearer " + generateToken(USER))
-                .post("/api/v1/me/portfolio/pending-trades/release").then().statusCode(200)
-                .body("stillPending", equalTo(List.of(sale.getId())));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/release").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.stillPending").isEqualTo(List.of(sale.getId()));
 
         // Then
         PendingTradeEntity current = pendingTradeRepository.findById(sale.getId()).orElseThrow();
@@ -124,10 +119,10 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
 
         // When / Then
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "RECORD"))
-                .post("/api/v1/me/portfolio/pending-trades/" + sale.getId() + "/resolution").then().statusCode(400)
-                .body("detail", containsString("0 held on 2025-05-02, 4 sold"));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + sale.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("0 held on 2025-05-02, 4 sold"));
         assertThat(pendingTradeRepository.findById(sale.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.PENDING);
         assertThat(transactionRepository.findByEmail(USER)).isEmpty();
     }
@@ -139,19 +134,16 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
         PendingTradeEntity buy = savePending("INFY", PendingReasonCode.WAITING_BEHIND, "broker-trade:waiting-buy",
                 TransactionType.BUY, 7, 120.0, LocalDate.of(2025, 5, 3));
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "RECORD"))
-                .post("/api/v1/me/portfolio/pending-trades/" + buy.getId() + "/resolution").then().statusCode(400)
-                .body("detail", containsString("waits behind an earlier INFY row"));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + buy.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("waits behind an earlier INFY row"));
 
         // When
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.ofEntries(Map.entry("stockCode", "INFY"), Map.entry("isin", isinFor("INFY")),
-                        Map.entry("brokerName", "ZERODHA"), Map.entry("direction", "CREDIT"),
-                        Map.entry("reasonCode", "OPENING_POSITION"), Map.entry("movementDate", "2025-05-01"),
-                        Map.entry("acquisitionDate", "2025-04-01"), Map.entry("acquisitionDateBound", "EXACT"),
-                        Map.entry("acquisitionMode", "PURCHASE"), Map.entry("quantity", 2), Map.entry("unitCost", 100)))
-                .post("/api/v1/me/portfolio/movements").then().statusCode(201);
+        client.post().uri("/api/v1/me/portfolio/movements").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.ofEntries(Map.entry("stockCode", "INFY"), Map.entry("isin", isinFor("INFY")), Map.entry("brokerName", "ZERODHA"), Map.entry("direction", "CREDIT"), Map.entry("reasonCode", "OPENING_POSITION"), Map.entry("movementDate", "2025-05-01"), Map.entry("acquisitionDate", "2025-04-01"), Map.entry("acquisitionDateBound", "EXACT"), Map.entry("acquisitionMode", "PURCHASE"), Map.entry("quantity", 2), Map.entry("unitCost", 100)))
+                .exchange().expectStatus().isEqualTo(201);
 
         // Then — the full sale stays pending against 2 shares, and the later buy still waits.
         assertThat(transactionRepository.findByEmail(USER)).isEmpty();
@@ -172,9 +164,9 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 TransactionType.BUY, 7, 120.0, LocalDate.of(2025, 5, 3));
 
         // When
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "NOT_A_TRADE"))
-                .post("/api/v1/me/portfolio/pending-trades/" + sale.getId() + "/resolution").then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + sale.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE")).exchange().expectStatus().isEqualTo(200);
 
         // Then — the only recorded trade is the later buy.
         assertThat(pendingTradeRepository.findById(sale.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.NOT_A_TRADE);
@@ -192,12 +184,11 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 TransactionType.BUY, 1, 10000.0, LocalDate.of(2024, 3, 19));
 
         // When — resolve as NOT_A_TRADE
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "NOT_A_TRADE", "note", "Rejected buyback return row"))
-                .post("/api/v1/me/portfolio/pending-trades/" + pending.getId() + "/resolution").then().statusCode(200)
-                .body("status", equalTo("NOT_A_TRADE"))
-                .body("resolution", equalTo("NOT_A_TRADE"))
-                .body("alreadyResolved", equalTo(false));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + pending.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE", "note", "Rejected buyback return row")).exchange()
+                .expectStatus().isEqualTo(200).expectBody().jsonPath("$.status").isEqualTo("NOT_A_TRADE")
+                .jsonPath("$.resolution").isEqualTo("NOT_A_TRADE").jsonPath("$.alreadyResolved").isEqualTo(false);
 
         // Then — no trade recorded, key stays settled, audit note kept
         assertThat(transactionRepository.findByEmail(USER)).isEmpty();
@@ -207,16 +198,16 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
         assertThat(saved.getResolutionNote()).isEqualTo("Rejected buyback return row");
 
         // Repeat same resolution → idempotent 200
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "NOT_A_TRADE"))
-                .post("/api/v1/me/portfolio/pending-trades/" + pending.getId() + "/resolution").then().statusCode(200)
-                .body("alreadyResolved", equalTo(true));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + pending.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE")).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.alreadyResolved").isEqualTo(true);
 
         // Conflicting resolution → 400
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "SAME_TRADE"))
-                .post("/api/v1/me/portfolio/pending-trades/" + pending.getId() + "/resolution").then().statusCode(400)
-                .body("detail", containsString("already resolved as NOT_A_TRADE"));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + pending.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "SAME_TRADE")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("already resolved as NOT_A_TRADE"));
     }
 
     @Test
@@ -224,17 +215,16 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
         // Given — a held BUY so we can sell against it, and a BUYBACK corporate action
         PendingTradeEntity buy = savePending("BAJAJ", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:bajaj-buy",
                 TransactionType.BUY, 5, 8339.05, LocalDate.of(2024, 2, 21));
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "RECORD"))
-                .post("/api/v1/me/portfolio/pending-trades/" + buy.getId() + "/resolution").then().statusCode(200)
-                .body("status", equalTo("RECORDED"))
-                .body("alreadyResolved", equalTo(false));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + buy.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.status").isEqualTo("RECORDED").jsonPath("$.alreadyResolved").isEqualTo(false);
 
         // Repeating RECORD on the already-recorded row is idempotent
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "RECORD"))
-                .post("/api/v1/me/portfolio/pending-trades/" + buy.getId() + "/resolution").then().statusCode(200)
-                .body("alreadyResolved", equalTo(true));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + buy.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.alreadyResolved").isEqualTo(true);
 
         CorporateActionEntity buyback = new CorporateActionEntity();
         buyback.setStockCode("BAJAJ");
@@ -257,10 +247,10 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
         body.put("corporateActionId", buyback.getId());
         body.put("note", "2 of 5 accepted in tender");
 
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(body)
-                .post("/api/v1/me/portfolio/pending-trades/" + tender.getId() + "/resolution").then().statusCode(200)
-                .body("status", equalTo("RECORDED"))
-                .body("resolution", equalTo("RECORD_CORRECTED"));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + tender.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON).body(body).exchange()
+                .expectStatus().isEqualTo(200).expectBody().jsonPath("$.status").isEqualTo("RECORDED")
+                .jsonPath("$.resolution").isEqualTo("RECORD_CORRECTED");
 
         // Then — recorded sale carries corrected quantity, price, and BUYBACK corporate action
         List<TransactionEntity> sells = transactionRepository.findByEmail(USER).stream()
@@ -286,18 +276,17 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 LocalDate.of(2024, 3, 19));
 
         // Quantity override on a multi-row group is refused
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "RECORD_CORRECTED", "quantity", 1.0))
-                .post("/api/v1/me/portfolio/pending-trades/groups/" + groupId + "/resolution").then().statusCode(400)
-                .body("detail", containsString("multi-row group"));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/groups/" + groupId + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD_CORRECTED", "quantity", 1.0)).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("multi-row group"));
 
         // When — resolve whole group as NOT_A_TRADE
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "NOT_A_TRADE", "note", "Tender rejected, shares stayed in demat"))
-                .post("/api/v1/me/portfolio/pending-trades/groups/" + groupId + "/resolution").then().statusCode(200)
-                .body("groupId", equalTo(groupId))
-                .body("status", equalTo("NOT_A_TRADE"))
-                .body("alreadyResolved", equalTo(false));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/groups/" + groupId + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE", "note", "Tender rejected, shares stayed in demat")).exchange()
+                .expectStatus().isEqualTo(200).expectBody().jsonPath("$.groupId").isEqualTo(groupId)
+                .jsonPath("$.status").isEqualTo("NOT_A_TRADE").jsonPath("$.alreadyResolved").isEqualTo(false);
 
         // Then — both rows marked NOT_A_TRADE, no trade recorded
         assertThat(pendingTradeRepository.findById(sell.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.NOT_A_TRADE);
@@ -305,10 +294,10 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
         assertThat(transactionRepository.findByEmail(USER)).isEmpty();
 
         // Repeat same group resolution → idempotent 200
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "NOT_A_TRADE"))
-                .post("/api/v1/me/portfolio/pending-trades/groups/" + groupId + "/resolution").then().statusCode(200)
-                .body("alreadyResolved", equalTo(true));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/groups/" + groupId + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE")).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.alreadyResolved").isEqualTo(true);
     }
 
     @Test
@@ -318,11 +307,9 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 TransactionType.BUY, 3, 1450.0, LocalDate.of(2025, 5, 10));
 
         // When
-        given().header("Authorization", "Bearer " + generateToken(USER))
-                .post("/api/v1/me/portfolio/pending-trades/release").then().statusCode(200)
-                .body("recorded", hasSize(1))
-                .body("recorded[0]", equalTo(pending.getId()))
-                .body("failed.size()", equalTo(0));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/release").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.recorded.length()").isEqualTo(1)
+                .jsonPath("$.recorded[0]").isEqualTo(pending.getId()).jsonPath("$.failed.length()").isEqualTo(0);
 
         // Then
         assertThat(transactionRepository.findByEmail(USER)).hasSize(1);

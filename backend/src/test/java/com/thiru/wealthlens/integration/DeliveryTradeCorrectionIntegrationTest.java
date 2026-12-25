@@ -1,13 +1,12 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +14,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 /**
@@ -223,11 +223,11 @@ class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
         // When
         byte[] file = OpeningBackfillIntegrationTest.tradebook(new String[] {FUND, isinFor(FUND), "2025-05-02", "BSE", "MF", "", "buy",
             "false", "100", "80", "BUY1", "BUY1", "2025-05-02T00:00:00"});
-        given().header("Authorization", "Bearer " + generateToken(EMAIL)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", ownHolderId(EMAIL))
-                .multiPart("coversFrom", "2025-01-01").multiPart("coversTo", "2025-09-01")
-                .post("/api/v1/me/portfolio/transactions/broker-imports").then().statusCode(200)
-                .body(containsString("Opening backfill: 1 recorded"));
+        client.post().uri("/api/v1/me/portfolio/transactions/broker-imports").header("Authorization", "Bearer " + generateToken(EMAIL))
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.xlsx", file).with("brokerName", "ZERODHA").with("accountHolderId", ownHolderId(EMAIL)).with("coversFrom", "2025-01-01").with("coversTo", "2025-09-01").parts())
+                .exchange().expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Opening backfill: 1 recorded"));
 
         // Then
         assertMoney(90, exitLoadOf(sale));

@@ -26,7 +26,6 @@
         <bouncycastle.version>1.87</bouncycastle.version>
         <springdoc.version>3.3.1</springdoc.version>
         <flying-saucer-pdf.version>10.9.0</flying-saucer-pdf.version>
-        <rest-assured.version>7.0.1</rest-assured.version>
         <archunit.version>1.5.1</archunit.version>
         <jacoco.version>0.8.16</jacoco.version>
         <pitest.version>1.31.1</pitest.version>
@@ -35,7 +34,7 @@
         <!--
           Surefire honours this property natively. It defaults to false so that a failing
           test fails the build for every local and IDE run. CI passes -Dmaven.test.failure.ignore=true
-          so that the `verify` phase is still reached and the consolidated HTML report is generated;
+          so that the `verify` phase is still reached and the HTML test report is written;
           the workflow's surefire-XML gate is what fails the pipeline there.
         -->
         <maven.test.failure.ignore>false</maven.test.failure.ignore>
@@ -88,20 +87,6 @@
                 <groupId>org.bouncycastle</groupId>
                 <artifactId>bcpkix-jdk18on</artifactId>
                 <version>${bouncycastle.version}</version>
-            </dependency>
-
-            <!-- REST Assured (not managed by Spring Boot parent) -->
-            <dependency>
-                <groupId>io.rest-assured</groupId>
-                <artifactId>rest-assured</artifactId>
-                <version>${rest-assured.version}</version>
-                <scope>test</scope>
-            </dependency>
-            <dependency>
-                <groupId>io.rest-assured</groupId>
-                <artifactId>json-path-gpath</artifactId>
-                <version>${rest-assured.version}</version>
-                <scope>test</scope>
             </dependency>
 
             <!-- ArchUnit (not managed by Spring Boot parent) -->
@@ -459,7 +444,6 @@
 
     <modules>
         <module>backend</module>
-        <module>test-report</module>
     </modules>
 
 

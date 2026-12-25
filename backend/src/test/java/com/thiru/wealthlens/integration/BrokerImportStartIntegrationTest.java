@@ -3,10 +3,8 @@ package com.thiru.wealthlens.integration;
 import static com.thiru.wealthlens.integration.BrokerImportIntegrationTest.fyers;
 import static com.thiru.wealthlens.integration.OpeningBackfillIntegrationTest.equity;
 import static com.thiru.wealthlens.integration.OpeningBackfillIntegrationTest.tradebook;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.portfolio.dto.BrokerImportStartRequest;
 import com.thiru.wealthlens.portfolio.dto.CustodyTransferRequest;
@@ -22,9 +20,7 @@ import com.thiru.wealthlens.portfolio.service.CustodyTransferService;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.service.SecurityMovementService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
-import io.restassured.specification.RequestSpecification;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -38,7 +34,9 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -85,7 +83,9 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
         String trade = jdbc().queryForObject("SELECT id FROM portfolio.transactions WHERE email = ?", String.class, EMAIL);
 
         // When
-        importEarlier().statusCode(400).body("detail", containsString(trade)).body("detail", containsString("2024-06-01"));
+        importEarlier().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(trade))
+                .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("2024-06-01"));
 
         // Then
         assertThat(jdbc().queryForList("SELECT id FROM portfolio.transactions WHERE email = ?", String.class, EMAIL))
@@ -103,8 +103,8 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
             "120.00", "600.00", "Equity", "=\"O1\"", "=\"T1\""});
 
         // When
-        upload(file, "tradebook.csv", BrokerName.FYERS).multiPart("exchangeName", "NSE")
-                .post(IMPORTS).then().statusCode(400).body("detail", containsString("no same-day intraday buy"));
+        send(upload(file, "tradebook.csv", BrokerName.FYERS).with("exchangeName", "NSE")).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("no same-day intraday buy"));
 
         // Then
         assertThat(startOf(BrokerName.FYERS)).isEqualTo(START);
@@ -121,9 +121,9 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
         row[1] = "";
 
         // When
-        upload(tradebook(row), "tradebook.xlsx", BrokerName.ZERODHA).multiPart("ipoCreditDate", "INFY:" + EARLIER)
-                .post(IMPORTS).then().statusCode(200).body(containsString("1 IPO credit recorded"))
-                .body(containsString("Import start moved from " + START + " to " + EARLIER));
+        send(upload(tradebook(row), "tradebook.xlsx", BrokerName.ZERODHA).with("ipoCreditDate", "INFY:" + EARLIER))
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer)
+                        .contains("1 IPO credit recorded").contains("Import start moved from " + START + " to " + EARLIER));
 
         // Then
         assertThat(startOf(BrokerName.ZERODHA)).isEqualTo(EARLIER);
@@ -136,9 +136,9 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
         byte[] file = tradebook();
 
         // When
-        upload(file, "tradebook.xlsx", BrokerName.ZERODHA)
-                .multiPart("coversFrom", EARLIER.toString()).multiPart("coversTo", START.toString())
-                .post(IMPORTS).then().statusCode(200).body(containsString("Import start moved from " + START + " to " + EARLIER));
+        send(upload(file, "tradebook.xlsx", BrokerName.ZERODHA).with("coversFrom", EARLIER.toString()).with("coversTo", START.toString()))
+                .expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Import start moved from " + START + " to " + EARLIER));
 
         // Then
         assertThat(startOf(BrokerName.ZERODHA)).isEqualTo(EARLIER);
@@ -178,7 +178,7 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
     private void assertStartMoveWaitsFor(Supplier<String> writer) throws Exception {
         JdbcTemplate jdbc = jdbc();
         try (var executor = Executors.newSingleThreadExecutor()) {
-            AtomicReference<Future<ValidatableResponse>> upload = new AtomicReference<>();
+            AtomicReference<Future<ResponseSpec>> upload = new AtomicReference<>();
             String entry = new TransactionTemplate(transactionManager).execute(status -> {
                 String id = writer.get();
                 entityManager.flush();
@@ -187,7 +187,8 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
                 await().atMost(Duration.ofSeconds(15)).until(() -> Boolean.TRUE.equals(waitingOnImportLock(jdbc, writerPid)));
                 return id;
             });
-            upload.get().get(15, TimeUnit.SECONDS).statusCode(400).body("detail", containsString(entry));
+            upload.get().get(15, TimeUnit.SECONDS).expectStatus().isEqualTo(400).expectBody()
+                    .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(entry));
         }
         assertThat(startOf(BrokerName.ZERODHA)).isEqualTo(START);
         assertThat(jdbc.queryForList("SELECT id FROM portfolio.transactions WHERE email = ? AND stock_code = 'INFY'",
@@ -211,10 +212,10 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void buyTcs(BrokerName broker, String date) {
-        given().header("Authorization", "Bearer " + generateToken(EMAIL)).contentType(ContentType.JSON)
-                .body(Map.of("stockCode", "TCS", "brokerName", broker, "accountHolderId", holder, "assetType", "EQUITY",
-                        "exchangeName", "NSE", "transactionType", "BUY", "transactionDate", date, "quantity", 10, "price", 100.0))
-                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(EMAIL))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("stockCode", "TCS", "brokerName", broker, "accountHolderId", holder, "assetType", "EQUITY", "exchangeName", "NSE", "transactionType", "BUY", "transactionDate", date, "quantity", 10, "price", 100.0))
+                .exchange().expectStatus().isEqualTo(200);
     }
 
     private void setStart(BrokerName broker) {
@@ -225,14 +226,18 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
         return starts.startOf(USER, broker, holder).orElseThrow();
     }
 
-    private ValidatableResponse importEarlier() {
+    private ResponseSpec importEarlier() {
         byte[] file = tradebook(equity(EARLIER.toString(), "buy", 1, 100, "T1", "O1"));
-        return upload(file, "tradebook.xlsx", BrokerName.ZERODHA).post(IMPORTS).then();
+        return send(upload(file, "tradebook.xlsx", BrokerName.ZERODHA));
     }
 
-    private RequestSpecification upload(byte[] file, String filename, BrokerName broker) {
-        return given().header("Authorization", "Bearer " + generateToken(EMAIL)).multiPart("file", filename, file)
-                .multiPart("brokerName", broker.name()).multiPart("accountHolderId", holder);
+    private ResponseSpec send(UploadForm form) {
+        return client.post().uri(IMPORTS).header("Authorization", "Bearer " + generateToken(EMAIL))
+                .contentType(MediaType.MULTIPART_FORM_DATA).body(form.parts()).exchange();
+    }
+
+    private UploadForm upload(byte[] file, String filename, BrokerName broker) {
+        return UploadForm.of(filename, file).with("brokerName", broker.name()).with("accountHolderId", holder);
     }
 
     private JdbcTemplate jdbc() {

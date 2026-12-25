@@ -7,7 +7,6 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import io.restassured.RestAssured;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -32,11 +31,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -126,7 +122,7 @@ class BulkHistoryIntegrationTest extends AbstractIntegrationTest {
                 return "transactions.xlsx";
             }
         });
-        return client().exchange(URI.create("http://localhost:" + RestAssured.port + UPLOAD), HttpMethod.POST,
+        return exchange(URI.create(serverUrl + UPLOAD), HttpMethod.POST,
                 new HttpEntity<>(body, headers), String.class);
     }
 
@@ -170,20 +166,8 @@ class BulkHistoryIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(generateToken(email));
-        return client().exchange(URI.create("http://localhost:" + RestAssured.port + path), method,
+        return exchange(URI.create(serverUrl + path), method,
                 new HttpEntity<>(body, headers), String.class);
-    }
-
-    /** A client that answers the response itself, so a refusal's body is read rather than thrown. */
-    private static RestTemplate client() {
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return client;
     }
 
     /** A Q1 sheet in the upload's layout: one late buy of 1 @ 50 per date, all of the login's own holding. */

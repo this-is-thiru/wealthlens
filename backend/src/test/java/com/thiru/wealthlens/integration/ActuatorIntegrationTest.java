@@ -2,7 +2,6 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -12,12 +11,12 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Health and readiness for an admin (W-359a, D-853): a {@code SUPER_USER} reads them, anyone else is refused, and no other
- * Actuator endpoint is served. Over {@code java.net.http}: RestAssured's GET throws an NPE in this suite (session 59).
+ * Actuator endpoint is served.
  */
 class ActuatorIntegrationTest extends AbstractIntegrationTest {
 
     private static HttpResponse<String> get(String path, String token) throws IOException, InterruptedException {
-        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path)).GET();
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(serverUrl + path)).GET();
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
         }

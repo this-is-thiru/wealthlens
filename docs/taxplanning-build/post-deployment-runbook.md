@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.86` (PRs #181 to #184, merge b631a682), at Flyway v80.
+hosted. Dev, staging and prod run `m1.87` (PRs #185 and #186, merge 6bbffcf95), at Flyway v80.
 
 | § | What | When |
 |---|---|---|
@@ -164,14 +164,13 @@ refuse share trades. A sale of a fund with no holdings figures is recorded as no
 W-654 (D-1639) made the static data the same on dev, staging and prod on 2026-12-25 via `align-w654.sh` (run log): each dumped first, 186, 94 and 93
 differences → 0 on each, users' rows and the rebuild differences unchanged. Keeping it so is §1.92.
 
-**The next release, both sessions.** One release carries everything on `master` after `b631a682`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `6bbffcf95`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-658, W-659 | A, `m1.88` | none | Nothing: libraries and one reader fix. Rehearse the packaged app on a copy first: Spring Boot, Flyway and the driver all move |
-| W-664, W-665 | B, `m1.75` | none | Nothing: reads |
-| W-670, W-671 | A, `m1.89` | none | Nothing: the PDF reader and the way an export is written. In the rehearsal, upload one PDF and download one workbook |
+| W-670, W-671 | A, #187 | none | Nothing: the PDF reader and the way an export is written. In the rehearsal, upload one PDF and download one workbook |
+| W-672, W-673, W-674 | A, `m1.90` | none | Nothing: tests, the build, and how three classes check for blank text |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -741,3 +740,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-25 | staging | start `m1.86` (b631a682; PRs #181 to #184: W-647 part 1, W-655 to W-657, W-660 to W-663; no migration), `deploy-m1.86.sh` | session B, on the owner's word | dump `staging-pre-m1.86.dump` 885353 B; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; lots, trades, movements, sales and recorded charges unchanged; four trade searches, one with an OR group, found what the database counts (320, 201, 320, 172); both traded days on 59 of 62 holdings; rebuild differences 251 as before; an OR outside a group refused with a 400; sign-in 200 — OK |
 | 2026-12-25 | prod | start `m1.86` (b631a682; PRs #181 to #184: W-647 part 1, W-655 to W-657, W-660 to W-663; no migration), `deploy-m1.86.sh` | session B, on the owner's word | dump `prod-pre-m1.86.dump` 891345 B; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; lots, trades, movements, sales and recorded charges unchanged; four trade searches, one with an OR group, found what the database counts (448, 278, 448, 171); both traded days on 68 of 71 holdings, the other three without a trade of their own; rebuild differences 272 as before; an OR outside a group refused with a 400; sign-in 200 — OK |
 | 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.86` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-25 | dev | start `m1.87` (6bbffcf95; PRs #185 and #186: W-658, W-659, W-664, W-665; no migration), `deploy-m1.87.sh` | session B, on the owner's word | dump `dev-pre-m1.87.dump` 1562435 B; Spring Boot 4.2.1; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; lots, trades, movements, sales and recorded charges unchanged; trade searches as the database counts (0, no trades here); the charge gaps and the reconciliation by page answered, the owner's login holding no charge rows; the trade template workbook downloaded; no tax report drawn, as no computation is on file; rebuild differences 0 as before; sign-in 200 — OK |
+| 2026-12-25 | staging | start `m1.87` (6bbffcf95; PRs #185 and #186: W-658, W-659, W-664, W-665; no migration), `deploy-m1.87.sh` | session B, on the owner's word | dump `staging-pre-m1.87.dump` 887459 B; Spring Boot 4.2.1; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; lots, trades, movements, sales and recorded charges unchanged; trade searches as the database counts (320, 201, 320, 172); both traded days on 59 of 62 holdings; the charge gaps and the reconciliation by page answered, the owner's login holding no charge rows; the trade template workbook downloaded; no tax report drawn, as no computation is on file; rebuild differences 251 as before; sign-in 200 — OK |
+| 2026-12-25 | prod | start `m1.87` (6bbffcf95; PRs #185 and #186: W-658, W-659, W-664, W-665; no migration), `deploy-m1.87.sh` | session B, on the owner's word | dump `prod-pre-m1.87.dump` 893434 B; Spring Boot 4.2.1; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; lots, trades, movements, sales and recorded charges unchanged; trade searches as the database counts (448, 278, 448, 171); both traded days on 68 of 71 holdings; the charge gaps and the reconciliation by page answered, the owner's login holding no charge rows; the trade template workbook downloaded; no tax report drawn, as no computation is on file; rebuild differences 272 as before; sign-in 200 — OK |
+| 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.87` | session B | `static data: 0 differences between dev, staging, prod` — OK |

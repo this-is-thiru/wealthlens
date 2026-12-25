@@ -3,7 +3,6 @@ package com.thiru.wealthlens.integration;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,10 +15,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -44,14 +39,7 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(generateToken(EMAIL, role));
-        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + path), method, new HttpEntity<>(body, headers),
+        return exchange(URI.create(serverUrl + path), method, new HttpEntity<>(body, headers),
                 String.class);
     }
 
@@ -255,19 +243,12 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(generateToken(EMAIL, "USER"));
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
 
         // When -- this user's token on the admin routes: the perform for every user, and the other user's holdings
-        ResponseEntity<String> performed = client.exchange(URI.create("http://localhost:" + RestAssured.port
+        ResponseEntity<String> performed = exchange(URI.create(serverUrl
                         + "/api/v1/admin/corporate-actions/abc/perform"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("month", "JANUARY", "year", 2026, "brokerName", "ZERODHA"), headers), String.class);
-        ResponseEntity<String> read = client.exchange(URI.create("http://localhost:" + RestAssured.port
+        ResponseEntity<String> read = exchange(URI.create(serverUrl
                 + "/api/v1/admin/portfolio/users/" + other + "/stocks"), HttpMethod.GET, new HttpEntity<>(headers), String.class);
 
         // Then

@@ -13,7 +13,6 @@ import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,7 +23,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * A V2 buy no rate card prices keeps its entered charge, and selling it refuses the capital-gains summary rather than guess
@@ -67,8 +65,8 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(EMAIL));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        var response = new RestTemplate().exchange(
-                URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/portfolio/transaction/v2"),
+        var response = exchangeSuccessfully(
+                URI.create(serverUrl + "/api/v1/me/portfolio/transaction/v2"),
                 HttpMethod.POST, new HttpEntity<>(request, headers), String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
     }

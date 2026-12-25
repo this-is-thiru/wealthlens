@@ -1,17 +1,15 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.hasSize;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 class InstrumentValuationIntegrationTest extends AbstractIntegrationTest {
 
@@ -29,10 +27,11 @@ class InstrumentValuationIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> infy = quoted("INFY", 1150);
         Map<String, Object> another = quoted("OTHER", 200);
 
-        post(admin, List.of(infy)).statusCode(200).body("created", hasSize(1));
-        post(admin, List.of(infy)).statusCode(200).body("skipped", hasSize(1));
-        post(admin, List.of(another, quoted("INFY", 1100))).statusCode(400).body("detail", containsString("INFY"));
-        post(admin, List.of(another)).statusCode(200).body("created", hasSize(1));
+        post(admin, List.of(infy)).expectStatus().isEqualTo(200).expectBody().jsonPath("$.created.length()").isEqualTo(1);
+        post(admin, List.of(infy)).expectStatus().isEqualTo(200).expectBody().jsonPath("$.skipped.length()").isEqualTo(1);
+        post(admin, List.of(another, quoted("INFY", 1100))).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("INFY"));
+        post(admin, List.of(another)).expectStatus().isEqualTo(200).expectBody().jsonPath("$.created.length()").isEqualTo(1);
     }
 
     @Test
@@ -40,12 +39,13 @@ class InstrumentValuationIntegrationTest extends AbstractIntegrationTest {
         String admin = generateToken(ADMIN, "SUPER_USER");
         Map<String, Object> unlisted = Map.of("stockCode", "NEW", "valuedOn", "2018-01-31", "basis", "NOT_LISTED");
 
-        post(admin, List.of(unlisted)).statusCode(200).body("created[0].basis", org.hamcrest.Matchers.is("NOT_LISTED"));
+        post(admin, List.of(unlisted)).expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.created[0].basis").isEqualTo("NOT_LISTED");
     }
 
     @Test
     void register_whenCallerIsNotAnAdministrator_refusesTheRequest() {
-        post(generateToken("instrument-values-user@example.com"), List.of(quoted("INFY", 1150))).statusCode(403);
+        post(generateToken("instrument-values-user@example.com"), List.of(quoted("INFY", 1150))).expectStatus().isEqualTo(403);
     }
 
     @Test
@@ -63,18 +63,19 @@ class InstrumentValuationIntegrationTest extends AbstractIntegrationTest {
                 "valuePerUnitRupees", 1166.0, "exchange", "NSE", "quotedOn", "2018-02-01");
 
         // When / Then
-        post(admin, List.of(nse, bse, hand)).statusCode(200).body("created", hasSize(3));
-        post(admin, List.of(nse, bse)).statusCode(200).body("skipped", hasSize(2));
-        post(admin, List.of(badExchange)).statusCode(400).body("detail", containsString("UNKNOWN"));
-        post(admin, List.of(futureQuotedOn)).statusCode(400);
+        post(admin, List.of(nse, bse, hand)).expectStatus().isEqualTo(200).expectBody().jsonPath("$.created.length()").isEqualTo(3);
+        post(admin, List.of(nse, bse)).expectStatus().isEqualTo(200).expectBody().jsonPath("$.skipped.length()").isEqualTo(2);
+        post(admin, List.of(badExchange)).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("UNKNOWN"));
+        post(admin, List.of(futureQuotedOn)).expectStatus().isEqualTo(400);
     }
 
     private static Map<String, Object> quoted(String stock, int rupees) {
         return Map.of("stockCode", stock, "valuedOn", "2018-01-31", "basis", "QUOTED_HIGH", "valuePerUnitRupees", rupees);
     }
 
-    private ValidatableResponse post(String token, List<Map<String, Object>> valuations) {
-        return given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
-                .body(Map.of("valuations", valuations)).post(PATH).then();
+    private ResponseSpec post(String token, List<Map<String, Object>> valuations) {
+        return client.post().uri(PATH).header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("valuations", valuations)).exchange();
     }
 }

@@ -1,8 +1,9 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jayway.jsonpath.DocumentContext;
+import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.auth.dto.LoginRequest;
 import com.thiru.wealthlens.auth.dto.RegistrationRequest;
 import com.thiru.wealthlens.auth.entity.UserDetail;
@@ -12,10 +13,6 @@ import com.thiru.wealthlens.shared.privacy.PrivacyConsent;
 import com.thiru.wealthlens.shared.privacy.PrivacyConsentRepository;
 import com.thiru.wealthlens.shared.privacy.PrivacyNotice;
 import com.thiru.wealthlens.shared.privacy.PrivacyRecordErasure;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.path.json.JsonPath;
-import io.restassured.response.ValidatableResponse;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -26,7 +23,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -58,7 +57,7 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
         String version = publishedVersion();
 
         // When
-        register(version).statusCode(201);
+        register(version).expectStatus().isEqualTo(201);
 
         // Then — given at the registration, the moment the account's sign-in count also starts (W-249)
         PrivacyConsent consent = onlyConsentOf(ANU);
@@ -70,7 +69,7 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void register_whenNoVersionIsSent_isRefusedAndStoresNothing() {
         // When / Then
-        register(null).statusCode(400);
+        register(null).expectStatus().isEqualTo(400);
         assertThat(storedLogin(ANU)).isNull();
         assertThat(privacyConsentRepository.findByEmail(ANU)).isEmpty();
     }
@@ -78,7 +77,7 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void register_whenAnotherVersionIsSent_isRefusedAndStoresNothing() {
         // When / Then — a notice the person was not shown
-        register("0").statusCode(400);
+        register("0").expectStatus().isEqualTo(400);
         assertThat(storedLogin(ANU)).isNull();
         assertThat(privacyConsentRepository.findByEmail(ANU)).isEmpty();
     }
@@ -95,13 +94,13 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
         String version = publishedVersion();
 
         // When
-        JsonPath first = signIn();
+        DocumentContext first = signIn();
         PrivacyConsent recorded = onlyConsentOf(ANU);
         signIn();
 
         // Then — s.5(2)(a): the link and version in the response; one record, its time unchanged by the second sign-in
-        assertThat(first.getString("privacy_notice")).isEqualTo("/privacy");
-        assertThat(first.getString("privacy_notice_version")).isEqualTo(version);
+        assertThat(first.read("$.privacy_notice", String.class)).isEqualTo("/privacy");
+        assertThat(first.read("$.privacy_notice_version", String.class)).isEqualTo(version);
         assertThat(recorded.getNoticeVersion()).isEqualTo(version);
         assertThat(recorded.getNoticedAt()).isNotNull();
         assertThat(recorded.getGivenAt()).isNull();
@@ -111,7 +110,7 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void login_whenTheAccountConsentedAtRegistration_addsNoNoticeRecord() {
         // Given
-        register(publishedVersion()).statusCode(201);
+        register(publishedVersion()).expectStatus().isEqualTo(201);
 
         // When
         signIn();
@@ -125,7 +124,7 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void erase_whenTheAccountIsErased_itsConsentGoesWithIt() {
         // Given
-        register(publishedVersion()).statusCode(201);
+        register(publishedVersion()).expectStatus().isEqualTo(201);
 
         // When
         privacyRecordErasure.erase(ANU);
@@ -183,11 +182,10 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
         return publishedNotice().version();
     }
 
-    /* RestAssured's GET fails inside its Groovy dispatch in this suite; PrivacyNoticeIntegrationTest reads the same way. */
     private static String get(String path) {
         try {
             HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
-                    URI.create(RestAssured.baseURI + ":" + RestAssured.port + path)).GET().build(),
+                    URI.create(serverUrl + path)).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(response.statusCode()).as("GET %s", path).isEqualTo(200);
             return response.body();
@@ -199,20 +197,20 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private ValidatableResponse register(String version) {
+    private ResponseSpec register(String version) {
         RegistrationRequest request = new RegistrationRequest();
         request.setEmail(ANU);
         request.setPassword(PASSWORD);
         request.setPrivacyNoticeVersion(version);
-        return given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then();
+        return client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(request).exchange();
     }
 
-    private JsonPath signIn() {
+    private DocumentContext signIn() {
         LoginRequest request = new LoginRequest();
         request.setEmail(ANU);
         request.setPassword(PASSWORD);
-        return given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/login").then().statusCode(200)
-                .extract().jsonPath();
+        return JsonPath.parse(client.post().uri("/api/v1/public/auth/login").contentType(MediaType.APPLICATION_JSON).body(request)
+                .exchange().expectStatus().isEqualTo(200).expectBody(String.class).returnResult().getResponseBody());
     }
 
     private PrivacyConsent onlyConsentOf(String email) {

@@ -3,7 +3,6 @@ package com.thiru.wealthlens.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
@@ -16,9 +15,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The admin rebuild takes the holding's lock like a trade does (W-540m): run together on the same key, they leave one outcome and
@@ -77,14 +73,7 @@ class HoldingRebuildConcurrencyIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(generateToken(EMAIL, role));
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + path), method,
+        return exchange(URI.create(serverUrl + path), method,
                 new HttpEntity<>(body, headers), String.class);
     }
 }

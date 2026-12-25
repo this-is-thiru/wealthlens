@@ -8,11 +8,8 @@ import static com.thiru.wealthlens.integration.BrokerImportIntegrationTest.trade
 import static com.thiru.wealthlens.integration.BrokerImportIntegrationTest.upstox;
 import static com.thiru.wealthlens.integration.BrokerImportIntegrationTest.upstoxWorkbook;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -31,10 +28,7 @@ import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
-import io.restassured.specification.RequestSpecification;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
@@ -47,6 +41,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 /**
  * The kinds of row the owner's full files hold and the first samples did not (W-540q8), in made-up files: a trade-for-trade share and a
@@ -83,8 +79,8 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         }
 
         // When
-        importFile("ZERODHA", tradebook(buy, sale)).statusCode(200).body(containsString("2 recorded"))
-                .body(not(containsString("intraday")));
+        importFile("ZERODHA", tradebook(buy, sale)).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("2 recorded").doesNotContain("intraday"));
 
         // Then
         assertThat(trades()).extracting(TransactionEntity::getTradeNature).containsOnly(TradeNature.DELIVERY);
@@ -101,24 +97,24 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         byte[] file = tradebook(regularRow("BUYCO", isinFor("BUYCO"), "2025-05-02", "buy", 1, 3000), buybackRow());
 
         // When
-        importFile("ZERODHA", file).statusCode(200).body(containsString("1 recorded")).body(containsString("1 held"))
-                .body(containsString("the file names no exchange for this buyback; NSE is recorded"));
+        importFile("ZERODHA", file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 recorded").contains("1 held").contains("the file names no exchange for this buyback; NSE is recorded"));
 
         // Then
         assertThat(pendingTradeRepository.findAll()).singleElement()
                 .satisfies(row -> assertThat(row.getReasonCode()).isEqualTo(PendingReasonCode.INSIDE_TENDER_WINDOW));
 
         // When — the owner says the company bought it back
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "TENDER", "acceptedQuantity", 1))
-                .post("/api/v1/me/portfolio/pending-trades/" + pendingTradeRepository.findAll().getFirst().getId() + "/resolution")
-                .then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + pendingTradeRepository.findAll().getFirst().getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "TENDER", "acceptedQuantity", 1)).exchange().expectStatus().isEqualTo(200);
 
         // Then
         TradeOutcomeEntity outcome = tradeOutcomeRepository.findByEmail(USER).getFirst();
         assertThat(outcome.getDisposalCorporateAction()).isEqualTo(CorporateActionType.BUYBACK);
         assertMoney(1000, outcome.getNetProfit());
-        importFile("ZERODHA", file).statusCode(200).body(containsString("0 recorded, 2 already recorded"));
+        importFile("ZERODHA", file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 recorded, 2 already recorded"));
     }
 
     @Test
@@ -129,8 +125,9 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         byte[] file = tradebook(regularRow("BUYCO", isinFor("BUYCO"), "2025-05-02", "buy", 1, 3000), buybackRow());
 
         // When / Then — the header is row 15, so the buyback is row 17
-        importFile("ZERODHA", file).statusCode(400).body("detail", containsString("Row 17: a buyback of BUYCO on 2025-06-10"))
-                .body("detail", containsString("record the company's buyback first"));
+        importFile("ZERODHA", file).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("Row 17: a buyback of BUYCO on 2025-06-10"))
+                .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("record the company's buyback first"));
         assertThat(trades()).isEmpty();
     }
 
@@ -142,10 +139,10 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
                 regularRow("IPOCO", isinFor("IPOCO"), "2025-05-05", "sell", 5, 300.0));
 
         // When — the file is sent twice
-        importFile("ZERODHA", file, "IPOCO:2025-05-01").statusCode(200)
-                .body(containsString("0 IPO credits recorded, 0 already recorded, 1 held until its stock is on file"));
-        importFile("ZERODHA", file, "IPOCO:2025-05-01").statusCode(200)
-                .body(containsString("0 IPO credits recorded, 1 already recorded"));
+        importFile("ZERODHA", file, "IPOCO:2025-05-01").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 IPO credits recorded, 0 already recorded, 1 held until its stock is on file"));
+        importFile("ZERODHA", file, "IPOCO:2025-05-01").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 IPO credits recorded, 1 already recorded"));
 
         // Then — both rows held, once each
         assertThat(pendingTradeRepository.findAll()).hasSize(2)
@@ -163,8 +160,8 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         assertThat(trades()).singleElement()
                 .extracting(TransactionEntity::getTransactionType).isEqualTo(TransactionType.SELL);
         assertThat(lots()).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(7.0));
-        importFile("ZERODHA", file, "IPOCO:2025-05-01").statusCode(200)
-                .body(containsString("0 IPO credits recorded, 1 already recorded"));
+        importFile("ZERODHA", file, "IPOCO:2025-05-01").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 IPO credits recorded, 1 already recorded"));
     }
 
     @Test
@@ -172,7 +169,8 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         // Given — a buyback by a stock not on file, whose event is not stored either
         setStart("ZERODHA");
         byte[] file = tradebook(regularRow("BUYCO", isinFor("BUYCO"), "2025-05-02", "buy", 1, 3000), buybackRow());
-        importFile("ZERODHA", file).statusCode(200).body(containsString("0 recorded")).body(containsString("2 held"));
+        importFile("ZERODHA", file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 recorded").contains("2 held"));
 
         // When — the stock is put on file
         register("BUYCO", "ZERODHA", "BROKER_SYMBOL", "BUYCO");
@@ -181,14 +179,15 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         assertThat(trades()).singleElement().extracting(TransactionEntity::getTransactionType).isEqualTo(TransactionType.BUY);
         PendingTradeEntity buyback = open();
         assertThat(buyback.getReason()).contains("no stored buyback's window covers that date");
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(Map.of("resolution", "RECORD"))
-                .post("/api/v1/me/portfolio/pending-trades/" + buyback.getId() + "/resolution").then().statusCode(400)
-                .body("detail", containsString("it is not recorded as a market sale"));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + buyback.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("it is not recorded as a market sale"));
 
         // When — the event is stored and the held rows released
         storeBuyback();
-        given().header("Authorization", "Bearer " + generateToken(USER)).post("/api/v1/me/portfolio/pending-trades/release").then()
-                .statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/pending-trades/release").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200);
 
         // Then — it waits for the accepted quantity, as every buyback does
         assertThat(open().getReasonCode()).isEqualTo(PendingReasonCode.INSIDE_TENDER_WINDOW);
@@ -210,13 +209,13 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
                 new Object[] {45779.0, "2.50%GOLDBONDS2030SR-I", 10000.0, "NSE", "EQ", BOND_SCRIP, "Equity", "", "", "Buy", 2.0, 5000.0});
 
         // When / Then — an allotment needs its credit date
-        importFile("UPSTOX", file, IPO_SCRIP + ":2025-05-03").statusCode(400)
-                .body("detail", containsString("send ipoCreditDate=" + BOND_SCRIP + ":yyyy-MM-dd"));
+        importFile("UPSTOX", file, IPO_SCRIP + ":2025-05-03").expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("send ipoCreditDate=" + BOND_SCRIP + ":yyyy-MM-dd"));
         assertThat(lots()).isEmpty();
 
         // When
-        importFile("UPSTOX", file, IPO_SCRIP + ":2025-05-03", BOND_SCRIP + ":2025-05-02").statusCode(200)
-                .body(containsString("2 IPO credits recorded")).body(containsString("1 recorded"));
+        importFile("UPSTOX", file, IPO_SCRIP + ":2025-05-03", BOND_SCRIP + ":2025-05-02").expectStatus().isEqualTo(200)
+                .expectBody(String.class).value(answer -> assertThat(answer).contains("2 IPO credits recorded").contains("1 recorded"));
 
         // Then — the shares are sold on BSE and the bond is held at what was paid for it
         assertThat(lots()).singleElement().satisfies(lot -> {
@@ -227,8 +226,9 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
             assertMoney(0, lot.getBrokerCharges());
         });
         assertThat(trades()).singleElement().extracting(TransactionEntity::getExchangeName).isEqualTo("BSE");
-        importFile("UPSTOX", file, IPO_SCRIP + ":2025-05-03", BOND_SCRIP + ":2025-05-02").statusCode(200)
-                .body(containsString("0 IPO credits recorded, 2 already recorded")).body(containsString("0 recorded, 1 already recorded"));
+        importFile("UPSTOX", file, IPO_SCRIP + ":2025-05-03", BOND_SCRIP + ":2025-05-02").expectStatus().isEqualTo(200)
+                .expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 IPO credits recorded, 2 already recorded").contains("0 recorded, 1 already recorded"));
     }
 
     @Test
@@ -239,7 +239,8 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         importFile("UPSTOX", upstox(new Object[] {45780.0, "Newco Ltd", 500.0, "NSE", "EQ", IPO_SCRIP, "Equity", "", "", "Sell", 5.0, 100.0}))
-                .statusCode(400).body("detail", containsString("Row 11, Trade Num:"));
+                .expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("Row 11, Trade Num:"));
     }
 
     @Test
@@ -254,13 +255,15 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
                 new Object[] {45779.0, "Acme Ltd", 1000.0, "BSE", "EQ", SHARE_SCRIP, "Equity", 0.0, "", "2001", "10:00:00", "Buy", 10.0, 100.0}));
 
         // When
-        importFile("UPSTOX", file).statusCode(200).body(containsString("3 recorded"));
+        importFile("UPSTOX", file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("3 recorded"));
 
         // Then
         assertThat(lots()).extracting(AssetEntity::getStockCode, AssetEntity::getAssetType, AssetEntity::getQuantity)
                 .containsExactlyInAnyOrder(tuple("ACME", AssetType.EQUITY, 6.0),
                         tuple("ACME_FUND", AssetType.MUTUAL_FUND, 4.67));
-        importFile("UPSTOX", file).statusCode(200).body(containsString("0 recorded, 3 already recorded"));
+        importFile("UPSTOX", file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 recorded, 3 already recorded"));
     }
 
     private static String[] buybackRow() {
@@ -299,10 +302,9 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         putOnFile(List.of(alias(isinFor(stockCode), stockCode), brokersOwn));
     }
 
-    /** Sent through {@link HttpClient}: a RestAssured call other than POST throws inside its Groovy dispatch in this suite. */
     private void setStart(String broker) {
         String body = "{\"brokerName\":\"" + broker + "\",\"accountHolderId\":\"" + holderId(USER, HOLDER) + "\",\"startsOn\":\"2025-04-01\"}";
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
@@ -317,14 +319,13 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private ValidatableResponse importFile(String broker, byte[] file, String... creditDates) {
-        RequestSpecification request = given().header("Authorization", "Bearer " + generateToken(USER))
-                .multiPart("file", "tradebook.xlsx", file).multiPart("brokerName", broker)
-                .multiPart("accountHolderId", holderId(USER, HOLDER));
+    private ResponseSpec importFile(String broker, byte[] file, String... creditDates) {
+        UploadForm form = UploadForm.of("tradebook.xlsx", file).with("brokerName", broker).with("accountHolderId", holderId(USER, HOLDER));
         for (String creditDate : creditDates) {
-            request.multiPart("ipoCreditDate", creditDate);
+            form.with("ipoCreditDate", creditDate);
         }
-        return request.post("/api/v1/me/portfolio/transactions/broker-imports").then();
+        return client.post().uri("/api/v1/me/portfolio/transactions/broker-imports").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.MULTIPART_FORM_DATA).body(form.parts()).exchange();
     }
 
     private List<TransactionEntity> trades() {

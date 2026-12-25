@@ -16,7 +16,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +26,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * A stock split changes the lots it reaches and nothing else, and a malformed one is refused (W-213, W-216, D-438). Every figure
@@ -222,7 +220,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
 
         // When
-        new RestTemplate().exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/portfolio/transaction/v2"), HttpMethod.POST, new HttpEntity<>(sale, headers), String.class);
+        exchangeSuccessfully(URI.create(serverUrl + "/api/v1/me/portfolio/transaction/v2"), HttpMethod.POST, new HttpEntity<>(sale, headers), String.class);
 
         // Then — 50 × 500 = 25,000, and the lot's own date, so the holding period starts where it did
         TradeOutcomeEntity row = tradeOutcomeRepository.findByEmail(EMAIL).stream().findFirst().orElse(null);

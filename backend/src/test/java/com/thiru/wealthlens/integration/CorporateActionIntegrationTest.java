@@ -1,10 +1,8 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
-import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -39,8 +37,6 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import io.restassured.RestAssured;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
@@ -53,9 +49,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.*;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -86,18 +82,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
     private ChargeSeederService chargeSeederService;
 
     private String baseUrl() {
-        return "http://localhost:" + RestAssured.port;
-    }
-
-    private RestTemplate createNoErrorRestTemplate() {
-        RestTemplate rt = new RestTemplate();
-        rt.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) throws IOException {
-                return false;
-            }
-        });
-        return rt;
+        return serverUrl;
     }
 
     // ========== VALIDATION: addCorporateAction null DTO body ==========
@@ -108,14 +93,9 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken("test@example.com", "SUPER_USER");
 
         // WHEN / THEN
-        given()
-                .header("Authorization", "Bearer " + token)
-                .contentType("application/json")
-                .body("null")
-                .when()
-                .post("/api/v1/admin/corporate-actions")
-                .then()
-                .statusCode(HttpStatus.BAD_REQUEST.value());
+        client.post().uri("/api/v1/admin/corporate-actions").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).body("null").exchange()
+                .expectStatus().isEqualTo(HttpStatus.BAD_REQUEST.value());
     }
 
     // ========== VALIDATION: addCorporateAction blank stock code ==========
@@ -219,8 +199,9 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
                  "legs": [{"kind": "CASH_PER_UNIT", "cashPerUnit": 10000}]}""";
 
         // When
-        given().header("Authorization", "Bearer " + generateToken("admin@example.com", "SUPER_USER")).contentType("application/json")
-                .body(body).post("/api/v1/admin/corporate-actions").then().statusCode(200);
+        client.post().uri("/api/v1/admin/corporate-actions")
+                .header("Authorization", "Bearer " + generateToken("admin@example.com", "SUPER_USER"))
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange().expectStatus().isEqualTo(200);
 
         // Then — one buyback, no ex-date, the window as entered, one CASH_PER_UNIT leg of 10000
         List<CorporateActionEntity> buybacks = corporateActionRepository.findAll().stream()
@@ -237,8 +218,9 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertEquals(0, new BigDecimal("10000").compareTo(legs.getFirst().getCashPerUnit()));
 
         // And — a second run is refused, so §1.51 cannot store it twice
-        given().header("Authorization", "Bearer " + generateToken("admin@example.com", "SUPER_USER")).contentType("application/json")
-                .body(body).post("/api/v1/admin/corporate-actions").then().statusCode(400);
+        client.post().uri("/api/v1/admin/corporate-actions")
+                .header("Authorization", "Bearer " + generateToken("admin@example.com", "SUPER_USER"))
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange().expectStatus().isEqualTo(400);
     }
 
     // ========== VALIDATION: addCorporateAction null exDate ==========
@@ -424,15 +406,9 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
                 """;
 
         // WHEN / THEN
-        given()
-                .header("Authorization", "Bearer " + token)
-                .contentType("application/json")
-                .body(body)
-                .when()
-                .post("/api/v1/admin/corporate-actions")
-                .then()
-                .statusCode(HttpStatus.BAD_REQUEST.value())
-                .body("detail", containsString("'date'"));
+        client.post().uri("/api/v1/admin/corporate-actions").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange().expectStatus().isEqualTo(HttpStatus.BAD_REQUEST.value())
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("'date'"));
 
         assertEquals(0, corporateActionRepository.count());
     }
@@ -455,7 +431,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
 
         // WHEN
-        ResponseEntity<String> response = createNoErrorRestTemplate().exchange(
+        ResponseEntity<String> response = exchange(
                 URI.create(baseUrl() + "/api/v1/me/corporate-actions?ids=" + id), HttpMethod.GET, new HttpEntity<>(headers), String.class);
 
         // THEN — a page since W-358c3b: the rows are under content
@@ -731,8 +707,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.DELETE, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.DELETE, entity, String.class);
         assertEquals(HttpStatus.FORBIDDEN.value(), response.getStatusCode().value());
     }
 
@@ -758,8 +733,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.DELETE, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.DELETE, entity, String.class);
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
 
         List<CorporateActionEntity> actions = corporateActionRepository.findAll();
