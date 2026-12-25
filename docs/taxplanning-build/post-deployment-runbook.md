@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.92 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.93 for session A; §1.81 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -160,6 +160,9 @@ V80 ran on dev, staging and prod with `m1.79` (PRs #170, #172, #174 and #175, me
 (W-651) was applied and removed (run log; its text, with the way back, is in git at `e72c8298`): five cards for exchange-traded funds created on
 each (81 → 86), a second seed creating nothing, no recorded charge changed. Delete those five cards before starting an older build, which would
 refuse share trades. A sale of a fund with no holdings figures is recorded as not priced: register them first (§1.5).
+
+W-654 (D-1639) made the static data the same on dev, staging and prod on 2026-12-25 via `align-w654.sh` (run log): each dumped first, 186, 94 and 93
+differences → 0 on each, users' rows and the rebuild differences unchanged. Keeping it so is §1.92.
 
 **The next release, both sessions.** One release carries everything on `master` after `46815836`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
@@ -218,6 +221,39 @@ To remove aliases posted by mistake, back up first, then delete by the time of t
 PSQL <<< "\copy (SELECT * FROM instrument_aliases) TO '/w/instrument-aliases-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_aliases WHERE created_at >= :'since';"
 ```
+
+### 1.92 W-654 (D-1639) — the static data is the same on every database · whoever runs the release or load · **after every release and every load of static data**
+
+**Why.** Instruments, their identifiers, fund figures, valuations, company events, the exchanges' staged events and rate cards are what every account reads
+alike, and each database is filled on its own. A load of any of them goes to **all three**, never one alone.
+
+**Check (read-only; needs Docker, and the three `<env>.env` files of §0.1 in `~/wealthlens-runs`; from the repository's root):**
+
+```zsh
+mkdir -p ~/wealthlens-runs/static
+for e in dev staging prod; do python3 -I docs/taxplanning-build/tools/static_data.py export ~/wealthlens-runs/$e.env ~/wealthlens-runs/static/$e.json || break; done
+python3 -I docs/taxplanning-build/tools/static_data.py compare ~/wealthlens-runs/static/dev.json ~/wealthlens-runs/static/staging.json ~/wealthlens-runs/static/prod.json
+```
+
+Expected: `static data: 0 differences between dev, staging, prod`. Anything else is listed by table and key, and the release is not done. A new table stops
+the export until it is placed in the tool as static or an account's. Five test codes are left out by name.
+
+**Fill what one lacks** (`staging` here; back it up first). The bodies are written, not sent:
+
+```zsh
+python3 -I docs/taxplanning-build/tools/static_data.py fill ~/wealthlens-runs/static/staging.json ~/wealthlens-runs/static/fill-staging ~/wealthlens-runs/static/dev.json ~/wealthlens-runs/static/prod.json
+```
+
+Then, with the app started on that database (`$BASE`, `$ADMIN_TOKEN` as above), send each file that is not empty, in this order, and check again:
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @$HOME/wealthlens-runs/static/fill-staging/confirmations.json "$BASE/api/v1/admin/portfolio/instruments/confirmations"
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @$HOME/wealthlens-runs/static/fill-staging/fund-shares.json "$BASE/api/v1/admin/portfolio/instrument-fund-shares"
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @$HOME/wealthlens-runs/static/fill-staging/valuations.json "$BASE/api/v1/admin/portfolio/instrument-valuations"
+```
+
+A fact stated differently on two databases is named and never filled: settle it from its source first. A missing company event is recorded through its own
+route, a rate card through §3. **A second run is safe:** what is on file is skipped. **Way back:** the backup.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 
@@ -679,3 +715,11 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-25 | dev | §1.5 (W-652), `register-w652b-fund-shares.sh`, started on `m1.83`'s jar | session A, on the owner's word | dump `dev-pre-w652b.dump` 1554605 B; v80; 2025-26 holdings shares of two funds registered, then 0; stored as in the file; 29 → 31 on file, the others unchanged; lots, trades, movements, sales and recorded charges unchanged — OK |
 | 2026-12-25 | staging | §1.5 (W-652), `register-w652b-fund-shares.sh`, started on `m1.83`'s jar | session A, on the owner's word | dump `staging-pre-w652b.dump` 877656 B; v80; 2025-26 holdings shares of two funds registered, then 0; stored as in the file; 33 → 35 on file, the others unchanged; lots, trades, movements, sales and recorded charges unchanged — OK |
 | 2026-12-25 | prod | §1.5 (W-652), `register-w652b-fund-shares.sh`, started on `m1.83`'s jar | session A, on the owner's word | dump `prod-pre-w652b.dump` 882580 B; v80; 2025-26 holdings shares of two funds registered, then 0; stored as in the file; 33 → 35 on file, the others unchanged; lots, trades, movements, sales and recorded charges unchanged — OK; one fund there has no 2025-26 figures (D-1638) |
+| 2026-12-25 | dev | §1.5 (W-652), `register-w652c-fund-shares.sh` | session A, on the owner's word | dump `dev-pre-w652c.dump` 1554757 B; v80; 2025-26 holdings shares of five funds registered, then 0; 31 → 36 on file, the others unchanged; lots, trades, movements, sales and recorded charges unchanged; one of the five was on dev alone until W-654 — OK |
+| 2026-12-25 | dev | §1.5 (W-646), `register-w646-fund-shares.sh`, started on `m1.85`'s jar | session A, on the owner's word | dump `dev-pre-w646.dump` 1556885 B; v80; 2024-25 holdings shares of three funds registered, then 0; 39 → 42 on file, the others unchanged; lots, trades, movements, sales and recorded charges unchanged — OK |
+| 2026-12-25 | staging | §1.5 (W-646), `register-w646-fund-shares.sh`, started on `m1.85`'s jar | session A, on the owner's word | dump `staging-pre-w646.dump` 879861 B; v80; 2024-25 holdings shares of three funds registered, then 0; 38 → 41 on file, the others unchanged; lots, trades, movements, sales and recorded charges unchanged — OK |
+| 2026-12-25 | prod | §1.5 (W-646), `register-w646-fund-shares.sh`, started on `m1.85`'s jar | session A, on the owner's word | dump `prod-pre-w646.dump` 885939 B; v80; 2024-25 holdings shares of three funds registered, then 0; 38 → 41 on file, the others unchanged; lots, trades, movements, sales and recorded charges unchanged — OK |
+| 2026-12-25 | dev | W-654, `align-w654.sh`, started on `m1.85`'s jar | session A, on the owner's word | dump `dev-pre-w654.dump` 1556576 B; v80; 186 differences from the one list → 0; three funds folded into the codes staging and prod use; three unused test codes deleted; rebuild differences 0 as before; lots, trades, movements, sales and recorded charges unchanged — OK |
+| 2026-12-25 | staging | W-654, `align-w654.sh`, started on `m1.85`'s jar | session A, on the owner's word | dump `staging-pre-w654.dump` 880238 B; v80; 94 differences from the one list → 0; rebuild differences 251 as before; lots, trades, movements, sales and recorded charges unchanged — OK |
+| 2026-12-25 | prod | W-654, `align-w654.sh`, started on `m1.85`'s jar | session A, on the owner's word | dump `prod-pre-w654.dump` 886329 B; v80; 93 differences from the one list → 0; rebuild differences 272 as before; lots, trades, movements, sales and recorded charges unchanged — OK |
+| 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only | session A | `static data: 0 differences between dev, staging, prod` — OK |
