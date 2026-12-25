@@ -1723,6 +1723,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "RATE-CG-BY-TRANSFER-DATE",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "RATE-CG-SHORTFALL-ORDER",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

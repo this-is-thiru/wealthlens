@@ -3,8 +3,8 @@
   "taxYear": "2023-24",
   "layers": {
     "law": {
-      "version": "2023-24.law.3",
-      "checksum": "sha256:765c07b7908adac223ec9b91b4417eb2d185f74f95f4de3e776a7ddc230033a0"
+      "version": "2023-24.law.4",
+      "checksum": "sha256:f7c05c63a589a14963230377ec44ce78a87c569bdfb341253768cbb5efadfdb0"
     },
     "exec": {
       "version": "2023-24.exec.1",

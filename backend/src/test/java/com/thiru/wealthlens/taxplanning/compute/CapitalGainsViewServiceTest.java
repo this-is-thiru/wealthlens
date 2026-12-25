@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.compute;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -67,6 +68,8 @@ class CapitalGainsViewServiceTest {
 
         // Then
         assertThat(view.salesWithoutFacts()).containsExactly(left);
+        assertThat(view.tax()).as("the gains are short of a sale").isNull();
+        verify(taxCalculator, never()).gainsTax(any());
         ArgumentCaptor<LocalDate> readOn = ArgumentCaptor.forClass(LocalDate.class);
         verify(assembler).forCapitalGains(eq(profile), eq(year), eq(regime), readOn.capture(), any());
         assertThat(readOn.getValue()).isEqualTo(LocalDate.of(2027, 3, 31));

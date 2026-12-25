@@ -280,6 +280,41 @@ PSQL <<< "SELECT DISTINCT stock_code, maturity_date FROM portfolio.assets WHERE 
 not from the demat credit. A stored row naming another day (the list above) is corrected first, or a sale of it is refused.
 **A second run is safe.** **Way back:** confirm again with the right day; the last one stated stands.
 
+### 1.81 W-641 (D-1616) — shares bought and sold on one day, recorded as deliveries · owner · **every database · once, for each day listed**
+
+**Why.** Such a trade is intraday, business income and not a capital gain. Broker files have been split since W-616; days recorded before it
+were not. The app cannot mark them itself: a share in the trade-for-trade segment is always delivered, and nothing recorded says which was.
+
+**Before (read-only, `PSQL`, §0.2).** The days, one line each. `old_trades` above 0 means a trade recorded before the flow was kept: the call
+below refuses that day, since the holding cannot be rebuilt.
+
+```zsh
+PSQL -v email='<email>' <<'EOF'
+SELECT stock_code, broker_name, account_holder_id, exchange_name, transaction_date,
+       sum(quantity) FILTER (WHERE transaction_type = 'BUY') AS bought,
+       sum(quantity) FILTER (WHERE transaction_type = 'SELL') AS sold,
+       count(*) FILTER (WHERE trade_flow IS DISTINCT FROM 'V2') AS old_trades
+FROM portfolio.transactions
+WHERE email = :'email' AND asset_type = 'EQUITY' AND voided_at IS NULL AND corporate_action IS NULL
+  AND trade_nature IS DISTINCT FROM 'INTRADAY' AND (status IS NULL OR status = 'PROCESSED')
+GROUP BY 1, 2, 3, 4, 5
+HAVING count(*) FILTER (WHERE transaction_type = 'BUY') > 0 AND count(*) FILTER (WHERE transaction_type = 'SELL') > 0
+ORDER BY transaction_date, stock_code;
+EOF
+```
+
+**Run it.** Back the database up first. Leave out any day the share was in the trade-for-trade segment. One call a day, its values from the
+line; `$TOKEN` is that login's own access token:
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data '{"stockCode":"<code>","brokerName":"<broker>","accountHolderId":"<holder id>","exchangeName":"<exchange>","transactionDate":"<yyyy-mm-dd>","reason":"Bought and sold on one day (W-641)"}' "$BASE/api/v1/me/portfolio/transactions/same-day-set-offs"
+```
+
+**After.** The answer names the quantity and each trade changed, and the list above no longer has the day. A tax draft of that year is marked
+to be computed again. **A second run is safe:** it answers 0 and changes nothing. A day refused changes nothing either.
+**Way back:** the backup; a set-off is not undone by a call. A day with `old_trades` waits until that broker and holder's
+records are cleared and its files imported again, which splits it (W-616); importing on top of what is recorded changes nothing.
+
 V72 ran on dev, staging and prod with `m1.40` (PR #136, merge `cea53a62`) on 2026-12-21 via `deploy-m1.40.sh`, and §1.67 (W-600,
 D-1507) read no `portfolio.instrument_business_trusts` before and the table, empty, after on all three, and was removed (run log; its text is in
 git at `e3e38608`). V78 (W-650f) made it a kind of the instrument: confirm a

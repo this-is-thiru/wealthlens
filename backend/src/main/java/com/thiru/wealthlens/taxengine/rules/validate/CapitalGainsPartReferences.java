@@ -9,6 +9,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.BucketPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsAbsorptionOrder;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsParts;
+import com.thiru.wealthlens.taxengine.rules.definition.RatesByTransferDate;
 import com.thiru.wealthlens.taxengine.rules.definition.SpecialRateShortfallOrder;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
@@ -102,6 +103,8 @@ final class CapitalGainsPartReferences {
             case BucketPart bucket -> List.of(bucket.part().value());
             case CapitalGainsAbsorptionOrder order -> List.copyOf(codes(order.parts()));
             case SpecialRateShortfallOrder order -> List.copyOf(codes(order.parts()));
+            case RatesByTransferDate rates -> Stream.concat(rates.bands().stream().map(RatesByTransferDate.Band::part),
+                    Stream.of(rates.exemptPart())).map(CapitalGainsPart::value).distinct().toList();
             default -> List.<String>of();
         }));
         return named;

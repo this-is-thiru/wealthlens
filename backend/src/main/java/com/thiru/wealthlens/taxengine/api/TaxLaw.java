@@ -405,7 +405,7 @@ public class TaxLaw {
      */
     RulePack pack(TaxYearId year) {
         if (rulePacks.gainsOnlyYears().contains(year)) {
-            throw new IllegalArgumentException("Only capital gains are worked out for " + year.label() + ", without their tax; a tax, a draft"
+            throw new IllegalArgumentException("Only capital gains are worked out for " + year.label() + "; a whole year's tax, a draft"
                     + " or a form is worked out for " + shippedLabels());
         }
         if (!rulePacks.availableYears().contains(year)) {

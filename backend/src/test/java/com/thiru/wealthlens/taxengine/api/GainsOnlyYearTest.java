@@ -253,7 +253,7 @@ class GainsOnlyYearTest {
 
         // When / Then
         assertThatThrownBy(() -> CALCULATOR.compute(inputs)).isExactlyInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Only capital gains are worked out for 2024-25, without their tax; a tax, a draft or a form is worked out for"
+                .hasMessage("Only capital gains are worked out for 2024-25; a whole year's tax, a draft or a form is worked out for"
                         + " [2025-26]");
     }
 

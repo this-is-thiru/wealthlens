@@ -11,11 +11,13 @@ import com.thiru.wealthlens.taxengine.election.SetOffOrderElection;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.node.CapitalGainsNode;
+import com.thiru.wealthlens.taxengine.node.CapitalGainsTaxByDate;
 import com.thiru.wealthlens.taxengine.node.CapitalGainsTerm;
 import com.thiru.wealthlens.taxengine.node.ShippedNodes;
 import com.thiru.wealthlens.taxengine.pipeline.AdvanceTaxPosition;
 import com.thiru.wealthlens.taxengine.pipeline.BucketOutcome;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
+import com.thiru.wealthlens.taxengine.pipeline.GainsTaxByDate;
 import com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead;
 import com.thiru.wealthlens.taxengine.pipeline.InterestAndFees;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
@@ -37,6 +39,7 @@ import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
 import com.thiru.wealthlens.taxengine.rules.id.ReturnKind;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
 import com.thiru.wealthlens.taxengine.rules.regime.DeadlineSpec;
 import com.thiru.wealthlens.taxengine.rules.regime.ElectionKind;
@@ -244,6 +247,27 @@ public class TaxCalculator {
         CapitalGainsNode node = new CapitalGainsNode();
         NodeContext context = NodeContext.forRun(pack, TaxLaw.regime(pack, inputs.regime()), inputs).forNode(node);
         return buckets((CapitalGainsHead) node.evaluate(context).value());
+    }
+
+    /**
+     * The flat-rate tax on the gains of a year whose rates changed inside it (W-639); empty for any other year.
+     *
+     * @throws IllegalArgumentException as {@link #gains}
+     */
+    public Optional<GainsTax> gainsTax(EngineInputs inputs) {
+        RulePack pack = law.packForGains(inputs.taxYear());
+        CapitalGainsNode node = new CapitalGainsNode();
+        NodeContext context = NodeContext.forRun(pack, TaxLaw.regime(pack, inputs.regime()), inputs).forNode(node);
+        return CapitalGainsTaxByDate.of(context, ((CapitalGainsHead) node.evaluate(context).value()).bucketOutcomes())
+                .map(TaxCalculator::gainsTaxOf);
+    }
+
+    private static GainsTax gainsTaxOf(GainsTaxByDate byDate) {
+        List<GainsTax.Line> lines = byDate.lines().stream().map(line -> new GainsTax.Line(line.name(), line.gain(), line.exempt(),
+                line.rate().map(Rate::asPercentLabel), line.tax())).toList();
+        Optional<Money> tax = byDate.notWorkedOut().isPresent() ? Optional.empty()
+                : Optional.of(lines.stream().flatMap(line -> line.tax().stream()).reduce(Money.ZERO, Money::plus));
+        return new GainsTax(lines, tax, byDate.shortTermLossLeft(), byDate.longTermLossLeft(), GainsTax.LEAVES_OUT, byDate.notWorkedOut());
     }
 
     /**

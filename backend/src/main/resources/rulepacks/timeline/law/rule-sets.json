@@ -770,6 +770,12 @@
       "ground": "REGIME"
     },
     {
+      "id": "RS-RATE-CG-BY-TRANSFER-DATE",
+      "_note": "The flat rates of a year whose rates changed between two sales of it, by the day of sale; only TY 2024-25 has a row (W-639, D-1615).",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME"
+    },
+    {
       "id": "RS-RATE-CG-SHORTFALL-ORDER",
       "_note": "One row: RATE-CG-SHORTFALL-ORDER",
       "selection": "EXACTLY_ONE",

@@ -72,16 +72,7 @@ public class TradeAmendmentService {
         transactionRepository.save(trade);
         String after = TJsonMapper.writeValueAsString(fieldsOf(trade));
 
-        TradeAmendmentEntity amendment = new TradeAmendmentEntity();
-        amendment.setEmail(userMail.getEmail());
-        amendment.setTransactionId(transactionId);
-        amendment.setKind(request.kind());
-        amendment.setBeforeJson(before);
-        amendment.setAfterJson(after);
-        amendment.setReason(request.reason());
-        // The app's own id for this request (RequestIdFilter), never one the caller sends, so the audit row cannot be forged
-        RequestIdFilter.current().ifPresent(amendment::setRequestId);
-        TradeAmendmentEntity saved = tradeAmendmentRepository.save(amendment);
+        TradeAmendmentEntity saved = log(trade, request.kind(), before, after, request.reason());
 
         boolean intraday = trade.getTradeNature() == TradeNature.INTRADAY;
         if (!intraday) {
@@ -95,6 +86,20 @@ public class TradeAmendmentService {
             intradayTradeCorrection.apply(userMail, trade, tradedOnBefore, saved.getId());
         }
         return TradeAmendmentResponse.from(saved);
+    }
+
+    /** Adds one correction of {@code trade} to the log. */
+    public TradeAmendmentEntity log(TransactionEntity trade, AmendmentKind kind, String before, String after, String reason) {
+        TradeAmendmentEntity amendment = new TradeAmendmentEntity();
+        amendment.setEmail(trade.getEmail());
+        amendment.setTransactionId(trade.getId());
+        amendment.setKind(kind);
+        amendment.setBeforeJson(before);
+        amendment.setAfterJson(after);
+        amendment.setReason(reason);
+        // The app's own id for this request (RequestIdFilter), never one the caller sends, so the audit row cannot be forged
+        RequestIdFilter.current().ifPresent(amendment::setRequestId);
+        return tradeAmendmentRepository.save(amendment);
     }
 
     @Transactional(readOnly = true)
@@ -126,11 +131,12 @@ public class TradeAmendmentService {
         }
     }
 
-    private static Map<String, Object> fieldsOf(TransactionEntity trade) {
+    static Map<String, Object> fieldsOf(TransactionEntity trade) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("quantity", trade.getQuantity());
         fields.put("price", trade.getPrice());
         fields.put("transactionDate", trade.getTransactionDate());
+        fields.put("tradeNature", trade.getTradeNature());
         fields.put("voidedAt", trade.getVoidedAt());
         return fields;
     }

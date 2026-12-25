@@ -145,6 +145,7 @@ class ArchitectureTest {
             Map.entry("BrokerCreditImport", "finds an IPO entered by hand as a trade, so its credit is not recorded twice"),
             Map.entry("HeldTradeService", "matches a held trade against the trades already recorded"),
             Map.entry("TradeAmendmentService", "corrects a trade"),
+            Map.entry("RecordedDaySetOff", "corrects a day's trades"),
             Map.entry("DeliveryTradeCorrection", "corrects a trade"),
             Map.entry("IntradayTradesService", "reads squared-off trades, which never reach a holding"),
             Map.entry("ChargeReconciliationService", "sets a trade's charges beside the broker's"),

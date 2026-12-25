@@ -58,6 +58,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.PremiumShareBands;
 import com.thiru.wealthlens.taxengine.rules.definition.PreviousOwnerModes;
 import com.thiru.wealthlens.taxengine.rules.definition.PreviousOwnerValue;
 import com.thiru.wealthlens.taxengine.rules.definition.ProvidentFundThreshold;
+import com.thiru.wealthlens.taxengine.rules.definition.RatesByTransferDate;
 import com.thiru.wealthlens.taxengine.rules.definition.RefundInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.ReturnDueDates;
 import com.thiru.wealthlens.taxengine.rules.definition.RevisedReturnFee;
@@ -108,7 +109,7 @@ public final class DefinitionJson {
                 "CashPaymentLimit", "OwnResidenceHouses", "OwnResidenceInterestLimit", "DisallowanceBasis",
                 "ParticularsThreshold", "DerivedOtherSource", "PayoutDeduction", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
-                "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
+                "SpecialRateShortfallOrder", "RatesByTransferDate", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
                 "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "LegalReview", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "GrandfatheredCost", "PreviousOwnerModes", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
@@ -134,7 +135,8 @@ public final class DefinitionJson {
                     "DeemedShortTerm", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes",
                     "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue" ->
                     capitalGainsDefinition(tag, node, path);
-            case "DayWindow", "DeferredTaxPeriod", "GrandfatheredCost", "ReturnDueDates", "RevisedReturnFee" -> periodDefinition(tag, node, path);
+            case "DayWindow", "DeferredTaxPeriod", "GrandfatheredCost", "ReturnDueDates", "RevisedReturnFee",
+                    "RatesByTransferDate" -> periodDefinition(tag, node, path);
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
                     new DisallowanceSetId(PackJson.text(node, "set", path))));
             case "ExcludedAssets" -> {
@@ -313,11 +315,23 @@ public final class DefinitionJson {
                                 PackJson.optionalText(e.node(), "noFormBecause", e.path()))));
                 yield PackJson.construct(path, () -> new ReturnDueDates(days, kinds));
             }
+            case "RatesByTransferDate" -> ratesByTransferDate(node, path);
             case "RevisedReturnFee" -> PackJson.construct(path, () -> new RevisedReturnFee(monthDay(node, "from", path),
                     PackJson.money(node, "incomeAtMost", path), PackJson.money(node, "lowerFee", path),
                     PackJson.money(node, "fee", path), PackJson.optionalText(node, "reading", path)));
             default -> throw unreachable(tag, path);
         };
+    }
+
+    private static RuleDefinition ratesByTransferDate(JsonNode node, String path) {
+        List<RatesByTransferDate.Band> bands = PackJson.array(node, "bands", path,
+                e -> PackJson.construct(e.path(), () -> new RatesByTransferDate.Band(PackJson.text(e.node(), "name", e.path()),
+                        new CapitalGainsPart(PackJson.text(e.node(), "part", e.path())),
+                        ConditionJson.conditions(e.node(), "when", e.path()),
+                        PackJson.enumValue(e.node(), "basis", e.path(), RatesByTransferDate.Basis.class),
+                        PackJson.optionalRate(e.node(), "percent", e.path()))));
+        return PackJson.construct(path, () -> new RatesByTransferDate(bands,
+                new CapitalGainsPart(PackJson.text(node, "exemptPart", path)), PackJson.money(node, "exemptAmount", path)));
     }
 
     private static RuleDefinition capitalGainsDefinition(String tag, JsonNode node, String path) {

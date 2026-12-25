@@ -270,6 +270,13 @@ class RuleDefinitionRefusalsTest {
                         "A special-rate shortfall order needs its parts"),
                 refusal("SpecialRateShortfallOrder a part twice", () -> new SpecialRateShortfallOrder(List.of(LISTED,
                         LISTED)), "A special-rate shortfall order names each special-rate part once"),
+                refusal("RatesByTransferDate no band", () -> new RatesByTransferDate(List.of(), LISTED, Money.ZERO),
+                        "Rates by transfer date need at least one band, and the part and amount left untaxed"),
+                refusal("RatesByTransferDate.Band no name", () -> new RatesByTransferDate.Band(" ", LISTED, List.of(),
+                        RatesByTransferDate.Basis.SLAB, Optional.empty()), "A band needs its name, part, conditions, basis and rate or none"),
+                refusal("RatesByTransferDate.Band a rate at slab", () -> new RatesByTransferDate.Band("Listed", LISTED, List.of(),
+                        RatesByTransferDate.Basis.SLAB, Optional.of(Rate.percent("10"))),
+                        "A band states a rate exactly when its basis is PERCENT, but Listed is SLAB"),
                 refusal("CapitalGainsAbsorptionOrder null", () -> new CapitalGainsAbsorptionOrder(null),
                         "A capital-gains absorption order needs its parts"),
                 refusal("CapitalGainsAbsorptionOrder a part twice", () -> new CapitalGainsAbsorptionOrder(List.of(

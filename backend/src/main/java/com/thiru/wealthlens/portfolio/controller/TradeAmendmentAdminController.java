@@ -1,7 +1,10 @@
 package com.thiru.wealthlens.portfolio.controller;
 
+import com.thiru.wealthlens.portfolio.dto.SameDaySetOffRequest;
+import com.thiru.wealthlens.portfolio.dto.SameDaySetOffResponse;
 import com.thiru.wealthlens.portfolio.dto.TradeAmendmentRequest;
 import com.thiru.wealthlens.portfolio.dto.TradeAmendmentResponse;
+import com.thiru.wealthlens.portfolio.service.RecordedDaySetOff;
 import com.thiru.wealthlens.portfolio.service.TradeAmendmentService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.AdminApi;
@@ -17,16 +20,23 @@ import org.springframework.web.bind.annotation.RestController;
 /** The owner's correction of any user's trade (W-540k K2). */
 @RequiredArgsConstructor
 @AdminApi
-@RequestMapping("/users/{email}/transactions/{id}/amendments")
+@RequestMapping("/users/{email}/transactions")
 @RestController
 public class TradeAmendmentAdminController {
 
     private final TradeAmendmentService tradeAmendmentService;
+    private final RecordedDaySetOff recordedDaySetOff;
 
     @PreAuthorize("hasRole('SUPER_USER')")
-    @PostMapping
+    @PostMapping("/{id}/amendments")
     public TradeAmendmentResponse amend(@PathVariable String email, @PathVariable String id,
                                         @Valid @RequestBody TradeAmendmentRequest request) {
         return tradeAmendmentService.amend(UserMail.from(email), id, request);
+    }
+
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @PostMapping("/same-day-set-offs")
+    public SameDaySetOffResponse setOffDay(@PathVariable String email, @Valid @RequestBody SameDaySetOffRequest request) {
+        return recordedDaySetOff.setOff(UserMail.from(email), request);
     }
 }

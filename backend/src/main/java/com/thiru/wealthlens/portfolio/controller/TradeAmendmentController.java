@@ -1,7 +1,10 @@
 package com.thiru.wealthlens.portfolio.controller;
 
+import com.thiru.wealthlens.portfolio.dto.SameDaySetOffRequest;
+import com.thiru.wealthlens.portfolio.dto.SameDaySetOffResponse;
 import com.thiru.wealthlens.portfolio.dto.TradeAmendmentRequest;
 import com.thiru.wealthlens.portfolio.dto.TradeAmendmentResponse;
+import com.thiru.wealthlens.portfolio.service.RecordedDaySetOff;
 import com.thiru.wealthlens.portfolio.service.TradeAmendmentService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
@@ -25,11 +28,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class TradeAmendmentController {
 
     private final TradeAmendmentService tradeAmendmentService;
+    private final RecordedDaySetOff recordedDaySetOff;
 
     @PostMapping("/{id}/amendments")
     public TradeAmendmentResponse amend(@CallerEmail String email, @PathVariable String id,
                                         @Valid @RequestBody TradeAmendmentRequest request) {
         return tradeAmendmentService.amend(UserMail.from(email), id, request);
+    }
+
+    @PostMapping("/same-day-set-offs")
+    public SameDaySetOffResponse setOffDay(@CallerEmail String email, @Valid @RequestBody SameDaySetOffRequest request) {
+        return recordedDaySetOff.setOff(UserMail.from(email), request);
     }
 
     @GetMapping("/amendments")
