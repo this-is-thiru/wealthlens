@@ -42,8 +42,8 @@ jobs:
       - name: Name the unit tier's coverage data and pack its classes
         if: ${{ !cancelled() }}
         run: |
-          cp backend/target/jacoco.exec backend/target/jacoco-unit.exec
-          tar -cf backend/target/classes.tar -C backend/target classes
+          cp target/jacoco.exec target/jacoco-unit.exec
+          tar -cf target/classes.tar -C target classes
 
       - name: Upload the unit tier's results
         if: ${{ !cancelled() }}
@@ -51,15 +51,15 @@ jobs:
         with:
           name: unit-results
           path: |
-            backend/target/surefire-reports/TEST-*.xml
-            backend/target/jacoco-unit.exec
-            backend/target/classes.tar
-            backend/target/wealthlens.jar
+            target/surefire-reports/TEST-*.xml
+            target/jacoco-unit.exec
+            target/classes.tar
+            target/wealthlens.jar
 
       # The jobs share one Maven cache, saved by the first to finish, normally this one. Running the gate's report here puts its plugin in
       # that cache; the gate fetched it on every run and failed when Central refused it (W-614).
       - name: Fetch what the gate's report needs into the cache
-        run: ./mvnw -B -pl backend org.apache.maven.plugins:maven-surefire-report-plugin:3.7.0:report-only@html-report
+        run: ./mvnw -B org.apache.maven.plugins:maven-surefire-report-plugin:3.7.0:report-only@html-report
 
   integration:
     runs-on: [ubuntu-latest]
@@ -79,11 +79,11 @@ jobs:
           cache: 'maven'
 
       - name: Run the integration tier
-        run: ./mvnw -B clean test -pl backend -Pintegration -Dmaven.test.failure.ignore=true
+        run: ./mvnw -B clean test -Pintegration -Dmaven.test.failure.ignore=true
 
       - name: Name the integration tier's coverage data
         if: ${{ !cancelled() }}
-        run: cp backend/target/jacoco.exec backend/target/jacoco-integration.exec
+        run: cp target/jacoco.exec target/jacoco-integration.exec
 
       - name: Upload the integration tier's results
         if: ${{ !cancelled() }}
@@ -91,8 +91,8 @@ jobs:
         with:
           name: integration-results
           path: |
-            backend/target/surefire-reports/TEST-*.xml
-            backend/target/jacoco-integration.exec
+            target/surefire-reports/TEST-*.xml
+            target/jacoco-integration.exec
 
   gate:
     needs: [unit, integration]
@@ -110,27 +110,27 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      # An artifact keeps paths relative to its files' common folder, backend/target for both tiers.
+      # An artifact keeps paths relative to its files' common folder, target/ for both tiers.
       - name: Download the unit tier's results
         uses: actions/download-artifact@v8
         with:
           name: unit-results
-          path: backend/target
+          path: target
 
       - name: Download the integration tier's results
         uses: actions/download-artifact@v8
         with:
           name: integration-results
-          path: backend/target
+          path: target
 
       - name: Unpack the classes
-        run: tar -xf backend/target/classes.tar -C backend/target
+        run: tar -xf target/classes.tar -C target
 
       - name: Merge coverage and apply the coverage gates
         # Fully-qualified: JaCoCo 0.8.14 must match the version root pom.xml declares (pom.xml, jacoco.version).
         # A bare `jacoco:` prefix reads Central's plugin-group metadata, which failed the gate of run 48986465314.
         run: >-
-          ./mvnw -B -pl backend
+          ./mvnw -B
           org.jacoco:jacoco-maven-plugin:0.8.16:merge@merge-tiers org.jacoco:jacoco-maven-plugin:0.8.16:report@report
           jacoco:check@check-charges-engine jacoco:check@check-trade-ledger
           jacoco:check@check-taxengine jacoco:check@check-taxengine-rules
@@ -140,7 +140,7 @@ jobs:
         run: |
           # Too few reports means the suite did not run; absent evidence is not a pass.
           MIN_REPORTS=25
-          REPORT_COUNT=$(ls backend/target/surefire-reports/TEST-*.xml 2>/dev/null | wc -l | tr -d ' ')
+          REPORT_COUNT=$(ls target/surefire-reports/TEST-*.xml 2>/dev/null | wc -l | tr -d ' ')
           echo "Found $REPORT_COUNT surefire report(s)."
           if [ "$REPORT_COUNT" -lt "$MIN_REPORTS" ]; then
             echo "Expected at least $MIN_REPORTS reports. The test suite did not run to completion."
@@ -148,7 +148,7 @@ jobs:
           fi
 
           FAILED=0
-          for f in backend/target/surefire-reports/TEST-*.xml; do
+          for f in target/surefire-reports/TEST-*.xml; do
             [ -f "$f" ] || continue
             if grep -E 'failures="[1-9]' "$f" >/dev/null || grep -E 'errors="[1-9]' "$f" >/dev/null; then
               echo "Test failures found in: $f"
@@ -175,15 +175,15 @@ jobs:
 
       - name: Write the HTML test report
         if: always()
-        # Fully-qualified: the version must match the one backend/pom.xml declares.
-        run: ./mvnw -B -pl backend org.apache.maven.plugins:maven-surefire-report-plugin:3.7.0:report-only@html-report
+        # Fully-qualified: the version must match the one pom.xml declares.
+        run: ./mvnw -B org.apache.maven.plugins:maven-surefire-report-plugin:3.7.0:report-only@html-report
 
       - name: Upload the HTML test report
         uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-report
-          path: backend/target/reports/
+          path: target/reports/
 
       # Only the XML: the HTML site is hundreds of files and is reproducible locally.
       - name: Upload coverage data
@@ -191,7 +191,7 @@ jobs:
         if: always()
         with:
           name: jacoco-coverage-xml
-          path: backend/target/site/jacoco/jacoco.xml
+          path: target/site/jacoco/jacoco.xml
 
       # The branch name comes in through the environment, never interpolated into the script: a PR's author chooses it.
       - name: Set Docker image tags
@@ -248,7 +248,7 @@ jobs:
       - name: Run the performance budgets
         run: |
           set -o pipefail
-          ./mvnw test -pl backend -Pbenchmark \
+          ./mvnw test -Pbenchmark \
             -Dbenchmark.jvm=-XX:StartFlightRecording=filename=target/w604.jfr,settings=profile,dumponexit=true \
             | tee benchmark.log
           {
@@ -256,14 +256,14 @@ jobs:
             echo '```'
             { grep -E 'W-[0-9]+[a-z]? ' benchmark.log || true; } | sed 's/.* -- //'
             echo '```'
-            if [ -f backend/target/w604.jfr ]; then
+            if [ -f target/w604.jfr ]; then
               echo '### JFR hot-methods'
               echo '```'
-              jfr view --width 160 hot-methods backend/target/w604.jfr
+              jfr view --width 160 hot-methods target/w604.jfr
               echo '```'
               echo '### JFR allocation-by-site'
               echo '```'
-              jfr view --width 160 allocation-by-site backend/target/w604.jfr
+              jfr view --width 160 allocation-by-site target/w604.jfr
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
@@ -275,4 +275,4 @@ jobs:
           name: w604-profile
           path: |
             benchmark.log
-            backend/target/w604.jfr
+            target/w604.jfr

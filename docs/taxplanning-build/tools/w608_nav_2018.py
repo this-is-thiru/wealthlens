@@ -1,4 +1,4 @@
-"""W-608: builds backend/src/main/resources/data/portfolio/nav-2018-01-31.json from AMFI's NAV history for 31-Jan-2018 (D-1518).
+"""W-608: builds src/main/resources/data/portfolio/nav-2018-01-31.json from AMFI's NAV history for 31-Jan-2018 (D-1518).
 
 Usage from the repo root:
     python3 -I docs/taxplanning-build/tools/w608_nav_2018.py <repo> <file>
@@ -25,7 +25,7 @@ ISIN_SHAPE = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
 # AMFI gives INF204KB1304 to schemes 139251 (12.1653) and 139252 (11.9363); the file does not say which is right.
 CONFLICTING_ISINS = {"INF204KB1304"}
 SOURCE_URL = "https://portal.amfiindia.com/DownloadNAVHistoryReport_Po.aspx?frmdt=31-Jan-2018"
-DATA_DIR = "backend/src/main/resources/data/portfolio"
+DATA_DIR = "src/main/resources/data/portfolio"
 
 
 def positive_nav(text):

@@ -1,13 +1,13 @@
 # Throwaway full-trace dump for behaviour-unchanged refactors (W-088q2, W-088u1; D-265, D-271).
 # `on` inserts one write statement (marked ZZDUMP) at NodeHarness.run and PipelineRunner's two evaluate sites;
-# `off` removes it. Never commit with it on: `grep -rl ZZDUMP backend/src` must be empty.
-# Use: ZZDUMP_FILE=<scratch>/x.txt python3 dump_all_nodes.py on; ./mvnw -q clean test -pl backend -Punit -Dcheckstyle.skip
+# `off` removes it. Never commit with it on: `grep -rl ZZDUMP src` must be empty.
+# Use: ZZDUMP_FILE=<scratch>/x.txt python3 dump_all_nodes.py on; ./mvnw -q clean test -Punit -Dcheckstyle.skip
 #      -Dspotless.check.skip=true; python3 dump_all_nodes.py off. Do it on HEAD and on the change, then norm2.py and
 #      maskdoubling.py each file and diff. The patch's own `try` fails PipelineRunnerTest.thereIsNoTryInTheRunner in
 #      dump runs only (expected).
 import os
 import sys
-R=os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../backend/src/')
+R=os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../src/')
 DUMP=os.environ['ZZDUMP_FILE']  # where each run appends its records; a file outside the repo
 def w(tag,expr):
     return ('try { java.nio.file.Files.writeString(java.nio.file.Path.of("'+DUMP+'"), ("'+tag+' " + '+expr+').replace("\\n", "\\\\n") + "\\n",'

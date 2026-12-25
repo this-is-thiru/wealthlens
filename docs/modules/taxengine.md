@@ -1,7 +1,7 @@
 # Module `taxengine` — income tax as data, and the engine that computes it
 
 > Written from the code at `review/taxplanning`; every claim cites the line it was read from, and a bare path is under
-> `backend/src/main/java/com/thiru/wealthlens/taxengine/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a. The module is
+> `src/main/java/com/thiru/wealthlens/taxengine/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a. The module is
 > written in six parts (D-915), all now in: boundary and run (W-357b9a, D-916), the nodes (W-357b9b, D-917), the inputs (W-357b9c,
 > D-919), the rules vocabulary (W-357b9d, D-920), rule packs and filing (W-357b9e, D-921), elections and the optimiser (W-357b9f, D-922).
 
@@ -18,7 +18,7 @@ evaluation, so a computation can be reproduced years later and the optimiser can
 
 ## 2. Boundaries
 
-- **`CLOSED` module,** `allowedDependencies = {"shared"}` (`backend/src/main/java/com/thiru/wealthlens/taxengine/package-info.java:16` –
+- **`CLOSED` module,** `allowedDependencies = {"shared"}` (`src/main/java/com/thiru/wealthlens/taxengine/package-info.java:16` –
   `:20`; D-048).
 - **Other modules see only its named interfaces:**
 
@@ -495,7 +495,7 @@ since the two Acts reuse numbers (`SectionRef.java:19`).
   label and tables by column. It also states the sums the form prints, the amounts that should be near each other, and the amounts the
   engine also computes.
 
-**The synthetic pack** (`backend/src/test/resources/rulepacks-synthetic/`): three made-up years, 2099-00 to 2101-02, each with a lock. It
+**The synthetic pack** (`src/test/resources/rulepacks-synthetic/`): three made-up years, 2099-00 to 2101-02, each with a lock. It
 is not law and never shipped; it proves the engine computes a law no shipped year has (§11, W-146).
 
 ### Worked examples: rule packs (by hand)
@@ -938,11 +938,11 @@ Cited by `ClasspathRulePackProviderTest`.
 
 #### A probe I ran (scratch only, nothing in the repo)
 
-I packaged the JAR (`./mvnw package -pl backend -am -DskipTests`) and ran a 20-line class inside it through
+I packaged the JAR (`./mvnw package -DskipTests`) and ran a 20-line class inside it through
 `PropertiesLauncher` (`-Dloader.path`):
 
 ```
-url=jar:nested:/Users/…/backend/target/wealthlens.jar/!BOOT-INF/classes/!/rulepacks/timeline
+url=jar:nested:/Users/…/target/wealthlens.jar/!BOOT-INF/classes/!/rulepacks/timeline
 Path.of worked: class jdk.nio.zipfs.ZipPath
 files=288                      (288 files under src/main/resources/rulepacks/timeline — equal)
 coverage bytes=163195 rel=content/coverage.json sep=/
@@ -967,7 +967,7 @@ Cited by `TaxByBasisNodeTest`.
 
 #### How I will verify
 
-`./mvnw test -pl backend -Punit -Dtest='TaxByBasisNodeTest,ChapterEightNodeTest,TotalIncomeNodeTest'`, then the unit
+`./mvnw test -Punit -Dtest='TaxByBasisNodeTest,ChapterEightNodeTest,TotalIncomeNodeTest'`, then the unit
 tier, the integration tier, and `spotless:apply`. Expected values are worked by hand here:
 
 - **A** (TY 2025-26, old regime, resident aged 40):
@@ -1359,7 +1359,7 @@ field fails I27).
 
 #### Build record — Revision 1 (session 50)
 
-**Pack:** `backend/src/test/resources/rulepacks-synthetic/` (331 files, three locks), written by
+**Pack:** `src/test/resources/rulepacks-synthetic/` (331 files, three locks), written by
 `tools/w146_synthetic_pack.py`: three regimes, their rate tables, the 1 July standard deduction and `SYN_FLAT`'s nil
 row, `ELIG-RESIDENT`; every other rule, the components, rule sets and disallowance sets copied from TY 2026-27 with
 regimes renamed, each `_note` saying so. Locks written by the spike (`tools/zz_synthetic_spike_test.java.txt`), which
@@ -1386,7 +1386,7 @@ the register), or `content/` removed — each shipped year compiles to the same 
 cases fail on the compiled files; restored (`cmp`). (A first version of that probe rewrote whole regime files and
 errored on parsing rather than failing — narrowed to one text field.)
 
-**No production source changed** for any of it: `git diff --stat -- backend/src/main` is empty (C4a).
+**No production source changed** for any of it: `git diff --stat -- src/main` is empty (C4a).
 
 **Not asserted, by R3a:** a per-rule diff between regimes — `compareRegimes` gives bills only; drivers by rule are PRD F3's.
 
@@ -1504,10 +1504,10 @@ fixtures (`CapitalGainsSummaryServiceTest:106–109`).
 #### How I will verify
 
 ```
-./mvnw clean test -pl backend -Dtest='CapitalGainsChargesTest,CapitalGainsNettingTest,ChargeCatalogueCoverageTest,CapitalGainsNodeTest,CapitalGainsSummaryServiceTest,CapitalGainsSummaryTest,CapitalGainsAdapterTest,InputsFingerprintTest,RegimeElectionSnapshotTest,EngineInputsTest,GeneratedConstantsTest,PackJsonTest,RulePackLoadTest,TaxYear2025RulePackTest,TimelineReaderTest,ArchitectureTest,WealthLensModulithTest'
-./mvnw clean test -pl backend -Punit
-DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock ./mvnw test -pl backend -Pintegration
-grep -rn "getDeductibleBuyCharges\|getDeductibleSellCharges" backend/src/main --include=*.java   # expect only ChargeViewAssembler (W-162b's)
+./mvnw clean test -Dtest='CapitalGainsChargesTest,CapitalGainsNettingTest,ChargeCatalogueCoverageTest,CapitalGainsNodeTest,CapitalGainsSummaryServiceTest,CapitalGainsSummaryTest,CapitalGainsAdapterTest,InputsFingerprintTest,RegimeElectionSnapshotTest,EngineInputsTest,GeneratedConstantsTest,PackJsonTest,RulePackLoadTest,TaxYear2025RulePackTest,TimelineReaderTest,ArchitectureTest,WealthLensModulithTest'
+./mvnw clean test -Punit
+DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock ./mvnw test -Pintegration
+grep -rn "getDeductibleBuyCharges\|getDeductibleSellCharges" src/main --include=*.java   # expect only ChargeViewAssembler (W-162b's)
 ```
 
 Probes, each restored and checked byte for byte:

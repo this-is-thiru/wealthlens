@@ -50,7 +50,7 @@ DAG runner, a node, the trace and the API — everything structural — and noth
 ### 1. Modules
 
 ```
-backend/src/main/java/com/thiru/wealthlens/
+src/main/java/com/thiru/wealthlens/
   taxrules/package-info.java
   taxengine/package-info.java
   taxdocs/package-info.java
@@ -141,11 +141,11 @@ public record SlabLadder(List<Band> bands) implements CapShape {
 >    above it is unreachable). All four are checked in
 >    `taxrules/cap/SlabLadder.java`'s `validate()`.
 >
-> Verified by: `./mvnw test -pl backend -Dtest=SlabLadderTest` — 20 tests, six of them validation.
+> Verified by: `./mvnw test -Dtest=SlabLadderTest` — 20 tests, six of them validation.
 
 ### 4. The first rule pack — real content
 
-`backend/src/main/resources/rulepacks/2026-27/manifest.json`:
+`src/main/resources/rulepacks/2026-27/manifest.json`:
 
 > **Erratum (W-032, 2026-09-19):** **the JSON in this step cannot be copied verbatim.** Its numbers
 > are correct and were copied character for character; its *envelope* predates four later revisions,
@@ -160,7 +160,7 @@ public record SlabLadder(List<Band> bands) implements CapShape {
 > | no `axis`, no `midYearCombination` | V4, V5 | `RuleRow` will not construct |
 > | `"election": {… "lockIn": "NONE"}`, `"deadline": "s.263(1) due date"` | **L3** | already erratum'd below |
 >
-> The authored pack is at `backend/src/main/resources/rulepacks/2026-27/`, in the current shape,
+> The authored pack is at `src/main/resources/rulepacks/2026-27/`, in the current shape,
 > with every figure from here and from `01-rulebook.md` R3 unchanged.
 >
 > Three further departures, each recorded in the files themselves:
@@ -169,7 +169,7 @@ public record SlabLadder(List<Band> bands) implements CapShape {
 > references a rate table this step never defines and a dangling reference fails **I2**;
 > **`appliesTo` is `["INDIVIDUAL"]`** rather than five person types, because `INDIVIDUAL` is the only
 > `PersonType` the design attests and decision D1 scopes the product to individuals.
-> Verified by: `./mvnw test -pl backend -Dtest=PackJsonWellFormedTest` — 21 tests.
+> Verified by: `./mvnw test -Dtest=PackJsonWellFormedTest` — 21 tests.
 
 ```json
 {
@@ -287,11 +287,11 @@ designed out at the data level, and `SlabLadder.validate()` enforces it.
 >
 > Same class of staleness as the `"PGBP"` head name — a document revised in one place and copied
 > from in another.
-> Verified by: `17-regime-lifecycle.md:130-155, 161`; `./mvnw test -pl backend -Dtest=RegimeLifecycleTest`.
+> Verified by: `17-regime-lifecycle.md:130-155, 161`; `./mvnw test -Dtest=RegimeLifecycleTest`.
 
 > **Erratum (W-489a, 2026-12-10):** `DueDateUnder` is no longer a deadline type — a return's due date is
 > `{ "type": "ReturnDueDate", "section": "263(1)" }` (W-389b), and a pack stating `DueDateUnder` is refused at load.
-> Verified by: `backend/src/main/java/com/thiru/wealthlens/taxengine/rules/json/RegimeJson.java` `deadline`;
+> Verified by: `src/main/java/com/thiru/wealthlens/taxengine/rules/json/RegimeJson.java` `deadline`;
 > `PackJsonTest.deadline_whenAPackStatesDueDateUnder_isRefusedAtLoad`.
 
 `INFERENCE`: two regimes are in the file from day one, and neither is named in Java. Adding a third is
@@ -355,7 +355,7 @@ class T1SlabAndRebateBoundaryTest {
 - [ ] both packs' `manifest.json`, `rates.json`, `regimes.json` load and checksum
 - [ ] a corrupt pack **fails startup** (`T9-3`)
 - [ ] `T1-N1` passes with the expected value derived by hand
-- [ ] `./mvnw test -pl backend -Punit` is green, still under ~10 seconds
+- [ ] `./mvnw test -Punit` is green, still under ~10 seconds
 
 ---
 
@@ -422,7 +422,7 @@ Four signals, checked weekly:
 |---|---|---|
 | `taxplanning.unverified_rule.used` by rule ID (`O7`) | falling as Track C lands | flat — the verification backlog is not being worked |
 | Golden cells filled (year × regime, `10` E8) | monotonically rising, no empty cell in a shipped year | a cell empty at release |
-| `./mvnw test -pl backend -Punit` | under 20 s through PR 24 | creeping up — something acquired I/O it should not have |
+| `./mvnw test -Punit` | under 20 s through PR 24 | creeping up — something acquired I/O it should not have |
 | The synthetic-pack test (`T9-21`, `T10`) | passes with **zero** production source changes | needed an engine edit — the Open/Closed claim has failed, and it failed in CI rather than on Budget day |
 
 ---

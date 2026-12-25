@@ -12,7 +12,7 @@ server, configured here.
 
 ## 2. Boundaries
 
-- `OPEN` module, `allowedDependencies = {"shared"}` (`backend/src/main/java/com/thiru/wealthlens/auth/package-info.java:1` – `:5`).
+- `OPEN` module, `allowedDependencies = {"shared"}` (`src/main/java/com/thiru/wealthlens/auth/package-info.java:1` – `:5`).
 - **From `shared` it uses:**
   - `ApiZones` (`config/AuthConfig.java:4`);
   - `ProcessingLogFilter` (`:3`);
@@ -136,7 +136,7 @@ A refresh token is 32 random bytes in URL-safe Base64 with no padding (`RefreshT
 | `app.auth.sign-in-limit.failures-per-address`, `.calls-per-client`, `.window` | 5, 30, 15m; each must be positive | `application.yaml:34` – `:37`; `config/SignInLimit.java:11` – `:18` |
 
 The integration profile raises `calls-per-client` to 100000, because every test class calls from 127.0.0.1
-(`backend/src/test/resources/application-integration-test.yaml:12` – `:13`).
+(`src/test/resources/application-integration-test.yaml:12` – `:13`).
 
 ## 7. Tests
 

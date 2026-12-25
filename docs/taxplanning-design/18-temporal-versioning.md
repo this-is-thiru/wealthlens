@@ -311,7 +311,7 @@ public sealed interface DeprecationPolicy {
 > A third field is added that neither list carries: **`boolean informationalOnly`**, which
 > `10-extensibility.md:267` requires by name — every component must feed at least one rule *"or be
 > explicitly marked `informationalOnly`"* — and which was declared nowhere.
-> Verified by: `10-extensibility.md:244-256, 267`; `./mvnw test -pl backend -Dtest=ComponentLifecycleTest`.
+> Verified by: `10-extensibility.md:244-256, 267`; `./mvnw test -Dtest=ComponentLifecycleTest`.
 
 This closes the loop `14-operational-design.md` O12 opened on draft schema evolution:
 

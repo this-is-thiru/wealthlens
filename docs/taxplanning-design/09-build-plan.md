@@ -152,13 +152,13 @@ far simpler success criterion.
 
 ### The inventory, verified first-hand this session
 
-`FACT`: `find backend/src/main/java/com/thiru/wealthlens/taxplanning -name "*.java"` → **56 files**.
-`FACT`: `backend/src/main/resources/data/tax-policies/` → **5 seed JSONs**.
-`FACT`: `backend/src/test/java/com/thiru/wealthlens/taxplanning/engine/` → **6 unit test classes**,
-plus `backend/src/test/java/com/thiru/wealthlens/integration/TaxPlanningControllerIntegrationTest.java`.
-`FACT`: `backend/src/main/java/com/thiru/wealthlens/taxplanning/package-info.java:1` declares
+`FACT`: `find src/main/java/com/thiru/wealthlens/taxplanning -name "*.java"` → **56 files**.
+`FACT`: `src/main/resources/data/tax-policies/` → **5 seed JSONs**.
+`FACT`: `src/test/java/com/thiru/wealthlens/taxplanning/engine/` → **6 unit test classes**,
+plus `src/test/java/com/thiru/wealthlens/integration/TaxPlanningControllerIntegrationTest.java`.
+`FACT`: `src/main/java/com/thiru/wealthlens/taxplanning/package-info.java:1` declares
 `allowedDependencies = {"shared", "auth"}`.
-`FACT`: there is also an empty `backend/src/test/java/com/thiru/wealthlens/taxplanning/_review`
+`FACT`: there is also an empty `src/test/java/com/thiru/wealthlens/taxplanning/_review`
 directory.
 
 ### The rule
@@ -183,7 +183,7 @@ removing the ability to diff behaviour.
 | **After Slice 9** | `recommendation/RegimeAdvisor`, `RegimeAdvice`, `engine/ItrFormAdvisor`; `document/DocumentGenerationService`, `TaxComparisonReportGenerator`; `controller/TaxPlanningController`, `TaxPlanningPublicController`; the Thymeleaf template under `resources/templates/taxplanning/`; `TaxPlanningControllerIntegrationTest` | The new API, comparison, ITR advisor and PDF are live. This is the last slice that touches the HTTP surface, so the old controllers can go without leaving an endpoint gap |
 | **After Slice 10** | `parsing/ParsedCtcDto` | Its three good ideas — `confidence`, `unmappedComponents`, `parsingNotes` — survive as `ExtractedField.confidence`, `ParseAttempt.unmappedText` and `ParseAttempt.parserNotes` (`K-13`). The DTO itself described a CTC letter, not a Form 16 |
 | **After Slice 11+** | `recommendation/RestructuringEngine`, `RestructuringResult`, `AllowanceRecommendation`, `HrLetterContentBuilder`, `engine/FbpOptimizer` | Superseded by `A2`'s optimiser and `F17`'s letter generator. Keep until then: `HrLetterContentBuilder`'s **idea** — that the deliverable is an action, not a number — is worth reading before rewriting it (`K-11`) |
-| **Immediately, at any point** | the empty `backend/src/test/java/com/thiru/wealthlens/taxplanning/_review` directory | It holds nothing |
+| **Immediately, at any point** | the empty `src/test/java/com/thiru/wealthlens/taxplanning/_review` directory | It holds nothing |
 
 ### At the end
 

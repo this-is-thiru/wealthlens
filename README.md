@@ -1,8 +1,8 @@
 # WealthLens
 
 A portfolio tracker for the Indian stock market: buy and sell transactions, corporate actions (bonus, split, demerger), profit
-and loss, broker and fund charges, and income-tax planning. One Spring Boot 4.1 application (Java 25, Spring
-Modulith, Maven), storing its data in PostgreSQL (schema `wealthlens`, made by Flyway).
+and loss, broker and fund charges, and income-tax planning. One Spring Boot 4.2 application (Java 25, Spring
+Modulith, Maven), storing its data in PostgreSQL (a schema per module, made by Flyway).
 
 ## Modules
 
@@ -11,22 +11,21 @@ Each module is a package under `com.thiru.wealthlens` whose `package-info.java` 
 
 | Module | Owns |
 |---|---|
-| `portfolio` | trades, holdings, realised profit and loss, the Excel upload and download |
+| `portfolio` | trades, holdings, realised profit and loss, the Excel upload and download, the upload template, the loan, SIP and chit calculators |
 | `corporate` | corporate actions and their processing per quarter |
 | `brokercharges` | the charge engine: rate cards, the charge catalogue, charges recorded per trade, AMC |
 | `taxplanning` | taxpayer profiles, tax-year workspaces, filing drafts, computations, documents |
 | `taxengine` | the tax computation itself, from versioned rule packs (`src/main/resources/rulepacks/`) |
 | `auth` | registration, sign-in, access and refresh tokens |
-| `finance`, `helper` | financial calculators (SIP, interest); the upload templates and file handling |
 | `shared` | errors, route zones, privacy records, audit columns, utilities |
 
 ## Build, run, test
 
 ```bash
-./mvnw clean install -pl backend -am -DskipTests   # build
-./mvnw spring-boot:run -pl backend                 # run (dev profile; -Dspring-boot.run.profiles=staging|prod)
-./mvnw test -pl backend -Punit                     # unit tests, no Docker
-./mvnw test -pl backend -Pintegration              # integration tests (Docker: Testcontainers PostgreSQL)
+./mvnw clean install -DskipTests   # build
+./mvnw spring-boot:run                 # run (dev profile; -Dspring-boot.run.profiles=staging|prod)
+./mvnw test -Punit                     # unit tests, no Docker
+./mvnw test -Pintegration              # integration tests (Docker: Testcontainers PostgreSQL)
 ./mvnw clean verify                                # everything CI runs, with the coverage gates
 ```
 
@@ -46,4 +45,4 @@ Every route is `/api/v1/{public|me|admin}/{module}/…`; errors are RFC 9457 pro
 - [`docs/taxplanning-build/post-deployment-runbook.md`](docs/taxplanning-build/post-deployment-runbook.md) — what a
   database still needs at a deploy.
 
-Earlier versions of this README and of the docs are in git tags `docs-history-m1` – `docs-history-m4`.
+Earlier versions of this README and of the docs are in git tags `docs-history-m1` – `docs-history-m6`.

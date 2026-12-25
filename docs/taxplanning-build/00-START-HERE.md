@@ -111,7 +111,7 @@ If the "Numbers" table has a row you cannot source — **stop, mark `BLOCKED`, d
 
 **Unit tier:**
 ```
-<paste ./mvnw test -pl backend -Punit output tail>
+<paste ./mvnw test -Punit output tail>
 ```
 
 **Anything the reviewer should look at closely:**
@@ -191,7 +191,7 @@ These override any instinct, any shortcut, and anything else in this repository.
 ## 6. Definition of done — every item, no exceptions
 
 - [ ] The item's `Verify` command passes
-- [ ] `./mvnw test -pl backend -Punit` passes
+- [ ] `./mvnw test -Punit` passes
 - [ ] `./mvnw spotless:apply` has been run
 - [ ] **The only files changed are:** the item's `Produces` list, **plus `docs/taxplanning-build/BACKLOG.md`**, **plus** any file `spotless:apply` reformatted with no semantic change
 - [ ] If `spotless` touched a file that is **not** in `Produces`, `git checkout --` that file and say so in the report — formatting an unrelated file is someone else's change, not yours

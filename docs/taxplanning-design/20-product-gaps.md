@@ -64,19 +64,19 @@ forecast = actualLiability − employerWillDeduct − otherCredits
 initially coarse — a forecast with a stated confidence beats no forecast.
 
 > **Erratum (W-113, 2026-11-14):** `employerWillDeduct = G4's TDS projection` and "names the top three drivers by rule ID", "drawn from the trace diff", rest on F12 and a `ScenarioDiff`, and neither exists — F12 is Tier Next (`01-PRD.md:268`) with no item building it, and `ScenarioDiff` is named only in `TraceLine`'s Javadoc — the employer's figure is the part of tax at source the draft states (`DraftInputs.Filing.ofWhichByEmployer`, D-664 C1a), and the drivers wait for that diff in `W-113a` (C4a); the forecast also gives the rounding to ₹10 as its own figure, so `liability − byEmployer − otherCredits + rounding = net`.
-> Verified by: `./mvnw test -pl backend -Dtest='DraftForecastServiceTest,DraftComputationIntegrationTest#forecast_*'`.
+> Verified by: `./mvnw test -Dtest='DraftForecastServiceTest,DraftComputationIntegrationTest#forecast_*'`.
 >
 > **Erratum (W-113a, 2026-12-05):** the drivers are built without a `ScenarioDiff`: per employment, each rule's income,
 > exemption, deduction and set-off lines on the return against that employer's year-end view (F12), plus the return's
 > interest and fees, ranked by the difference in the lines' own amounts — not by their effect on tax — ties by rule id,
 > three shown (D-1233). The regimes are given side by side, not as a rule.
-> Verified by: `./mvnw test -pl backend -Dtest='ForecastDriversTest,ProofsDueIntegrationTest#forecast_*'`.
+> Verified by: `./mvnw test -Dtest='ForecastDriversTest,ProofsDueIntegrationTest#forecast_*'`.
 >
 > **Erratum (W-465, 2026-12-05):** `employerWillDeduct` is now F12's projection — each employment's runs, paid and
 > projected, with the tax the employer bears — where every employment's year with its employer is entered and the draft
 > states the employer's part of tax at source, which the projection replaces before the computation runs (so interest
 > follows it); else the stated part, as W-113's erratum says (D-1246).
-> Verified by: `./mvnw test -pl backend -Dtest='DraftForecastServiceTest,TdsProjectionIntegrationTest#forecast_*'`.
+> Verified by: `./mvnw test -Dtest='DraftForecastServiceTest,TdsProjectionIntegrationTest#forecast_*'`.
 
 ---
 
@@ -107,7 +107,7 @@ time-aware from the user's point of view.
 > Verified by: `RegimeElectionTest`; `DraftCalendarServiceTest`; `01-rulebook.md:1475`.
 
 > **Erratum (W-114, 2026-11-14):** "every date is already derivable from rules that exist" holds for three rows only — the instalments (`ADV-INSTALMENTS`), the carve-out (`INT-DEFERMENT.relievedIfPaidBy`) and late-filing interest and fee (`INT-LATE-RETURN`, `FEE-LATE-RETURN`); the return's due date is entered on the draft (`FilingFacts.dueDate`), and no rule row holds the employer proof cut-off, the revised-return window, `ITR-DUE-*` or the regime election's form — W-114 builds the three with data (D-665 C1a), and the rest are W-114a (year end for 80C / 80D, the LTA block end) and W-114b (proof cut-off, revised return, regime election). A cost is measured as of the later of the return's due date and today: as of today, an instalment still to come costs nothing, its interest not yet accrued.
-> Verified by: `ls backend/src/main/resources/rulepacks/timeline/law/rules | grep -ciE 'ITR-DUE|REVISED|12BB|PAYROLL|OPTOUT-FORM'` → 0; `DraftCalendarServiceTest`.
+> Verified by: `ls src/main/resources/rulepacks/timeline/law/rules | grep -ciE 'ITR-DUE|REVISED|12BB|PAYROLL|OPTOUT-FORM'` → 0; `DraftCalendarServiceTest`.
 
 **What makes it good:** each entry carries **the rupee consequence of missing it**, measured by
 recomputation (`D-MARGINAL`), not a generic reminder.
@@ -230,7 +230,7 @@ Step 5  Other income and property             → the remaining heads
 ```
 
 > **Erratum (W-122, 2026-11-15):** step 1 cannot take "gross CTC + city" as written — the engine takes pay by component and nothing splits a cost to company, and a city decides nothing until a home is rented; step 1 enters the year's gross pay as one fully taxable pay component, nothing assumed, and the city moves to step 2 with the rent. The band is measured: the tax as the draft stands down to one run with every measured item filled to its room, income not yet entered stated as outside it (owner, W-122 C2a, C3a; D-701).
-> Verified by: `backend/src/main/java/com/thiru/wealthlens/taxengine/input/SalaryComponent.java` (`code`, `annualAmount` — a component, no cost-to-company input); `grep -rliE 'coarse|confidenceBand|onboarding' backend/src/main/java` returns nothing.
+> Verified by: `src/main/java/com/thiru/wealthlens/taxengine/input/SalaryComponent.java` (`code`, `annualAmount` — a component, no cost-to-company input); `grep -rliE 'coarse|confidenceBand|onboarding' src/main/java` returns nothing.
 
 > **Erratum (W-122b, 2026-11-16, D-720):** "the band narrows" holds on F34's order, not always. Answering a step removes
 > its rooms from the lower end's run, so the lower end only rises; but entering income raises the upper end and the
