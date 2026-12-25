@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.model.DemergerDetail;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
+import com.thiru.wealthlens.shared.entity.query.SearchableField;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -14,6 +15,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Data;
@@ -105,6 +107,15 @@ public class CorporateActionEntity {
     public DemergerDetail getDemergerDetail() {
         return demergerDetail == null || demergerDetail.isEmpty() ? null : demergerDetail;
     }
+
+    /** What a search may filter on (W-711). */
+    public static final Map<String, SearchableField> SEARCHABLE_FIELDS = Map.of(
+            "stock_code", SearchableField.text("stockCode"),
+            "stock_name", SearchableField.text("stockName"),
+            "to_stock_code", SearchableField.text("toStockCode"),
+            "to_stock_name", SearchableField.text("toStockName"),
+            "type", SearchableField.constant("type", CorporateActionType.class),
+            "record_date", SearchableField.date("recordDate"));
 
     @PrePersist
     void assignIdIfAbsent() {

@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.trade.service;
 
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
@@ -38,13 +39,20 @@ public class PendingTradeService {
     private final AccountHolders accountHolders;
 
     @Transactional(readOnly = true)
-    public Page<PendingTradeResponse> list(UserMail userMail, PendingTradeStatus status, Pageable pageable) {
+    public Page<PendingTradeResponse> list(UserMail userMail, PendingTradeStatus status, List<PendingReasonCode> reasons, Pageable pageable) {
         PendingTradeStatus filter = status != null ? status : PendingTradeStatus.PENDING;
         Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by("transactionDate", "executedAt", "fileRow"));
-        Page<PendingTradeEntity> page = pendingTradeRepository.findByEmailAndStatus(userMail.getEmail(), filter, ordered);
+        Page<PendingTradeEntity> page = reasons.isEmpty()
+                ? pendingTradeRepository.findByEmailAndStatus(userMail.getEmail(), filter, ordered)
+                : pendingTradeRepository.findByEmailAndStatusAndReasonCodeIn(userMail.getEmail(), filter, reasons, ordered);
         Map<String, String> names = accountHolders.names(page.map(PendingTradeEntity::getAccountHolderId).getContent());
         return page.map(row -> PendingTradeResponse.from(row, names));
+    }
+
+    @Transactional(readOnly = true)
+    public List<PendingReasonCount> countsByReason(UserMail userMail) {
+        return pendingTradeRepository.countByReason(userMail.getEmail(), PendingTradeStatus.PENDING);
     }
 
     @Transactional(readOnly = true)

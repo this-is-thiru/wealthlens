@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -70,12 +71,12 @@ public class HoldingLedger {
         return List.copyOf(entries);
     }
 
-    public Page<HoldingEntry> newestFirst(String email, Pageable pageable) {
-        return page(entriesOf(email).reversed(), pageable);
+    public Page<HoldingEntry> newestFirst(String email, Predicate<HoldingEntry> wanted, Pageable pageable) {
+        return page(entriesOf(email).reversed().stream().filter(wanted).toList(), pageable);
     }
 
     /** The user's live entries among these ids, newest first (W-668); an id that is unknown, voided or another user's is left out. */
-    public Page<HoldingEntry> newestFirst(String email, Collection<String> ids, Pageable pageable) {
+    public Page<HoldingEntry> newestFirst(String email, Collection<String> ids, Predicate<HoldingEntry> wanted, Pageable pageable) {
         if (ids.size() > MOST_IDS) {
             throw new BadRequestException("Ask for at most " + MOST_IDS + " entries at once, not " + ids.size());
         }
@@ -83,7 +84,7 @@ public class HoldingLedger {
                 securityMovementRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList(),
                 custodyTransferRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList(),
                 transactionRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList());
-        return page(entries.reversed(), pageable);
+        return page(entries.reversed().stream().filter(wanted).toList(), pageable);
     }
 
     private static Page<HoldingEntry> page(List<HoldingEntry> entries, Pageable pageable) {

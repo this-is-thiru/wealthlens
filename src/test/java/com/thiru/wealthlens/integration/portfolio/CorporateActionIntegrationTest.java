@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeSeederService;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionFilter;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionLegKind;
@@ -43,6 +44,7 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
@@ -658,16 +660,17 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         CorporateActionEntity saved2 = corporateActionRepository.save(existing2);
 
         // WHEN
-        var result = corporateActionService.getCorporateActions(List.of(saved1.getId(), saved2.getId()), PageRequest.of(0, 50));
+        var result = corporateActionService.getCorporateActions(Optional.of(List.of(saved1.getId(), saved2.getId())),
+                new CorporateActionFilter(null, null, null, null), PageRequest.of(0, 50));
 
         // THEN
         assertEquals(2, result.getTotalElements());
     }
 
-    // ========== HAPPY: getAllCorporateActions ==========
+    // ========== HAPPY: getCorporateActions ==========
 
     @Test
-    void getAllCorporateActions_whenExists_returnsAll() {
+    void getCorporateActions_whenNothingIsAsked_returnsAll() {
         // GIVEN
         CorporateActionEntity existing1 = new CorporateActionEntity();
         existing1.setStockCode("RELIANCE");
@@ -688,7 +691,8 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionRepository.save(existing2);
 
         // WHEN
-        List<CorporateActionEntity> result = corporateActionService.getAllCorporateActions(PageRequest.of(0, 50)).getContent();
+        List<CorporateActionEntity> result = corporateActionService.getCorporateActions(Optional.empty(),
+                new CorporateActionFilter(null, null, null, null), PageRequest.of(0, 50)).getContent();
 
         // THEN
         assertEquals(2, result.size());

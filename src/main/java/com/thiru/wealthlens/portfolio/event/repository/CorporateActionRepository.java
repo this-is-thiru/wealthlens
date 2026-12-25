@@ -5,13 +5,13 @@ import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface CorporateActionRepository extends JpaRepository<CorporateActionEntity, String> {
+public interface CorporateActionRepository extends JpaRepository<CorporateActionEntity, String>,
+        JpaSpecificationExecutor<CorporateActionEntity> {
 
     List<CorporateActionEntity> findByType(CorporateActionType type);
 
@@ -36,7 +36,4 @@ public interface CorporateActionRepository extends JpaRepository<CorporateAction
     /** Every action naming a stock: as the stock acted on, a demerger's main stock or a stock it allots (W-356). */
     @Query("SELECT DISTINCT c FROM CorporateActionEntity c LEFT JOIN c.demergerDetail.demergerStocks s"
             + " WHERE c.stockCode = :stockCode OR c.demergerDetail.mainStockCode = :stockCode OR s.stockCode = :stockCode")
-    List<CorporateActionEntity> findNaming(@Param("stockCode") String stockCode);
-
-    Page<CorporateActionEntity> findByIdIn(Collection<String> ids, Pageable pageable);
-}
+    List<CorporateActionEntity> findNaming(@Param("stockCode") String stockCode);}

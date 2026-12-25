@@ -90,6 +90,35 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void entries_whenNarrowed_answerTheSameOnScreenAndInTheWorkbook() throws IOException {
+        // Given: an allotment and a buy in January, and a sale of the bought shares in March
+        String allotted = credit(MovementReasonCode.IPO_CREDIT);
+        trade("BOUGHT", "BUY", 10, 100, "2025-01-10");
+        trade("BOUGHT", "SELL", 4, 110, "2025-03-10");
+
+        // When / Then
+        assertNarrowedTo("kind=MOVEMENT", List.of("IPO_CREDIT"));
+        assertNarrowedTo("stockCode=BOUGHT", List.of("BOUGHT", "BOUGHT"));
+        assertNarrowedTo("brokerName=ZERODHA&from=2025-01-01&to=2025-01-31", List.of("IPO_CREDIT", "BOUGHT"));
+        assertNarrowedTo("brokerName=UPSTOX", List.of());
+        assertNarrowedTo("accountHolderId=" + ownHolderId(OWNER) + "&kind=TRADE", List.of("BOUGHT", "BOUGHT"));
+        assertThat(get(PORTFOLIO + "/holding-entries?kind=TRADE&ids=" + allotted).get("content").size()).isZero();
+        assertThat(call(OWNER, HttpMethod.GET, PORTFOLIO + "/holding-entries/download?from=2025-01-01", null, String.class)
+                .getStatusCode().value()).isEqualTo(400);
+    }
+
+    private void assertNarrowedTo(String query, List<String> stockCodes) throws IOException {
+        List<String> listed = new ArrayList<>();
+        get(PORTFOLIO + "/holding-entries?" + query).get("content").forEach(entry -> listed.add(entry.get("stockCode").asString()));
+        ResponseEntity<byte[]> file = call(OWNER, HttpMethod.GET, PORTFOLIO + "/holding-entries/download?" + query, null, byte[].class);
+        assertThat(file.getStatusCode().value()).isEqualTo(200);
+        try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(file.getBody()))) {
+            assertThat(workbook.getSheetAt(0).getLastRowNum()).as("rows below the header for " + query).isEqualTo(stockCodes.size());
+        }
+        assertThat(listed).as(query).containsExactlyInAnyOrderElementsOf(stockCodes);
+    }
+
+    @Test
     void entry_whenItIsAnotherUsers_answers404() {
         // Given
         String id = credit(MovementReasonCode.IPO_CREDIT);

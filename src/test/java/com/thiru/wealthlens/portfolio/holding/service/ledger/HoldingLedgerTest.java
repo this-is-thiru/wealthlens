@@ -80,7 +80,7 @@ class HoldingLedgerTest {
 
         // Then
         assertThat(entries).extracting(HoldingEntry::id).containsExactly("allotment", "transfer", "buy", "sale");
-        assertThat(ledger.newestFirst(USER, PageRequest.of(1, 3)).getContent()).extracting(HoldingEntry::id)
+        assertThat(ledger.newestFirst(USER, _ -> true, PageRequest.of(1, 3)).getContent()).extracting(HoldingEntry::id)
                 .containsExactly("allotment");
     }
 
@@ -100,7 +100,7 @@ class HoldingLedgerTest {
         when(custodyTransferRepository.findAllById(ids)).thenReturn(List.of(transfer(), theirs));
 
         // When / Then
-        assertThat(ledger.newestFirst(USER, ids, PageRequest.of(0, 50)).getContent()).extracting(HoldingEntry::id)
+        assertThat(ledger.newestFirst(USER, ids, _ -> true, PageRequest.of(0, 50)).getContent()).extracting(HoldingEntry::id)
                 .containsExactly("buy", "transfer", "allotment");
     }
 
@@ -110,7 +110,7 @@ class HoldingLedgerTest {
         List<String> ids = Collections.nCopies(201, "id");
 
         // When / Then
-        assertThatThrownBy(() -> ledger.newestFirst(USER, ids, PageRequest.of(0, 50)))
+        assertThatThrownBy(() -> ledger.newestFirst(USER, ids, _ -> true, PageRequest.of(0, 50)))
                 .isInstanceOf(BadRequestException.class).hasMessage("Ask for at most 200 entries at once, not 201");
     }
 
