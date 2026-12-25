@@ -14,10 +14,10 @@ breach notices, whole-account erasure, the processing log and its retention.
   `shared`. `identity` depends on `shared` alone (`package-info.java`).
 - **It declares what other modules implement**, since the reverse would be a cycle:
   - `PersonalDataHolder` (`privacy/PersonalDataHolder.java:7` – `:13`), implemented by `auth`'s `LoginErasure`, `portfolio`'s
-    `PortfolioRecordErasure`, `taxplanning`'s `TaxAccountErasure` and its own
+    `PortfolioRecordErasure`, `tax.planning`'s `TaxAccountErasure` and its own
     `PrivacyRecordErasure` (grep);
   - `RegisteredUsers` (`privacy/RegisteredUsers.java:6` – `:22`), implemented in `auth`.
-- `taxplanning`'s account-erasure job runs `AccountErasureService.lapsed` and `.due` (`taxplanning/jobs/AccountErasure.java:36` – `:37`).
+- `tax.planning`'s account-erasure job runs `AccountErasureService.lapsed` and `.due` (`tax/planning/jobs/AccountErasure.java:36` – `:37`).
 - URL segment `privacy` (`shared/web/ApiZones.java`, `MODULE_PATHS`).
 
 ## 3. Routes
@@ -188,5 +188,5 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 ## 9. Not covered here
 
 - Sign-in, tokens and the login's erasure: `docs/modules/auth.md`.
-- Each module's own erasure part: its module doc (`portfolio`; `taxplanning`, W-357b10).
-- The jobs that run erasure and retention, and their switch: `taxplanning` (W-357b10); deploy runbook §4.1 in tag docs-history-m5.
+- Each module's own erasure part: its module doc (`portfolio`; `tax.planning`, W-357b10).
+- The jobs that run erasure and retention, and their switch: `tax.planning` (W-357b10); deploy runbook §4.1 in tag docs-history-m5.

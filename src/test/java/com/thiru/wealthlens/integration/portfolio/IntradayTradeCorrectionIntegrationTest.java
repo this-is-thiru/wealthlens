@@ -13,7 +13,7 @@ import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.service.IntradayTradesService;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
-import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
+import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfileRepository;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;

@@ -29,7 +29,7 @@ public class ApiZones implements WebMvcConfigurer {
      */
     static final Map<String, String> MODULE_PATHS = Map.of("identity.auth", "auth", "portfolio.charges", "charges", "portfolio.event", "corporate-actions",
             "portfolio", "portfolio", "portfolio.calculator", "finances", "portfolio.template", "templates", "identity.privacy", "privacy", "shared.settings", "settings",
-            "taxplanning", "tax");
+            "tax.planning", "tax");
 
     private static final Map<Class<? extends Annotation>, String> ZONES = Map.of(PublicApi.class, "public", MeApi.class, "me",
             AdminApi.class, "admin");

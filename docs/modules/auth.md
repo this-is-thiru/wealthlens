@@ -20,7 +20,7 @@ server, configured here.
   - `HeldAccounts`, `PrivacyConsents` and `PrivacyNotice` (`service/AuthService.java:10` – `:12`);
   - the password encoder and the clock (`shared/config/InvestmentTrackerConfig.java:22` – `:25`, `:35`);
   - `PersonalDataHolder` and `RegisteredUsers` (`service/LoginErasure.java:4`, `service/RegisteredUserDirectory.java:9`).
-- **What other modules depend on:** `shared` lists `auth` nowhere. `portfolio` and `taxplanning` list it (CLAUDE.md's table), and
+- **What other modules depend on:** `shared` lists `auth` nowhere. `portfolio` and `tax.planning` list it (CLAUDE.md's table), and
   `SecurityAuditorAware` is the auditor every module's `audit_metadata` gets its actor from.
 - URL segment `auth` (`shared/web/ApiZones.java:26` – `:27`).
 

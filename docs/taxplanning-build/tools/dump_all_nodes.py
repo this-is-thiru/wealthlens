@@ -14,13 +14,13 @@ def w(tag,expr):
             ' java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); }'
             ' catch (java.io.IOException zze) { throw new java.io.UncheckedIOException(zze); } // ZZDUMP')
 sites=[
- (R+'test/java/com/thiru/wealthlens/taxengine/test/NodeHarness.java',
+ (R+'test/java/com/thiru/wealthlens/tax/engine/test/NodeHarness.java',
   '        return node.evaluate(run.forNode(node));\n',
   '        NodeResult zzr = node.evaluate(run.forNode(node)); // ZZDUMP\n        '+w('HARNESS','node.produces() + " " + zzr.value() + " || " + zzr.trace()')+'\n        return zzr; // ZZDUMP\n'),
- (R+'main/java/com/thiru/wealthlens/taxengine/pipeline/PipelineRunner.java',
+ (R+'main/java/com/thiru/wealthlens/tax/engine/pipeline/PipelineRunner.java',
   '            NodeResult result = node.evaluate(context.forNode(node));\n',
   '            NodeResult result = node.evaluate(context.forNode(node));\n            '+w('PIPE','node.produces() + " " + result.value() + " || " + result.trace()')+'\n'),
- (R+'main/java/com/thiru/wealthlens/taxengine/pipeline/PipelineRunner.java',
+ (R+'main/java/com/thiru/wealthlens/tax/engine/pipeline/PipelineRunner.java',
   '                answer = node.evaluate(store.forNode(node)).value();\n',
   '                answer = node.evaluate(store.forNode(node)).value();\n                '+w('RECOMP','node.produces() + " " + answer')+'\n'),
 ]

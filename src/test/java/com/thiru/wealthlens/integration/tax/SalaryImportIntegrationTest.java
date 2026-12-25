@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
-import com.thiru.wealthlens.taxplanning.protection.AccessRecord;
-import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
-import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
-import com.thiru.wealthlens.taxplanning.workspace.FilingDraftRepository;
+import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfileRepository;
+import com.thiru.wealthlens.tax.planning.protection.AccessRecord;
+import com.thiru.wealthlens.tax.planning.protection.AccessRecordRepository;
+import com.thiru.wealthlens.tax.planning.protection.ReadSubject;
+import com.thiru.wealthlens.tax.planning.workspace.FilingDraftRepository;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;

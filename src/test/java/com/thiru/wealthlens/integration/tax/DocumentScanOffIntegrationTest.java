@@ -3,10 +3,10 @@ package com.thiru.wealthlens.integration.tax;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.taxplanning.documents.store.StoredDocument;
-import com.thiru.wealthlens.taxplanning.documents.store.StoredDocumentRepository;
-import com.thiru.wealthlens.taxplanning.documents.store.TaxDocumentBytesRepository;
-import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
+import com.thiru.wealthlens.tax.planning.documents.store.StoredDocument;
+import com.thiru.wealthlens.tax.planning.documents.store.StoredDocumentRepository;
+import com.thiru.wealthlens.tax.planning.documents.store.TaxDocumentBytesRepository;
+import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfileRepository;
 import com.thiru.wealthlens.testsupport.TestPdfs;
 import java.net.URI;
 import java.util.List;

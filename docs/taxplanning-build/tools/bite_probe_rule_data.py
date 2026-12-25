@@ -10,7 +10,7 @@ bak = os.path.join(sp, 'probebak'); os.makedirs(bak, exist_ok=True)
 for f in files: shutil.copy2(f, os.path.join(bak, os.path.basename(f)))
 try:
     s = open(R).read(); assert s.count(old) == int(n), s.count(old); open(R, 'w').write(s.replace(old, new))
-    T = os.path.join(repo, 'src/test/java/com/thiru/wealthlens/taxengine/rules/timeline/ZzPrintChecksumsTest.java')
+    T = os.path.join(repo, 'src/test/java/com/thiru/wealthlens/tax/engine/rules/timeline/ZzPrintChecksumsTest.java')
     shutil.copy(os.path.join(repo, 'docs/taxplanning-build/tools/zz_print_checksums_test.java.txt'), T)
     r = subprocess.run(['./mvnw', 'test', '-Dtest=ZzPrintChecksumsTest', '-Dcheckstyle.skip', '-Dspotless.check.skip=true', '-Dsurefire.failIfNoSpecifiedTests=false'], cwd=repo, capture_output=True, text=True)
     os.remove(T)
@@ -23,5 +23,5 @@ try:
 finally:
     for f in files: shutil.copy2(os.path.join(bak, os.path.basename(f)), f); os.utime(f, None)
     for f in files: assert open(f).read() == open(os.path.join(bak, os.path.basename(f))).read()
-    assert not os.path.exists(os.path.join(repo, 'src/test/java/com/thiru/wealthlens/taxengine/rules/timeline/ZzPrintChecksumsTest.java'))
+    assert not os.path.exists(os.path.join(repo, 'src/test/java/com/thiru/wealthlens/tax/engine/rules/timeline/ZzPrintChecksumsTest.java'))
     print('restored')

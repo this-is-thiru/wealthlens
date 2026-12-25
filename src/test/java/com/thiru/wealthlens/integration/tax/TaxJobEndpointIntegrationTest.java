@@ -3,9 +3,9 @@ package com.thiru.wealthlens.integration.tax;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.taxplanning.jobs.JobFailure;
-import com.thiru.wealthlens.taxplanning.jobs.JobFailureRepository;
-import com.thiru.wealthlens.taxplanning.jobs.JobLeaseRepository;
+import com.thiru.wealthlens.tax.planning.jobs.JobFailure;
+import com.thiru.wealthlens.tax.planning.jobs.JobFailureRepository;
+import com.thiru.wealthlens.tax.planning.jobs.JobLeaseRepository;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

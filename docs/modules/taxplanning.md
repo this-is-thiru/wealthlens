@@ -1,14 +1,14 @@
-# Module `taxplanning` — profiles, drafts, computations, documents and tax operations
+# Module `tax.planning` — profiles, drafts, computations, documents and tax operations
 
 > Written from the code at `review/taxplanning`; every claim cites the line it was read from, and a bare path is under
-> `src/main/java/com/thiru/wealthlens/taxplanning/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a. The module is
+> `src/main/java/com/thiru/wealthlens/tax/planning/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a. The module is
 > written in four parts (D-923): boundary, profiles, workspaces, drafts and salary import (W-357b10a, D-924); assembly, portfolio
 > bridge, computation, advisory views and report (W-357b10b, D-925); documents and isolation (W-357b10c, D-926); protection, erasure,
 > jobs and the Gazette watch (W-357b10d, D-927). The doc is complete.
 
 ## 1. Purpose
 
-`taxplanning` is the application layer for Indian income-tax planning (`package-info.java:1` – `:7`). It owns persistence,
+`tax.planning` is the application layer for Indian income-tax planning (`package-info.java:1` – `:7`). It owns persistence,
 access checks, and HTTP endpoints for:
 - **Taxpayer profiles and reference records** (`profile/`, `enums/`): individuals and HUFs, their family members, employers,
   landlords, lenders and bank accounts.
@@ -21,18 +21,19 @@ access checks, and HTTP endpoints for:
 - **Access logging, profile/account erasure, scheduled/on-demand jobs and Gazette watch** (`protection/`, `erasure/`, `jobs/`,
   `gazette/`, `controller/` — W-357b10d).
 
-All tax calculations are delegated to `taxengine`, which is pure and fetches nothing (`package-info.java:5` – `:6`).
+All tax calculations are delegated to `tax.engine`, which is pure and fetches nothing (`package-info.java:5` – `:6`).
 
 ## 2. Boundaries
 
-- **`CLOSED` module,** `allowedDependencies = {"shared", "auth", "taxengine :: *", "portfolio"}` (`package-info.java:8` – `:11`).
-- **No `@NamedInterface`:** no other module imports `com.thiru.wealthlens.taxplanning` (grep: 0 external importers).
-- **URL prefix:** `/api/v1/{zone}/tax` — `taxplanning` maps to module segment `tax` (`shared/web/ApiZones.java:26` – `:27`, `:33` –
+- **Part of the `CLOSED` module `tax`** (W-690, D-1655; it was the module `taxplanning`), `allowedDependencies = {"shared", "identity",
+  "tax.engine :: *", "portfolio"}` (`tax/package-info.java`). Its tables stay in the schema `taxplanning`.
+- **No `@NamedInterface`:** no other module imports `com.thiru.wealthlens.tax.planning` (grep: 0 external importers).
+- **URL prefix:** `/api/v1/{zone}/tax` — `tax.planning` maps to module segment `tax` (`shared/web/ApiZones.java:26` – `:27`, `:33` –
   `:36`).
 - **Part one's cross-module uses:**
   - `shared`: `@MeApi`, `@CallerEmail`, `BadRequestException`, `AuditableEntity`, `CreatedWithId`, `EncryptedField`,
     `SearchableIdentifier`, `IdentifierDigest`, `TCollectionUtil.DATE_FORMAT`.
-  - `taxengine`: `TaxCalculator` (`declarations`, `requireAsked`, `payLineComponents`), input types (`EnteredFacts`,
+  - `tax.engine`: `TaxCalculator` (`declarations`, `requireAsked`, `payLineComponents`), input types (`EnteredFacts`,
     `FilingFacts`, `LedgerSnapshot`, `Declaration`, `FairMarketValueBasis`, `FamilySnapshot.Relationship`, `Tenancy`, `Journey`,
     `QualifyingPayment`), `ResidentialStatus`, `DisabilitySeverity`, `TaxYearId`, `ComponentCode`, `DeclarationCode`, `Money`,
     `DeclarationQuestion`, `PayLineComponent`.
@@ -41,7 +42,7 @@ All tax calculations are delegated to `taxengine`, which is pure and fetches not
   - `portfolio`: `CapitalGainsSummaryService` and its read-model (`CapitalGainsSummary`, `CapitalGainsBucket`, `CapitalGainsAmounts`,
     `SideCharges`, `TradeVenue`; `portfolio/CapitalGainsAdapter.java:3` – `:8`); `PortfolioRepository` and `AssetEntity`
     (`compute/HeldAssetsViewService.java:3` – `:4`).
-  - `taxengine`: `TaxCalculator` (`compute`, `billWithRoomsFilled`, `compareRegimes`, `chooseForm`, `optimise`, `defaultRegime`,
+  - `tax.engine`: `TaxCalculator` (`compute`, `billWithRoomsFilled`, `compareRegimes`, `chooseForm`, `optimise`, `defaultRegime`,
     `packVersions`, `ruleChecksums`, `verificationLevels`, `instrumentCitations`, `computationSentences`, `reportSentences`,
     `evidenceSentences`, `claimSentences`, `priceClaims`, `claimPlaybooks`, `priceDeductionRoom`, `priceRentRoom`, `regimeElection`,
     `termIfSold`, `certificate`, `salaryCertificateLaw`), `EngineInputs`, `CapitalGainsInput`, `Assessee` (`Individual`, `Huf`),
@@ -85,7 +86,7 @@ Every route in parts one to three, and the erasure route of part four, is in the
 | `GET /api/v1/me/tax/profiles/{profileId}/workspaces/{taxYear}` | → `WorkspaceResponse` (creates the workspace on first asking) | `workspace/controller/DraftController.java:45` – `:48`; `workspace/DraftService.java:52` – `:65` |
 | `GET /api/v1/me/tax/profiles/{profileId}/workspaces/{taxYear}/drafts` | → `List<DraftView>` (logs `DRAFT` read per draft) | `workspace/controller/DraftController.java:50` – `:53`; `workspace/DraftService.java:76` – `:80` |
 | `POST /api/v1/me/tax/profiles/{profileId}/workspaces/{taxYear}/drafts` | `Map<String, String>` (`label`) → `DraftView` + `ETag: "rev-0"` | `workspace/controller/DraftController.java:55` – `:59`, `:107` – `:113` |
-| `GET /api/v1/me/tax/declarations/{taxYear}` | → `List<DeclarationQuestion>` (empty when no pack ships for the year; no access log) | `workspace/controller/DraftController.java:62` – `:65`; `workspace/DraftService.java:71` – `:73`; `taxengine/api/TaxCalculator.java:606` – `:615` |
+| `GET /api/v1/me/tax/declarations/{taxYear}` | → `List<DeclarationQuestion>` (empty when no pack ships for the year; no access log) | `workspace/controller/DraftController.java:62` – `:65`; `workspace/DraftService.java:71` – `:73`; `tax/engine/api/TaxCalculator.java:606` – `:615` |
 | `GET /api/v1/me/tax/drafts/{draftId}` | → `DraftView` + `ETag: "rev-N"` (logs `DRAFT` read) | `workspace/controller/DraftController.java:67` – `:70`; `workspace/DraftService.java:141` – `:145` |
 | `PATCH /api/v1/me/tax/drafts/{draftId}` | `If-Match: "rev-N"` + `JsonNode` (RFC 6902 patch array) → `DraftView` + new `ETag`, or **409** `DraftConflict` + current `ETag` | `workspace/controller/DraftController.java:72` – `:80`, `:103` – `:121` |
 | `POST /api/v1/me/tax/drafts/{draftId}/status` | `@Valid DraftStatusRequest` (`status`, optional `regimeCode`) → `DraftView` + `ETag` | `workspace/controller/DraftController.java:82` – `:86` |
@@ -214,13 +215,13 @@ field from the Mongo-era `EncryptedField`, with one exception this port found: `
 `TaxpayerProfile.dateOfBirth` (`LocalDate`) and both entities' `disability` (`DisabilitySeverity`) were encrypted
 non-string fields - a shape no other module had yet. `EncryptedColumn` stays scoped to text; two new converters
 cover it instead: `shared.protection.EncryptedDateColumn` (generic, any module) and
-`taxplanning.profile.EncryptedDisabilitySeverityColumn` (lives in `taxplanning`, not `shared`, because `shared`'s
-allowed dependencies are `portfolio` only and this converter must import a `taxengine` type). V5's baseline DDL
+`tax.planning.profile.EncryptedDisabilitySeverityColumn` (lives in `tax.planning`, not `shared`, because `shared`'s
+allowed dependencies are `portfolio` only and this converter must import a `tax.engine` type). V5's baseline DDL
 declared `date_of_birth` as a real `DATE` column, not knowing it would hold ciphertext; V10 corrects the column
 type to `TEXT` on both tables.
 
 **Opaque, never-queried-into fields** are `TEXT` JSON columns via `portfolio.entity.JsonColumnConverter` (reused
-directly, not duplicated - `taxplanning`'s allowed dependencies permit `-> portfolio`): `DraftComputation.ruleChecksums`
+directly, not duplicated - `tax.planning`'s allowed dependencies permit `-> portfolio`): `DraftComputation.ruleChecksums`
 (`Map<String,String>`, a new `compute.StringMapConverter`), `DraftRevision.importedFrom` (`WorkbookImport`) and
 `FilingDraft.staleness` (`DraftStaleness`) - the latter two converters' `empty()` returns `null`, not a default
 instance, since a column with no stored JSON means "never happened" here (a revision that didn't come from a
@@ -556,7 +557,7 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 
 ### Part one (0 plan or review citations)
 
-**Unit tests** (`src/test/java/com/thiru/wealthlens/taxplanning/`):
+**Unit tests** (`src/test/java/com/thiru/wealthlens/tax/planning/`):
 - `profile/PanTest` (2): PAN masking (`ABCXXXXX4F`) and malformed PAN refusals without echoing the value.
 - `workspace/JsonPatchApplierTest` (3): RFC 6902 `add`/`remove`/`replace`, array append `-`, invalid ops and out-of-range refusals.
 - `workspace/EnteredFactsBindingTest` (9): strict `DraftInputsMapper` binding to `EnteredFacts` and `FairMarketValueBasis` subtypes.
@@ -576,7 +577,7 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 
 ### Part two (6 plan citations re-homed by W-357b10b; `plans/W-088g9.md` deleted)
 
-**Unit tests** (`src/test/java/com/thiru/wealthlens/taxplanning/`):
+**Unit tests** (`src/test/java/com/thiru/wealthlens/tax/planning/`):
 - `portfolio/` (8 classes, 48 tests): `MoneyBridgeTest` (6), `CapitalGainsAdapterTest` (10), `CapitalGainsNettingTest` (1), `ChargeCatalogueCoverageTest` (2), `LandOrBuildingCapTest` (12; cites §11 W-088g), `LandOrBuildingCapitalGainsTest` (6; cites §11 W-088g2), `LandSaleNoticeTest` (5), `PropertySaleCapitalGainsTest` (7; cites §11 W-088g9).
 - `compute/` (25 classes, 107 tests): `ClaimDeadlineCalendarTest` (1), `ComputationReportServiceTest` (8), `ComputedTaxJsonTest` (3), `DraftBandTest` (3), `DraftCalendarBenchmarkTest` (1), `DraftCalendarServiceTest` (13; cites `taxengine.md` §11 W-089), `DraftClaimIntegrityServiceTest` (11), `DraftClaimsServiceTest` (4), `DraftCompletenessBenchmarkTest` (1), `DraftCompletenessServiceTest` (2), `DraftDocumentChecklistServiceTest` (8), `DraftFirstFigureServiceTest` (2), `DraftForecastServiceTest` (6; cites `taxengine.md` §11 W-089), `DraftOnboardingServiceTest` (4), `DraftOptimisationRequestTest` (8), `DraftOptimisationTest` (1), `ForbiddenWordingTest` (2), `HeldAssetsViewServiceTest` (4), `HeldAssetsWorkbookTest` (1), `HrSupportCoverageTest` (1), `HrSupportTableTest` (8), `NotIncludedWaitsTest` (2), `OptimiserSettingsTest` (5), `StoredComputationReadTest` (1), `T12ClaimIntegrityPanelTest` (6).
 
@@ -585,7 +586,7 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 
 ### Part three (0 plan or review citations)
 
-**Unit tests** (`src/test/java/com/thiru/wealthlens/taxplanning/documents/`; counts are methods annotated `@Test` or `@ParameterizedTest`):
+**Unit tests** (`src/test/java/com/thiru/wealthlens/tax/planning/documents/`; counts are methods annotated `@Test` or `@ParameterizedTest`):
 - `ingest/` (4 classes, 28): `DocumentConfirmationTest` (4), `ExtractedFieldTest` (10), `IngestedDocumentTest` (5), `ParseAttemptTest` (9): each value refusing an impossible state.
 - `parser/` (11 classes, 107): `CellReadingTest` (8), `ContradictionsTest` (20), `DocumentContentTest` (3), `DocumentParsersTest` (4), `Form130ParserTest` (24, PDFs rendered by `CertificateFixture` / `TableFixture`), `HeadingMatchTest` (5), `InferenceTest` (8), `IsolatedPdfReadTest` (12: real child reads, and hanging, flooding, failing, garbage, spinning, network and environment children), `LabelMatchTest` (1), `ProcessProtectionTest` (2, the Linux case skipped elsewhere), `TableReadingTest` (14).
 - `assembly/EmployerAssemblyTest` (8), `reconcile/ReconciliationTest` (15), `reconcile/ReconciliationGoldenTest` (5: `DR 08` T8-1 – T8-4 and T8-6 against real engine runs).
@@ -597,7 +598,7 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 
 ### Part four (2 plan citations re-homed by W-357b10d; `plans/W-137.md`, `plans/W-235.md` deleted)
 
-**Unit tests** (`src/test/java/com/thiru/wealthlens/taxplanning/`):
+**Unit tests** (`src/test/java/com/thiru/wealthlens/tax/planning/`):
 - `jobs/TaxJobDirectoryTest` (5): a job run by name through the runner, a held lease, an unknown name, the Gazette watch off and on.
 - `gazette/GazetteMatcherTest` (9, through the child): the Finance Act's page naming the Board, the Rules' English notification, a CBDT amendment of section 10, a Revenue notice naming only a Finance Act, a health-ministry notification, non-PDF bytes and a truncated PDF.
 - `protection/PanLogMaskTest` (3): the shipped log configuration writes a PAN masked, in messages and stack traces.
@@ -618,9 +619,9 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 5. *Done by W-395b (D-1125)*, both corrected. **Untrue Javadoc:**
    - `profile/controller/TaxProfileController.java:19` and `profile/controller/TaxProfileReferenceController.java:27` still cite `UserValidator` and "the path's email", both removed in W-358a / W-358c1.
    - `workspace/FilingDraft.java:20` says "`inputsJson` is `EnteredFacts` as JSON text", whereas it stores `DraftInputs` (`workspace/DraftInputs.java:30` – `:31`).
-6. *Closed by record by W-395f (D-1158):* not a duplicate — `EmployerType` is the employer as a profile records it, `EmployerKind` the fact the s.16(ii) rule reads on a draft; whether a PSU pays "salary from the Government" is a reading of the law, so no Java maps one to the other. `EmployerKind`'s Javadoc corrected. **`enums/EmployerType` duplicates `taxengine.input.EmployerKind`:** `enums/EmployerType.java:3` – `:7` (`GOVT`, `PSU`, `PRIVATE`) is the legacy form still stored on `tax_employers.type` and served by `EmployerRequest` / `EmployerResponse` (`taxengine/input/EmployerKind.java:7`).
+6. *Closed by record by W-395f (D-1158):* not a duplicate — `EmployerType` is the employer as a profile records it, `EmployerKind` the fact the s.16(ii) rule reads on a draft; whether a PSU pays "salary from the Government" is a reading of the law, so no Java maps one to the other. `EmployerKind`'s Javadoc corrected. **`enums/EmployerType` duplicates `tax.engine.input.EmployerKind`:** `enums/EmployerType.java:3` – `:7` (`GOVT`, `PSU`, `PRIVATE`) is the legacy form still stored on `tax_employers.type` and served by `EmployerRequest` / `EmployerResponse` (`tax/engine/input/EmployerKind.java:7`).
 7. *Fixed by W-395e (D-1149):* 25 requests added (`Tax Profile/`). **25 of part one's 31 routes have no `api-collection` request** (only `POST …/profiles`, `POST …/drafts`, `GET …/declarations/{taxYear}`, `PATCH …/drafts/{draftId}`, and the two `salary-import` routes exist under `api-collection/Tax Profile/`).
-8. *Done by W-395c (D-1134):* `taxplanning/V22__tax_erasure_and_access_log_indexes.sql` adds `tax_profile_erasures_open_profile_idx` (`(profile_id) WHERE erased_at IS NULL`), `tax_profile_erasures_erased_at_idx` (`(erased_at)`), `tax_profile_erasures_open_requested_at_idx` (`(requested_at) WHERE erased_at IS NULL`) and `tax_profile_erasures_email_idx` (`(email)`), covering every `ProfileErasureRepository` query (`profile/ProfileErasureRepository.java:9` – `:24`), pinned by `FlywaySchemaBaselineIntegrationTest`; `TaxProfileIndexInitializer` went with the PostgreSQL move. Before: **`tax_profile_erasures` had no secondary index.**
+8. *Done by W-395c (D-1134):* `tax/planning/V22__tax_erasure_and_access_log_indexes.sql` adds `tax_profile_erasures_open_profile_idx` (`(profile_id) WHERE erased_at IS NULL`), `tax_profile_erasures_erased_at_idx` (`(erased_at)`), `tax_profile_erasures_open_requested_at_idx` (`(requested_at) WHERE erased_at IS NULL`) and `tax_profile_erasures_email_idx` (`(email)`), covering every `ProfileErasureRepository` query (`profile/ProfileErasureRepository.java:9` – `:24`), pinned by `FlywaySchemaBaselineIntegrationTest`; `TaxProfileIndexInitializer` went with the PostgreSQL move. Before: **`tax_profile_erasures` had no secondary index.**
 
 **Assembly, portfolio bridge, computation, advisory views and report (W-396):**
 9. *Done by W-396a (D-1128):* the two routes read `DraftComputeRequest` and `ItrFormRequest`, so an unknown field is refused by name. Before: **`POST /api/v1/me/tax/drafts/{draftId}/compute` and `POST /api/v1/me/tax/drafts/{draftId}/itr-form` took `Map<String, String>`** (`compute/controller/DraftComputationController.java:70` – `:74`, `:127` – `:131`), bypassing `fail-on-unknown-properties` and leaving `@Valid` empty (same shape as gap 1).
@@ -644,7 +645,7 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 
 **Protection, erasure, jobs and the Gazette watch (W-398):**
 21. *Fixed by W-398a (D-1085).* `ErasureController`'s Javadoc, as gap 16.
-22. *Done by W-398d (D-1134):* `tax_access_log_principal_idx` (`(principal)`) already existed from `V5__taxplanning.sql:75` (covering `TaxAccountErasure.java:52`); `taxplanning/V22__tax_erasure_and_access_log_indexes.sql` adds `tax_access_log_subject_id_idx` (`(subject_id)`, `ProfileRemoval.java:63`) and `tax_access_log_read_at_idx` (`(read_at)`, `LogErasure.java:41`), pinned by `FlywaySchemaBaselineIntegrationTest`. Before: **`tax_access_log` lacked indexes on `subject_id` and `read_at`.**
+22. *Done by W-398d (D-1134):* `tax_access_log_principal_idx` (`(principal)`) already existed from `V5__taxplanning.sql:75` (covering `TaxAccountErasure.java:52`); `tax/planning/V22__tax_erasure_and_access_log_indexes.sql` adds `tax_access_log_subject_id_idx` (`(subject_id)`, `ProfileRemoval.java:63`) and `tax_access_log_read_at_idx` (`(read_at)`, `LogErasure.java:41`), pinned by `FlywaySchemaBaselineIntegrationTest`. Before: **`tax_access_log` lacked indexes on `subject_id` and `read_at`.**
 23. *Done by W-398c (D-1133):* `GazetteMatcher.open` and `text` wrap `IOException` and iText's `ExceptionConverter` into `UncheckedIOException` (`gazette/GazetteMatcher.java:105` – `:127`); `GazetteWatch.record` catches it, logs a `WARN`, records a page-0 lead noted `"not a readable PDF; open it"`, and lets the cursor advance (`gazette/GazetteWatch.java:95` – `:98`), tested by `GazetteMatcherTest` and `GazetteWatchIntegrationTest`. Before: **one copy that is not a readable PDF stopped the Gazette watch for good.**
 24. *Fixed by W-398f (D-1160):* `GazetteReadChild` reads the copy in the isolated child (limits measured on 271092 and 271439), and `ArchitectureTest.only_children_read_pdfs` refuses the PDF reader (PDFBox since W-670) anywhere else (probed). **Gazette copies are read by iText inside the application's own process** (`gazette/GazetteMatcher.java:54` – `:66`), where an upload's PDF is read only in part three's isolated child. The bytes come from a remote site.
 25. *Done by W-398b (D-1130):* nothing to add — a missing field is refused as the body is read ("Field 'year' must be a whole number": the record's numbers cannot be null), and 0 or out of range by the service's sentences; `GazetteWatchEndpointIntegrationTest` pins both. The audit read: **`GazetteCursorRequest` carries no Bean Validation constraints** though `GazetteWatchController.java:38` annotates it `@Valid`; the checks are in `GazetteWatchService.seed` (`:42` – `:49`).
@@ -661,11 +662,11 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 
 ## 11. Hand-worked figures the tests cite
 
-Moved verbatim from the plans cited by `taxplanning`'s tests (W-357b10b, C1a; same convention as `docs/modules/taxengine.md` §11). `W-089`'s T13-1 working already lives in `docs/modules/taxengine.md` §11 (W-089), where `DraftCalendarServiceTest`, `DraftForecastServiceTest` and `DraftComputationIntegrationTest` now point. `plans/W-088g9.md` had no other non-history citation and was deleted (readable at `1f5fce4b`); `plans/W-088g.md` (tag `docs-history-m3`), `plans/W-088g2.md` (tag `docs-history-m3`) and `plans/W-089.md` (tag `docs-history-m3`) stay while other kept plans (`W-088g1/g2/g4/g5`, `W-112b`) still cite them. W-357b10d moved `W-137`'s and `W-235`'s hand-worked tests here and deleted both plans (readable at `d8ef2aad`).
+Moved verbatim from the plans cited by `tax.planning`'s tests (W-357b10b, C1a; same convention as `docs/modules/taxengine.md` §11). `W-089`'s T13-1 working already lives in `docs/modules/taxengine.md` §11 (W-089), where `DraftCalendarServiceTest`, `DraftForecastServiceTest` and `DraftComputationIntegrationTest` now point. `plans/W-088g9.md` had no other non-history citation and was deleted (readable at `1f5fce4b`); `plans/W-088g.md` (tag `docs-history-m3`), `plans/W-088g2.md` (tag `docs-history-m3`) and `plans/W-089.md` (tag `docs-history-m3`) stay while other kept plans (`W-088g1/g2/g4/g5`, `W-112b`) still cite them. W-357b10d moved `W-137`'s and `W-235`'s hand-worked tests here and deleted both plans (readable at `d8ef2aad`).
 
 ### W-088g — land or building acquired before 23-7-2024
 
-Cited by `taxplanning/portfolio/LandOrBuildingCapTest.java`.
+Cited by `tax/planning/portfolio/LandOrBuildingCapTest.java`.
 
 #### The numbers I will use, and where each comes from
 
@@ -696,7 +697,7 @@ isolate the cap.
 
 ### W-088g2 — a land or building capital asset
 
-Cited by `taxplanning/portfolio/LandOrBuildingCapitalGainsTest.java`.
+Cited by `tax/planning/portfolio/LandOrBuildingCapitalGainsTest.java`.
 
 - through `portfolio`: a `trade_outcome` row with `AssetType.LAND_OR_BUILDING`, bought 1-6-2015 for 40,00,000, sold
   1-9-2025 for 1,00,00,000, **no charge breakdown** (so both STT sides read UNKNOWN), through
@@ -708,7 +709,7 @@ Cited by `taxplanning/portfolio/LandOrBuildingCapitalGainsTest.java`.
 
 ### W-088g9 — a property entry of its own
 
-Cited by `taxplanning/portfolio/PropertySaleCapitalGainsTest.java`.
+Cited by `tax/planning/portfolio/PropertySaleCapitalGainsTest.java`.
 
 #### Tests (figures by hand)
 
@@ -729,7 +730,7 @@ brokerage 50,000. Gain 25,00,000 − 50,000 − 21,00,000 = **3,50,000**, in `SH
 
 ### W-088g6 — the stamp-duty value as a land sale's consideration
 
-Cited by `taxplanning/portfolio/StampDutyValueTest.java` and `taxengine/rules/definition/DeemedConsiderationTest.java`.
+Cited by `tax/planning/portfolio/StampDutyValueTest.java` and `tax/engine/rules/definition/DeemedConsiderationTest.java`.
 
 #### Tests (figures by hand)
 
@@ -762,7 +763,7 @@ notice naming `CG-FULL-VALUE-STAMPDUTY`.
 
 ### W-088g7 — a land sale's cost of improvement
 
-Cited by `taxplanning/portfolio/CostOfImprovementCapitalGainsTest.java` and `taxengine/rules/definition/CostOfImprovementTest.java`.
+Cited by `tax/planning/portfolio/CostOfImprovementCapitalGainsTest.java` and `tax/engine/rules/definition/CostOfImprovementTest.java`.
 
 #### Tests (figures by hand)
 
@@ -807,7 +808,7 @@ Tax charged     the lesser (TY 2025-26)                               =  7,26,63
 
 ### W-088g6b — a land sale's stamp-duty value on the date of the agreement
 
-Cited by `taxplanning/portfolio/AgreementDateValueTest.java` and `taxengine/rules/definition/DeemedConsiderationTest.java`.
+Cited by `tax/planning/portfolio/AgreementDateValueTest.java` and `tax/engine/rules/definition/DeemedConsiderationTest.java`.
 
 #### Tests (figures by hand)
 
@@ -839,7 +840,7 @@ the same day". The figure stands on the registration's value. B's tax is the ind
 
 ### W-088g8 — a land sale's fair market value on 1-4-2001
 
-Cited by `taxplanning/portfolio/FairMarketValueCapitalGainsTest.java` and `taxengine/rules/definition/FairMarketValueOptionTest.java`.
+Cited by `tax/planning/portfolio/FairMarketValueCapitalGainsTest.java` and `tax/engine/rules/definition/FairMarketValueOptionTest.java`.
 
 #### Tests (figures by hand)
 
@@ -869,7 +870,7 @@ stands (gain 90,00,000 − 40,00,000 − 70,000 = 49,30,000) and an unattributed
 
 ### W-226 — a land sale received by gift, will or inheritance
 
-Cited by `taxplanning/portfolio/PreviousOwnerCapitalGainsTest.java`, `taxengine/rules/definition/PreviousOwnerModesTest.java`
+Cited by `tax/planning/portfolio/PreviousOwnerCapitalGainsTest.java`, `tax/engine/rules/definition/PreviousOwnerModesTest.java`
 and `portfolio/trade/service/PropertyReceivedSaleServiceTest.java`.
 
 #### Tests (figures by hand)
@@ -908,7 +909,7 @@ of C5 (the previous owner's date), B 4,40,366.97 (`plans/W-226.md` (tag docs-his
 
 ### W-453a — a previous owner whose cost cannot be ascertained
 
-Cited by `taxplanning/portfolio/UnknownCostCapitalGainsTest.java` and `portfolio/trade/service/PropertyReceivedSaleServiceTest.java`.
+Cited by `tax/planning/portfolio/UnknownCostCapitalGainsTest.java` and `portfolio/trade/service/PropertyReceivedSaleServiceTest.java`.
 
 #### Tests (figures by hand)
 
@@ -939,7 +940,7 @@ owner who entered a cost — 7 errors in `PreviousOwnerCapitalGainsTest`; the se
 
 ### W-453b — a property whose value was taxed as its receiver's income
 
-Cited by `taxplanning/portfolio/TaxedOnReceiptCapitalGainsTest.java` and `portfolio/trade/service/PropertyReceivedSaleServiceTest.java`.
+Cited by `tax/planning/portfolio/TaxedOnReceiptCapitalGainsTest.java` and `portfolio/trade/service/PropertyReceivedSaleServiceTest.java`.
 
 #### Tests (figures by hand)
 
@@ -972,7 +973,7 @@ the previous owner left standing beside Sl. 17 — 1 failure (case G's indexed g
 
 ### W-453c — a property received on a partition, a liquidation or a pre-1987 dissolution
 
-Cited by `taxplanning/portfolio/ReceivedByOtherModesCapitalGainsTest.java` and `taxengine/rules/definition/PreviousOwnerModesTest.java`.
+Cited by `tax/planning/portfolio/ReceivedByOtherModesCapitalGainsTest.java` and `tax/engine/rules/definition/PreviousOwnerModesTest.java`.
 
 #### Tests (figures by hand)
 

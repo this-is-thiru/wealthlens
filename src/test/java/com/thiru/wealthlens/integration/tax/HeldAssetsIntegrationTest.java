@@ -8,7 +8,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentFundSharesRequest
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
+import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfileRepository;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
