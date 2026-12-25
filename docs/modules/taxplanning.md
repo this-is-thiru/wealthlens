@@ -25,7 +25,7 @@ All tax calculations are delegated to `tax.engine`, which is pure and fetches no
 
 ## 2. Boundaries
 
-- **Part of the `CLOSED` module `tax`** (W-690, D-1655; it was the module `taxplanning`), `allowedDependencies = {"shared", "identity",
+- **Part of the `CLOSED` module `tax`** (W-690, D-1655; it was the module `taxplanning`), `allowedDependencies = {"shared", "identity :: *",
   "tax.engine :: *", "portfolio"}` (`tax/package-info.java`). Its tables stay in the schema `taxplanning`.
 - **No `@NamedInterface`:** no other module imports `com.thiru.wealthlens.tax.planning` (grep: 0 external importers).
 - **URL prefix:** `/api/v1/{zone}/tax` — `tax.planning` maps to module segment `tax` (`shared/web/ApiZones.java:26` – `:27`, `:33` –

@@ -4,6 +4,7 @@ package com.thiru.wealthlens.identity.auth.config;
 import java.util.Optional;
 import org.jspecify.annotations.NonNull;
 import org.springframework.data.domain.AuditorAware;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
  * other write with no known author (W-257).
  */
 @Component
+@NamedInterface(name = "audit", propagate = false)
 public class SecurityAuditorAware implements AuditorAware<String> {
 
     private static final ThreadLocal<String> ACTOR = new ThreadLocal<>();

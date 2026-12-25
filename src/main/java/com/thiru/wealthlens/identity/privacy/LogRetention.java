@@ -3,6 +3,7 @@ package com.thiru.wealthlens.identity.privacy;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Log4j2
 @Component
 @RequiredArgsConstructor
+@NamedInterface(name = "retention", propagate = false)
 public class LogRetention {
 
     private final ProcessingRecordRepository processingRecords;

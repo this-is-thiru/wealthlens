@@ -19,7 +19,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 
 ## 2. Boundaries
 
-- `OPEN` module, `allowedDependencies = {"shared", "auth"}`
+- `OPEN` module, `allowedDependencies = {"shared", "identity :: erasure"}`
   (`src/main/java/com/thiru/wealthlens/portfolio/package-info.java:1` – `:5`).
 - **It calls** `portfolio.event`'s repositories to hold trades (`trade/service/TemporaryTransactionService.java:37` – `:40`); `portfolio.charges` through `ChargeRecordingGateway`
   (`trade/service/PortfolioService.java:70`, `:480`, `:663`); `portfolio.charges`' `UserChargeService` and `ChargeAccountService` on erasure
