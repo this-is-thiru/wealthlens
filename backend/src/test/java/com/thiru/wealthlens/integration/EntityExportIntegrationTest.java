@@ -16,6 +16,7 @@ import com.thiru.wealthlens.portfolio.service.EntityExportService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.EntityExportRequest;
+import com.thiru.wealthlens.shared.entity.query.FilterOperation;
 import com.thiru.wealthlens.shared.entity.query.QueryFilter;
 import io.restassured.RestAssured;
 import java.io.ByteArrayInputStream;
@@ -158,7 +159,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         request.setEntityName("transactions");
         request.setSelectedColumns(List.of("stockCode"));
         request.setQueryFilters(new ArrayList<>(List.of(QueryFilter.builder().filterKey("stock_code")
-                .operation(QueryFilter.FilterOperation.EQUALS).value("INFY").isDateField(false).build())));
+                .operation(FilterOperation.EQUALS).value("INFY").isDateField(false).build())));
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(TEST_EMAIL));
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -253,7 +254,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         request.setEntityName("assets");
         request.setSelectedColumns(new ArrayList<>());
         request.setQueryFilters(List.of(
-                QueryFilter.builder().filterKey("stockCode").operation(QueryFilter.FilterOperation.EQUALS).value("NON_EXISTENT").build()
+                QueryFilter.builder().filterKey("stockCode").operation(FilterOperation.EQUALS).value("NON_EXISTENT").build()
         ));
 
         // WHEN

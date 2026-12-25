@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.integration;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -8,12 +9,15 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.entity.query.FilterOperation;
 import com.thiru.wealthlens.shared.entity.query.QueryBuilder;
 import com.thiru.wealthlens.shared.entity.query.QueryFilter;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -47,12 +51,10 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn.setBrokerName(BrokerName.ZERODHA);
         transactionRepository.save(onFile(txn));
 
-        // Use ArrayList instead of List.of() because QueryFilter modifies the list
-        // Use stock_code (snake_case) as per ALLOWED_FIELDS in AssetEntity
         List<QueryFilter> filters = new ArrayList<>(List.of(
                 QueryFilter.builder()
                         .filterKey("stock_code")
-                        .operation(QueryFilter.FilterOperation.EQUALS)
+                        .operation(FilterOperation.EQUALS)
                         .value("RELIANCE")
                         .isDateField(false)
                         .build()
@@ -71,11 +73,10 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         // GIVEN
         String email = TEST_EMAIL;
 
-        // Use ArrayList instead of List.of() because QueryFilter modifies the list
         List<QueryFilter> filters = new ArrayList<>(List.of(
                 QueryFilter.builder()
                         .filterKey("invalidField")
-                        .operation(QueryFilter.FilterOperation.EQUALS)
+                        .operation(FilterOperation.EQUALS)
                         .value("test")
                         .build()
         ));
@@ -164,29 +165,60 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         assertEquals(2, results.size());
     }
 
-    /**
-     * A filter that omits {@code isDateField} throws a {@code NullPointerException} unboxing a null
-     * {@code Boolean} — {@code QueryBuilder.sanitize} kept this exact behaviour from the Mongo-era version rather
-     * than silently fixing it (W-337e, D-949). Renamed from {@code getDocuments_whenMongoDown_shouldThrow}, which
-     * never actually exercised a Mongo outage: this is what it always actually tested.
-     */
     @Test
-    void search_whenIsDateFieldNotSet_throwsNullPointerException() {
-        // GIVEN
-        String email = TEST_EMAIL;
+    void search_whenAGroupMatchesAnotherUsersRow_answersTheCallersOwnAlone() {
+        // Given — W-663: the group is wide open, and the email check sits outside it
+        saveTransaction("TCS");
+        saveTransaction("INFY");
+        saveTransactionOf(OTHER_EMAIL, "WIPRO");
+        QueryFilter anyStock = anyOf(filter("stock_code", FilterOperation.EQUALS, "WIPRO"), filter("stock_code", FilterOperation.IS_NOT_NULL, null));
 
-        // Use ArrayList instead of List.of() because QueryFilter modifies the list
-        // Use stock_code (snake_case) as per ALLOWED_FIELDS in AssetEntity
-        List<QueryFilter> filters = new ArrayList<>(List.of(
-                QueryFilter.builder()
-                        .filterKey("stock_code")
-                        .operation(QueryFilter.FilterOperation.EQUALS)
-                        .value("TEST")
-                        .build()
-        ));
+        // When
+        List<TransactionEntity> found = search(TEST_EMAIL, List.of(anyStock));
 
-        // WHEN / THEN
-        assertThrows(NullPointerException.class, () -> search(email, filters));
+        // Then
+        assertThat(found).extracting(TransactionEntity::getStockCode).containsExactlyInAnyOrder("TCS", "INFY");
+    }
+
+    @Test
+    void search_whenAFilterStandsBesideAGroup_needsBothToHold() {
+        // Given
+        saveTransaction("TCS");
+        saveTransaction("INFY");
+        saveTransaction("WIPRO");
+        QueryFilter either = anyOf(filter("stock_code", FilterOperation.CONTAINS_TEXT, "nf"), filter("stock_code", FilterOperation.EQUALS, "TCS"));
+
+        // When
+        List<TransactionEntity> found = search(TEST_EMAIL, List.of(either, filter("stock_code", FilterOperation.NOT_EQUALS, "TCS")));
+
+        // Then
+        assertThat(found).extracting(TransactionEntity::getStockCode).containsExactly("INFY");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"stock_code, CONTAINS_TEXT, fY, 1", "stock_code, CONTAINS_TEXT, %, 0", "broker_name, CONTAINS_TEXT, erod, 1",
+        "broker_name, STARTS_WITH, ZER, 1", "broker_name, CONTAINS_TEXT, nobroker, 0", "broker_name, EQUALS, ZERODHA, 1",
+        "broker_name, NOT_EQUALS, ZERODHA, 0", "transaction_type, EQUALS, SELL, 0", "transaction_date, EQUALS, 2024-01-15, 1",
+        "transaction_date, GREATER_THAN, 2024-01-15, 0", "transaction_date, GREATER_THAN_OR_EQUAL_TO, 2024-01-15, 1",
+        "transaction_date, LESSER_THAN, 2024-01-15, 0", "transaction_date, LESSER_THAN_OR_EQUAL_TO, 2024-01-15, 1"})
+    void search_whenOneFilterIsSent_readsItsValueAsTheFieldsOwnType(String key, FilterOperation operation, String value, int found) {
+        // Given — one trade: INFY, Zerodha, a buy on 2024-01-15
+        saveTransaction("INFY");
+
+        // When / Then
+        assertThat(search(TEST_EMAIL, List.of(filter(key, operation, value)))).hasSize(found);
+    }
+
+    @Test
+    void search_whenAListIsSent_findsTheRowsHoldingOneOfItsValues() {
+        // Given
+        saveTransaction("TCS");
+        saveTransaction("INFY");
+
+        // When / Then
+        assertThat(search(TEST_EMAIL, List.of(oneOf("stock_code", "TCS", "WIPRO")))).hasSize(1);
+        assertThat(search(TEST_EMAIL, List.of(oneOf("broker_name", "ZERODHA", "UPSTOX")))).hasSize(2);
+        assertThat(search(TEST_EMAIL, List.of(oneOf("stock_code")))).isEmpty();
     }
 
     @Test
@@ -208,9 +240,13 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void saveTransaction(String stockCode) {
+        saveTransactionOf(TEST_EMAIL, stockCode);
+    }
+
+    private void saveTransactionOf(String email, String stockCode) {
         TransactionEntity txn = new TransactionEntity();
-        txn.setEmail(TEST_EMAIL);
-        txn.setAccountHolderId(ownHolderId(TEST_EMAIL));
+        txn.setEmail(email);
+        txn.setAccountHolderId(ownHolderId(email));
         txn.setStockCode(stockCode);
         txn.setStockName(stockCode);
         txn.setPrice(100.0);
@@ -222,13 +258,22 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static List<QueryFilter> startsWith(String prefix) {
-        return new ArrayList<>(List.of(QueryFilter.builder().filterKey("stock_code").operation(QueryFilter.FilterOperation.STARTS_WITH)
-                .value(prefix).isDateField(false).build()));
+        return List.of(filter("stock_code", FilterOperation.STARTS_WITH, prefix));
+    }
+
+    private static QueryFilter filter(String key, FilterOperation operation, String value) {
+        return QueryFilter.builder().filterKey(key).operation(operation).value(value).build();
+    }
+
+    private static QueryFilter oneOf(String key, Object... values) {
+        return QueryFilter.builder().filterKey(key).operation(FilterOperation.CONTAINS).values(List.of(values)).build();
+    }
+
+    private static QueryFilter anyOf(QueryFilter... filters) {
+        return QueryFilter.builder().anyOf(List.of(filters)).build();
     }
 
     private List<TransactionEntity> search(String email, List<QueryFilter> filters) {
-        QueryFilter.validateAndSanitizationOfQueryFilters(filters, UserMail.from(email));
-        Specification<TransactionEntity> specification = QueryBuilder.build(filters);
-        return transactionRepository.findAll(specification);
+        return transactionRepository.findAll(QueryBuilder.build(UserMail.from(email), TransactionEntity.SEARCHABLE_FIELDS, filters));
     }
 }

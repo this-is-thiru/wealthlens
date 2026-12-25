@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
+import com.thiru.wealthlens.shared.entity.query.SearchableField;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -143,6 +144,15 @@ public class UserChargeEntity {
     @Embedded
     @Setter(value = AccessLevel.NONE)
     private AuditColumns auditMetadata = new AuditColumns();
+
+    /** What a search may filter on; the owner's email is never one, it comes from the token (W-663). */
+    public static final Map<String, SearchableField> SEARCHABLE_FIELDS = Map.of(
+            "transaction_date", SearchableField.date("transactionDate"),
+            "asset_type", SearchableField.constant("assetType", AssetType.class),
+            "stock_code", SearchableField.text("stockCode"),
+            "transaction_id", SearchableField.text("transactionId"),
+            "schedule_code", SearchableField.text("scheduleCode"),
+            "broker_name", SearchableField.constant("brokerName", BrokerName.class));
 
     /**
      * Whether the engine stands behind this row's total, by the rule a trade's computation was read with when it was recorded

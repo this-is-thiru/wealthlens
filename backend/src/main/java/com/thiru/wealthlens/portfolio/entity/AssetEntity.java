@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
+import com.thiru.wealthlens.shared.entity.query.SearchableField;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -28,7 +29,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -208,10 +208,13 @@ public class AssetEntity {
         }
     }
 
-    // this email we can't accept from the request payload, we are formatting this through the code
-    public static final String EMAIL = "email";
-
-    public static final Set<String> ALLOWED_FIELDS = Set.of(EMAIL, "transaction_date", "transaction_type",
-            "account_holder_id", "exchange_name", "stock_code", "broker_name", "asset_type");
-
+    /** What a search may filter on; the owner's email is never one, it comes from the token (W-663). */
+    public static final Map<String, SearchableField> SEARCHABLE_FIELDS = Map.of(
+            "transaction_date", SearchableField.date("transactionDate"),
+            "transaction_type", SearchableField.constant("transactionType", TransactionType.class),
+            "account_holder_id", SearchableField.text("accountHolderId"),
+            "exchange_name", SearchableField.text("exchangeName"),
+            "stock_code", SearchableField.text("stockCode"),
+            "broker_name", SearchableField.constant("brokerName", BrokerName.class),
+            "asset_type", SearchableField.constant("assetType", AssetType.class));
 }
