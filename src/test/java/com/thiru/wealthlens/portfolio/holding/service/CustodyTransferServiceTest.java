@@ -635,7 +635,7 @@ class CustodyTransferServiceTest {
     }
 
     private static HoldingRebuildResult rebuilt(HoldingRebuildStatus status, String reason) {
-        return new HoldingRebuildResult(status, reason, List.of(), null, null);
+        return new HoldingRebuildResult(status, reason, List.of(), null, null, List.of());
     }
 
     @Test

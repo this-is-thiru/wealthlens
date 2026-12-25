@@ -138,7 +138,7 @@ class GiftMovementServiceTest {
 
     private void rebound(HoldingKey key) {
         when(holdingRebuild.rebuild(eq(USER), eq(key)))
-                .thenReturn(new HoldingRebuildResult(HoldingRebuildStatus.REBUILT, null, List.of(), null, null));
+                .thenReturn(new HoldingRebuildResult(HoldingRebuildStatus.REBUILT, null, List.of(), null, null, List.of()));
     }
 
     private static SecurityMovementRequest externalGift(Double unitCost, LocalDate previousDate, LocalDate movementDate) {

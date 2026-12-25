@@ -178,6 +178,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 |---|---|---|---|
 | W-708, W-709, W-720 to W-723 | B, `m1.75` | none | Nothing: a figure changes only for a login with a second holder or shares of unknown cost |
 | W-710 to W-713 | A, `m1.102` | none | Nothing: two new lists, a workbook route and optional parameters on three lists (after `m1.95`) |
+| W-714 to W-718 | A, `m1.103` | none | Nothing: a correction dated after today is refused, and two new routes and more fields in answers (after `m1.95`) |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.HoldingDifference;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult.Figures;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult.LotFigure;
+import com.thiru.wealthlens.portfolio.holding.dto.ShortSale;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingDifferenceKind;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
@@ -85,7 +86,7 @@ public class HoldingRebuild {
             return refused(refusal.get().status(), refusal.get().reason(), family, stored);
         }
         if (family.differences().isEmpty()) {
-            return new HoldingRebuildResult(HoldingRebuildStatus.UNCHANGED, null, family.differences(), stored, stored);
+            return new HoldingRebuildResult(HoldingRebuildStatus.UNCHANGED, null, family.differences(), stored, stored, List.of());
         }
         if (historicalCorrection) {
             write(email, key.accountHolderId(), family);
@@ -103,7 +104,7 @@ public class HoldingRebuild {
             recordCorrections(email, family, familyLots, familyRows);
         }
         log.info("Rebuilt holding {} at {}: {} differences replaced", key.stockCode(), key.brokerName(), family.differences().size());
-        return new HoldingRebuildResult(HoldingRebuildStatus.REBUILT, null, family.differences(), stored, after);
+        return new HoldingRebuildResult(HoldingRebuildStatus.REBUILT, null, family.differences(), stored, after, List.of());
     }
 
     public record Refusal(HoldingRebuildStatus status, String reason) {
@@ -263,7 +264,9 @@ public class HoldingRebuild {
     }
 
     private static HoldingRebuildResult refused(HoldingRebuildStatus status, String reason, FamilyReplay family, Figures stored) {
-        return new HoldingRebuildResult(status, reason, family.differences(), stored, stored);
+        // A holding that was not replayed at all has no replay to read them from
+        List<ShortSale> shortSales = family.notReplayed().isPresent() ? List.of() : family.replayed().shortSales();
+        return new HoldingRebuildResult(status, reason, family.differences(), stored, stored, shortSales);
     }
 
     private static Figures figures(List<AssetEntity> lots, List<TradeOutcomeEntity> rows) {

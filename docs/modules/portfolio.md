@@ -56,6 +56,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `GET /api/v1/me/portfolio/stocks/{stockCode}` | me | → that stock's lots, oldest first, each with its charges, what is left of it and the entry it came from (`quantity`, `acquisitions`, W-721) | `PortfolioController.java:92` – `:96`; `PortfolioQueryService.java:44` – `:60` |
 | `POST /api/v1/me/portfolio/assets/search` | me | `BulkGetRequest` (`queryFilters`) → matching lots | `PortfolioController.java:99` – `:103`; `PortfolioQueryService.searchAssets`, a JPA `Specification` built by `QueryBuilder` (W-337e, W-663; `anyOf` groups) |
 | `GET /api/v1/me/portfolio/holding-entries?ids=` | me | → a page of `HoldingEntryResponse`, newest first: every trade, security movement and custody transfer, told apart by `kind`, each with `cashRecord` (`RECORDED`, `NONE`, `NOT_RECORDED`); with `ids`, at most 200, those entries alone (W-668); narrowed by the optional `stockCode`, `brokerName` (a transfer matches by either of its brokers), `accountHolderId`, `kind`, and `from` with `to`, both ends kept (W-713) | `holding/controller/HoldingEntriesController.java`; `holding/service/ledger/HoldingLedger.java` (W-540q11) |
+| `GET /api/v1/me/portfolio/holding-entries/totals` | me | the same parameters but `ids` → `HoldingEntryTotals`: how many entries, their first and last day and brokers, and what was bought, sold and charged in all and by quarter, price times quantity of trades alone (W-715) | `HoldingEntriesController.java`; `holding/dto/HoldingEntryTotals.java` |
 | `GET /api/v1/me/portfolio/holding-entries/download` | me | the same parameters but `ids` → an `.xlsx` of every matching entry, every column, oldest first (W-713) | `export/controller/EntityExportController.java`; `EntityExportService.holdingEntries` |
 | `GET /api/v1/me/portfolio/holding-entries/{id}` | me | → one entry of any kind, by the id a holding's `acquisitions` names; 404 for an unknown, voided or other user's | the same |
 | `GET /api/v1/me/portfolio/transactions` | me | optional `search`, every word in the stock's code or name, the broker, buy or sell, or the day (W-683) → trades only (shares also arrive by allotment, gift and transfer: `holding-entries`): a page of `TransactionResponse`, newest first, each with its charges | `trade/controller/TransactionController.java:32` – `:35`; `trade/service/TransactionService.java:128` – `:163` |
@@ -304,6 +305,11 @@ A second run finds nothing to set off.
 Each side must add up to the total recorded, so nothing else changes; each code is shared over the sale's lots by their charge. STT left out is a
 line at nil. The entry is a `CHARGES_BY_CODE` row in `trade_amendments` and publishes `HoldingCorrected`; a second entry replaces the first. A sale
 the charge engine priced is refused, since a rebuild would drop the entry.
+**What a correction answers** (W-714 to W-718): a new date after today is refused, as for a new trade. The answer, and each row of
+`GET …/transactions/amendments`, names the trade and gives the fields before and after one by one; making a correction also answers its
+`effect`, the shares held and each year's realised gain before and after. `POST …/transactions/{id}/amendments/preview` runs the same
+correction and rolls it back (`TradeAmendmentPreview`), so it cannot say something else than the correction does. A refusal is a problem with a
+`refusal` member beside its sentence: a `reason` (`CorrectionRefusalReason`) and the `shortSales`, each with the shares held and sold that day.
 **Correcting an intraday trade** (W-624, D-1572; `POST /api/v1/me/portfolio/transactions/{id}/amendments`): the holding's rebuild passes an
 intraday trade by, so `IntradayTradeCorrection` prices an amended one again, deletes the `user_charges` row of a voided one, folds the charge
 summary of the years it was and is in from the rows left, and publishes `HoldingCorrected` for them, which marks their tax drafts.
