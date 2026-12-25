@@ -323,16 +323,18 @@ public final class CapitalGainsNode implements ComputationNode {
                 CapitalGainsImprovement.costOf(gain.improvements()),
                 CapitalGainsCharges.chargesUnder(ctx, bucket, ChargeDeductionLimb.TRANSFER_EXPENDITURE), Optional.empty(),
                 new BucketOutcome.SaleValue(bucket.consideration(), gain.value().stampDutyValue()), Money.ZERO, Optional.empty(),
-                gainBeforeIndexing);
+                gainBeforeIndexing, Optional.empty());
     }
 
     /** Where a taken bucket's gain went, how much of it a reinvestment exempted, and the working of the cap on its tax. */
-    private record Placed(CapitalGainsPart part, Money exemption, Optional<BucketOutcome.IndexedMeasure> indexed) {
+    private record Placed(CapitalGainsPart part, Money exemption, Optional<BucketOutcome.IndexedMeasure> indexed,
+            Optional<Money> gainOnceIndexed) {
 
         static Placed of(NodeContext ctx, CapitalGainsPart part, ReinvestmentExemption.Chargeable exempted,
                 Optional<CapitalGainsIndexation.Indexed> measured) {
             return new Placed(part, exempted.exempt(),
-                    measured.flatMap(costs -> costs.measureOf(ctx, part, exempted.gain(), exempted.exempt())));
+                    measured.flatMap(costs -> costs.measureOf(ctx, part, exempted.gain(), exempted.exempt())),
+                    measured.map(CapitalGainsIndexation.Indexed::gain));
         }
     }
 
@@ -347,7 +349,7 @@ public final class CapitalGainsNode implements ComputationNode {
                     outcome.leftOutBy(), outcome.consideration(), outcome.costOfAcquisition(), outcome.costOfImprovement(),
                     outcome.transferExpenditure(), place.map(Placed::part), outcome.saleValue(),
                     place.map(Placed::exemption).orElse(Money.ZERO), place.flatMap(Placed::indexed),
-                    outcome.gainBeforeIndexing()));
+                    outcome.gainBeforeIndexing(), place.flatMap(Placed::gainOnceIndexed)));
         }
         return placed;
     }

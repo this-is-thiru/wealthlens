@@ -66,6 +66,10 @@ public class AssetResponse {
 	/** What the held lots' cost and acquisition dates rest on, ordered by date, evidence and bound (W-598, D-1486). */
 	private List<LotEvidence> lotEvidence = new ArrayList<>();
 
+	/** The first and last day this stock was traded at this broker for this holder, sales included; null on a single lot, and on a holding never traded (W-661). */
+	private LocalDate firstTradedOn;
+	private LocalDate lastTradedOn;
+
 	private TradeSegment segment;
 	/** This lot's share of its buy's charges, as stored on the lot (W-358c2: kept from the stored shape, C1a). */
 	private double allocatedBuyCharges;

@@ -45,6 +45,8 @@ public class UserChargesController {
      *
      * <p>Both date bounds or neither: a half-open range is rejected rather than interpreted,
      * because guessing which end was meant returns a short list that looks like missing charges.
+     *
+     * @param search kept where the stock, trade id, broker or rate card contains it, whatever its case (W-660)
      */
     @GetMapping
     public PagedModel<UserChargeResponse> history(
@@ -52,8 +54,9 @@ public class UserChargesController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate to,
             @RequestParam(required = false) AssetType assetType,
+            @RequestParam(required = false) String search,
             Pageable pageable) {
-        Page<UserChargeEntity> charges = userChargeService.findHistory(email, from, to, assetType, pageable);
+        Page<UserChargeEntity> charges = userChargeService.searchHistory(email, from, to, assetType, search, pageable);
         Map<String, String> names = accountHolders.names(charges.map(UserChargeEntity::getAccountHolderId).getContent());
         return new PagedModel<>(charges.map(charge -> UserChargeResponse.from(charge, names)));
     }

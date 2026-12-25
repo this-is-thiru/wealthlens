@@ -52,7 +52,7 @@ import java.util.Optional;
  * charge deducted at face value beside an indexed price would measure the cap on too large a gain, and so charge too much
  * tax.
  *
- * <p>The facts handed to the second measure's row are the asset kind and the acquisition date alone, because those are the facts the
+ * <p>The facts handed to the second measure's row are the asset kind and the two dates alone, because those are the facts the
  * row may name: {@link ItemFacts} throws on a fact the item does not carry, so a row that came to read the term would
  * refuse the computation rather than silently find no measure.
  */
@@ -67,6 +67,8 @@ final class CapitalGainsIndexation {
     private static final ItemFactId ASSET = new ItemFactId("capitalgains.asset");
 
     private static final ItemFactId ACQUIRED_ON = new ItemFactId("capitalgains.acquired.on");
+
+    private static final ItemFactId TRANSFERRED_ON = new ItemFactId("capitalgains.transferred.on");
 
     private CapitalGainsIndexation() {
     }
@@ -174,6 +176,7 @@ final class CapitalGainsIndexation {
     }
 
     private static ItemFacts factsOf(CapitalGainsInput.Bucket bucket, LocalDate acquiredOn) {
-        return new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(), Map.of(ACQUIRED_ON, acquiredOn));
+        return new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(), Map.of(ACQUIRED_ON, acquiredOn,
+                TRANSFERRED_ON, bucket.facts().transferredOn()));
     }
 }

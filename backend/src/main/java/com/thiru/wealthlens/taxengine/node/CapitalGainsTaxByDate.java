@@ -80,17 +80,31 @@ public final class CapitalGainsTaxByDate {
 
     /**
      * The sale's gain in the band it met, or its gain before indexation in the band that one names, where the tax there is less (1961
-     * s.112(1) proviso). A loss once indexed has no tax to compare, so it stays the loss the Act computes.
+     * s.112(1) proviso). A loss once indexed has no tax to compare, so it stays the loss the Act computes. Where the gain is not
+     * indexed and the indexed one only limits its tax (s.112(1)(a) second proviso; W-647), {@link #limitedByIndexing} compares them.
      */
     private static Placed lesserTaxed(List<Band> bands, int met, BucketOutcome outcome) {
         Placed indexed = new Placed(met, outcome.gain().minus(outcome.exemption()));
         Optional<String> other = bands.get(met).beforeIndexing();
-        if (other.isEmpty() || outcome.gainBeforeIndexing().isEmpty()) {
+        if (other.isEmpty()) {
             return indexed;
         }
         int named = bands.stream().map(Band::name).toList().indexOf(other.get());
+        if (outcome.gainOnceIndexed().isPresent()) {
+            return limitedByIndexing(bands, new Placed(named, indexed.gain()),
+                    new Placed(met, outcome.gainOnceIndexed().get().minus(outcome.exemption()).floorAtZero()));
+        }
+        if (outcome.gainBeforeIndexing().isEmpty()) {
+            throw new IllegalStateException("The sale on " + outcome.facts().transferredOn() + " is among \"" + bands.get(met).name()
+                    + "\", which compares its gain before and after indexation, and only one was measured");
+        }
         Placed before = new Placed(named, outcome.gainBeforeIndexing().get().minus(outcome.exemption()));
         return taxOn(bands, before).isLessThan(taxOn(bands, indexed)) ? before : indexed;
+    }
+
+    /** The gain as it is, unless its tax exceeds that on the indexed gain: the excess is ignored, and no loss is made of it. */
+    private static Placed limitedByIndexing(List<Band> bands, Placed gain, Placed indexed) {
+        return taxOn(bands, indexed).isLessThan(taxOn(bands, gain)) ? indexed : gain;
     }
 
     private static Money taxOn(List<Band> bands, Placed placed) {
