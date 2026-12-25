@@ -3,6 +3,7 @@ package com.thiru.wealthlens.brokercharges.entity;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
@@ -68,6 +69,11 @@ public class ChargeScheduleEntity {
     /** Null matches any plan. Reserved for per-user negotiated rates. */
     @Column(name = "plan_code")
     private String planCode;
+
+    /** Null matches any kind. Finer than the asset type: an exchange-traded fund trades as a share and is not taxed as one (W-651). */
+    @Column(name = "instrument_kind")
+    @Enumerated(EnumType.STRING)
+    private InstrumentKind instrumentKind;
 
     /** Inclusive. */
     @Column(name = "start_date")

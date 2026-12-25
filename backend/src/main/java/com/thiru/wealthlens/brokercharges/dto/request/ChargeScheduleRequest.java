@@ -4,6 +4,7 @@ import com.thiru.wealthlens.brokercharges.entity.ChargeRule;
 import com.thiru.wealthlens.brokercharges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import java.time.LocalDate;
@@ -16,7 +17,7 @@ import java.util.List;
  * {@code requiresInstrumentProfile} means false, as it did when the card itself was the body (C3a).
  */
 public record ChargeScheduleRequest(String scheduleCode, BrokerName brokerName, AssetType assetType, TradeSegment segment, String exchange,
-        String planCode, LocalDate startDate, LocalDate endDate, EntityStatus status, Boolean requiresInstrumentProfile, List<ChargeRule> rules,
+        String planCode, InstrumentKind instrumentKind, LocalDate startDate, LocalDate endDate, EntityStatus status, Boolean requiresInstrumentProfile, List<ChargeRule> rules,
         String sourceUrl, LocalDate verifiedOn) {
 
     /** The card to publish. */
@@ -28,6 +29,7 @@ public record ChargeScheduleRequest(String scheduleCode, BrokerName brokerName, 
         schedule.setSegment(segment);
         schedule.setExchange(exchange);
         schedule.setPlanCode(planCode);
+        schedule.setInstrumentKind(instrumentKind);
         schedule.setStartDate(startDate);
         schedule.setEndDate(endDate);
         schedule.setStatus(status);

@@ -80,7 +80,7 @@ PostgreSQL tables (W-337d2, D-947; Flyway `db/migration/brokercharges/V4__charge
 
 **`charge_schedules`** (`entity/ChargeScheduleEntity.java:36` – `:111`), one rate card:
 - **Key:** `schedule_code`, unique (`charge_schedules_schedule_code_idx`, `:44` – `:45`).
-- **Scope:** `broker_name` (indexed; null on a statutory card), `asset_type`, `segment`, `exchange`, `plan_code`. Each left null matches anything (`:47` – `:66`).
+- **Scope:** `broker_name` (indexed; null on a statutory card), `asset_type`, `segment`, `exchange`, `plan_code`, `instrument_kind` (V80, W-651). Each left null matches anything (`:51` – `:76`).
 - **Window:** `start_date` and `end_date`, both inclusive; a null end is the current card (`:68` – `:74`).
 - **`status`:** `INACTIVE` means entered in error and unusable for any date; closing a card sets its end date and never its status (`:76` – `:78`).
 - **`requires_instrument_profile`**, **`rules_json`** (`TEXT` via `ChargeRuleListConverter`, D-947 C1a), **`source_url`**, **`verified_on`**, and `AuditColumns` (`:80` – `:104`).
@@ -106,14 +106,19 @@ PostgreSQL tables (W-337d2, D-947; Flyway `db/migration/brokercharges/V4__charge
 **Pricing one event** (`engine/ChargeEngine.java:74` – `:111`):
 1. **The broker's card.** Candidates are this broker's cards whose window holds the trade date and whose status is not `INACTIVE`
    (`repository/ChargeScheduleRepository.java:27` – `:29`). A card **agrees** when every scope field it sets equals the trade's and it has
-   an active rule for the trade's event (`engine/ChargeScheduleResolver.java:160` – `:172`; W-304). Among those, the highest
-   **specificity** wins: plan 8, exchange 4, segment 2, asset type 1 (`:56` – `:59`, `:178` – `:193`); a tie goes to the later start
+   an active rule for the trade's event (`engine/ChargeScheduleResolver.java:168` – `:181`; W-304). Among those, the highest
+   **specificity** wins: plan 16, exchange 8, segment 4, asset type 2, kind of instrument 1 (`:58` – `:62`, `:187` – `:205`); a tie goes to the later start
    date, and a remaining tie refuses (`:132` – `:157`). None agreeing: `NO_SCHEDULE`, no lines (`ChargeEngine.java:79` – `:86`).
 2. **The statutory card**, the one naming no broker, chosen the same way (`ChargeScheduleRepository.java:36` – `:38`;
    `ChargeScheduleResolver.java:85` – `:116`).
 3. **The instrument profile**, looked up only when the broker's card `requires_instrument_profile`; the latest start date in force wins
    (`ChargeEngine.java:117` – `:132`; `ChargeInstrumentResolver.java:53` – `:81`). Its `equityOriented`, `fundCategory`, `planType` and
    `amc` become variables a rule can read (`ChargeEngine.java:142` – `:162`).
+   **What is on file of the instrument** is read first, for a trade and the simulator alike (`engine/InstrumentAttributes.java`, W-651): its kind,
+   which a card may name, and for an exchange-traded fund the holdings shares of the latest tax year on or before the trade's. A caller's own
+   values for these are dropped. A statutory card naming `EXCHANGE_TRADED_FUND` charges no securities transaction tax on the purchase, and on
+   the sale only when the shares make the fund equity-oriented, by limits on the card. With no shares on file the rule is not priced
+   (`ChargeEngine.lacksFundShares`).
 4. **The rules that apply**, from all three sources: active, naming the event, on the trade's side, and — for an allotment a corporate action makes, which is free —
    only those with `applies_to_corporate_actions` (`isFreeAllotment`, `:325`). A sale a corporate action causes, such as a buyback
    tender, is charged as any sale, and `#corporateActionType` lets a rule add to it: Zerodha's ₹20 order fee (W-212). One code from both the profile and a card: the
@@ -161,7 +166,7 @@ statutory card may not name a plan or require a profile (`:105` – `:114`).
 (W-221; it answered 500 before); publishing evicts both resolver caches (`ChargeScheduleService.java:65` – `:81`, `:119` – `:150`).
 
 **Seeding** (`service/ChargeSeederService.java:124` – `:299`) runs only on `POST …/seed`, never at start. In order: the catalogue
-(`data/charges/charge-catalogue.json`, 13 codes), the cards (39 files), then the instrument profiles (`data/charges/instruments/`, 31 files for 28 schemes).
+(`data/charges/charge-catalogue.json`, 13 codes), the cards (86 files), then the instrument profiles (`data/charges/instruments/`, 31 files for 28 schemes).
 A code or card already on file is **left alone**, and a stored card differing from its file is logged and listed as drift (`:174` – `:188`,
 `:213` – `:231`). **Applying a shipped card** (`PUT …/charge-schedules/{scheduleCode}/shipped`, W-221) reads the file into the stored
 card — id and audit trail kept — and answers the fields it changed; it refuses a code no file or no row has, a file that leaves a stored
@@ -211,7 +216,7 @@ The other figures `ChargeGapAuditIntegrationTest` asserts:
 | Scenario | Expected |
 |---|---|
 | A buy on 28 Feb 2026 and on 1 Mar 2026 | `ZERODHA_EQ_DELIVERY_2025_04` (its last day, the end inclusive), then `ZERODHA_EQ_DELIVERY_2026_03`, whose 0.0030699 % gives 0.30699 → EXCHANGE_TXN 0.31 |
-| An NSE-only Zerodha delivery card, brokerage flat ₹5 | on NSE it outranks the general card (exchange 4 > 0): BROKERAGE 5, GST 18 % × (5 + SEBI 0.01) = 0.9018 → 0.90; on BSE the general card |
+| An NSE-only Zerodha delivery card, brokerage flat ₹5 | on NSE it outranks the general card (exchange 8 > 0): BROKERAGE 5, GST 18 % × (5 + SEBI 0.01) = 0.9018 → 0.90; on BSE the general card |
 | Intraday buy, 10 × ₹1,000, through V2 | brokerage min(0.03 % × 10,000 = 3.00, 20) = 3.00, exchange 0.30, SEBI and IPFT 0.01, stamp 0.003 % = 0.3 → 0, GST 18 % × 3.32 = 0.5976 → 0.60: **₹3.92** on `ZERODHA_EQ_INTRADAY_2025_04`; the lot costs ₹3.92 |
 | A Zerodha account billed annually through 31 Mar 2026, imposed twice | ₹300 + GST 18 % × 300 = 54: **₹354**, billed once |
 | The open delivery card closed 1 Jul 2026, a buy on 1 Aug 2026 | `NO_SCHEDULE`, no lines (the maintenance card has no rule for a BUY); through V2 the trade saves and is listed in `/gaps` |
@@ -230,15 +235,16 @@ trade will be `NO_SCHEDULE` and charged nothing (`config/ChargeReadinessAuditor.
 
 | Class | Cases |
 |---|---|
-| `ChargeEngineTest` | 66 |
-| `ChargeSeederServiceTest` | 49 |
+| `ChargeEngineTest` | 73 |
+| `ChargeSeederServiceTest` | 65 |
 | `ChargesIntegrationTest` | 42 (routes; the scoped charge once per scrip per day, again for another scrip or another holder) |
-| `ChargeScheduleValidatorTest` | 39 |
+| `ChargeScheduleValidatorTest` | 45 |
 | `ChargeSimulationServiceTest` | 31 |
-| `ChargeScheduleResolverTest` | 23 |
+| `ChargeScheduleResolverTest` | 28 |
 | `UserChargeServiceTest`, `ChargeScheduleServiceTest`, `AmcChargeServiceTest`, `ChargeFormulaEvaluatorTest`, `ChargeRecordingGatewayImplTest` | 21, 19, 16, 17, 15 |
 | `ChargeRepositoryIntegrationTest`, `ChargeSummaryReportTest`, `ScopedFlatChargeCalculatorTest` | 13 each |
 | `ChargeGapAuditIntegrationTest` | 12 (§5) |
+| `ExchangeTradedFundChargesIntegrationTest`, `InstrumentAttributesTest` | 3 each (W-651) |
 | the other calculators, `ChargeInvariantTest`, `ChargeAccumulatorTest`, `ChargeRoundingTest`, `ChargeInstrumentResolverTest`, `ChargeCalculatorRegistryTest`, `ChargeFormulaEvaluatorSandboxTest`, `ChargeReconciliationServiceTest`, `ChargeAccountServiceTest`, `ChargeReadinessAuditorTest`, `ChargeCatalogueServiceTest`, `ChargeGoldenFileTest` | 1 – 11 each |
 | `ShadowRecordingIntegrationTest`, `ChargeExtensibilityTest`, `ChargeIndexIntegrationTest` | the trade path end to end, a new charge as data, the indexes |
 | others | `portfolio`'s tests of cost basis, the P&L charge summary and its rebuild |

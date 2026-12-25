@@ -208,7 +208,7 @@ public class CapitalGainsSummaryService {
     private BucketKey keyOf(TradeOutcomeEntity row, InstrumentFacts facts, Map<String, List<InstrumentValuation>> observations) {
         boolean individual = row.getAssetType() == AssetType.LAND_OR_BUILDING
                 || !SaleValuationBasis.observationsFor(row, observations).isEmpty();
-        return BucketKey.of(row, facts.fundSharesOf(row), facts.bondFactsOf(row), facts.kindOf(row), maturityOf(row),
+        return BucketKey.of(row, facts.isFund(row), facts.fundSharesOf(row), facts.bondFactsOf(row), facts.kindOf(row), maturityOf(row),
                 individual ? Optional.of(row.getId()) : Optional.empty());
     }
 
@@ -344,7 +344,7 @@ public class CapitalGainsSummaryService {
             AcquisitionDateBound acquiredOnBound, PreviousOwnerAcquisition previousOwnerAcquisition,
             LocalDate transferredOn, Optional<LocalDate> maturesOn, Optional<CorporateActionType> disposalCorporateAction) {
 
-        static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
+        static BucketKey of(TradeOutcomeEntity row, boolean fund, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
                             Optional<InstrumentKind> instrumentKind, Optional<LocalDate> maturesOn, Optional<String> saleId) {
             AcquisitionDateBound bound = row.getAcquisitionDateBound() == null
                     ? AcquisitionDateBound.EXACT : row.getAcquisitionDateBound();
@@ -358,8 +358,8 @@ public class CapitalGainsSummaryService {
                     PropertyValuation.storedOn(row),
                     Optional.ofNullable(row.getPreviousOwner()),
                     Optional.ofNullable(row.getTaxedOnReceipt()),
-                    sttEvidenceOf(row.getAssetType(), row.getBuyChargeBreakup()),
-                    sttEvidenceOf(row.getAssetType(), row.getSellChargeBreakup()),
+                    sttEvidenceOf(fund, row.getBuyChargeBreakup()),
+                    sttEvidenceOf(fund, row.getSellChargeBreakup()),
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
                     Acquisition.stored(row.getAcquisitionMode(), row.getAcquisitionCorporateAction()),
@@ -395,15 +395,15 @@ public class CapitalGainsSummaryService {
      * What a side's breakdown says of securities transaction tax — the condition S2 ss.196 and 198 turn on (D-241). The
      * charge engine writes a line for each charge it levied, so a breakdown without one records none; no breakdown
      * records nothing (D-292). A fund's card skips the line when the scheme has no charge profile, so there its absence records
-     * nothing either (D-1633).
+     * nothing either (D-1633); nor does an exchange-traded fund's, charged on its sale alone and not at all without its holdings shares (W-651).
      */
-    private static SttEvidence sttEvidenceOf(AssetType assetType, Map<String, Double> breakup) {
+    private static SttEvidence sttEvidenceOf(boolean fund, Map<String, Double> breakup) {
         if (breakup == null || breakup.isEmpty()) {
             return SttEvidence.UNKNOWN;
         }
         Double levied = breakup.get(STT);
         if (levied == null) {
-            return assetType == AssetType.MUTUAL_FUND ? SttEvidence.UNKNOWN : SttEvidence.NOT_PAID;
+            return fund ? SttEvidence.UNKNOWN : SttEvidence.NOT_PAID;
         }
         return levied > 0 ? SttEvidence.PAID : SttEvidence.LEVIED_NIL;
     }

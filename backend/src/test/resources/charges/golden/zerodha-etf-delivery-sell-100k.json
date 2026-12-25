@@ -1,0 +1,12 @@
+{
+  "name": "zerodha-etf-delivery-sell-100k",
+  "describes": "W-651: a fund at the least that makes it equity-oriented, 65% in listed shares: 0.001% of 1,00,000 is ₹1, where a share bears ₹100.",
+  "context": { "brokerName": "ZERODHA", "assetType": "EQUITY", "instrumentKind": "EXCHANGE_TRADED_FUND", "segment": "DELIVERY", "exchange": "NSE",
+               "event": "SELL", "price": 1000, "quantity": 100, "transactionDate": "2025-06-02" },
+  "fundShares": { "listedEquity": 6500, "fundUnits": 0, "fundEquity": 0 },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "STT": 1.00, "EXCHANGE_TXN": 2.97, "SEBI_FEE": 0.10, "IPFT": 0.10, "DP": 13.00, "GST": 2.91 },
+    "total": 20.08,
+    "resolution": "RESOLVED"
+  }
+}

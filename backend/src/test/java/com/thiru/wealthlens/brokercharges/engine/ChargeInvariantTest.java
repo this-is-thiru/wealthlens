@@ -21,6 +21,8 @@ import com.thiru.wealthlens.brokercharges.entity.ChargeRule;
 import com.thiru.wealthlens.brokercharges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.brokercharges.entity.ChargeSlab;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
+import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -208,7 +210,8 @@ class ChargeInvariantTest {
         ChargeScheduleResolver scheduleResolver = mock(ChargeScheduleResolver.class);
         when(scheduleResolver.resolve(any())).thenReturn(Optional.of(schedule));
         return new ChargeEngine(scheduleResolver, mock(ChargeInstrumentResolver.class),
-                realRegistry(), formulaEvaluator);
+                realRegistry(), formulaEvaluator,
+                new InstrumentAttributes(mock(InstrumentService.class), mock(InstrumentFundSharesService.class)));
     }
 
     private ChargeCalculatorRegistry realRegistry() {

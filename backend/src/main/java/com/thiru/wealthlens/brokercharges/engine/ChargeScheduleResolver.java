@@ -6,6 +6,7 @@ import com.thiru.wealthlens.brokercharges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
@@ -36,7 +37,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>Among the cards that do agree, the one that says the most wins: a negotiated plan outweighs
  * every published dimension combined, and an exchange outweighs segment and asset type together
- * because NSE and BSE levy different transaction charges.
+ * because NSE and BSE levy different transaction charges. The kind of instrument weighs least: it only
+ * parts cards that otherwise say the same, so naming it never outranks another dimension (W-651).
  *
  * <h2>A card must have a rule for the event</h2>
  * A card with no active rule for the trade's event disagrees with it too (D-613, W-304). A maintenance card
@@ -53,10 +55,11 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ChargeScheduleResolver {
 
-    private static final int PLAN_CODE_WEIGHT = 8;
-    private static final int EXCHANGE_WEIGHT = 4;
-    private static final int SEGMENT_WEIGHT = 2;
-    private static final int ASSET_TYPE_WEIGHT = 1;
+    private static final int PLAN_CODE_WEIGHT = 16;
+    private static final int EXCHANGE_WEIGHT = 8;
+    private static final int SEGMENT_WEIGHT = 4;
+    private static final int ASSET_TYPE_WEIGHT = 2;
+    private static final int INSTRUMENT_KIND_WEIGHT = 1;
 
     private final ChargeScheduleRepository chargeScheduleRepository;
     private final Clock clock;
@@ -167,6 +170,7 @@ public class ChargeScheduleResolver {
                 && matches(schedule.getSegment(), context.segment())
                 && matches(schedule.getExchange(), context.exchange())
                 && matches(schedule.getPlanCode(), context.planCode())
+                && matches(schedule.getInstrumentKind(), context.instrumentKind().orElse(null))
                 && declaresEvent(schedule, context.event());
     }
 
@@ -194,6 +198,9 @@ public class ChargeScheduleResolver {
         if (schedule.getAssetType() != null) {
             score += ASSET_TYPE_WEIGHT;
         }
+        if (schedule.getInstrumentKind() != null) {
+            score += INSTRUMENT_KIND_WEIGHT;
+        }
         return score;
     }
 
@@ -204,18 +211,19 @@ public class ChargeScheduleResolver {
             TradeSegment segment,
             String exchange,
             String planCode,
+            Optional<InstrumentKind> instrumentKind,
             ChargeEvent event,
             LocalDate transactionDate) {
 
         static ScopeKey of(ChargeContext context) {
             return new ScopeKey(context.brokerName(), context.assetType(), context.segment(),
-                    context.exchange(), context.planCode(), context.event(), context.transactionDate());
+                    context.exchange(), context.planCode(), context.instrumentKind(), context.event(), context.transactionDate());
         }
 
         /** A statutory card is chosen whoever the broker is, so the broker is not part of its scope. */
         static ScopeKey withoutBroker(ChargeContext context) {
             return new ScopeKey(null, context.assetType(), context.segment(),
-                    context.exchange(), context.planCode(), context.event(), context.transactionDate());
+                    context.exchange(), context.planCode(), context.instrumentKind(), context.event(), context.transactionDate());
         }
     }
 }

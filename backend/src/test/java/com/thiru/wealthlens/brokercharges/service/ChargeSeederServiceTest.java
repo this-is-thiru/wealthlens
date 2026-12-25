@@ -126,6 +126,11 @@ class ChargeSeederServiceTest {
             "STATUTORY_EQ_INTRADAY_2023_04",
             "STATUTORY_EQ_DELIVERY_2025_04",
             "STATUTORY_EQ_INTRADAY_2025_04",
+            "STATUTORY_ETF_DELIVERY_2023_01",
+            "STATUTORY_ETF_DELIVERY_2023_04",
+            "STATUTORY_ETF_INTRADAY_2023_04",
+            "STATUTORY_ETF_DELIVERY_2025_04",
+            "STATUTORY_ETF_INTRADAY_2025_04",
             "STATUTORY_MF_2023_04",
             "STATUTORY_MF_2025_04",
             "STATUTORY_ACCOUNT_2025_04",
@@ -360,7 +365,7 @@ class ChargeSeederServiceTest {
         // Then
         assertThat(report.seededBy()).isEqualTo(AUDITOR);
         assertThat(report.catalogueCreated()).hasSize(13);
-        assertThat(report.schedulesCreated()).hasSize(81);
+        assertThat(report.schedulesCreated()).hasSize(86);
         assertThat(report.instrumentsCreated()).containsExactlyInAnyOrderElementsOf(SHIPPED_PROFILES);
         assertThat(report.schedulesSkipped()).isEmpty();
         assertThat(report.wroteNothing()).isFalse();
@@ -384,7 +389,7 @@ class ChargeSeederServiceTest {
 
         // Then
         assertThat(report.wroteNothing()).isTrue();
-        assertThat(report.schedulesSkipped()).hasSize(81);
+        assertThat(report.schedulesSkipped()).hasSize(86);
         assertThat(report.drift()).isEmpty();
     }
 
@@ -927,7 +932,7 @@ class ChargeSeederServiceTest {
                 .filter(schedule -> schedule.getBrokerName() == null)
                 .flatMap(schedule -> schedule.getRules().stream())
                 .toList();
-        assertThat(statutoryRules).hasSize(41).allSatisfy(rule -> assertThat(rule.getNotes())
+        assertThat(statutoryRules).hasSize(61).allSatisfy(rule -> assertThat(rule.getNotes())
                 .as("notes of %s", rule.getCode())
                 .contains("Law: ")
                 .contains("sources/2026-10-28-statutory-charge-rates.md row "));
@@ -977,7 +982,8 @@ class ChargeSeederServiceTest {
 
         Map<String, List<ChargeScheduleEntity>> byScope = seededSchedules().stream()
                 .collect(Collectors.groupingBy(schedule -> schedule.getBrokerName() + "/"
-                        + schedule.getAssetType() + "/" + schedule.getSegment() + "/" + schedule.getExchange()));
+                        + schedule.getAssetType() + "/" + schedule.getSegment() + "/" + schedule.getExchange()
+                        + "/" + schedule.getInstrumentKind()));
 
         // When / Then
         for (List<ChargeScheduleEntity> generations : byScope.values()) {
@@ -1200,7 +1206,8 @@ class ChargeSeederServiceTest {
                 && Objects.equals(left.getAssetType(), right.getAssetType())
                 && Objects.equals(left.getSegment(), right.getSegment())
                 && Objects.equals(left.getExchange(), right.getExchange())
-                && Objects.equals(left.getPlanCode(), right.getPlanCode());
+                && Objects.equals(left.getPlanCode(), right.getPlanCode())
+                && left.getInstrumentKind() == right.getInstrumentKind();
     }
 
     private static boolean overlapInTime(ChargeScheduleEntity left, ChargeScheduleEntity right) {

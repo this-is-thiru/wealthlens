@@ -1276,7 +1276,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     /** What an admin sends to publish {@code card}. */
     private static ChargeScheduleRequest publishing(ChargeScheduleEntity card) {
         return new ChargeScheduleRequest(card.getScheduleCode(), card.getBrokerName(), card.getAssetType(), card.getSegment(),
-                card.getExchange(), card.getPlanCode(), card.getStartDate(), card.getEndDate(), card.getStatus(),
+                card.getExchange(), card.getPlanCode(), card.getInstrumentKind(), card.getStartDate(), card.getEndDate(), card.getStatus(),
                 card.isRequiresInstrumentProfile(), card.getRules(), card.getSourceUrl(), card.getVerifiedOn());
     }
 }
