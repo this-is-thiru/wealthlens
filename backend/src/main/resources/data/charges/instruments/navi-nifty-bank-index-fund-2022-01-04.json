@@ -1,0 +1,25 @@
+{
+  "stockCode": "NAVINIFTYBANK",
+  "isin": "INF959L01FT4",
+  "name": "Navi Nifty Bank Index Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "INDEX",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "Navi Mutual Fund",
+  "startDate": "2022-01-04",
+  "endDate": "2025-03-31",
+  "status": "ACTIVE",
+  "sourceUrl": "https://navi.com/static/media/doc10.02b255d8.pdf",
+  "verifiedOn": "2026-12-25",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Scheme Information Documents of 4 January 2022 and 29 November 2024: exit load nil in both. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

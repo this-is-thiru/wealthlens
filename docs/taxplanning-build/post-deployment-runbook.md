@@ -171,6 +171,8 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 |---|---|---|---|
 | W-670, W-671 | A, #187 | none | Nothing: the PDF reader and the way an export is written. In the rehearsal, upload one PDF and download one workbook |
 | W-672, W-673, W-674 | A, `m1.90` | none | Nothing: tests, the build, and how three classes check for blank text |
+| W-666, W-667 | B, `m1.75` | none | §1.84: seed four fund profiles, then one call that takes false gaps off |
+| W-668, W-669 | B, `m1.75` | none | Nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -393,6 +395,35 @@ curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application
 lot entered: its replay does not know the entry, and a holding with such an old trade is never rebuilt, so nothing is lost. A tax draft of that year is marked to be computed again.
 **A second run is safe:** it replaces the entry with the same one. A refused call changes nothing. **Way back:** enter the sale again with the right
 amounts, or the backup.
+
+### 1.84 W-666, W-667 (D-1668, D-1669) — false charge gaps · whoever runs the release · **every database · once, with the release that carries them**
+
+**Why.** Fund purchases were marked as charge gaps though nothing about them was missing, and fund sales of 2024 were gaps because the fund's terms on file
+started on 1 April 2025.
+
+**Before (read-only, `PSQL`, §0.2).** Keep the answer:
+
+```zsh
+PSQL <<'EOF'
+SELECT resolution, event, count(*), sum(total_charges) AS charged FROM brokercharges.user_charges GROUP BY 1, 2 ORDER BY 1, 2;
+SELECT count(*) AS profiles FROM brokercharges.charge_instruments;
+EOF
+```
+
+Expected: 31 profiles. `NO_INSTRUMENT_PROFILE` on 113 purchases on staging and prod and 179 on dev, and on 7 sales on each.
+
+**Run it.** Back the database up first (§0.2). The seed, then the review, with `$ADMIN_TOKEN` (§0.1.2):
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/user-charges/profile-gaps/review"
+```
+
+Expected: the seed creates `ICICIPRUNIFTY50`, `ICICIPRUNIFTYIT`, `NAVINIFTYBANK` and `NIPPONNIFTYMIDCAP150` and no card. The review answers how many it
+settled, and in `left` the Edelweiss Nifty Smallcap 250 sale of 2024-09-19 as `STILL_A_GAP`. Any other row in `left` was not changed: bring it back.
+
+**After.** The first query again: the same count and the same sum of `charged` over all rows, with the settled rows under `RESOLVED`. 35 profiles. Then §1.92.
+**A second run is safe:** the seed creates nothing, the review settles 0 and names the same rows. **Way back:** the backup.
 
 §1.83 (W-642, D-1618) ran on dev, staging and prod with `m1.85` (PR #180, merge `56a6e377`, no migration) on 2026-12-25 via `deploy-m1.85.sh`:
 three funds' 2024-25 holdings shares registered on each, a second registration creating none. It was removed (run log; its text is in git at

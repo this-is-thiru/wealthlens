@@ -560,6 +560,19 @@ class ChargeScheduleValidatorTest {
     }
 
     @Test
+    void validate_whenAProfileChargesAPurchase_isRejected() {
+        // Given — a purchase without a profile is not reported as a gap (W-666), so a load on entry would be missed in silence
+        ChargeRule entryLoad = exitLoad();
+        entryLoad.setSide(ChargeSide.BOTH);
+        entryLoad.setEvents(Set.of(ChargeEvent.BUY, ChargeEvent.SELL));
+
+        // When / Then
+        assertThatThrownBy(() -> validator.validate(profile(entryLoad)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("EXIT_LOAD charges a purchase");
+    }
+
+    @Test
     void validate_whenAProfilesWindowIsInverted_isRejected() {
         // Given — same temporal rule as a rate card: a redemption backdated into a closed window is
         // priced by the load in force then, so the window has to mean something

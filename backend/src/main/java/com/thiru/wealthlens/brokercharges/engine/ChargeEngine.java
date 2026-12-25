@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -56,6 +57,9 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class ChargeEngine {
+
+    /** What {@link #withInstrumentAttributes} publishes from a scheme's profile alone. */
+    private static final Set<String> SCHEME_ATTRIBUTES = Set.of("equityOriented", "fundCategory", "planType", "amc");
 
     /** Rules are evaluated in this order, and a derived rule may only read what precedes it. */
     private static final Comparator<SourcedRule> EVALUATION_ORDER = Comparator
@@ -91,11 +95,19 @@ public class ChargeEngine {
 
         ChargeScheduleEntity statutory = scheduleResolver.resolveStatutory(context).orElse(null);
         ChargeInstrumentEntity instrument = resolveInstrument(schedule, context);
-        boolean profileMissing = schedule.isRequiresInstrumentProfile() && instrument == null;
         ChargeContext enriched = withInstrumentAttributes(context, instrument);
+        List<SourcedRule> rules = applicableRules(new Cards(schedule, statutory), instrument, enriched);
+        boolean profileMissing = schedule.isRequiresInstrumentProfile() && instrument == null && needsProfile(rules, context);
+        if (profileMissing) {
+            // Recorded on the computation as well: a missing profile silently disables a statutory charge, because the
+            // securities transaction tax rule's eligibility reads #equityOriented, and an unset variable makes it quietly false.
+            log.warn("Charge schedule {} expects an instrument profile for {} but none is in force on {};"
+                            + " broker charges priced, scheme charges omitted",
+                    schedule.getScheduleCode(), context.stockCode(), context.transactionDate());
+        }
 
         ChargeAccumulator accumulator = new ChargeAccumulator();
-        for (SourcedRule sourced : applicableRules(new Cards(schedule, statutory), instrument, enriched)) {
+        for (SourcedRule sourced : rules) {
             evaluate(sourced, enriched, accumulator);
         }
 
@@ -124,16 +136,18 @@ public class ChargeEngine {
             return null;
         }
 
-        ChargeInstrumentEntity instrument = instrumentResolver.resolve(context).orElse(null);
-        if (instrument == null) {
-            // Recorded on the computation rather than merely logged, because a missing profile
-            // silently disables a statutory charge: the securities transaction tax rule's
-            // eligibility reads #equityOriented, and an unset variable makes it quietly false.
-            log.warn("Charge schedule {} expects an instrument profile for {} but none is in force on {};"
-                            + " broker charges priced, scheme charges omitted",
-                    schedule.getScheduleCode(), context.stockCode(), context.transactionDate());
-        }
-        return instrument;
+        return instrumentResolver.resolve(context).orElse(null);
+    }
+
+    /**
+     * Whether a scheme's profile could change what this trade is charged. A profile charges no purchase
+     * ({@link com.thiru.wealthlens.brokercharges.service.ChargeScheduleValidator} refuses a rule that would), so a purchase
+     * needs one only when a card's rule turns on a fact of the scheme (W-666).
+     */
+    private boolean needsProfile(List<SourcedRule> rules, ChargeContext context) {
+        return context.event() != ChargeEvent.BUY || rules.stream()
+                .flatMap(sourced -> formulaEvaluator.referencedVariables(sourced.rule().getEligibility()).stream())
+                .anyMatch(SCHEME_ATTRIBUTES::contains);
     }
 
     /**

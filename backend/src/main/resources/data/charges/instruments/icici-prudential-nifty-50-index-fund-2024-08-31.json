@@ -1,0 +1,25 @@
+{
+  "stockCode": "ICICIPRUNIFTY50",
+  "isin": "INF109K012M7",
+  "name": "ICICI Prudential Nifty 50 Index Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "INDEX",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "ICICI Prudential Mutual Fund",
+  "startDate": "2024-08-31",
+  "endDate": "2025-03-31",
+  "status": "ACTIVE",
+  "sourceUrl": "https://www.icicipruamc.com/blob/downloads/Files/Historic%20Factsheets/2024-2025/Passive%20Fund%20Factsheet%20August%202024.pdf",
+  "verifiedOn": "2026-12-25",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Passive factsheets as on 31 August, 30 September, 30 November and 31 December 2024: exit load nil. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

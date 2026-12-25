@@ -69,6 +69,9 @@ public interface UserChargeRepository extends JpaRepository<UserChargeEntity, St
     /** In the same order as {@link #findByEmailOrderByTransactionDateDescIdAsc} (W-412). */
     List<UserChargeEntity> findByEmailAndResolutionInOrderByTransactionDateDescIdAsc(String email, List<ChargeResolution> resolutions);
 
+    /** Every user's rows of one resolution, oldest first (W-666). */
+    List<UserChargeEntity> findByResolutionOrderByTransactionDateAscIdAsc(ChargeResolution resolution);
+
     @Transactional
     void deleteByEmail(String email);
 

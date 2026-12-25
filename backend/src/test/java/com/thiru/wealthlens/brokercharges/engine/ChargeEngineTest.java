@@ -945,6 +945,32 @@ class ChargeEngineTest {
     }
 
     @Test
+    void compute_whenAPurchaseHasNoProfileAndNoRuleReadsOne_isResolved() {
+        // Given — a scheme's own charges fall on a redemption alone, so nothing about a purchase is missing (W-666)
+        givenSchedule(true, flatRule("BROKERAGE", 20.0, 10));
+        when(instrumentResolver.resolve(any())).thenReturn(Optional.empty());
+
+        // When
+        ChargeComputation computation = engine().compute(buy());
+
+        // Then
+        assertThat(computation.resolution()).isEqualTo(ChargeResolution.RESOLVED);
+        assertMoney(20.0, computation.total());
+    }
+
+    @Test
+    void compute_whenAPurchasesRuleReadsAFactOfTheMissingProfile_recordsTheGap() {
+        // Given
+        ChargeRule duty = flatRule("STAMP_DUTY", 100.0, 20);
+        duty.setEligibility("#fundCategory != 'DEBT'");
+        givenSchedule(true, flatRule("BROKERAGE", 20.0, 10), duty);
+        when(instrumentResolver.resolve(any())).thenReturn(Optional.empty());
+
+        // When / Then
+        assertThat(engine().compute(buy()).resolution()).isEqualTo(ChargeResolution.NO_INSTRUMENT_PROFILE);
+    }
+
+    @Test
     void compute_whenTheCardDoesNotRequireAProfile_doesNotLookOneUp() {
         // Given — equity cards carry no scheme-level charges, and this runs per transaction
         givenSchedule(false, flatRule("BROKERAGE", 20.0, 10));

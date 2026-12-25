@@ -5,6 +5,8 @@ import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.HoldingAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingEntryKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
+import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
+import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferLotRepository;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
@@ -12,6 +14,7 @@ import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -39,6 +42,9 @@ public class HoldingLedger {
     private static final Comparator<HoldingEntry> OLDEST_FIRST = Comparator.comparing(HoldingEntry::date,
             Comparator.nullsFirst(Comparator.naturalOrder()));
 
+    /** As many as the largest page holds. */
+    private static final int MOST_IDS = 200;
+
     private final TransactionRepository transactionRepository;
     private final SecurityMovementRepository securityMovementRepository;
     private final CustodyTransferRepository custodyTransferRepository;
@@ -47,11 +53,16 @@ public class HoldingLedger {
 
     /** Every live entry, oldest first; within a day movements, then transfers, then trades in the order they were made. */
     public List<HoldingEntry> entriesOf(String email) {
+        return oldestFirst(email, securityMovementRepository.findByEmailAndVoidedFalse(email),
+                custodyTransferRepository.findByEmailAndVoidedFalse(email),
+                transactionRepository.findRecordedInTradeOrder(email).stream().filter(trade -> trade.getVoidedAt() == null).toList());
+    }
+
+    private List<HoldingEntry> oldestFirst(String email, List<SecurityMovementEntity> movements, List<CustodyTransferEntity> transfers,
+            List<TransactionEntity> trades) {
         List<HoldingEntry> entries = new ArrayList<>();
-        securityMovementRepository.findByEmailAndVoidedFalse(email).forEach(row -> entries.add(new HoldingEntry.Movement(row)));
-        custodyTransferRepository.findByEmailAndVoidedFalse(email).forEach(row -> entries.add(new HoldingEntry.Transfer(row)));
-        List<TransactionEntity> trades = transactionRepository.findRecordedInTradeOrder(email).stream()
-                .filter(trade -> trade.getVoidedAt() == null).toList();
+        movements.forEach(row -> entries.add(new HoldingEntry.Movement(row)));
+        transfers.forEach(row -> entries.add(new HoldingEntry.Transfer(row)));
         Map<String, UserChargeEntity> charges = userChargeService.findForTransactions(email,
                 trades.stream().map(TransactionEntity::getId).toList());
         trades.forEach(trade -> entries.add(new HoldingEntry.Trade(trade, Optional.ofNullable(charges.get(trade.getId())))));
@@ -60,7 +71,22 @@ public class HoldingLedger {
     }
 
     public Page<HoldingEntry> newestFirst(String email, Pageable pageable) {
-        List<HoldingEntry> entries = entriesOf(email).reversed();
+        return page(entriesOf(email).reversed(), pageable);
+    }
+
+    /** The user's live entries among these ids, newest first (W-668); an id that is unknown, voided or another user's is left out. */
+    public Page<HoldingEntry> newestFirst(String email, Collection<String> ids, Pageable pageable) {
+        if (ids.size() > MOST_IDS) {
+            throw new BadRequestException("Ask for at most " + MOST_IDS + " entries at once, not " + ids.size());
+        }
+        List<HoldingEntry> entries = oldestFirst(email,
+                securityMovementRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList(),
+                custodyTransferRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList(),
+                transactionRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList());
+        return page(entries.reversed(), pageable);
+    }
+
+    private static Page<HoldingEntry> page(List<HoldingEntry> entries, Pageable pageable) {
         List<HoldingEntry> page = entries.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList();
         return new PageImpl<>(page, pageable, entries.size());
     }
@@ -68,12 +94,12 @@ public class HoldingLedger {
     /** One live entry of the user, whichever table holds it; empty for another user's. */
     public Optional<HoldingEntry> entryOf(String email, String id) {
         Optional<HoldingEntry> trade = transactionRepository.findById(id)
-                .filter(row -> email.equals(row.getEmail()) && row.getVoidedAt() == null && isRecorded(row))
+                .filter(row -> isLive(email, row))
                 .map(row -> new HoldingEntry.Trade(row, userChargeService.findOptionalForTransaction(email, id)));
         return trade
-                .or(() -> securityMovementRepository.findById(id).filter(row -> email.equals(row.getEmail()) && !row.isVoided())
+                .or(() -> securityMovementRepository.findById(id).filter(row -> isLive(email, row))
                         .map(HoldingEntry.Movement::new))
-                .or(() -> custodyTransferRepository.findById(id).filter(row -> email.equals(row.getEmail()) && !row.isVoided())
+                .or(() -> custodyTransferRepository.findById(id).filter(row -> isLive(email, row))
                         .map(HoldingEntry.Transfer::new));
     }
 
@@ -104,6 +130,18 @@ public class HoldingLedger {
                 .filter(trade -> trade.getVoidedAt() == null && trade.getTransactionDate() != null)
                 .collect(Collectors.toMap(HoldingKey::of, trade -> new DatePeriod(trade.getTransactionDate(), trade.getTransactionDate()),
                         (earlier, later) -> new DatePeriod(earlier.from(), later.to())));
+    }
+
+    private static boolean isLive(String email, SecurityMovementEntity movement) {
+        return email.equals(movement.getEmail()) && !movement.isVoided();
+    }
+
+    private static boolean isLive(String email, CustodyTransferEntity transfer) {
+        return email.equals(transfer.getEmail()) && !transfer.isVoided();
+    }
+
+    private static boolean isLive(String email, TransactionEntity trade) {
+        return email.equals(trade.getEmail()) && trade.getVoidedAt() == null && isRecorded(trade);
     }
 
     /** A trade stored before statuses were written has none. */

@@ -42,6 +42,7 @@ The rest of each module's gaps (W-357b's audits).
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-666a | B | **Remove the profile gap review**: `ProfileGapController`, `ProfileGapReview`, `ProfileGapReport`, `ProfileGapReason`, their tests, the api-collection request, and the repository's `findByResolutionOrderByTransactionDateAscIdAsc` *(CLAUDE.md §6)* | D-1668 | when runbook §1.84 is logged for dev, staging and prod |
 
 ## Phase 5 — Parked and later
 

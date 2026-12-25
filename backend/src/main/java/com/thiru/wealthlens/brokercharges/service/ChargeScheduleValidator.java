@@ -2,6 +2,7 @@ package com.thiru.wealthlens.brokercharges.service;
 
 import com.thiru.wealthlens.brokercharges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeBasis;
+import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.engine.ChargeFormulaEvaluator;
 import com.thiru.wealthlens.brokercharges.engine.InstrumentAttributes;
 import com.thiru.wealthlens.brokercharges.entity.ChargeCatalogueEntity;
@@ -93,11 +94,20 @@ public class ChargeScheduleValidator {
     public void validate(ChargeInstrumentEntity instrument) {
         List<String> errors = validateCard(
                 instrument.getStartDate(), instrument.getEndDate(), instrument.getRules(), false);
+        validateChargesNoPurchase(instrument, errors);
 
         if (!errors.isEmpty()) {
             throw new BadRequestException("Charge instrument profile " + instrument.getStockCode()
                     + " is invalid: " + String.join("; ", errors));
         }
+    }
+
+    /** The engine reports no missing profile on a purchase (W-666), so a load on entry would go uncharged and nothing would say so. */
+    private static void validateChargesNoPurchase(ChargeInstrumentEntity instrument, List<String> errors) {
+        List<ChargeRule> rules = instrument.getRules() == null ? List.of() : instrument.getRules();
+        rules.stream()
+                .filter(rule -> rule.getEvents() != null && rule.getEvents().contains(ChargeEvent.BUY))
+                .forEach(rule -> errors.add("rule " + rule.getCode() + " charges a purchase, and a profile may charge a sale alone"));
     }
 
     /**
