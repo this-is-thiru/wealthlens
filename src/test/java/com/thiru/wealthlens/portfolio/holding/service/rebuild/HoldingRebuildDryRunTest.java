@@ -3,6 +3,8 @@ package com.thiru.wealthlens.portfolio.holding.service.rebuild;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
@@ -11,6 +13,7 @@ import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingDifference;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferLotEntity;
@@ -29,6 +32,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +43,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 
 @ExtendWith(MockitoExtension.class)
 class HoldingRebuildDryRunTest {
@@ -95,6 +100,23 @@ class HoldingRebuildDryRunTest {
 
     private void givenTrades(TransactionEntity... trades) {
         when(transactionRepository.findRecordedInTradeOrder(EMAIL)).thenReturn(List.of(trades));
+    }
+
+    @Test
+    void differences_whenTheUserHasSeveralHoldings_readsTheirGapsOnce() {
+        // Given
+        TransactionEntity other = trade("other", TransactionType.BUY, BUY_DATE);
+        other.setStockCode("TCS");
+        givenTrades(trade("buy", TransactionType.BUY, BUY_DATE), other);
+        when(userChargeService.findForTransactions(eq(EMAIL), any())).thenReturn(Map.of());
+
+        // When
+        var differences = dryRun.differences(UserMail.from(EMAIL), PageRequest.of(0, 50));
+
+        // Then — each of the two bought holdings lacks its stored lot
+        assertThat(differences.map(HoldingDifference::stockCode)).contains("INFY", "TCS");
+        verify(coveredPeriods).blockingGaps(EMAIL);
+        verifyNoMoreInteractions(coveredPeriods);
     }
 
     @Test

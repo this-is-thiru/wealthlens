@@ -23,6 +23,7 @@ import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferReposito
 import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.holding.service.CoveredPeriods;
+import com.thiru.wealthlens.portfolio.holding.service.CoveredPeriods.BrokerHolder;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
@@ -293,7 +294,7 @@ public class HoldingRebuildDryRun {
                 : actionsById(appliedIds.values().stream().flatMap(List::stream).toList());
         Map<String, List<CorporateActionLegEntity>> legs = preloadedLegs != null ? preloadedLegs : legsById(actions.keySet());
         return new Snapshot(keys, new Stored(raw.recorded(), lots, rows, movements, raw.custodyTransfers(), custodyLots, appliedIds),
-                actions, legs, families(keys, appliedIds, actions, legs));
+                actions, legs, families(keys, appliedIds, actions, legs), coveredPeriods.blockingGaps(email));
     }
 
     private RawRows readWholeUser(String email) {
@@ -394,7 +395,17 @@ public class HoldingRebuildDryRun {
 
     /** What the user's stored rows, actions, legs and families were when read. */
     private record Snapshot(Set<HoldingKey> keys, Stored stored, Map<String, CorporateActionEntity> actions,
-                            Map<String, List<CorporateActionLegEntity>> legs, List<Set<HoldingKey>> families) {
+                            Map<String, List<CorporateActionLegEntity>> legs, List<Set<HoldingKey>> families,
+                            Map<BrokerHolder, List<Range>> accountGaps) {
+
+        /** The gaps of each member's own account. */
+        private Map<HoldingKey, List<Range>> blockingGaps(Set<HoldingKey> family) {
+            Map<HoldingKey, List<Range>> gaps = new HashMap<>();
+            for (HoldingKey key : family) {
+                gaps.put(key, accountGaps.getOrDefault(new BrokerHolder(key.brokerName(), key.accountHolderId()), List.of()));
+            }
+            return gaps;
+        }
     }
 
     /**
@@ -487,15 +498,7 @@ public class HoldingRebuildDryRun {
         List<String> tradeIds = holding.trades().stream().map(TransactionEntity::getId).toList();
         return new HoldingEntries(holding.trades(), userChargeService.findForTransactions(email, tradeIds),
                 holding.performedActions(snapshot.actions(), snapshot.legs()), holding.movements(),
-                holding.custodyTransfers(), blockingGaps(family));
-    }
-
-    private Map<HoldingKey, List<Range>> blockingGaps(Set<HoldingKey> family) {
-        Map<HoldingKey, List<Range>> gaps = new HashMap<>();
-        for (HoldingKey key : family) {
-            gaps.put(key, coveredPeriods.blockingGaps(key.email(), key.brokerName(), key.accountHolderId()));
-        }
-        return gaps;
+                holding.custodyTransfers(), snapshot.blockingGaps(family));
     }
 
     private static FamilyReplay compare(Set<HoldingKey> family, List<AssetEntity> storedLots, List<TradeOutcomeEntity> storedRows,

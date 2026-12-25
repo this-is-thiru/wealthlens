@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
@@ -34,8 +35,9 @@ public class InstrumentAdminController {
 
     @PreAuthorize("hasRole('SUPER_USER')")
     @GetMapping
-    public PagedModel<InstrumentResponse> instruments(Pageable pageable) {
-        return new PagedModel<>(instrumentService.instruments(pageable));
+    public PagedModel<InstrumentResponse> instruments(@RequestParam Optional<String> search,
+            @RequestParam(defaultValue = "false") boolean unconfirmedOnly, Pageable pageable) {
+        return new PagedModel<>(instrumentService.instruments(search, unconfirmedOnly, pageable));
     }
 
     /** What NSE's, BSE's and AMFI's files say of the instruments on file; nothing is stored. */

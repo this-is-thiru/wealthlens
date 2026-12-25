@@ -11,8 +11,10 @@ import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepos
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentRepository;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -25,7 +27,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +38,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @RequiredArgsConstructor
 public class InstrumentService {
+
+    private static final Set<AssetType> TYPES_WITH_A_KIND = Arrays.stream(InstrumentKind.values()).map(InstrumentKind::assetType)
+            .collect(Collectors.toUnmodifiableSet());
 
     private final InstrumentRepository instrumentRepository;
     private final InstrumentAliasRepository instrumentAliasRepository;
@@ -51,11 +55,15 @@ public class InstrumentService {
         instrumentRepository.saveAllAndFlush(missing);
     }
 
-    /** Every instrument with its identifiers, by stock code. */
+    /**
+     * Instruments with their identifiers, those still to be confirmed first, then by stock code (W-684).
+     *
+     * @param search kept where the code, the name or an identifier contains it, whatever its case
+     */
     @Transactional(readOnly = true)
-    public Page<InstrumentResponse> instruments(Pageable pageable) {
-        Page<InstrumentEntity> page = instrumentRepository.findAll(
-                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("stockCode")));
+    public Page<InstrumentResponse> instruments(Optional<String> search, boolean unconfirmedOnly, Pageable pageable) {
+        Page<InstrumentEntity> page = instrumentRepository.search(search.orElse("").strip().toLowerCase(Locale.ROOT), unconfirmedOnly,
+                TYPES_WITH_A_KIND, PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
         Map<String, List<InstrumentAliasEntity>> aliases = instrumentAliasRepository
                 .findByStockCodeIn(page.map(InstrumentEntity::getStockCode).toList()).stream()
                 .collect(Collectors.groupingBy(InstrumentAliasEntity::getStockCode));

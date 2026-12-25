@@ -5,15 +5,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpMethod;
 import tools.jackson.databind.JsonNode;
 
-/** Finding a user's trades and holding entries without a call for each: by several ids (W-668) and by the stock's name (W-669). */
+/** Finding a user's trades and holding entries without a call for each: by several ids (W-668) and by the stock's name (W-669) or any words (W-683). */
 class TradeLookupIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
     private static final String ENTRIES = "/api/v1/me/portfolio/holding-entries";
+    private static final String TRADES = "/api/v1/me/portfolio/transactions";
 
     @BeforeEach
     void recordThreeTrades() {
@@ -41,6 +45,33 @@ class TradeLookupIntegrationTest extends AbstractChargeAuditIntegrationTest {
         assertThat(answer.get("content").valueStream().map(entry -> entry.get("id").asString())).containsExactly(tcs, bought);
         assertThat(answer.get("page").get("totalElements").asInt()).isEqualTo(2);
         assertThat(theirs.get("content").size()).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"infosys%20sell, INFY", "2025-08, TCS", "zerodha%20buy, TCS INFY", "tcs%202025-08-10, TCS", "2025-1, ''", "tcs%20sell, ''",
+            "inf%25, ''", "%20, TCS INFY INFY"})
+    void trades_whenWordsAreSearched_answersThoseHoldingEveryWordNewestFirst(String typed, String expected) {
+        // When
+        JsonNode answer = json(get(TRADES + "?search=" + typed));
+
+        // Then
+        assertThat(answer.get("content").valueStream().map(trade -> trade.get("stockCode").asString()).collect(Collectors.joining(" ")))
+                .isEqualTo(expected);
+    }
+
+    @Test
+    void trades_whenOneOfTwoMatchesIsAsked_countsBothAndNothingOfAnotherUsers() {
+        // Given
+        String asked = TRADES + "?search=buy&size=1";
+
+        // When
+        JsonNode answer = json(get(asked));
+        JsonNode theirs = json(call(HttpMethod.GET, asked, generateToken("someone-else@example.com"), null));
+
+        // Then
+        assertThat(answer.get("content").size()).isEqualTo(1);
+        assertThat(answer.get("page").get("totalElements").asInt()).isEqualTo(2);
+        assertThat(theirs.get("page").get("totalElements").asInt()).isZero();
     }
 
     @Test

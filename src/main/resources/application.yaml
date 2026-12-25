@@ -27,6 +27,8 @@ spring:
           batch_size: 50
         order_inserts: true
         order_updates: true
+        # A charge row keeps its lines and amounts in two tables; without this each row reads them by itself, 960 queries for one answer (W-680)
+        default_batch_fetch_size: 200
   application:
     name: wealthlens
   # Above app.tax.documents.max-bytes, so a file just past that limit gets the app's own refusal

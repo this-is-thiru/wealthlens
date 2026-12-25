@@ -3,13 +3,13 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : Session A: W-691 (D-1656), `shared` a library. W-691 waits for the next release; everything before it, both sessions', is released with m1.89.
+Item            : Session A: W-691 (D-1656), `shared` a library. W-691 and session B's W-680 to W-684 wait for the next release; everything before it, both sessions', is released with m1.89.
 Stage           : The next release, both sessions, is the table in runbook §1. m1.89 is released; dev's four days of §1.81 and the old sales' charges of §1.82 wait for the owner.
-Last item commit: "shared W-691: make it a library that uses no module — a class used by one module lives in it (D-1656)"
-Branch / PR     : none open: A's m1.97 (#197) is merged.
+Last item commit: "portfolio W-680, W-682 to W-684, identity W-681: read stored rows in groups and search on the server — one answer made 960 queries, a minute on prod (D-1672 to D-1676)"
+Branch / PR     : A: m1.98, W-692. B: m1.75, W-680 to W-684.
 Current position: m1.89 (master at 828d2e3a6) on dev, staging, prod, at Flyway V80, with the same static data on each (runbook §1.92). Session A uses W-690 – W-699, D-1645 – D-1659, runbook §1.93 on, Flyway V81 on; B has its own ranges (W-680 – W-689, D-1672 – D-1699, runbook §1.85 – §1.89).
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
-Next step       : A: W-692, `identity` publishes what the others use and closes, then `portfolio` the same (`plans/W-691.md`). B merges each green PR and prepares each release, both sessions' (owner, 2026-12-25): B's next batch, W-680 on (fewer queries per answer), is proposed. 4 to 5 items per PR. W-622c waits, as the owner's broker files hold no futures or options trade (to be ruled). Waiting on the owner: a CDSL or NSDL statement (W-588, then W-589).
+Next step       : A: W-692, `identity` publishes what the others use and closes, then `portfolio` the same (`plans/W-691.md`). B merges each green PR and prepares each release, both sessions' (owner, 2026-12-25): B's W-680 to W-684 are built. 4 to 5 items per PR. W-622c waits, as the owner's broker files hold no futures or options trade (to be ruled). Waiting on the owner: a CDSL or NSDL statement (W-588, then W-589).
 Rules learned   : Before staging or batching trade-path writes, map every write to one step from the code (8 revision rounds in e2/e3a). Test-only fixes are the builder's, reported (D-1454). Guard a check by locking what it reads, never by listing writers (D-1458). A change to lock order runs every *ConcurrencyIntegrationTest (D-1463). A plan names every delete by table and method, leaves no point a read can settle, and refolds only the rows the original writer wrote (W-586g g3).
 Flags for owner : Dev: one old-order BAJAJ-AUTO pair waits until the owner deletes that user's data; correct nothing there. Old-symbol intake is W-596. m1.38 on dev: §1.64 lists three gaps in one Fyers holder's test uploads; left as they are.
 ```
