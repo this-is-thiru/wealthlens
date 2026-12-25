@@ -5,6 +5,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.brokercharges.dto.enums.ReconciliationRowKind;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeReconciliationResponse;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
@@ -14,11 +15,13 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 
 /**
  * The report Phase B exists to produce: what the engine computed against what the user typed.
@@ -203,5 +206,28 @@ class ChargeReconciliationServiceTest {
         assertThat(response.totalEntered()).isZero();
         assertThat(response.totalDelta()).isZero();
         assertThat(response.comparableCount()).isZero();
+    }
+
+    /** Three trades by hand: 23.45 against 20.00 differs by 3.45, 12.00 against 12.00 by nothing, and one has no rate card. */
+    @Test
+    void rows_whenAKindIsAsked_pagesOverThatKindAlone() {
+        // Given
+        when(userChargeRepository.findByEmailOrderByTransactionDateDescIdAsc(EMAIL)).thenReturn(List.of(
+                computed("differs", 23.45, ChargeResolution.RESOLVED), computed("same", 12.00, ChargeResolution.RESOLVED),
+                computed("no-card", 0.0, ChargeResolution.NO_SCHEDULE)));
+        when(transactionRepository.findByEmail(EMAIL))
+                .thenReturn(List.of(entered("differs", 20.00), entered("same", 12.00), entered("no-card", 15.00)));
+
+        // When / Then
+        assertThat(idsOf(Optional.empty(), PageRequest.of(0, 2))).containsExactly("differs", "same");
+        assertThat(idsOf(Optional.empty(), PageRequest.of(1, 2))).containsExactly("no-card");
+        assertThat(idsOf(Optional.empty(), PageRequest.of(5, 2))).isEmpty();
+        assertThat(idsOf(Optional.of(ReconciliationRowKind.DIFFERENT), PageRequest.of(0, 2))).containsExactly("differs");
+        assertThat(idsOf(Optional.of(ReconciliationRowKind.UNRESOLVED), PageRequest.of(0, 2))).containsExactly("no-card");
+        assertThat(chargeReconciliationService.rows(EMAIL, Optional.empty(), PageRequest.of(1, 2)).getTotalElements()).isEqualTo(3);
+    }
+
+    private List<String> idsOf(Optional<ReconciliationRowKind> only, PageRequest page) {
+        return chargeReconciliationService.rows(EMAIL, only, page).map(ChargeReconciliationResponse.Row::transactionId).getContent();
     }
 }

@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.brokercharges.service;
 
+import com.thiru.wealthlens.brokercharges.dto.enums.ReconciliationRowKind;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeReconciliationResponse;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
@@ -11,10 +12,14 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -92,6 +97,14 @@ public class ChargeReconciliationService {
                 comparableCount,
                 unresolvedCount,
                 transactionsWithoutComputation);
+    }
+
+    /** A page of the report's rows, of one kind when asked. A row compares two tables, so it is made before it can be picked (W-665). */
+    public Page<ChargeReconciliationResponse.Row> rows(String email, Optional<ReconciliationRowKind> only, Pageable pageable) {
+        List<ChargeReconciliationResponse.Row> asked = reconcile(email).rows().stream()
+                .filter(row -> only.map(kind -> kind.holds(row)).orElse(true)).toList();
+        List<ChargeReconciliationResponse.Row> page = asked.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList();
+        return new PageImpl<>(page, pageable, asked.size());
     }
 
     private static ChargeReconciliationResponse.Row toRow(

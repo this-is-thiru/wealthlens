@@ -152,6 +152,7 @@ public class UserChargeEntity {
             "stock_code", SearchableField.text("stockCode"),
             "transaction_id", SearchableField.text("transactionId"),
             "schedule_code", SearchableField.text("scheduleCode"),
+            "resolution", SearchableField.constant("resolution", ChargeResolution.class),
             "broker_name", SearchableField.constant("brokerName", BrokerName.class));
 
     /**
