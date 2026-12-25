@@ -23,7 +23,6 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.entity.query.QueryFilter;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -156,8 +155,8 @@ class TransactionServiceChargesTest {
     @Test
     @DisplayName("userTransactions: maps the filtered trades, each with its id")
     void userTransactions_whenFiltered_mapsTheMatchingTrades() {
-        // Given (W-287) — a mutable list: QueryFilter.validateAndSanitizationOfQueryFilters adds the email filter
-        List<QueryFilter> filters = new ArrayList<>();
+        // Given (W-287)
+        List<QueryFilter> filters = List.of();
         when(transactionRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(transaction("txn-1"))));
         when(chargeViewAssembler.forTransactions(anyString(), any()))

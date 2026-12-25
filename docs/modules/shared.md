@@ -20,8 +20,7 @@
 
 - `OPEN` module, `allowedDependencies = {"portfolio"}`
   (`backend/src/main/java/com/thiru/wealthlens/shared/package-info.java:1` – `:5`). The reverse dependency exists because shared types
-  name portfolio's: the query filter checks fields against `AssetEntity.ALLOWED_FIELDS` (`entity/query/QueryFilter.java:58`, `:68` –
-  `:69`).
+  name portfolio's: `XirrCalculator` and the asset and transaction prototypes in `dto`.
 - **Every module depends on it.**
 - **It declares what other modules implement**, since the reverse would be a cycle:
   - `PersonalDataHolder` (`privacy/PersonalDataHolder.java:7` – `:13`), implemented by `auth`'s `LoginErasure`, `portfolio`'s
@@ -164,10 +163,12 @@ Unanswered grievances and breach notices stay.
 **Field protection:** none since W-428c (D-1039) — personal data is stored plain (D-1036); the logs still mask every email and PAN
 (`logback-spring.xml`, `EmailLogMaskTest`, `PanLogMaskTest`). Encryption again, with key rotation, was W-429, removed as not needed (D-1194).
 
-**Dynamic queries** (`entity/query/QueryFilter.java:49` – `:83`; `QueryBuilder.java:21` – `:64`):
-- **The caller's own email is forced:** a filter naming another is dropped, and the caller's added.
-- **Only `AssetEntity.ALLOWED_FIELDS`** may be filtered: `email`, `transaction_date`, `transaction_type`, `account_holder_id`,
-  `exchange_name`, `stock_code`, `broker_name`, `asset_type` (`portfolio/entity/AssetEntity.java:184` – `:185`).
+**Dynamic queries** (`entity/query/`, W-663): `QueryBuilder.build(user, fields, filters)` turns a caller's `QueryFilter`s into one JPA `Specification`.
+- **The caller's own email is forced,** joined by "and" outside every group; a filter naming an email is dropped, and one inside a group refused.
+- **Only the searched entity's `SEARCHABLE_FIELDS`** may be filtered (`AssetEntity`, `TransactionEntity`, `UserChargeEntity`); each
+  `SearchableField` states its type, which says how a value is read. `isDateField` is accepted and not read.
+- **Filters are joined by "and"; `anyOf` is a group of which one must hold,** one level deep. A flat `logicalOperation: OR` is a 400.
+- **Each `FilterOperation` holds its own rule.** `CONTAINS` is one of a list (`values`); `CONTAINS_TEXT` is part of a word, whatever its case.
 
 **Expressions stored as data** run only in a read-only SpEL context; a type, constructor or bean reference is refused when written
 (`util/expression/SafeExpressions.java:37` – `:72`).
@@ -234,7 +235,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
    The notice's version moved with it, so new registrations meet the corrected wording; accounts that consented are not asked again.
 2. **Fixed by W-388a (D-1092): a query filter that omitted `isDateField` answered 500.** `QueryFilter.isDateField` is `@NotNull`
    and `BulkGetRequest`'s filters `@Valid`, so the search routes answer 400 "Field 'queryFilters[0].isDateField' must say whether
-   the filter's value is a date: true or false".
+   the filter's value is a date: true or false". Since W-663 the
+   field's own type says so, and `isDateField` may be left out.
 3. **Fixed by W-388a (D-1092): `STARTS_WITH` let the caller's text act as a pattern.** Since the PostgreSQL move it was SQL `LIKE`
    with the text unescaped, so `%` and `_` were wildcards (`"%CS"` found TCS); `QueryBuilder` now escapes `\`, `%` and `_`
    and matches a literal prefix.
