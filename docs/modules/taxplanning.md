@@ -26,7 +26,7 @@ All tax calculations are delegated to `tax.engine`, which is pure and fetches no
 ## 2. Boundaries
 
 - **Part of the `CLOSED` module `tax`** (W-690, D-1655; it was the module `taxplanning`), `allowedDependencies = {"shared", "identity :: *",
-  "tax.engine :: *", "portfolio"}` (`tax/package-info.java`). Its tables stay in the schema `taxplanning`.
+  "tax.engine :: *", "portfolio :: *"}` (`tax/package-info.java`). Its tables stay in the schema `taxplanning`.
 - **No `@NamedInterface`:** no other module imports `com.thiru.wealthlens.tax.planning` (grep: 0 external importers).
 - **URL prefix:** `/api/v1/{zone}/tax` — `tax.planning` maps to module segment `tax` (`shared/web/ApiZones.java:26` – `:27`, `:33` –
   `:36`).
@@ -40,8 +40,7 @@ All tax calculations are delegated to `tax.engine`, which is pure and fetches no
 
 - **Part two's cross-module uses:**
   - `portfolio`: `CapitalGainsSummaryService` and its read-model (`CapitalGainsSummary`, `CapitalGainsBucket`, `CapitalGainsAmounts`,
-    `SideCharges`, `TradeVenue`; `portfolio/CapitalGainsAdapter.java:3` – `:8`); `PortfolioRepository` and `AssetEntity`
-    (`compute/HeldAssetsViewService.java:3` – `:4`).
+    `SideCharges`, `TradeVenue`; `portfolio/CapitalGainsAdapter.java:3` – `:8`); `OpenLotsService` and `OpenLot` (`HeldAssetsViewService`; W-693).
   - `tax.engine`: `TaxCalculator` (`compute`, `billWithRoomsFilled`, `compareRegimes`, `chooseForm`, `optimise`, `defaultRegime`,
     `packVersions`, `ruleChecksums`, `verificationLevels`, `instrumentCitations`, `computationSentences`, `reportSentences`,
     `evidenceSentences`, `claimSentences`, `priceClaims`, `claimPlaybooks`, `priceDeductionRoom`, `priceRentRoom`, `regimeElection`,
@@ -409,7 +408,7 @@ still refused (`documents/store/ReadingJson.java`).
 - **Capital-gains view & Held assets (`CapitalGainsViewService.java:35` – `:56`; `HeldAssetsViewService.java:46` – `:123`; `HeldAssetsWorkbook.java:13` – `:43`):**
   - Both require the profile to name an account holder (`profile.tradeHolder()`).
   - `CapitalGainsViewService` computes realised buckets reading the year on its last day (`year.endsOn()`, W-396c) and optionally delegates held lots to `HeldAssetsViewService.lots(...)`.
-  - `HeldAssetsViewService` reads every `AssetEntity` of the user with `quantity > 0`, calls `taxCalculator.termIfSold` as if sold on `asOf` (default today), checks `decidedLater` when `longTermFrom > year.endsOn()` (re-evaluating in the later year's pack or emitting a note if no pack ships for it), turns per-lot `IllegalArgumentException` into a lot note instead of failing the request, filters by optional `term`, and totals quantities per listed stock across all lots of that stock. `HeldAssetsWorkbook` exports the exact two tables as sheets `LOTS` and `TOTALS`.
+  - `HeldAssetsViewService` reads the holder's open lots (`OpenLotsService.openLots`, those with `quantity > 0`), calls `taxCalculator.termIfSold` as if sold on `asOf` (default today), checks `decidedLater` when `longTermFrom > year.endsOn()` (re-evaluating in the later year's pack or emitting a note if no pack ships for it), turns per-lot `IllegalArgumentException` into a lot note instead of failing the request, filters by optional `term`, and totals quantities per listed stock across all lots of that stock. `HeldAssetsWorkbook` exports the exact two tables as sheets `LOTS` and `TOTALS`.
 - **PDF report (`ComputationReportService.java:35` – `:171`):** loads the stored `DraftComputationView` (via `byReceipt`, which verifies ownership and logs `COMPUTATION` read) and its stored `rule_checksums`. Never recomputes figures: groups stored trace steps by `kind` in first-seen order, marks each line with `RULE_NOT_RECORDED` / `RULE_CHANGED_SINCE` / `NOT_VERIFIED` by comparing pinned vs current rule checksums and verification levels (`:156` – `:170`), adds `packNote` when `lawAndExec` differs from current `packVersions` and `coarseNote` when `coarse` is true, fills the year's `DISCLAIMER` with `InstrumentCitations`, processes Thymeleaf template `templates/taxplanning/computation-report.html`, and renders PDF via Flying Saucer `ITextRenderer` with embedded `fonts/NotoSans-Regular.ttf` and `NotoSans-Bold.ttf`.
 
 ### Documents (`documents/`)

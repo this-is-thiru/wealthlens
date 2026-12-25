@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.trade.dto;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * Capital spending on additions or alterations to a property its owner sold, entered with the sale (W-088g7): only
@@ -13,5 +14,6 @@ import java.time.LocalDate;
  * @param improvedOn the date the spending was incurred; on or after the purchase and on or before the sale
  * @param costRupees the amount spent; above nil
  */
+@NamedInterface(name = "gains", propagate = false)
 public record PropertyImprovement(@NotNull LocalDate improvedOn, @Positive double costRupees) {
 }

@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * The previous owner of a property its seller received by gift, will or inheritance, entered with the sale (W-226): the
@@ -23,6 +24,7 @@ import java.util.Map;
  * @param improvements the previous owner's capital spending on additions or alterations, each dated within their
  *     ownership; may be empty
  */
+@NamedInterface(name = "gains", propagate = false)
 public record PropertyPreviousOwner(@NotNull LocalDate acquiredOn, @Positive Double costRupees,
         @Positive Double fairMarketValueRupees, @NotNull Map<String, Double> acquisitionExpenses, @NotNull @Valid List<PropertyImprovement> improvements) {
 }

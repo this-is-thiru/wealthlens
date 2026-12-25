@@ -1,10 +1,10 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.portfolio.profitloss.dto.SideCharges;
-
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * One stock's intraday trades at one broker on one day, as recorded: what the tax side taxes them from (W-615). Facts only — no
@@ -18,6 +18,7 @@ import java.time.LocalDate;
  * @param acquisition what the buys were charged
  * @param transfer what the sales were charged
  */
+@NamedInterface(name = "gains", propagate = false)
 public record IntradayTradeDay(String stockCode, BrokerName brokerName, LocalDate tradedOn, double quantityBought,
         double quantitySold, double purchaseRupees, double considerationRupees, SideCharges acquisition, SideCharges transfer) {
 

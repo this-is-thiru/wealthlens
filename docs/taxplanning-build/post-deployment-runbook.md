@@ -171,6 +171,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 |---|---|---|---|
 | W-691 | A, #197 | none | Nothing: classes moved, routes and tables unchanged |
 | W-692 | A, #199 | none | Nothing: no behaviour, route or table changes |
+| W-693 | A, `m1.99` | none | Nothing: routes, tables and answers unchanged |
 | W-680 to W-684 | B, `m1.75` | none | Nothing. The summary, trade activity and charge totals answer in about a second on prod, not a minute |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * The agreement that fixed a property's price before the sale was registered, entered with the sale (W-088g6b): its date,
@@ -16,6 +17,7 @@ import java.util.List;
  * @param stampDutyValueRupees the stamp duty value on that date; above nil
  * @param payments what was paid towards the price, by the sale; may be empty
  */
+@NamedInterface(name = "gains", propagate = false)
 public record PropertyAgreement(@NotNull LocalDate agreedOn, @Positive double stampDutyValueRupees,
         @NotNull @Valid List<PropertyPayment> payments) {
 }

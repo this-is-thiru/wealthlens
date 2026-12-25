@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import java.time.LocalDate;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * A sale whose instrument lacks a registered fact its tax turns on: a fund's holdings shares for the year of sale, or a bond's facts
@@ -9,5 +10,6 @@ import java.time.LocalDate;
  *
  * @param missing what is not registered and where it is registered, as a sentence
  */
+@NamedInterface(name = "gains", propagate = false)
 public record SaleWithoutFacts(AssetType assetType, String stockCode, LocalDate soldOn, double quantity, String missing) {
 }

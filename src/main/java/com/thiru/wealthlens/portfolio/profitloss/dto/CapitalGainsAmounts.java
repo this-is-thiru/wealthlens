@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.profitloss.dto;
 
 import com.thiru.wealthlens.shared.util.money.TMoney;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * What a set of disposals fetched, what it cost and what was charged on each side — the amounts a capital gain is
@@ -14,6 +15,7 @@ import com.thiru.wealthlens.shared.util.money.TMoney;
  * @param acquisition what the buys were charged
  * @param transfer what the sales were charged
  */
+@NamedInterface(name = "gains", propagate = false)
 public record CapitalGainsAmounts(
         double considerationRupees, double costRupees, SideCharges acquisition, SideCharges transfer) {
 

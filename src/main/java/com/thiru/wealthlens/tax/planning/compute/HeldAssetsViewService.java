@@ -1,8 +1,7 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
-import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
-import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.holding.dto.OpenLot;
+import com.thiru.wealthlens.portfolio.holding.service.OpenLotsService;
 import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
@@ -53,8 +52,7 @@ public class HeldAssetsViewService {
 
     private final TaxProfileService taxProfileService;
     private final EngineInputsAssembler assembler;
-    private final PortfolioRepository portfolioRepository;
-    private final AccountHolders accountHolders;
+    private final OpenLotsService openLotsService;
     private final HeldTradeService heldTradeService;
     private final TaxCalculator taxCalculator;
     private final TaxLaw taxLaw;
@@ -88,20 +86,15 @@ public class HeldAssetsViewService {
     List<HeldAssetsView.Lot> lots(String email, TaxpayerProfile profile, TradeHolder holder, LocalDate soldOn) {
         TaxYearId year = TaxYearId.containing(soldOn);
         RegimeCode regime = taxLaw.defaultRegime(year);
-        List<AssetEntity> held = portfolioRepository.findByEmail(email).stream()
-                .filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
-                .filter(lot -> holder.includes(lot.getAccountHolderId())).toList();
-        Map<String, String> names = accountHolders.names(held.stream().map(AssetEntity::getAccountHolderId).toList());
-        return held.stream().map(lot -> lot(profile, lot, names.get(lot.getAccountHolderId()), soldOn, year, regime)).toList();
+        return openLotsService.openLots(email, holder).stream().map(lot -> lot(profile, lot, soldOn, year, regime)).toList();
     }
 
-    private HeldAssetsView.Lot lot(TaxpayerProfile profile, AssetEntity lot, String holderName, LocalDate soldOn, TaxYearId year,
-            RegimeCode regime) {
-        WhatIf sale = new WhatIf(profile, lot, soldOn, year, regime, Optional.ofNullable(lot.getExchangeName()));
-        HeldAssetsView.SaleRoutes routes = lot.getAssetType() == AssetType.GOLD_BOND
+    private HeldAssetsView.Lot lot(TaxpayerProfile profile, OpenLot lot, LocalDate soldOn, TaxYearId year, RegimeCode regime) {
+        WhatIf sale = new WhatIf(profile, lot, soldOn, year, regime, lot.exchangeName());
+        HeldAssetsView.SaleRoutes routes = lot.assetType() == AssetType.GOLD_BOND
                 ? new HeldAssetsView.SaleRoutes(routeTerm(read(sale.soldAt(AN_EXCHANGE))), routeTerm(read(sale.soldAt(OFF_EXCHANGE))))
                 : null;
-        return described(lot, holderName, read(sale), routes);
+        return described(lot, read(sale), routes);
     }
 
     private Reading read(WhatIf sale) {
@@ -141,11 +134,11 @@ public class HeldAssetsViewService {
     }
 
     private TermRead termIfSold(WhatIf sale) {
-        AssetEntity lot = sale.lot();
-        Optional<InstrumentKind> kind = Optional.ofNullable(instrumentService.kindsOf(Set.of(lot.getStockCode())).get(lot.getStockCode()));
+        OpenLot lot = sale.lot();
+        Optional<InstrumentKind> kind = Optional.ofNullable(instrumentService.kindsOf(Set.of(lot.stockCode())).get(lot.stockCode()));
         Counts counts = countsOf(lot, kind, sale.year());
-        CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts(CapitalGainsAdapter.assetCodeOf(lot.getAssetType(), kind), "UNKNOWN", "UNKNOWN",
-                "PURCHASE", Optional.empty(), lot.getTransactionDate(), sale.soldOn(), CapitalGainsInput.SideVenue.UNRECORDED,
+        CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts(CapitalGainsAdapter.assetCodeOf(lot.assetType(), kind), "UNKNOWN", "UNKNOWN",
+                "PURCHASE", Optional.empty(), lot.acquiredOn(), sale.soldOn(), CapitalGainsInput.SideVenue.UNRECORDED,
                 new CapitalGainsInput.SideVenue(sale.exchange(), Optional.empty()), counts.byFact(),
                 Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         CapitalGainsInput gains = CapitalGainsInput.none(sale.soldOn().atStartOfDay(ZoneOffset.UTC).toInstant(), "held-lot-what-if");
@@ -157,14 +150,14 @@ public class HeldAssetsViewService {
      * A bond lot's registered facts, or a fund lot's holdings shares for the year read (W-437a, D-1073); refused, as the lot's note,
      * where the owner has not registered them. None for any other asset.
      */
-    private Counts countsOf(AssetEntity lot, Optional<InstrumentKind> kind, TaxYearId year) {
-        if (lot.getAssetType() == AssetType.BOND) {
-            return new Counts(instrumentService.bondFactsOf(lot.getStockCode()).map(CapitalGainsAdapter::countsOf)
-                    .orElseThrow(() -> new IllegalArgumentException("The bond " + lot.getStockCode() + "'s facts are not"
+    private Counts countsOf(OpenLot lot, Optional<InstrumentKind> kind, TaxYearId year) {
+        if (lot.assetType() == AssetType.BOND) {
+            return new Counts(instrumentService.bondFactsOf(lot.stockCode()).map(CapitalGainsAdapter::countsOf)
+                    .orElseThrow(() -> new IllegalArgumentException("The bond " + lot.stockCode() + "'s facts are not"
                             + " registered, so whether it is listed or a market-linked debenture is unknown")), null);
         }
-        boolean fund = lot.getAssetType() == AssetType.MUTUAL_FUND || kind.equals(Optional.of(InstrumentKind.EXCHANGE_TRADED_FUND));
-        return fund ? fundCountsOf(lot.getStockCode(), new FinancialYear(year.startYear())) : new Counts(Map.of(), null);
+        boolean fund = lot.assetType() == AssetType.MUTUAL_FUND || kind.equals(Optional.of(InstrumentKind.EXCHANGE_TRADED_FUND));
+        return fund ? fundCountsOf(lot.stockCode(), new FinancialYear(year.startYear())) : new Counts(Map.of(), null);
     }
 
     /**
@@ -184,10 +177,10 @@ public class HeldAssetsViewService {
                         + " equity-oriented or a Specified Mutual Fund's is unknown"));
     }
 
-    private static HeldAssetsView.Lot described(AssetEntity lot, String holderName, Reading reading, HeldAssetsView.SaleRoutes routes) {
-        String broker = lot.getBrokerName() == null ? null : lot.getBrokerName().name();
+    private static HeldAssetsView.Lot described(OpenLot lot, Reading reading, HeldAssetsView.SaleRoutes routes) {
+        String broker = lot.brokerName().map(Enum::name).orElse(null);
         HeldAssetsView.RouteTerm read = routeTerm(reading);
-        return new HeldAssetsView.Lot(lot.getStockCode(), broker, holderName, lot.getQuantity(), lot.getTransactionDate(),
+        return new HeldAssetsView.Lot(lot.stockCode(), broker, lot.holderName().orElse(null), lot.quantity(), lot.acquiredOn(),
                 read.term(), read.termRow(), read.monthsRead(), read.longTermFrom(), read.note(), reading.estimatedFromYear(), routes);
     }
 
@@ -209,7 +202,7 @@ public class HeldAssetsViewService {
     }
 
     /** One lot as if sold on a date, at an exchange where one is named. */
-    private record WhatIf(TaxpayerProfile profile, AssetEntity lot, LocalDate soldOn, TaxYearId year, RegimeCode regime,
+    private record WhatIf(TaxpayerProfile profile, OpenLot lot, LocalDate soldOn, TaxYearId year, RegimeCode regime,
             Optional<String> exchange) {
 
         WhatIf soldAt(String otherExchange) {

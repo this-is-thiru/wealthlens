@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * One year's disposals for one set of facts about one kind of asset, as {@code portfolio} publishes them
@@ -69,6 +70,7 @@ import java.util.stream.Stream;
  * @param amounts what the disposals fetched, cost and were charged on each side
  * @param acquiredOnBound whether {@code acquiredOn} is exact or an upper bound ({@code ON_OR_BEFORE})
  */
+@NamedInterface(name = "gains", propagate = false)
 public record CapitalGainsBucket(
         AssetType assetType,
         Optional<FundShares> fundShares,

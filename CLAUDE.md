@@ -135,17 +135,17 @@ override convenience. Where the build enforces one, the enforcing check is named
 
 ### Spring Modulith boundaries
 
-Modules live under `com.thiru.wealthlens.<module>`, each with a `package-info.java` carrying `@ApplicationModule(type = Type.OPEN, allowedDependencies = {...})`. `WealthLensModulithTest.modulithStructureIsValid()` runs `ApplicationModules.verify()` — **any new cross-module import must be added to the consuming module's `allowedDependencies` or this test fails.**
+Modules live under `com.thiru.wealthlens.<module>`, each with a `package-info.java` carrying `@ApplicationModule(type = …, allowedDependencies = {...})`. `WealthLensModulithTest.modulithStructureIsValid()` runs `ApplicationModules.verify()` — **any new cross-module import must be added to the consuming module's `allowedDependencies` or this test fails.**
 
 | Module | Allowed dependencies |
 |---|---|
 | `shared` | none: a library |
 | `identity` | `shared` — **CLOSED**; exposes only its named interfaces `erasure`, `retention`, `audit` (W-692) |
-| `portfolio` | `shared`, `identity :: erasure` |
-| `tax` | `shared`, `identity :: *`, `tax.engine :: *`, `portfolio` — **CLOSED** |
+| `portfolio` | `shared`, `identity :: erasure` — **CLOSED**; exposes only its named interfaces `holdings`, `instruments`, `gains` (W-693) |
+| `tax` | `shared`, `identity :: *`, `tax.engine :: *`, `portfolio :: *` — **CLOSED** |
 | `tax.engine`, a module inside `tax` | `shared` — **CLOSED**; exposes only its named interfaces `api`, `input`, `money`, `id` |
 
-`identity` holds sign-in (`identity.auth`) and the privacy duties (`identity.privacy`, W-679). `portfolio` is the domain center; corporate actions (`portfolio.event`), charges (`portfolio.charges`), the calculators (`portfolio.calculator`) and the upload template (`portfolio.template`) are packages of it (W-675, W-677). `portfolio.charges.engine` uses only the portfolio's enums and instrument lookups (`ArchitectureTest.charge_engine_reads_only_kinds_and_instruments`). `shared` uses no module (W-691): a class only one module uses lives in that module. `portfolio` and `shared` are `OPEN`, so their internal sub-packages are still visible — a migration affordance from the old flat layout, not a design goal. `tax` holds `tax.planning` and, as a module of its own inside it, the calculation `tax.engine` (W-690); both, and `identity`, are `CLOSED` (D-048, W-692): other modules see only a closed module's declared **named interfaces** (`@NamedInterface` on a sub-package's `package-info.java` or on a type; consumers write `"tax.engine :: *"`). The rules vocabulary lives at `tax.engine.rules` and may not depend on the rest of `tax.engine` (`ArchitectureTest.rules_do_not_depend_on_the_runner`). Tax-planning design and build docs: `docs/taxplanning-design/00-BRIEF.md`, `docs/taxplanning-build/`.
+`identity` holds sign-in (`identity.auth`) and the privacy duties (`identity.privacy`, W-679). `portfolio` is the domain center; corporate actions (`portfolio.event`), charges (`portfolio.charges`), the calculators (`portfolio.calculator`) and the upload template (`portfolio.template`) are packages of it (W-675, W-677). `portfolio.charges.engine` uses only the portfolio's enums and instrument lookups (`ArchitectureTest.charge_engine_reads_only_kinds_and_instruments`). `shared` uses no module (W-691): a class only one module uses lives in that module. `shared` alone is `OPEN`, since a library is used whole. `tax` holds `tax.planning` and, as a module of its own inside it, the calculation `tax.engine` (W-690); both, `identity` and `portfolio` are `CLOSED` (D-048, W-692, W-693): other modules see only a closed module's declared **named interfaces** (`@NamedInterface` on a sub-package's `package-info.java`, or on a type with `propagate = false`, without which every type it refers to is published too; consumers write `"tax.engine :: *"`). The rules vocabulary lives at `tax.engine.rules` and may not depend on the rest of `tax.engine` (`ArchitectureTest.rules_do_not_depend_on_the_runner`). Tax-planning design and build docs: `docs/taxplanning-design/00-BRIEF.md`, `docs/taxplanning-build/`.
 
 `portfolio` is sorted by topic first (W-678): `trade`, `importing`, `instrument`, `holding`, `profitloss`, `export`, `event`, `charges`, `calculator`, `template`; a new class goes in its topic's folder.
 

@@ -109,6 +109,14 @@ class AccountHoldersTest {
     }
 
     @Test
+    void requireOnFile_whenTheIdIsNotTheLogins_refuses() {
+        // When / Then
+        accountHolders.requireOnFile(EMAIL, "ravi-id");
+        assertThatThrownBy(() -> accountHolders.requireOnFile(EMAIL, "someone-elses-id"))
+                .isInstanceOf(BadRequestException.class).hasMessage(AccountHolders.UNKNOWN);
+    }
+
+    @Test
     void apply_whenTheRequestNamesAnId_writesTheRegistersNameOnIt() {
         // Given
         AssetRequest request = new AssetRequest();

@@ -7,7 +7,6 @@ import com.thiru.wealthlens.tax.planning.protection.ReadSubject;
 import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -115,7 +114,7 @@ public class TaxProfileService {
     private TaxpayerProfile save(TaxpayerProfile profile) {
         // The holder is one of the login's (W-502a)
         if (profile.getAccountHolderId() != null) {
-            accountHolders.resolve(profile.getEmail(), Optional.of(profile.getAccountHolderId()));
+            accountHolders.requireOnFile(profile.getEmail(), profile.getAccountHolderId());
         }
         try {
             TaxpayerProfile saved = taxpayerProfileRepository.saveAndFlush(profile);

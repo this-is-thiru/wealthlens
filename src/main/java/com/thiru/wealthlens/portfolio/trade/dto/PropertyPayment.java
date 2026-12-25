@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.PaymentMode;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * One payment towards a property's price, entered with the agreement that fixed it (W-088g6b). Stored as entered; whether
@@ -13,5 +14,6 @@ import java.time.LocalDate;
  * @param rupees what was paid; above nil
  * @param mode how it was paid
  */
+@NamedInterface(name = "gains", propagate = false)
 public record PropertyPayment(@NotNull LocalDate paidOn, @Positive double rupees, @NotNull PaymentMode mode) {
 }

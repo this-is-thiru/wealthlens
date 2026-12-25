@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
 import java.util.Objects;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * Whose trades a capital-gains summary or a list of held lots is read for (W-485, W-502a, W-505b; D-1272, D-1273): one account
@@ -9,6 +10,7 @@ import java.util.Objects;
  *
  * @param accountHolderId the holder taken, by its id in the register
  */
+@NamedInterface(name = "holdings", propagate = false)
 public record TradeHolder(String accountHolderId) {
 
     public TradeHolder {

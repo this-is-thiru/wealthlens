@@ -2,12 +2,12 @@ package com.thiru.wealthlens.portfolio.profitloss.dto;
 
 import com.thiru.wealthlens.portfolio.trade.dto.SaleValuations;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
-
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * A user's realised capital gains for one financial year, the read-model {@code portfolio} publishes for the tax side
@@ -26,6 +26,7 @@ import java.util.Set;
  * @param valuationsByBucket instrument valuation facts by zero-based bucket index
  * @param salesWithoutFacts the year's sales in no bucket, since a registered fact their tax turns on is missing (W-650a)
  */
+@NamedInterface(name = "gains", propagate = false)
 public record CapitalGainsSummary(
         String email, String financialYear, List<CapitalGainsBucket> buckets, Instant asOf,
         String portfolioComputationRef, Map<Integer, SaleValuations> valuationsByBucket,

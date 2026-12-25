@@ -1,5 +1,8 @@
 package com.thiru.wealthlens.portfolio.instrument.dto.enums;
 
+import org.springframework.modulith.NamedInterface;
+
+@NamedInterface(name = "instruments", propagate = false)
 public enum AssetType {
     EQUITY,
     MUTUAL_FUND,
