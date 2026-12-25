@@ -110,13 +110,12 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      # An artifact keeps paths relative to its files' common folder: the repository root for the unit tier's,
-      # backend/target for the integration tier's.
+      # An artifact keeps paths relative to its files' common folder, backend/target for both tiers.
       - name: Download the unit tier's results
         uses: actions/download-artifact@v8
         with:
           name: unit-results
-          path: .
+          path: backend/target
 
       - name: Download the integration tier's results
         uses: actions/download-artifact@v8
