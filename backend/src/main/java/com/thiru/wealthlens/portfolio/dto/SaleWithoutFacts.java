@@ -5,7 +5,7 @@ import java.time.LocalDate;
 
 /**
  * A sale whose instrument lacks a registered fact its tax turns on: a fund's holdings shares for the year of sale, or a bond's facts
- * (W-650a). Published beside the year's buckets, so the other sales can still be read; a tax is refused while one is there.
+ * (W-650a), or a sale whose charges kept no breakdown by code (W-643). Published beside the year's buckets, so the other sales can still be read; a tax is refused while one is there.
  *
  * @param missing what is not registered and where it is registered, as a sentence
  */

@@ -329,7 +329,8 @@ public final class DefinitionJson {
                         new CapitalGainsPart(PackJson.text(e.node(), "part", e.path())),
                         ConditionJson.conditions(e.node(), "when", e.path()),
                         PackJson.enumValue(e.node(), "basis", e.path(), RatesByTransferDate.Basis.class),
-                        PackJson.optionalRate(e.node(), "percent", e.path()))));
+                        PackJson.optionalRate(e.node(), "percent", e.path()),
+                        PackJson.optionalText(e.node(), "beforeIndexing", e.path()))));
         return PackJson.construct(path, () -> new RatesByTransferDate(bands,
                 new CapitalGainsPart(PackJson.text(node, "exemptPart", path)), PackJson.money(node, "exemptAmount", path)));
     }

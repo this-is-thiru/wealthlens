@@ -24,6 +24,9 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
 
     List<TradeOutcomeEntity> findByEmailAndStockCodeIn(String email, Collection<String> stockCodes);
 
+    /** The rows one sale made, a row for each lot it took. */
+    List<TradeOutcomeEntity> findByEmailAndSourceSellTransactionIdOrderById(String email, String sourceSellTransactionId);
+
     /** One user's rows of one asset type, a page at a time (property sales, W-225). */
     Page<TradeOutcomeEntity> findByEmailAndAssetType(String email, AssetType assetType, Pageable pageable);
 

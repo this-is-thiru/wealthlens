@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.repository;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AmendmentKind;
 import com.thiru.wealthlens.portfolio.entity.TradeAmendmentEntity;
 import java.util.Collection;
 import java.util.List;
@@ -12,6 +13,8 @@ public interface TradeAmendmentRepository extends JpaRepository<TradeAmendmentEn
     Page<TradeAmendmentEntity> findByEmailOrderByAuditMetadataCreatedAtDesc(String email, Pageable pageable);
 
     List<TradeAmendmentEntity> findByEmailAndTransactionId(String email, String transactionId);
+
+    boolean existsByEmailAndTransactionIdAndKind(String email, String transactionId, AmendmentKind kind);
 
     void deleteByEmail(String email);
 

@@ -571,19 +571,31 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
-    void summaryFor_whenARowBoreChargesWithoutABreakdown_isRefused() {
-        // Given — a migrated row: broker charges 20, no breakdown, so what they were is unknown
+    void summaryFor_whenASaleBoreChargesWithoutABreakdown_namesItAndKeepsTheRest() {
+        // Given — a migrated sale of two lots: ₹20 and ₹12.50 on their purchases, no breakdown, so what they were is unknown
         TradeOutcomeEntity migrated = charged(row("E", AssetType.EQUITY, 120, 100, 10), 0, 0);
         migrated.setBuyBrokerCharges(20);
         migrated.setBuyChargeBreakup(Map.of());
+        migrated.setSourceSellTransactionId("SALE-E");
+        TradeOutcomeEntity secondLot = charged(row("E", AssetType.EQUITY, 120, 90, 5), 0, 0);
+        secondLot.setId("E2");
+        secondLot.setBuyBrokerCharges(12.50);
+        secondLot.setBuyChargeBreakup(null);
+        secondLot.setSourceSellTransactionId("SALE-E");
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
-                .thenReturn(List.of(rowsAtoC().getFirst(), migrated));
+                .thenReturn(List.of(rowsAtoC().getFirst(), migrated, secondLot));
 
-        // When / Then
-        assertThatThrownBy(() -> service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("1 disposal(s) bore broker charges but kept no breakdown")
-                .hasMessageContaining("STOCK-E on 2025-06-02");
+        // When
+        CapitalGainsSummary summary = service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER);
+
+        // Then — sale A's bucket stands; the sale of 15 is named once, with the 20 + 12.50 to break down
+        assertThat(summary.buckets()).singleElement().satisfies(bucket -> assertThat(bucket.amounts().considerationRupees()).isEqualTo(1200.0));
+        assertThat(summary.salesWithoutFacts()).singleElement().satisfies(sale -> {
+            assertThat(sale.stockCode()).isEqualTo("STOCK-E");
+            assertThat(sale.quantity()).isEqualTo(15.0);
+            assertThat(sale.missing()).contains("₹32.5 on its purchase and ₹0.0 on its sale")
+                    .contains("/api/v1/me/portfolio/transactions/SALE-E/charges-by-code");
+        });
     }
 
     @Test

@@ -1,10 +1,10 @@
 package com.thiru.wealthlens.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
@@ -84,24 +84,24 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void summaryFor_whenASoldLotKeptAnEnteredCharge_refusesNamingIt() {
+    void summaryFor_whenASoldLotKeptAnEnteredCharge_namesTheSaleInNoBucket() {
         // Given
         post(TransactionType.BUY, 240.0, LocalDate.now().minusDays(1));
         post(TransactionType.SELL, 0.0);
         String year = FinancialYear.containing(LocalDate.now()).label();
 
         // When
-        IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
-                () -> capitalGainsSummaryService.summaryFor(EMAIL, year, ownTrades(EMAIL)));
+        CapitalGainsSummary summary = capitalGainsSummaryService.summaryFor(EMAIL, year, ownTrades(EMAIL));
 
         // Then
-        assertTrue(refusal.getMessage().contains("the first sold SGB-1"), refusal.getMessage());
-        assertTrue(refusal.getMessage().contains("cannot be computed until its charges can be entered by code"),
-                refusal.getMessage());
+        assertTrue(summary.buckets().isEmpty());
+        assertEquals(1, summary.salesWithoutFacts().size());
+        String missing = summary.salesWithoutFacts().getFirst().missing();
+        assertTrue(missing.contains("The sale of SGB-1") && missing.contains("₹240.0 on its purchase"), missing);
     }
 
     @Test
-    void summaryFor_whenASaleKeptAnEnteredCharge_refusesNamingIt() {
+    void summaryFor_whenASaleKeptAnEnteredCharge_namesTheSaleInNoBucket() {
         // Given — nothing entered on the buy, 30 on the sale
         post(TransactionType.BUY, 0.0, LocalDate.now().minusDays(1));
         post(TransactionType.SELL, 30.0);
@@ -110,7 +110,8 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         MoneyAssert.assertMoney(30.0, row.getSellBrokerCharges());
-        assertThrows(IllegalArgumentException.class, () -> capitalGainsSummaryService.summaryFor(EMAIL, year, ownTrades(EMAIL)));
+        String missing = capitalGainsSummaryService.summaryFor(EMAIL, year, ownTrades(EMAIL)).salesWithoutFacts().getFirst().missing();
+        assertTrue(missing.contains("₹30.0 on its sale"), missing);
     }
 
     @Test

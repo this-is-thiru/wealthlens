@@ -28,7 +28,7 @@ class BucketOutcomeTest {
 
         // When / Then
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.of(RuleIds.CG_DEPOSIT),
-                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, Optional.empty()))
+                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, Optional.empty(), Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -36,7 +36,7 @@ class BucketOutcomeTest {
     void new_whenNeitherIsGiven_refuses() {
         // When / Then
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.empty(), Optional.empty(), Money.ZERO,
-                Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, Optional.empty()))
+                Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, Optional.empty(), Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -45,25 +45,25 @@ class BucketOutcomeTest {
         // Given
         BucketOutcome.TermDecision decision = new BucketOutcome.TermDecision(Term.LONG_TERM, RuleIds.CG_TERM_LISTED_SECURITY, Optional.of(12));
         String refusal = "A bucket's outcome states its consideration, costs and expenditure, its part or none, its sale value"
-                + ", its exemption and its indexed measure or none";
+                + ", its exemption, its indexed measure or none and its gain before indexation or none";
 
         // When / Then
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                null, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, Optional.empty())).hasMessage(refusal);
+                null, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, Optional.empty(), Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                Money.ZERO, null, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, Optional.empty())).hasMessage(refusal);
+                Money.ZERO, null, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, Optional.empty(), Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                Money.ZERO, Money.ZERO, null, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, Optional.empty())).hasMessage(refusal);
+                Money.ZERO, Money.ZERO, null, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, Optional.empty(), Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                Money.ZERO, Money.ZERO, Money.ZERO, null, Optional.empty(), FETCHED, Money.ZERO, Optional.empty())).hasMessage(refusal);
+                Money.ZERO, Money.ZERO, Money.ZERO, null, Optional.empty(), FETCHED, Money.ZERO, Optional.empty(), Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, null, FETCHED, Money.ZERO, Optional.empty())).hasMessage(refusal);
+                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, null, FETCHED, Money.ZERO, Optional.empty(), Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), null, Money.ZERO, Optional.empty())).hasMessage(refusal);
+                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), null, Money.ZERO, Optional.empty(), Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, null, Optional.empty())).hasMessage(refusal);
+                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, null, Optional.empty(), Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, null)).hasMessage(refusal);
+                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty(), FETCHED, Money.ZERO, null, Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome.IndexedMeasure(Money.ZERO, Money.ZERO, null, Money.ZERO, Money.ZERO))
                 .hasMessage("An indexed measure states both costs, the gain and both taxes");
         assertThatThrownBy(() -> new BucketOutcome.SaleValue(null, Optional.empty()))

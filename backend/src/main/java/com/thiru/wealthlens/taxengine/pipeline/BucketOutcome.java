@@ -32,13 +32,16 @@ import java.util.stream.Stream;
 public record BucketOutcome(BucketFacts facts, Money gain, List<ChargeOutcome> charges, Optional<TermDecision> term,
         Optional<RuleId> leftOutBy, Money consideration, Money costOfAcquisition, Money costOfImprovement,
         Money transferExpenditure,
-        Optional<CapitalGainsPart> part, SaleValue saleValue, Money exemption, Optional<IndexedMeasure> indexed) {
+        Optional<CapitalGainsPart> part, SaleValue saleValue, Money exemption, Optional<IndexedMeasure> indexed,
+        Optional<Money> gainBeforeIndexing) {
 
     public BucketOutcome {
-        if (Stream.of(consideration, costOfAcquisition, costOfImprovement, transferExpenditure, part, saleValue, exemption, indexed)
+        if (Stream.of(consideration, costOfAcquisition, costOfImprovement, transferExpenditure, part, saleValue, exemption, indexed,
+                        gainBeforeIndexing)
                 .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A bucket's outcome states its consideration, costs and expenditure, its part or"
-                    + " none, its sale value, its exemption and its indexed measure or none");
+                    + " none, its sale value, its exemption, its indexed measure or none and its gain before"
+                    + " indexation or none");
         }
         if (facts == null || gain == null || charges == null || term == null || leftOutBy == null || term.isPresent() == leftOutBy.isPresent()) {
             throw new IllegalArgumentException("A bucket's outcome names its facts and gain, and either its term or the row"
