@@ -162,6 +162,7 @@ staged again. A refused recording throws inside the transaction and leaves the s
 - **The held lot** keeps its quantity and date, its price × main% ÷ 100, and is renamed to the main stock (`:544` – `:549`).
 - **A new lot** of the demerged stock: quantity × new ÷ held, price × other% ÷ 100 × held ÷ new, the same date and holder (`:554` – `:574`).
   A share made up of several lots' parts carries each part's cost; only a last part that completes no share is left out (W-540q4).
+  Its cost evidence is the weakest of the parts, so a part of unknown cost makes the share's cost unknown (W-540q5).
 
 **A conversion** (W-540i1, W-573; `MERGER`, `CONSOLIDATION_WITH_CASH`, `SCHEME_MERGER`, `SEGREGATED_PORTFOLIO`; `CorporateActionLegShapes`,
 `CorporateActionEffects.convert`): its target instruments, ratio and cost shares are its **typed legs** (`TO_INSTRUMENT`, `CASH_PER_UNIT`),
@@ -171,7 +172,8 @@ link. Charges are what remains after earlier sales (paid less already allocated)
 `LotChargeAllocator.carryRemainingShare` the same way on the live path and in the replay. `MERGER`, `SCHEME_MERGER` and
 `CONSOLIDATION_WITH_CASH` carry one `TO_INSTRUMENT` leg (`ratio` new:old, `costSharePercent` 100): the quantity scales by the ratio;
 a whole-unit conversion (`MERGER`, `CONSOLIDATION_WITH_CASH`, a converting `PARTLY_PAID_CALL`) rounds on the running total across the
-holder's lots, while a scheme merger keeps fractional units. `CONSOLIDATION_WITH_CASH` also
+holder's lots and gives a share made up of several lots' parts each part's cost and the weakest part's cost evidence, as a demerger
+does (one calculation, `WholeShareAllotment`, W-540q5), while a scheme merger keeps fractional units. `CONSOLIDATION_WITH_CASH` also
 carries one `CASH_PER_UNIT` leg, the cash paid per unit recorded as a fact (its tax treatment is blocked, W-540 §A9). `SEGREGATED_PORTFOLIO`
 carries two `TO_INSTRUMENT` legs whose `costSharePercent` values sum to 100: each leg keeps its ratio's units, and splits the price
 and remaining charges by its cost share (100 units at ₹10 become 100 at ₹9 and 100 at ₹1). A leg's `targetIsin`, when stated, is

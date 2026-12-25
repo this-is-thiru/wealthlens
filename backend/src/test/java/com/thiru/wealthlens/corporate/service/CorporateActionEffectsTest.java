@@ -243,6 +243,66 @@ class CorporateActionEffectsTest {
     }
 
     @Test
+    void convert_whenSharesAreMadeOfSeveralLotsParts_keepsTheWholeCost() {
+        // Given: 4 at ₹100, 1 at ₹80, 4 at ₹120 = ₹960; 1 new for every 3 held (W-540q5)
+        List<AssetEntity> lots = List.of(lotOn(1, 4, 100), lotOn(2, 1, 80), lotOn(3, 4, 120));
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> converted = convert(action(CorporateActionType.MERGER, null), lots,
+                List.of(targetLeg("1:3")));
+
+        // Then: a new share costs ₹300, ₹240 and ₹360 by lot. The first lot's 1⅓ gives 1 at ₹300 and leaves ⅓ (₹100);
+        // the second adds ⅓ (₹80); the third's 1⅓ (₹480) completes 2 for 100 + 80 + 480 = ₹660, ₹330 each. 300 + 660 = ₹960
+        assertEquals(List.of(1.0, 2.0), converted.stream().map(child -> child.lot().getQuantity()).toList());
+        assertMoney(300.00, converted.get(0).lot().getPrice());
+        assertMoney(330.00, converted.get(1).lot().getPrice());
+    }
+
+    @Test
+    void convert_whenALastPartShareIsLeft_leavesItsCostOutOfTheNewShares() {
+        // Given: 4 at ₹100, 1 at ₹80, 3 at ₹120; 1 new for every 3 held: 8 ÷ 3 = 2 whole shares and ⅔ left
+        List<AssetEntity> lots = List.of(lotOn(1, 4, 100), lotOn(2, 1, 80), lotOn(3, 3, 120));
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> converted = convert(action(CorporateActionType.MERGER, null), lots,
+                List.of(targetLeg("1:3")));
+
+        // Then: the second share is ⅓ of each lot: 100 + 80 + 120 = ₹300; the third lot's other ⅔ (₹240) is no whole share
+        assertEquals(List.of(1.0, 1.0), converted.stream().map(child -> child.lot().getQuantity()).toList());
+        assertMoney(300.00, converted.get(0).lot().getPrice());
+        assertMoney(300.00, converted.get(1).lot().getPrice());
+    }
+
+    @Test
+    void convert_whenAPartsCostIsUnknown_marksOnlyTheShareHoldingIt() {
+        // Given: the second of three lots has no known cost; a fourth lot starts on a whole share (4 + 1 + 4 = 9)
+        List<AssetEntity> lots = lotsWithAnUnknownSecond();
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> converted = convert(action(CorporateActionType.MERGER, null), lots,
+                List.of(targetLeg("1:3")));
+
+        // Then
+        assertEquals(List.of(CostEvidence.COMPLETE, CostEvidence.UNKNOWN_COST, CostEvidence.COMPLETE),
+                converted.stream().map(child -> child.lot().getCostEvidence()).toList());
+    }
+
+    @Test
+    void demerge_whenAPartsCostIsUnknown_marksOnlyTheShareHoldingIt() {
+        // Given: as for a merger
+        List<AssetEntity> lots = lotsWithAnUnknownSecond();
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> children = CorporateActionEffects.demerge(demerger("1:3", "90:10"), lots,
+                (parent, child, percentage) -> {
+                });
+
+        // Then
+        assertEquals(List.of(CostEvidence.COMPLETE, CostEvidence.UNKNOWN_COST, CostEvidence.COMPLETE),
+                children.stream().map(child -> child.lot().getCostEvidence()).toList());
+    }
+
+    @Test
     void convert_whenSegregatedPortfolioSplitsALot_keepsTheUnitsAndSplitsThePriceByCostShare() {
         // Given: 100 units at ₹10, 90 % to the main scheme and 10 % to the side pocket (W-573)
         AssetEntity source = lot(100, 10, 0);
@@ -337,6 +397,20 @@ class CorporateActionEffectsTest {
                                                                      List<CorporateActionLegEntity> legs) {
         return CorporateActionEffects.convert(action, lots, legs, (source, target, sharePercent) -> {
         });
+    }
+
+    private static List<AssetEntity> lotsWithAnUnknownSecond() {
+        AssetEntity unknown = lotOn(2, 1, 0);
+        unknown.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        return List.of(lotOn(1, 4, 100), unknown, lotOn(3, 4, 120), lotOn(4, 3, 90));
+    }
+
+    private static CorporateActionLegEntity targetLeg(String ratio) {
+        CorporateActionLegEntity leg = new CorporateActionLegEntity();
+        leg.setKind(CorporateActionLegKind.TO_INSTRUMENT);
+        leg.setTargetStockCode("NEWCO");
+        leg.setRatio(ratio);
+        return leg;
     }
 
     private static AssetEntity lotOn(int januaryDay, double quantity, double price) {

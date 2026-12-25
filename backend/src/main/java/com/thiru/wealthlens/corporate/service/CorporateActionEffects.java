@@ -89,8 +89,7 @@ public final class CorporateActionEffects {
     /**
      * A demerger's effect on lots, nothing saved: each lot repriced and renamed to the main stock, and a new lot of the demerged stock
      * for each lot allotted any share; returns each new lot with the parent lot it came from, in allotment order (W-283a2, D-582;
-     * W-540d1b2, W-540e2b). A new share made up of several lots' part-shares carries each part's cost, so only a last part-share
-     * that completes no share leaves its cost out (W-540q4). The caller records each new lot's allotment.
+     * W-540d1b2, W-540e2b). Shares are allotted whole ({@link WholeShareAllotment}). The caller records each new lot's allotment.
      *
      * @throws IllegalArgumentException if the demerger names other than one demerged stock
      */
@@ -124,23 +123,13 @@ public final class CorporateActionEffects {
         for (List<AssetEntity> holderLots : lotsByHolder.values()) {
             holderLots.sort(Comparator.comparing(AssetEntity::getTransactionDate, Comparator.nullsFirst(Comparator.naturalOrder()))
                     .thenComparing(AssetEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())));
-            double cumulativeHeld = 0.0;
-            long allottedSoFar = 0L;
-            double costAwaitingAShare = 0.0;
+            WholeShareAllotment allotment = new WholeShareAllotment(new SplitRatio(newShares, heldShares));
             for (AssetEntity assetEntity : holderLots) {
-                cumulativeHeld += assetEntity.getQuantity();
-                double entitledSoFar = cumulativeHeld * newShares / heldShares;
-                long upToHere = (long) Math.floor(entitledSoFar);
-                long lotAllotted = upToHere - allottedSoFar;
-                allottedSoFar = upToHere;
-                double costPerNewShare = demergedStockContext.costPerNewShare(assetEntity.getPrice());
-                costAwaitingAShare += assetEntity.getQuantity() * newShares / heldShares * costPerNewShare;
+                WholeShareAllotment.Shares shares = allotment.next(assetEntity.getQuantity(),
+                        demergedStockContext.costPerNewShare(assetEntity.getPrice()), evidenceOf(assetEntity));
 
-                if (lotAllotted > 0) {
-                    double costOfPartShareLeft = (entitledSoFar - upToHere) * costPerNewShare;
-                    AssetEntity child = asNewEntity(demergedStockContext, assetEntity, (double) lotAllotted,
-                            (costAwaitingAShare - costOfPartShareLeft) / lotAllotted);
-                    costAwaitingAShare = costOfPartShareLeft;
+                if (shares.quantity() > 0) {
+                    AssetEntity child = asNewEntity(demergedStockContext, assetEntity, shares);
                     chargeSplit.split(assetEntity, child, secondaryStockPriceRatio);
                     child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
                     children.add(new ConvertedLot(stableId(assetEntity), child));
@@ -226,22 +215,16 @@ public final class CorporateActionEffects {
         SplitRatio ratio = SplitRatio.parse(leg.getRatio());
         List<ConvertedLot> converted = new ArrayList<>();
         List<AssetEntity> awaitingAllotment = new ArrayList<>();
-        double cumulative = 0;
-        double allottedSoFar = 0;
+        WholeShareAllotment allotment = new WholeShareAllotment(ratio);
         for (AssetEntity source : lots) {
             String sourceLotId = stableId(source);
-            double targetQuantity;
-            if (wholeUnits) {
-                cumulative += source.getQuantity();
-                double upToHere = Math.floor(ratio.quantityAfter(cumulative));
-                targetQuantity = upToHere - allottedSoFar;
-                allottedSoFar = upToHere;
-            } else {
-                targetQuantity = ratio.quantityAfter(source.getQuantity());
-            }
-            if (targetQuantity > 0) {
-                AssetEntity target = convertedLot(action, source, leg, targetQuantity,
-                        ratio.priceAfter(source.getPrice()), 0, 0);
+            double costPerNewShare = ratio.priceAfter(source.getPrice());
+            WholeShareAllotment.Shares shares = wholeUnits
+                    ? allotment.next(source.getQuantity(), costPerNewShare, evidenceOf(source))
+                    : new WholeShareAllotment.Shares(ratio.quantityAfter(source.getQuantity()), costPerNewShare, evidenceOf(source));
+            if (shares.quantity() > 0) {
+                AssetEntity target = convertedLot(action, source, leg, shares.quantity(), shares.price(), 0, 0);
+                target.setCostEvidence(shares.costEvidence());
                 chargeSplit.split(source, target, 100.0);
                 awaitingAllotment.forEach(previous -> chargeSplit.split(previous, target, 100.0));
                 awaitingAllotment.clear();
@@ -304,7 +287,7 @@ public final class CorporateActionEffects {
         lot.setBrokerCharges(brokerCharges);
         lot.setMiscCharges(miscCharges);
         lot.setCorporateActionType(action.getType());
-        lot.setCostEvidence(source.getCostEvidence() != null ? source.getCostEvidence() : CostEvidence.COMPLETE);
+        lot.setCostEvidence(evidenceOf(source));
         lot.setAcquisitionDateBound(source.getAcquisitionDateBound() != null
                 ? source.getAcquisitionDateBound() : AcquisitionDateBound.EXACT);
         return lot;
@@ -319,8 +302,11 @@ public final class CorporateActionEffects {
                 : lot.getBuyTransactionIds().getFirst();
     }
 
-    private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity, double allottedQuantity,
-                                           double price) {
+    private static CostEvidence evidenceOf(AssetEntity lot) {
+        return lot.getCostEvidence() != null ? lot.getCostEvidence() : CostEvidence.COMPLETE;
+    }
+
+    private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity, WholeShareAllotment.Shares shares) {
         var newEntity = new AssetEntity();
         newEntity.setEmail(entity.getEmail());
         newEntity.setExchangeName(entity.getExchangeName());
@@ -333,10 +319,10 @@ public final class CorporateActionEffects {
 
         newEntity.setStockCode(demergerContext.stockCode());
         newEntity.setStockName(demergerContext.stockName());
-        newEntity.setQuantity(allottedQuantity);
-        newEntity.setPrice(price);
+        newEntity.setQuantity(shares.quantity());
+        newEntity.setPrice(shares.price());
         newEntity.setCorporateActionType(CorporateActionType.DEMERGER);
-        newEntity.setCostEvidence(entity.getCostEvidence() != null ? entity.getCostEvidence() : CostEvidence.COMPLETE);
+        newEntity.setCostEvidence(shares.costEvidence());
         newEntity.setAcquisitionDateBound(entity.getAcquisitionDateBound() != null
                 ? entity.getAcquisitionDateBound() : AcquisitionDateBound.EXACT);
         return newEntity;
