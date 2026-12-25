@@ -171,6 +171,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 |---|---|---|---|
 | W-692 | A, #199 | none | Nothing: no behaviour, route or table changes |
 | W-693 | A, #200 | none | Nothing: routes, tables and answers unchanged |
+| W-685 to W-688 | B, `m1.75` | none | Nothing. On prod the held lots' terms answer in about a second, not a minute and a half; a trade no longer changes `updated_at` on a corporate action |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

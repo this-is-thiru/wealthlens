@@ -15,7 +15,9 @@ import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentFundShares
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -110,6 +112,16 @@ class InstrumentFundSharesServiceTest {
         assertThatThrownBy(() -> service.register(List.of(fund(6_800, 500), fund(6_800, 500))))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("is listed twice");
+    }
+
+    @Test
+    void sharesByYear_whenAFundIsRegistered_answersItsSharesUnderTheirYear() {
+        // Given
+        when(instrumentFundSharesRepository.findByStockCodeIn(Set.of(FUND, "OTHER"))).thenReturn(List.of(onFile(6_800, 500)));
+
+        // When / Then
+        assertThat(service.sharesByYear(Set.of(FUND, "OTHER")))
+                .isEqualTo(Map.of(FUND, Map.of(new FinancialYear(2025), new FundShares(6_800, 500, 0, 0, 0))));
     }
 
     @Test

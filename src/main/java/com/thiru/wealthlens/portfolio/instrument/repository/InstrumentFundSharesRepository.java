@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.instrument.repository;
 
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentFundSharesEntity;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,4 +14,6 @@ public interface InstrumentFundSharesRepository extends JpaRepository<Instrument
     Optional<InstrumentFundSharesEntity> findFirstByStockCodeAndTaxYearLessThanEqualOrderByTaxYearDesc(String stockCode, String taxYear);
 
     List<InstrumentFundSharesEntity> findByStockCode(String stockCode);
+
+    List<InstrumentFundSharesEntity> findByStockCodeIn(Collection<String> stockCodes);
 }

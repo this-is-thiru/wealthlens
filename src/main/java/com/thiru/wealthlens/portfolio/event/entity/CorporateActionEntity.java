@@ -11,7 +11,6 @@ import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
@@ -99,11 +98,12 @@ public class CorporateActionEntity {
     @Setter(value = AccessLevel.NONE)
     private AuditColumns auditMetadata = new AuditColumns();
 
-    @PostLoad
-    void clearEmptyDemergerDetail() {
-        if (this.demergerDetail != null && this.demergerDetail.isEmpty()) {
-            this.demergerDetail = null;
-        }
+    /**
+     * None where the action has none: Hibernate loads an empty detail for it, as the detail holds a list. Answered here and not cleared
+     * on load, since a field changed on load is written back, and every trade in the stock then rewrote this shared row (W-686).
+     */
+    public DemergerDetail getDemergerDetail() {
+        return demergerDetail == null || demergerDetail.isEmpty() ? null : demergerDetail;
     }
 
     @PrePersist

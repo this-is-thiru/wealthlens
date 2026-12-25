@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,11 +87,19 @@ public class HeldAssetsViewService {
     List<HeldAssetsView.Lot> lots(String email, TaxpayerProfile profile, TradeHolder holder, LocalDate soldOn) {
         TaxYearId year = TaxYearId.containing(soldOn);
         RegimeCode regime = taxLaw.defaultRegime(year);
-        return openLotsService.openLots(email, holder).stream().map(lot -> lot(profile, lot, soldOn, year, regime)).toList();
+        List<OpenLot> held = openLotsService.openLots(email, holder);
+        OnFile onFile = onFile(profile, held);
+        return held.stream().map(lot -> lot(onFile, lot, soldOn, year, regime)).toList();
     }
 
-    private HeldAssetsView.Lot lot(TaxpayerProfile profile, OpenLot lot, LocalDate soldOn, TaxYearId year, RegimeCode regime) {
-        WhatIf sale = new WhatIf(profile, lot, soldOn, year, regime, lot.exchangeName());
+    /** Read once for all the lots: a query for each lot took a minute and a half on a holder of 344 (W-685). */
+    private OnFile onFile(TaxpayerProfile profile, List<OpenLot> held) {
+        Set<String> stocks = held.stream().map(OpenLot::stockCode).collect(Collectors.toSet());
+        return new OnFile(assembler.onFile(profile), instrumentService.kindsOf(stocks), instrumentFundSharesService.sharesByYear(stocks));
+    }
+
+    private HeldAssetsView.Lot lot(OnFile onFile, OpenLot lot, LocalDate soldOn, TaxYearId year, RegimeCode regime) {
+        WhatIf sale = new WhatIf(onFile, lot, soldOn, year, regime, lot.exchangeName());
         HeldAssetsView.SaleRoutes routes = lot.assetType() == AssetType.GOLD_BOND
                 ? new HeldAssetsView.SaleRoutes(routeTerm(read(sale.soldAt(AN_EXCHANGE))), routeTerm(read(sale.soldAt(OFF_EXCHANGE))))
                 : null;
@@ -135,42 +144,45 @@ public class HeldAssetsViewService {
 
     private TermRead termIfSold(WhatIf sale) {
         OpenLot lot = sale.lot();
-        Optional<InstrumentKind> kind = Optional.ofNullable(instrumentService.kindsOf(Set.of(lot.stockCode())).get(lot.stockCode()));
-        Counts counts = countsOf(lot, kind, sale.year());
+        Optional<InstrumentKind> kind = Optional.ofNullable(sale.onFile().kinds().get(lot.stockCode()));
+        Counts counts = countsOf(sale, kind);
         CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts(CapitalGainsAdapter.assetCodeOf(lot.assetType(), kind), "UNKNOWN", "UNKNOWN",
                 "PURCHASE", Optional.empty(), lot.acquiredOn(), sale.soldOn(), CapitalGainsInput.SideVenue.UNRECORDED,
                 new CapitalGainsInput.SideVenue(sale.exchange(), Optional.empty()), counts.byFact(),
                 Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         CapitalGainsInput gains = CapitalGainsInput.none(sale.soldOn().atStartOfDay(ZoneOffset.UTC).toInstant(), "held-lot-what-if");
         return new TermRead(taxCalculator.termIfSold(
-                assembler.forCapitalGains(sale.profile(), sale.year(), sale.regime(), sale.soldOn(), gains), facts), counts.estimatedFromYear());
+                assembler.forCapitalGains(sale.onFile().person(), sale.year(), sale.regime(), sale.soldOn(), gains), facts), counts.estimatedFromYear());
     }
 
     /**
      * A bond lot's registered facts, or a fund lot's holdings shares for the year read (W-437a, D-1073); refused, as the lot's note,
      * where the owner has not registered them. None for any other asset.
      */
-    private Counts countsOf(OpenLot lot, Optional<InstrumentKind> kind, TaxYearId year) {
+    private Counts countsOf(WhatIf sale, Optional<InstrumentKind> kind) {
+        OpenLot lot = sale.lot();
         if (lot.assetType() == AssetType.BOND) {
             return new Counts(instrumentService.bondFactsOf(lot.stockCode()).map(CapitalGainsAdapter::countsOf)
                     .orElseThrow(() -> new IllegalArgumentException("The bond " + lot.stockCode() + "'s facts are not"
                             + " registered, so whether it is listed or a market-linked debenture is unknown")), null);
         }
         boolean fund = lot.assetType() == AssetType.MUTUAL_FUND || kind.equals(Optional.of(InstrumentKind.EXCHANGE_TRADED_FUND));
-        return fund ? fundCountsOf(lot.stockCode(), new FinancialYear(year.startYear())) : new Counts(Map.of(), null);
+        return fund ? fundCountsOf(sale) : new Counts(Map.of(), null);
     }
 
     /**
      * A year's shares are an average known only once it has ended, so a held unit is read on the year before's, saying so, until the
      * year's own are registered (W-650a). Only this what-if estimates: a sold unit's tax waits for its own year's shares.
      */
-    private Counts fundCountsOf(String fund, FinancialYear year) {
-        Optional<FundShares> ofYear = instrumentFundSharesService.sharesFor(fund, year);
-        if (ofYear.isPresent()) {
-            return new Counts(CapitalGainsAdapter.countsOf(ofYear.get()), null);
+    private static Counts fundCountsOf(WhatIf sale) {
+        String fund = sale.lot().stockCode();
+        Map<FinancialYear, FundShares> registered = sale.onFile().fundShares().getOrDefault(fund, Map.of());
+        FinancialYear year = new FinancialYear(sale.year().startYear());
+        if (registered.containsKey(year)) {
+            return new Counts(CapitalGainsAdapter.countsOf(registered.get(year)), null);
         }
         FinancialYear before = new FinancialYear(year.startYear() - 1);
-        return instrumentFundSharesService.sharesFor(fund, before)
+        return Optional.ofNullable(registered.get(before))
                 .map(shares -> new Counts(CapitalGainsAdapter.countsOf(shares), before.label()))
                 .orElseThrow(() -> new IllegalArgumentException("The fund " + fund + "'s holdings shares for " + year.label()
                         + " are not registered, nor are " + before.label() + "'s to estimate from, so whether its units are"
@@ -201,16 +213,21 @@ public class HeldAssetsViewService {
         return lots.stream().filter(lot -> Objects.equals(term, lot.term())).mapToDouble(HeldAssetsView.Lot::quantity).sum();
     }
 
+    /** What every lot is read with: the person, what each stock is, and each fund's shares by year. */
+    private record OnFile(EngineInputsAssembler.PersonOnFile person, Map<String, InstrumentKind> kinds,
+            Map<String, Map<FinancialYear, FundShares>> fundShares) {
+    }
+
     /** One lot as if sold on a date, at an exchange where one is named. */
-    private record WhatIf(TaxpayerProfile profile, OpenLot lot, LocalDate soldOn, TaxYearId year, RegimeCode regime,
+    private record WhatIf(OnFile onFile, OpenLot lot, LocalDate soldOn, TaxYearId year, RegimeCode regime,
             Optional<String> exchange) {
 
         WhatIf soldAt(String otherExchange) {
-            return new WhatIf(profile, lot, soldOn, year, regime, Optional.of(otherExchange));
+            return new WhatIf(onFile, lot, soldOn, year, regime, Optional.of(otherExchange));
         }
 
         WhatIf soldIn(LocalDate laterDate, TaxYearId laterYear, RegimeCode laterRegime) {
-            return new WhatIf(profile, lot, laterDate, laterYear, laterRegime, exchange);
+            return new WhatIf(onFile, lot, laterDate, laterYear, laterRegime, exchange);
         }
     }
 

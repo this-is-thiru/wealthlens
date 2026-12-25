@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
+import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -70,6 +71,21 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
                     assertThat(leg.getCreditedOn()).isEqualTo(LocalDate.of(2024, 6, 7));
                 });
         assertThat(corporateActionRepository.count()).isEqualTo(1);
+    }
+
+    /** The row is every user's: written by each trade, it said it had been corrected and made trades of one stock wait on each other. */
+    @Test
+    void buy_whenItsStockHasABonusOnFile_leavesTheActionsRowAsItWas() {
+        // Given
+        registerIsins("ACME");
+        String id = recorded(bonus("ACME", "1:1", "2024-06-03"));
+        AuditColumns before = corporateActionRepository.findById(id).orElseThrow().getAuditMetadata();
+
+        // When
+        buy("ACME");
+
+        // Then
+        assertThat(corporateActionRepository.findById(id).orElseThrow().getAuditMetadata()).isEqualTo(before);
     }
 
     @Test
