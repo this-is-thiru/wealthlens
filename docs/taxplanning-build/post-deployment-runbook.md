@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.87` (PRs #185 and #186, merge 6bbffcf95), at Flyway v80.
+hosted. Dev, staging and prod run `m1.88` (PRs #187 to #189, merge 54c663006), at Flyway v80.
 
 | § | What | When |
 |---|---|---|
@@ -164,17 +164,14 @@ refuse share trades. A sale of a fund with no holdings figures is recorded as no
 W-654 (D-1639) made the static data the same on dev, staging and prod on 2026-12-25 via `align-w654.sh` (run log): each dumped first, 186, 94 and 93
 differences → 0 on each, users' rows and the rebuild differences unchanged. Keeping it so is §1.92.
 
-**The next release, both sessions.** One release carries everything on `master` after `6bbffcf95`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `54c663006`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-670, W-671 | A, #187 | none | Nothing: the PDF reader and the way an export is written. In the rehearsal, upload one PDF and download one workbook |
-| W-672, W-673, W-674 | A, `m1.90` | none | Nothing: tests, the build, and how three classes check for blank text |
-| W-666, W-667 | B, `m1.75` | none | §1.84: seed four fund profiles, then one call that takes false gaps off |
-| W-668, W-669 | B, `m1.75` | none | Nothing |
-| W-675 | A, #190, after m1.88 | none | Nothing: classes and tests moved, routes and tables unchanged |
-| W-676 | A, `m1.92`, after m1.88 | none | Nothing. The jar is built with `./mvnw clean package` and is `target/wealthlens.jar`, no longer under `backend/`: a deploy script that names the old path needs the new one |
+| W-675 | A, #190 | none | Nothing: classes and tests moved, routes and tables unchanged |
+| W-676 | A, #191 | none | Nothing. The jar is built with `./mvnw clean package` and is `target/wealthlens.jar`, no longer under `backend/`: a deploy script that names the old path needs the new one |
+| W-666a | B, `m1.75` | none | Nothing: the one-time review of charge gaps is gone |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -398,34 +395,10 @@ lot entered: its replay does not know the entry, and a holding with such an old 
 **A second run is safe:** it replaces the entry with the same one. A refused call changes nothing. **Way back:** enter the sale again with the right
 amounts, or the backup.
 
-### 1.84 W-666, W-667 (D-1668, D-1669) — false charge gaps · whoever runs the release · **every database · once, with the release that carries them**
-
-**Why.** Fund purchases were marked as charge gaps though nothing about them was missing, and fund sales of 2024 were gaps because the fund's terms on file
-started on 1 April 2025.
-
-**Before (read-only, `PSQL`, §0.2).** Keep the answer:
-
-```zsh
-PSQL <<'EOF'
-SELECT resolution, event, count(*), sum(total_charges) AS charged FROM brokercharges.user_charges GROUP BY 1, 2 ORDER BY 1, 2;
-SELECT count(*) AS profiles FROM brokercharges.charge_instruments;
-EOF
-```
-
-Expected: 31 profiles. `NO_INSTRUMENT_PROFILE` on 113 purchases on staging and prod and 179 on dev, and on 7 sales on each.
-
-**Run it.** Back the database up first (§0.2). The seed, then the review, with `$ADMIN_TOKEN` (§0.1.2):
-
-```zsh
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/user-charges/profile-gaps/review"
-```
-
-Expected: the seed creates `ICICIPRUNIFTY50`, `ICICIPRUNIFTYIT`, `NAVINIFTYBANK` and `NIPPONNIFTYMIDCAP150` and no card. The review answers how many it
-settled, and in `left` the Edelweiss Nifty Smallcap 250 sale of 2024-09-19 as `STILL_A_GAP`. Any other row in `left` was not changed: bring it back.
-
-**After.** The first query again: the same count and the same sum of `charged` over all rows, with the settled rows under `RESOLVED`. 35 profiles. Then §1.92.
-**A second run is safe:** the seed creates nothing, the review settles 0 and names the same rows. **Way back:** the backup.
+§1.84 (W-666, W-667; D-1668, D-1669) ran on dev, staging and prod with `m1.88` (PR #189, merge `54c663006`, no migration) on 2026-12-25 via
+`deploy-m1.88.sh`: four fund profiles created on each (31 → 35), 185 false charge gaps settled on dev and 119 on staging and prod, a second run settling none,
+every charge's amount unchanged. One gap is left on each, the Edelweiss Nifty Smallcap 250 sale of 2024-09-19, whose terms of that day could not be read. It
+was removed with its call (W-666a; its text is in git at `54c663006`; its way back is each database's `<env>-pre-m1.88.dump`).
 
 §1.83 (W-642, D-1618) ran on dev, staging and prod with `m1.85` (PR #180, merge `56a6e377`, no migration) on 2026-12-25 via `deploy-m1.85.sh`:
 three funds' 2024-25 holdings shares registered on each, a second registration creating none. It was removed (run log; its text is in git at
@@ -777,3 +750,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-25 | staging | start `m1.87` (6bbffcf95; PRs #185 and #186: W-658, W-659, W-664, W-665; no migration), `deploy-m1.87.sh` | session B, on the owner's word | dump `staging-pre-m1.87.dump` 887459 B; Spring Boot 4.2.1; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; lots, trades, movements, sales and recorded charges unchanged; trade searches as the database counts (320, 201, 320, 172); both traded days on 59 of 62 holdings; the charge gaps and the reconciliation by page answered, the owner's login holding no charge rows; the trade template workbook downloaded; no tax report drawn, as no computation is on file; rebuild differences 251 as before; sign-in 200 — OK |
 | 2026-12-25 | prod | start `m1.87` (6bbffcf95; PRs #185 and #186: W-658, W-659, W-664, W-665; no migration), `deploy-m1.87.sh` | session B, on the owner's word | dump `prod-pre-m1.87.dump` 893434 B; Spring Boot 4.2.1; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; lots, trades, movements, sales and recorded charges unchanged; trade searches as the database counts (448, 278, 448, 171); both traded days on 68 of 71 holdings; the charge gaps and the reconciliation by page answered, the owner's login holding no charge rows; the trade template workbook downloaded; no tax report drawn, as no computation is on file; rebuild differences 272 as before; sign-in 200 — OK |
 | 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.87` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-25 | dev | start `m1.88` (54c663006; PRs #187 to #189: W-666 to W-674; no migration) and §1.84, `deploy-m1.88.sh` | session B, on the owner's word | dump `dev-pre-m1.88.dump` 1564305 B; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; four fund profiles created (31 → 35), a second seed creating none; 179 purchases and 7 sales marked for want of a profile → 1 sale, 185 settled, a second review settling 0; every charge's amount unchanged; lots, trades, movements and sales unchanged; trade searches as the database counts (0, the login holds no trades here); the trade template workbook downloaded; no PDF uploaded, as uploads are switched off; rebuild differences 0 as before; sign-in 200 — OK |
+| 2026-12-25 | staging | start `m1.88` (54c663006; PRs #187 to #189: W-666 to W-674; no migration) and §1.84, `deploy-m1.88.sh` | session B, on the owner's word | dump `staging-pre-m1.88.dump` 889830 B; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; four fund profiles created (31 → 35), a second seed creating none; 113 purchases and 7 sales marked for want of a profile → 1 sale, 119 settled, a second review settling 0; every charge's amount unchanged; lots, trades, movements and sales unchanged; trade searches as the database counts; the trade template workbook downloaded; no PDF uploaded, as uploads are switched off; rebuild differences 251 as before; sign-in 200 — OK |
+| 2026-12-25 | prod | start `m1.88` (54c663006; PRs #187 to #189: W-666 to W-674; no migration) and §1.84, `deploy-m1.88.sh` | session B, on the owner's word | dump `prod-pre-m1.88.dump` 895792 B; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; four fund profiles created (31 → 35), a second seed creating none; 113 purchases and 7 sales marked for want of a profile → 1 sale, 119 settled, a second review settling 0; every charge's amount unchanged; lots, trades, movements and sales unchanged; trade searches as the database counts; the trade template workbook downloaded; no PDF uploaded, as uploads are switched off; rebuild differences 272 as before; sign-in 200 — OK |
+| 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.88` | session B | `static data: 0 differences between dev, staging, prod` — OK |
