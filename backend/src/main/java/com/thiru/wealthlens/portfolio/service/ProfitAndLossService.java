@@ -51,7 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Accumulates realised profit/loss figures per financial year. Class-level
- * @{@link Transactional} ensures save operations are atomic (PostgreSQL's transaction).
+ * {@link Transactional} ensures save operations are atomic (PostgreSQL's transaction).
  */
 @Log4j2
 @RequiredArgsConstructor
