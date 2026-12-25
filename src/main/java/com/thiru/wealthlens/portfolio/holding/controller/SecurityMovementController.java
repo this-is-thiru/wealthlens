@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.holding.controller;
 
+import com.thiru.wealthlens.portfolio.holding.dto.OpeningCostRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -39,6 +41,13 @@ public class SecurityMovementController {
     @PostMapping("/{id}/void")
     public SecurityMovementResponse voidMovement(@CallerEmail String email, @PathVariable String id) {
         return securityMovementService.voidMovement(UserMail.from(email), id);
+    }
+
+    /** What an opening position's shares cost, stated afterwards (W-720). */
+    @PutMapping("/{id}/cost")
+    public SecurityMovementResponse stateOpeningCost(@CallerEmail String email, @PathVariable String id,
+                                                     @Valid @RequestBody OpeningCostRequest cost) {
+        return securityMovementService.stateOpeningCost(UserMail.from(email), id, cost);
     }
 
     @GetMapping

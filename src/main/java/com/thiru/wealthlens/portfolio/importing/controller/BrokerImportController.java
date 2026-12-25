@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.importing.controller;
 
+import com.thiru.wealthlens.portfolio.holding.dto.AccountCoverage;
 import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimelineAnswer;
 import com.thiru.wealthlens.portfolio.holding.dto.OpeningSuggestion;
 import com.thiru.wealthlens.portfolio.holding.service.CoveredPeriods;
@@ -7,6 +8,7 @@ import com.thiru.wealthlens.portfolio.holding.service.OpeningSuggestions;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartRequest;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartResponse;
+import com.thiru.wealthlens.portfolio.importing.dto.TradebookImportAnswer;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerTradebookImport;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -51,6 +53,18 @@ public class BrokerImportController {
                                @RequestParam(value = "ipoCreditDate", required = false) List<String> ipoCreditDates,
                                @ParameterObject @ModelAttribute(binding = false) BrokerImportPeriod period) {
         return brokerTradebookImport.importTrades(UserMail.from(email), brokerName, accountHolderId, exchangeName,
+                ipoCreditDates == null ? List.of() : ipoCreditDates, file, period).summary();
+    }
+
+    /** The same import, answered in counts (W-722); the text answer above stays while a front end reads it (W-724). */
+    @PostMapping("/tradebook-imports")
+    public TradebookImportAnswer importTradebook(@CallerEmail String email, @RequestParam("file") MultipartFile file,
+                               @RequestParam("brokerName") BrokerName brokerName,
+                               @RequestParam("accountHolderId") Optional<String> accountHolderId,
+                               @RequestParam("exchangeName") Optional<String> exchangeName,
+                               @RequestParam(value = "ipoCreditDate", required = false) List<String> ipoCreditDates,
+                               @ParameterObject @ModelAttribute(binding = false) BrokerImportPeriod period) {
+        return brokerTradebookImport.importTrades(UserMail.from(email), brokerName, accountHolderId, exchangeName,
                 ipoCreditDates == null ? List.of() : ipoCreditDates, file, period);
     }
 
@@ -58,6 +72,11 @@ public class BrokerImportController {
     public CoverageTimelineAnswer coveredPeriods(@CallerEmail String email, @RequestParam("brokerName") BrokerName brokerName,
                                                  @RequestParam("accountHolderId") Optional<String> accountHolderId) {
         return coveredPeriods.timeline(email, brokerName, accountHolderId);
+    }
+
+    @GetMapping("/covered-periods/by-account")
+    public List<AccountCoverage> coverageByAccount(@CallerEmail String email) {
+        return coveredPeriods.timelines(email);
     }
 
     @GetMapping("/opening-suggestions")

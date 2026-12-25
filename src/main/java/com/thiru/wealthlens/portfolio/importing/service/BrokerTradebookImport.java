@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Resolved;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTradebook;
+import com.thiru.wealthlens.portfolio.importing.dto.TradebookImportAnswer;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerCreditImport.CreditOutcome;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.importing.service.parser.BrokerTradebookRegistry;
@@ -98,7 +99,7 @@ public class BrokerTradebookImport {
     private final PendingTradeRelease pendingTradeRelease;
     private final OpeningSuggestions openingSuggestions;
 
-    private record ImportedFile(String holderId, String summary, Set<String> heldKeys) {
+    private record ImportedFile(String holderId, String summary, RecordSummary rows, CreditOutcome credits) {
     }
 
     /**
@@ -107,18 +108,26 @@ public class BrokerTradebookImport {
      * @param ipoCreditDates each IPO row's depository credit date, repeated as {@code SYMBOL:yyyy-MM-dd} (W-540l2); an Upstox row's
      *                       is named by its scrip code (W-540q8)
      */
-    public String importTrades(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
+    public TradebookImportAnswer importTrades(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
                                Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file, BrokerImportPeriod period) {
         ImportedFile imported = importFileReads.during(() ->
                 importFile(userMail, brokerName, accountHolderId, exchangeName, ipoCreditDates, file, period));
         int recorded = pendingTradeRelease.checkOpeningsAfterImport(userMail, brokerName, imported.holderId());
         int suggestible = openingSuggestions.countSuggestibleHeldSales(
-                userMail.getEmail(), brokerName, imported.holderId(), imported.heldKeys());
+                userMail.getEmail(), brokerName, imported.holderId(), imported.rows().heldKeys());
         String summary = imported.summary();
         if (suggestible > 0) {
             summary += "\n" + suggestible + " held: no holding before them; see GET /api/v1/me/portfolio/opening-suggestions";
         }
-        return recorded == 0 ? summary : summary + "\nOpening backfill: " + recorded + " recorded";
+        if (recorded > 0) {
+            summary += "\nOpening backfill: " + recorded + " recorded";
+        }
+        Map<RowOutcome, Integer> rows = imported.rows().outcomes();
+        CreditOutcome credits = imported.credits();
+        return new TradebookImportAnswer(rows.getOrDefault(RowOutcome.RECORDED, 0), rows.getOrDefault(RowOutcome.REPEATED, 0),
+                rows.getOrDefault(RowOutcome.HELD, 0),
+                new TradebookImportAnswer.IpoCredits(credits.recorded(), credits.repeated(), credits.held()),
+                recorded, imported.rows().refusals(), summary);
     }
 
     private ImportedFile importFile(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
@@ -166,7 +175,7 @@ public class BrokerTradebookImport {
                 brokerName, holder.getId(), Objects.toString(fileName, ""), resolved));
         RecordSummary recorded = record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome,
                 new FileWrites(fileStart, recordCoverage));
-        return new ImportedFile(holder.getId(), fileStart.appendTo(recorded.summary()), recorded.heldKeys());
+        return new ImportedFile(holder.getId(), fileStart.appendTo(recorded.summary()), recorded, creditOutcome);
     }
 
     private BrokerTradebook read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName, boolean allowEmpty) {
@@ -303,7 +312,7 @@ public class BrokerTradebookImport {
                 .forEach(trade -> lines.add("Row " + trade.row() + ": the file names no exchange for this buyback; "
                         + trade.exchange() + " is recorded"));
         lines.addAll(refusals);
-        return new RecordSummary(String.join("\n", lines), heldKeys);
+        return new RecordSummary(String.join("\n", lines), heldKeys, outcomes, refusals);
     }
 
     private static Set<Integer> neverNetted(List<BrokerTrade> trades) {
@@ -311,7 +320,7 @@ public class BrokerTradebookImport {
                 .boxed().collect(Collectors.toSet());
     }
 
-    private record RecordSummary(String summary, Set<String> heldKeys) {
+    private record RecordSummary(String summary, Set<String> heldKeys, Map<RowOutcome, Integer> outcomes, List<String> refusals) {
     }
 
     private WriteAttempt<RecordedGroup> writeGroup(UserMail userMail, Map.Entry<List<HoldingKey>, List<ImportedRow>> group,

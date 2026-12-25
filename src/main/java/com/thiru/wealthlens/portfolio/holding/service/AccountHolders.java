@@ -98,6 +98,11 @@ public class AccountHolders {
                 accountHolderRepository.findByIdAndEmail(id, email).orElseThrow(() -> new BadRequestException(UNKNOWN)));
     }
 
+    /** The one holder an answer is asked for, by id; empty when none is named, and the answer then covers every holder of the login (W-708). */
+    public Optional<String> narrowedTo(String email, Optional<String> holderId) {
+        return holderId.filter(id -> !id.isBlank()).map(id -> resolve(email, Optional.of(id)).getId());
+    }
+
     /** Refuses an id that names no holder of the login, for a module that keeps the id alone (W-693). */
     public void requireOnFile(String email, String holderId) {
         resolve(email, Optional.of(holderId));
