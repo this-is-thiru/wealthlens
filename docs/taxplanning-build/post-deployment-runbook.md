@@ -169,6 +169,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
+| W-670, W-671 | A, `m1.89` | none | Nothing: the PDF reader and the way an export is written. In the rehearsal, upload one PDF and download one workbook |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

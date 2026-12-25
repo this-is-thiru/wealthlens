@@ -42,7 +42,9 @@ The rest of each module's gaps (W-357b's audits).
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-670 | · | **Read PDFs with Apache PDFBox instead of iText 5** *(from W-658)*: iText 5 is at its end of life (security fixes only) and AGPL; three classes use it (`PrintedText`, `PdfReadChild`, `GazetteReadChild`). Word positions, encrypted files and unreadable files must read as they do today | D-1643 | next, on the owner's word |
+| W-672 | · | **Integration tests call the app with Spring's `RestTestClient`**, not REST Assured or `RestTemplate` *(from W-658)*: REST Assured is a second client beside Spring's own, and Spring 7.1 marks `RestTemplate` for removal | D-1645 | next, session A |
+| W-673 | · | **Spring's own parts where the code goes round them** *(from W-658)*: the test database through `@ServiceConnection`, and no undeclared commons-lang3 `StringUtils` | D-1645 | with W-672 |
+| W-674 | · | **Surefire's report instead of the `test-report` module** *(from W-658)*: some 600 lines of our own draw a page Maven's report plugin draws | D-1645 | with W-672 |
 
 ## Phase 5 — Parked and later
 

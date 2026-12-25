@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 WealthLens — a Spring Boot 4 + Spring Modulith portfolio tracker for the Indian stock market (transactions, corporate actions, P&L, broker/AMC charges, tax planning), backed by PostgreSQL (Spring Data JPA, Flyway, a schema per module). Single deployable JAR.
 
-Java 25, Maven multi-module (`backend`, `test-report`), Lombok, Log4j2, Spring Security + JWT, Apache POI (Excel), Flying Saucer + iTextPDF (PDF), Thymeleaf.
+Java 25, Maven multi-module (`backend`, `test-report`), Lombok, Log4j2, Spring Security + JWT, Apache POI (Excel), Flying Saucer (writes PDFs) + PDFBox (reads them), Thymeleaf.
 
 ## Engineering standards — apply to every line, in every module
 

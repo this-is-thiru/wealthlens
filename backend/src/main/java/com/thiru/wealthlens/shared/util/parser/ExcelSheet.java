@@ -6,7 +6,7 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.ss.usermodel.Workbook;
 
 /**
  * One sheet: its name, its columns, and the rows to write.
@@ -18,7 +18,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 public record ExcelSheet<T>(String name, List<ExcelColumn<T>> columns, List<T> rows) {
 
     /** Header row from {@code columns}; one data row per item, from the same list. */
-    void writeTo(XSSFWorkbook workbook, CellStyle headerStyle, CellStyle dateStyle) {
+    void writeTo(Workbook workbook, CellStyle headerStyle, CellStyle dateStyle) {
         Sheet sheet = workbook.createSheet(name);
 
         Row headerRow = sheet.createRow(0);
