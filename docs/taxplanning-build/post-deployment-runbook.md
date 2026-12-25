@@ -170,6 +170,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
 | W-647 (part 1), W-660, W-661, W-662, W-663 | B, `m1.75` | none | Nothing: rule data in the jar, and reads |
+| W-655, W-656, W-657 | A, `m1.87` | none | Nothing: two routes and the tool of §1.92 |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -230,9 +231,7 @@ alike, and each database is filled on its own. A load of any of them goes to **a
 **Check (read-only; needs Docker, and the three `<env>.env` files of §0.1 in `~/wealthlens-runs`; from the repository's root):**
 
 ```zsh
-mkdir -p ~/wealthlens-runs/static
-for e in dev staging prod; do python3 -I docs/taxplanning-build/tools/static_data.py export ~/wealthlens-runs/$e.env ~/wealthlens-runs/static/$e.json || break; done
-python3 -I docs/taxplanning-build/tools/static_data.py compare ~/wealthlens-runs/static/dev.json ~/wealthlens-runs/static/staging.json ~/wealthlens-runs/static/prod.json
+python3 -I docs/taxplanning-build/tools/static_data.py check ~/wealthlens-runs dev staging prod
 ```
 
 Expected: `static data: 0 differences between dev, staging, prod`. Anything else is listed by table and key, and the release is not done. A new table stops
@@ -252,8 +251,19 @@ curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: appli
 curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @$HOME/wealthlens-runs/static/fill-staging/valuations.json "$BASE/api/v1/admin/portfolio/instrument-valuations"
 ```
 
-A fact stated differently on two databases is named and never filled: settle it from its source first. A missing company event is recorded through its own
-route, a rate card through §3. **A second run is safe:** what is on file is skipped. **Way back:** the backup.
+**Company events (W-655 to W-657; from the release that carries them).** `fill` also writes one file for each event the database lacks. Once it is settled
+which database is right about an event stated differently (`prod` here), `correct` writes that one's facts, each file named by this database's id for the event:
+
+```zsh
+python3 -I docs/taxplanning-build/tools/static_data.py correct ~/wealthlens-runs/static/staging.json ~/wealthlens-runs/static/fill-staging ~/wealthlens-runs/static/prod.json
+find ~/wealthlens-runs/static/fill-staging/events -name '*.json' 2>/dev/null | sort | while read -r f; do curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @"$f" "$BASE/api/v1/admin/corporate-actions"; echo; done
+find ~/wealthlens-runs/static/fill-staging/corrections -name '*.json' 2>/dev/null | sort | while read -r f; do curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @"$f" "$BASE/api/v1/admin/corporate-actions/$(basename "$f" .json)"; echo; done
+```
+
+An event already performed, or on a recorded trade, refuses all but its stock name, description and announcement date, and the answer names what differs: that
+one is settled by hand. An event dated differently on two databases is named and not sent, since it would be there twice.
+
+A fact stated differently on two databases is named and never filled: settle it from its source first. A rate card goes through §3. **A second run is safe:** what is on file is skipped. **Way back:** the backup.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 

@@ -11,7 +11,7 @@ Each module is a package under `com.thiru.wealthlens` whose `package-info.java` 
 
 | Module | Owns |
 |---|---|
-| `portfolio` | trades (two flows, V1 and V2), holdings, realised profit and loss, the Excel upload and download |
+| `portfolio` | trades, holdings, realised profit and loss, the Excel upload and download |
 | `corporate` | corporate actions and their processing per quarter |
 | `brokercharges` | the charge engine: rate cards, the charge catalogue, charges recorded per trade, AMC |
 | `taxplanning` | taxpayer profiles, tax-year workspaces, filing drafts, computations, documents |

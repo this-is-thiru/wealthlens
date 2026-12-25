@@ -37,6 +37,7 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun.Famil
 import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedAction;
 import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding.BonusCredit;
 import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding.ConversionCredit;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
@@ -61,6 +62,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -90,6 +92,7 @@ public class CorporateActionService {
     private final InstrumentAliasService instrumentAliasService;
     private final InstrumentService instrumentService;
     private final StockCodeReferences stockCodeReferences;
+    private final CorporateActionUse corporateActionUse;
     private final HoldingRebuild holdingRebuild;
     private final HoldingRebuildDryRun holdingRebuildDryRun;
     private final HoldingKeyLock holdingKeyLock;
@@ -99,12 +102,54 @@ public class CorporateActionService {
     @Transactional
     public String addCorporateAction(CorporateActionDto actionWrapper) {
         validateCorporateActionData(actionWrapper);
-        if (actionWrapper.getType() == CorporateActionType.STOCK_SPLIT) {
-            SplitRatio.parse(actionWrapper.getRatio());
-        }
 
         CorporateActionEntity corporateActionEntity = actionWrapper.getAsEntity();
-        List<CorporateActionEntity> actions = corporateActionRepository.findByStockCodeAndRecordDateAndOrderByPriorityAsc(actionWrapper.getStockCode(), actionWrapper.getRecordDate());
+        refuseClash(corporateActionEntity);
+
+        CorporateActionEntity saved = corporateActionRepository.save(corporateActionEntity);
+        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(
+                actionWrapper, saved.getId(), instrumentAliasService::requireValidIsin);
+        if (!legs.isEmpty()) {
+            corporateActionLegRepository.saveAll(legs);
+        }
+        IssuedIsin.of(saved).forEach(this::putOnFile);
+        return "Corporate action: " + actionWrapper.getType() + " added successfully for stock: " + actionWrapper.getStockCode();
+    }
+
+    /**
+     * Replaces a recorded action with the corrected one, under the checks of adding it (W-655). Its stock and type never change, nor an
+     * ISIN it put on file; once used, only the stock's name, the description and the announcement date do, since the holdings were
+     * computed from the rest.
+     */
+    @Transactional
+    public String correctCorporateAction(String id, CorporateActionDto correction) {
+        CorporateActionEntity recorded = getCorporateActionDetails(id);
+        validateCorporateActionData(correction);
+        CorporateActionEntity corrected = correction.getAsEntity();
+        corrected.setId(id);
+        CorporateActionCorrection.refuseAnotherEvent(recorded, corrected);
+        refuseClash(corrected);
+        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(
+                correction, id, instrumentAliasService::requireValidIsin);
+        if (corporateActionUse.isUsed(recorded)) {
+            CorporateActionCorrection.refuseChangeOfUsedFacts(recorded, getLegs(id), corrected, legs);
+        }
+        List<IssuedIsin> added = CorporateActionCorrection.addedIsins(recorded, corrected);
+
+        // The loaded action is written when the transaction ends; saving it here would merge it into itself, emptying its demerged stocks.
+        BeanUtils.copyProperties(corrected, recorded, "id");
+        corporateActionLegRepository.deleteByCorporateActionId(id);
+        // Hibernate writes inserts before deletes, and a leg's index is unique within its action.
+        corporateActionLegRepository.flush();
+        corporateActionLegRepository.saveAll(legs);
+        added.forEach(this::putOnFile);
+        return "Corporate action: " + recorded.getType() + " corrected for stock: " + recorded.getStockCode();
+    }
+
+    private void refuseClash(CorporateActionEntity corporateActionEntity) {
+        List<CorporateActionEntity> actions = corporateActionRepository.findByStockCodeAndRecordDateAndOrderByPriorityAsc(
+                        corporateActionEntity.getStockCode(), corporateActionEntity.getRecordDate()).stream()
+                .filter(action -> !action.getId().equals(corporateActionEntity.getId())).toList();
         CorporateActionEntity actionWithSamePriority = TCollectionUtil.findFirst(actions, action -> action.getPriority() == corporateActionEntity.getPriority());
         CorporateActionEntity actionForSameStock = TCollectionUtil.findFirst(actions, action -> action.getType() == corporateActionEntity.getType());
 
@@ -116,44 +161,13 @@ public class CorporateActionService {
             List<String> actionIds = TCollectionUtil.map(actions, CorporateActionEntity::getId);
             throw new IllegalArgumentException("Update the priorities for the corporate actions with Ids: " + actionIds);
         }
-
-        CorporateActionEntity saved = corporateActionRepository.save(corporateActionEntity);
-        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(
-                actionWrapper, saved.getId(), instrumentAliasService::requireValidIsin);
-        if (!legs.isEmpty()) {
-            corporateActionLegRepository.saveAll(legs);
-        }
-        updateRegistryForAction(saved);
-        return "Corporate action: " + actionWrapper.getType() + " added successfully for stock: " + actionWrapper.getStockCode();
     }
 
-    /** Moves or registers ISINs atomically when the admin records a split, demerger or ISIN change (W-523, C1a). */
-    private void updateRegistryForAction(CorporateActionEntity action) {
-        switch (action.getType()) {
-            case STOCK_SPLIT, ISIN_CHANGE -> {
-                if (StringUtils.isNotBlank(action.getToIsin())) {
-                    instrumentAliasService.moveIsin(action.getStockCode(), action.getToIsin(), action.getExDate());
-                }
-            }
-            case DEMERGER -> {
-                DemergerDetail demerger = action.getDemergerDetail();
-                if (StringUtils.isNotBlank(action.getToIsin())) {
-                    String parentCode = demerger != null && StringUtils.isNotBlank(demerger.getMainStockCode())
-                            ? demerger.getMainStockCode() : action.getStockCode();
-                    instrumentAliasService.moveIsin(parentCode, action.getToIsin(), action.getExDate());
-                }
-                if (demerger != null && demerger.getDemergerStocks() != null) {
-                    LocalDate start = action.getAllotmentDate() != null ? action.getAllotmentDate() : action.getExDate();
-                    for (DemergerDetail.DemergerStock stock : demerger.getDemergerStocks()) {
-                        if (StringUtils.isNotBlank(stock.getIsin())) {
-                            instrumentAliasService.registerIsinFrom(stock.getStockCode(), stock.getIsin(), start);
-                        }
-                    }
-                }
-            }
-            default -> {
-                // NAME_OR_SYMBOL_CHANGE moves its ISIN on perform once the code moves; other types carry no ISIN.
-            }
+    private void putOnFile(IssuedIsin issued) {
+        if (issued.replacesEarlier()) {
+            instrumentAliasService.moveIsin(issued.stockCode(), issued.isin(), issued.from());
+        } else {
+            instrumentAliasService.registerIsinFrom(issued.stockCode(), issued.isin(), issued.from());
         }
     }
 
@@ -199,9 +213,21 @@ public class CorporateActionService {
         return corporateActionRepository.findByIdIn(ids, latestRecordFirst(pageable));
     }
 
+    /** Removes an action recorded by mistake; refused once holdings, trades or the ISINs on file rest on it (W-656). */
     @Transactional
     public void deleteCorporateActions(String id) {
-        corporateActionRepository.deleteById(id);
+        CorporateActionEntity action = getCorporateActionDetails(id);
+        String named = "The " + action.getType() + " on " + action.getStockCode() + " (record date " + action.getRecordDate() + ")";
+        if (corporateActionUse.isUsed(action)) {
+            throw new BadRequestException(named + " has been performed or is on a recorded trade, so it cannot be deleted");
+        }
+        List<IssuedIsin> issued = IssuedIsin.of(action);
+        if (!issued.isEmpty()) {
+            throw new BadRequestException(named + " put on file "
+                    + issued.stream().map(IssuedIsin::describe).collect(Collectors.joining(", "))
+                    + ", so it cannot be deleted");
+        }
+        corporateActionRepository.delete(action);
     }
 
     public Page<CorporateActionEntity> getAllCorporateActions(Pageable pageable) {
@@ -984,6 +1010,9 @@ public class CorporateActionService {
             }
         }
         validateToIsin(actionWrapper.getType(), actionWrapper.getToIsin());
+        if (actionWrapper.getType() == CorporateActionType.STOCK_SPLIT) {
+            SplitRatio.parse(actionWrapper.getRatio());
+        }
     }
 
     private void validateIsinChangeData(String toIsin) {

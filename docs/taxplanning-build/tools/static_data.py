@@ -6,10 +6,14 @@ exchanges' staged events and the rate cards. Each database is filled on its own,
 
   static_data.py export ENV_FILE OUT.json          reads one database (read-only); ENV_FILE holds DATABASE_URL, _USERNAME, _PASSWORD
   static_data.py compare A.json B.json ...         prints every difference; exit 1 if there is one
+  static_data.py check ENV_DIR NAME...             exports each ENV_DIR/NAME.env to ENV_DIR/static/NAME.json, then compares them
   static_data.py fill TARGET.json OUT_DIR OTHER... writes the request bodies that add what TARGET lacks and an OTHER has
+  static_data.py correct TARGET.json OUT_DIR RIGHT.json
+                                                   writes RIGHT's facts for each company event TARGET states differently, one file
+                                                   per event, named by TARGET's id for it
 
-A fact two databases state differently is printed and never filled: which one is right is the owner's to say. A company event is
-compared but not filled; it is recorded through its own route.
+A fact two databases state differently is printed and never filled: which one is right is the owner's to say, and for a company
+event `correct` takes it from the database the owner names. Nothing here writes to a database.
 """
 import json
 import os
@@ -30,6 +34,14 @@ KEYS = {
     "brokercharges.charge_instruments": ("isin", "stock_code", "plan_type", "start_date"),
     "brokercharges.charge_schedules": ("schedule_code", "start_date"),
 }
+EVENTS = "corporate.corporate_action"
+# The event's columns its route takes by the same name; the demerger's own are nested in the request
+EVENT_FACTS = ("stock_code", "stock_name", "to_stock_code", "to_stock_name", "to_isin", "type", "asset_type", "description", "action_price",
+               "ratio", "priority", "ex_date", "record_date", "allotment_date", "announcement_date", "window_opens", "window_closes",
+               "window_settles")
+DEMERGER_FACTS = ("demerger_ratio", "demerger_price_ratio", "main_stock_code", "main_stock_name")
+LEG_FACTS = ("kind", "target_stock_code", "target_stock_name", "target_isin", "ratio", "cost_share_percent", "credited_on", "cash_per_unit",
+             "face_value_to", "call_amount", "call_due_date", "lapse_date")
 EVENT_PARTS = {"legs": "corporate.corporate_action_legs", "demerger_stocks": "corporate.corporate_action_demerger_stocks"}
 # Rows of one account. A table in neither list stops the export, so a new one is placed before it can drift unseen
 ACCOUNT_TABLES = {
@@ -136,6 +148,30 @@ def compare(paths):
     return 1 if found else 0
 
 
+def request(fact, columns):
+    return {re.sub("_(.)", lambda letter: letter.group(1).upper(), column): fact.get(column) for column in columns
+            if fact.get(column) is not None}
+
+
+def event_body(fact):
+    """The request that records this event, as POST and PUT /api/v1/admin/corporate-actions take it."""
+    body = request(fact, EVENT_FACTS)
+    if fact["demerger_stocks"]:
+        body["demergerDetail"] = {**request(fact, DEMERGER_FACTS), "demergerStocks": [
+            request(stock, ("stock_code", "stock_name", "isin")) for stock in fact["demerger_stocks"]]}
+    if fact["legs"]:
+        body["legs"] = [request(leg, LEG_FACTS) for leg in sorted(fact["legs"], key=lambda leg: leg["leg_index"])]
+    return body
+
+
+def missing_events(target, others, lacking):
+    """The events to record, and those that may be one target already holds under another record date: sent, they would be there twice."""
+    held = target[EVENTS]
+    doubtful = [key for key in lacking if any(
+        own[:2] == key[:2] and any(key in rows[EVENTS] and own not in rows[EVENTS] for rows in others) for own in held)]
+    return [event_body(fact) for key, fact in sorted(lacking.items()) if key not in doubtful], [(EVENTS, key) for key in doubtful]
+
+
 def fill_bodies(target, others):
     """The request bodies that add what target lacks, and the rows of the others that contradict it or one another."""
     clashes = []
@@ -159,6 +195,8 @@ def fill_bodies(target, others):
     codes = sorted({key[0] for key in lacking["portfolio.instruments"]} | set(identifiers))
     confirmable = [code for code in codes if instruments[code]["kind"] is not None]
     clashes += [("portfolio.instruments", (code,)) for code in codes if code not in confirmable]
+    events, doubtful = missing_events(target, others, {key: fact for key, fact in lacking[EVENTS].items() if (EVENTS, key) not in clashes})
+    clashes += doubtful
     bodies = {
         "confirmations": {"instruments": [{"stockCode": code, "name": instruments[code]["name"], "kind": instruments[code]["kind"],
                                            "category": instruments[code]["category"], "identifiers": identifiers.get(code, [])}
@@ -174,24 +212,68 @@ def fill_bodies(target, others):
                                        "valuePerUnitRupees": fact["value_per_unit_rupees"], "basis": fact["basis"],
                                        "exchange": fact["exchange"], "quotedOn": fact["quoted_on"]}
                                       for fact in lacking["portfolio.instrument_valuations"].values()]},
+        "events": {"events": events},
     }
     unfilled = [table for table in KEYS if lacking[table] and table.split(".")[1] not in
-                ("instruments", "instrument_aliases", "instrument_fund_shares", "instrument_valuations")]
+                ("instruments", "instrument_aliases", "instrument_fund_shares", "instrument_valuations", "corporate_action")]
     return bodies, sorted(set(clashes), key=str), unfilled
 
 
 def fill(target_path, out_dir, other_paths):
     bodies, clashes, unfilled = fill_bodies(load(target_path), [load(path) for path in other_paths])
-    os.makedirs(out_dir, exist_ok=True)
+    events = bodies.pop("events")["events"]
     for name, body in bodies.items():
-        with open(os.path.join(out_dir, name + ".json"), "w") as file:
-            json.dump(body, file, indent=1, ensure_ascii=False)
+        write(out_dir, name, body)
         print(f"{name}: {len(next(iter(body.values())))}")
+    # The route records one event a call
+    write_each(os.path.join(out_dir, "events"), {f"{number:03d}": body for number, body in enumerate(events, 1)})
+    print(f"events: {len(events)}")
     for table, key in clashes:
         print(f"not filled, stated differently or unconfirmed: {table} {key}")
     for table in unfilled:
         print(f"not filled, no route here: {table}")
     return 1 if clashes or unfilled else 0
+
+
+def corrections(target_rows, right):
+    """For each event both hold and state differently, target's id for it and right's facts."""
+    target = keyed(target_rows)[EVENTS]
+    ids = {tuple(row[column] for column in KEYS[EVENTS]): row["id"] for row in target_rows[EVENTS]}
+    return {ids[key]: event_body(fact) for key, fact in right[EVENTS].items() if key in target and target[key] != fact}
+
+
+def correct(target_path, out_dir, right_path):
+    with open(target_path) as file:
+        bodies = corrections(json.load(file), load(right_path))
+    write_each(os.path.join(out_dir, "corrections"), bodies)
+    for event_id, body in bodies.items():
+        print(f"{event_id}: {body['type']} on {body['stockCode']}, record date {body['recordDate']}")
+    print(f"corrections: {len(bodies)}")
+
+
+def check(env_dir, names):
+    out_dir = os.path.join(env_dir, "static")
+    os.makedirs(out_dir, exist_ok=True)
+    paths = [os.path.join(out_dir, name + ".json") for name in names]
+    for name, path in zip(names, paths, strict=True):
+        export(os.path.join(env_dir, name + ".env"), path)
+    return compare(paths)
+
+
+def write(out_dir, name, body):
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, name + ".json"), "w") as file:
+        json.dump(body, file, indent=1, ensure_ascii=False)
+
+
+def write_each(out_dir, bodies):
+    """One file a body, and none left from an earlier run, which would be sent again."""
+    if os.path.isdir(out_dir):
+        for old in os.listdir(out_dir):
+            if old.endswith(".json"):
+                os.remove(os.path.join(out_dir, old))
+    for name, body in bodies.items():
+        write(out_dir, name, body)
 
 
 def load(path):
@@ -205,6 +287,10 @@ if __name__ == "__main__":
         export(*arguments)
     elif command == "compare" and len(arguments) >= 2:
         sys.exit(compare(arguments))
+    elif command == "check" and len(arguments) >= 3:
+        sys.exit(check(arguments[0], arguments[1:]))
+    elif command == "correct" and len(arguments) == 3:
+        correct(*arguments)
     elif command == "fill" and len(arguments) >= 3:
         sys.exit(fill(arguments[0], arguments[1], arguments[2:]))
     else:

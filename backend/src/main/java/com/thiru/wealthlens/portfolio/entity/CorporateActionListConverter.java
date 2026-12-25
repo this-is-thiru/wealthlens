@@ -12,7 +12,8 @@ import tools.jackson.core.type.TypeReference;
  * <p>Each entry is this entity's own <b>snapshot copy</b> of a corporate action at the time it applied — not a
  * reference to the {@code corporate_action} table (W-337d1). {@code CorporateActionEntity} is itself a JPA
  * {@code @Entity} with its own table, so it cannot also be the element type of an {@code @ElementCollection} without
- * conflating "this lot's copy" with "a row in {@code corporate_action}"; no query anywhere filters inside the list.
+ * conflating "this lot's copy" with "a row in {@code corporate_action}"; the one query that
+ * looks inside the list asks only whether an action's id is there (W-656).
  *
  * <p>A copy keeps the action's audit fields (W-341), stored as they are (W-428c, D-1039 C3a).
  */

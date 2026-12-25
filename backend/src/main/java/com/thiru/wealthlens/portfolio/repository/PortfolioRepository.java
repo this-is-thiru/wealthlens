@@ -42,6 +42,11 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
 
     List<AssetEntity> findByStockCode(String stockCode);
 
+    /** Whether any lot carries this action's copy, whoever holds it (W-656); the copies are JSON, so the id is matched as written there. */
+    @Query(nativeQuery = true, value = "SELECT EXISTS (SELECT 1 FROM portfolio.assets"
+            + " WHERE corporate_actions_json LIKE '%\"id\":\"' || :corporateActionId || '\"%')")
+    boolean existsCarryingCorporateAction(@Param("corporateActionId") String corporateActionId);
+
     /** Every lot of one broker and holder, sold ones (quantity 0) too; a holdings reconciliation keeps the open ones (W-355a). */
     List<AssetEntity> findByEmailAndBrokerNameAndAccountHolderId(String email, BrokerName brokerName, String accountHolderId);
 
