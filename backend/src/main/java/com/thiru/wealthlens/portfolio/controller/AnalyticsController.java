@@ -3,20 +3,25 @@ package com.thiru.wealthlens.portfolio.controller;
 import com.thiru.wealthlens.portfolio.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.dto.analytics.PerformanceMetricsResponse;
 import com.thiru.wealthlens.portfolio.dto.analytics.PortfolioSummaryResponse;
+import com.thiru.wealthlens.portfolio.dto.analytics.TradeActivityResponse;
 import com.thiru.wealthlens.portfolio.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.dto.analytics.XirrResponse;
 import com.thiru.wealthlens.portfolio.service.AnalyticsService;
+import com.thiru.wealthlens.portfolio.service.TradeActivityService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @MeApi
@@ -26,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AnalyticsController {
 
     private final AnalyticsService analyticsService;
+    private final TradeActivityService tradeActivityService;
 
     @GetMapping("/portfolio-summary")
     public ResponseEntity<PortfolioSummaryResponse> getPortfolioSummary(@CallerEmail String email) {
@@ -40,6 +46,14 @@ public class AnalyticsController {
     @GetMapping("/performance-metrics")
     public ResponseEntity<PerformanceMetricsResponse> getPerformanceMetrics(@CallerEmail String email) {
         return ResponseEntity.ok(analyticsService.getPerformanceMetrics(UserMail.from(email)));
+    }
+
+    /** The totals of the user's trades between two dates, both included, or of all of them (W-649). */
+    @GetMapping("/trade-activity")
+    public TradeActivityResponse getTradeActivity(@CallerEmail String email,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate to) {
+        return tradeActivityService.activity(UserMail.from(email), from, to);
     }
 
     @PostMapping("/xirr")

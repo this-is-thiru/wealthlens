@@ -204,6 +204,26 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
     }
 
     @Test
+    void totals_whenTwoTradesWereCharged_addsThemAndNarrowsByDate() {
+        // Given -- the buy and the sale worked by hand above, 12.38 and 26.75
+        assertEquals(200, tradeV2(trade("INFY", "DELIVERY", "BUY", 10, 1000, "2025-06-10")).getStatusCode().value());
+        assertEquals(200, tradeV2(trade("INFY", "DELIVERY", "SELL", 10, 1100, "2025-07-10")).getStatusCode().value());
+
+        // When
+        JsonNode all = json(get("/api/v1/me/charges/user-charges/totals"));
+        JsonNode june = json(get("/api/v1/me/charges/user-charges/totals?from=2025-06-01&to=2025-06-30&assetType=EQUITY"));
+
+        // Then -- STT 10 + 11
+        assertEquals(2, all.get("charges").asInt(), all.toString());
+        assertMoney(39.13, all.get("totalCharges").asDouble());
+        assertEquals("STT", all.get("byCode").get(0).get("code").asString());
+        assertEquals("STATUTORY", all.get("byCode").get(0).get("category").asString());
+        assertMoney(21.0, all.get("byCode").get(0).get("amount").asDouble());
+        assertEquals(1, june.get("charges").asInt(), june.toString());
+        assertMoney(12.38, june.get("totalCharges").asDouble());
+    }
+
+    @Test
     void history_whenTheRangeStartsAfterItEnds_answers400NamingBothDates() {
         // When
         ResponseEntity<String> response = get("/api/v1/me/charges/user-charges?from=2026-01-01&to=2025-01-01");

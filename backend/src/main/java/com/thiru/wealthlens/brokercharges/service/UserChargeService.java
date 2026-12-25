@@ -9,6 +9,7 @@ import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
+import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -81,16 +82,11 @@ public class UserChargeService {
      *                             April" to another, and guessing wrong looks like missing charges
      */
     public Page<UserChargeEntity> findHistory(String email, LocalDate from, LocalDate to, AssetType assetType, Pageable pageable) {
-        if ((from == null) != (to == null)) {
-            throw new BadRequestException("A date range needs both from and to, or neither");
-        }
-        if (from != null && from.isAfter(to)) {
-            throw new BadRequestException("Date range starts after it ends: " + from + " is after " + to);
-        }
+        Optional<DatePeriod> period = DatePeriod.of(from, to);
         // Newest first, the id breaking a tie (W-358c3b, D-861 C3a); the asset type is matched in the query, so a page is a full page
         Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Direction.DESC, "transactionDate").and(Sort.by("id")));
-        if (from == null) {
+        if (period.isEmpty()) {
             return assetType == null ? userChargeRepository.findByEmail(email, newestFirst)
                     : userChargeRepository.findByEmailAndAssetType(email, assetType, newestFirst);
         }
