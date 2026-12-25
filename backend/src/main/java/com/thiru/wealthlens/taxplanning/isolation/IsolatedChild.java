@@ -58,6 +58,9 @@ public record IsolatedChild(ChildLimits limits, List<String> launch) {
         command.addAll(List.of(java, "-Xmx" + limits.heapMebibytes() + "m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1",
                 // No hsperfdata file: nobody may have nowhere to write it, and nothing needs to attach to the child.
                 "-XX:-UsePerfData",
+                // PDFBox logs, and a child's stdout is its reply: nothing may log there.
+                "-Dorg.apache.commons.logging.LogFactory=org.apache.commons.logging.impl.LogFactoryImpl",
+                "-Dorg.apache.commons.logging.Log=org.apache.commons.logging.impl.NoOpLog",
                 "-DsocksProxyHost=127.0.0.1", "-DsocksProxyPort=9", "-Djdk.net.hosts.file=/dev/null",
                 "-cp", System.getProperty("java.class.path")));
         // Inside the Spring Boot jar a class sits under BOOT-INF/classes, which only the jar's own launcher can load.

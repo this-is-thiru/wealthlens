@@ -13,7 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Reads an uploaded PDF in a child process ({@code DR 14} O6, "Parsing isolation"; W-131f): only {@link PdfReadChild} hands the
- * untrusted bytes to iText, run by {@link IsolatedChild} under its limits. The application trusts nothing from it but a
+ * untrusted bytes to PDFBox, run by {@link IsolatedChild} under its limits. The application trusts nothing from it but a
  * size-capped reply that parses strictly. Every way the child can fail is an {@code UNREADABLE} reading with its reason, so the
  * caller decides what it means; only a child that cannot be started is the application's fault.
  *
