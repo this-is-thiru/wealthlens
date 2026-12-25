@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.73` (PRs #166 to #169, merge b0f2e9a7), at Flyway v79.
+hosted. Dev, staging and prod run `m1.79` (PRs #170, #172, #174, #175, merge e72c8298), at Flyway v80.
 
 | § | What | When |
 |---|---|---|
@@ -156,15 +156,16 @@ V75 – V79 ran on dev, staging and prod with `m1.73` (PRs #166 to #169, merge `
 BSE event given BSE's number, eight links on file, and prod's one ICICIBANK trade and lot corrected to a share. Its recurring step, confirming
 what a new instrument is, is now in §1.3.
 
-**The next release, both sessions.** One release carries everything on `master` after `b0f2e9a7`, on dev, then staging, then prod, each after a
+V80 ran on dev, staging and prod with `m1.79` (PRs #170, #172, #174 and #175, merge `e72c8298`) on 2026-12-25 via `deploy-m1.79.sh`, and §1.91
+(W-651) was applied and removed (run log; its text, with the way back, is in git at `e72c8298`): five cards for exchange-traded funds created on
+each (81 → 86), a second seed creating nothing, no recorded charge changed. Delete those five cards before starting an older build, which would
+refuse share trades. A sale of a fund with no holdings figures is recorded as not priced: register them first (§1.5).
+
+**The next release, both sessions.** One release carries everything on `master` after `e72c8298`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-636, gains for 2024-25 | B, #170 | none | nothing: rule data in the jar |
-| W-540q5, a merger's cost across lots | A, #172 | none | nothing: no merger is on file |
-| W-651, exchange-traded funds' charges | A, #174 | V80 | the charges seed right after the start, §1.91 |
-| W-653, a merged share's route | A, #175 | none | nothing: no merger is on file |
 | W-637, W-640, gains for 2023-24 and the indexed cost before 23-7-2024 | B, #173 | none | nothing: rule data in the jar |
 | W-638, W-609, a listed gold or silver fund's unit and a gift of ESOP shares | B, #173 | none | nothing: rule data in the jar |
 
@@ -278,54 +279,6 @@ PSQL <<< "SELECT DISTINCT stock_code, maturity_date FROM portfolio.assets WHERE 
 `GOLD_BOND`, adding `"maturesOn": "<yyyy-mm-dd>"` as its holding certificate or demat statement gives it — eight years from the RBI's issue date,
 not from the demat credit. A stored row naming another day (the list above) is corrected first, or a sale of it is refused.
 **A second run is safe.** **Way back:** confirm again with the right day; the last one stated stands.
-
-### 1.91 W-651 (D-1636) — exchange-traded funds' rate cards · owner · **every database · once, right after the start that applies V80**
-
-**Why.** An exchange-traded fund was charged a share's securities transaction tax. V80 lets a rate card name the kind of instrument, and five
-new statutory cards name `EXCHANGE_TRADED_FUND`. V80 runs at the start; the cards enter only through the seed. Until the seed, a fund's trade
-is still charged as a share, so seed before entering or importing trades. Charges already recorded stay as they are (C1 a).
-
-**Before (read-only, `PSQL`, §0.2).** Cards on file, and how many name a kind (expected 0):
-
-```zsh
-PSQL <<< "SELECT count(*) AS cards, count(instrument_kind) AS naming_a_kind FROM brokercharges.charge_schedules;"
-```
-
-The funds held, and the latest year whose holdings figures are on file. A sale of one with no year is recorded `RULE_NOT_PRICED`, without the
-tax, and listed in the gaps report; register its figures first, as in §1.5:
-
-```zsh
-PSQL <<< "SELECT i.stock_code, max(s.tax_year) AS latest_year FROM portfolio.instruments i LEFT JOIN portfolio.instrument_fund_shares s ON s.stock_code = i.stock_code WHERE i.kind = 'EXCHANGE_TRADED_FUND' GROUP BY i.stock_code ORDER BY i.stock_code;"
-```
-
-The shares whose kind is not on file. Any of them that is a fund is charged as a share until it is confirmed (§1.3):
-
-```zsh
-PSQL <<< "SELECT stock_code, name FROM portfolio.instruments WHERE asset_type = 'EQUITY' AND kind IS NULL ORDER BY stock_code;"
-```
-
-**Seed (`$BASE`, `$ADMIN_TOKEN` as above).** `schedulesCreated` names the five `STATUTORY_ETF_…` cards, and any other card this database lacked:
-
-```zsh
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
-```
-
-**After (read-only).** Five rows, two of them open (`…_2025_04`):
-
-```zsh
-PSQL <<< "SELECT schedule_code, segment, start_date, end_date FROM brokercharges.charge_schedules WHERE instrument_kind = 'EXCHANGE_TRADED_FUND' ORDER BY schedule_code;"
-```
-
-**A second run is safe:** a card on file is left alone and listed under `schedulesSkipped`.
-
-**Way back.** Delete the five cards **before** starting an earlier build: it does not read `instrument_kind`, so it would find two statutory
-cards for one share trade and refuse it. Flyway does not undo V80; the column stays, unused. Back up first, delete, then restart the app, which
-caches cards:
-
-```zsh
-PSQL <<< "\copy (SELECT * FROM charge_schedules) TO '/w/charge-schedules-backup.csv' CSV HEADER"
-PSQL <<< "DELETE FROM brokercharges.charge_schedules WHERE instrument_kind = 'EXCHANGE_TRADED_FUND';"
-```
 
 V72 ran on dev, staging and prod with `m1.40` (PR #136, merge `cea53a62`) on 2026-12-21 via `deploy-m1.40.sh`, and §1.67 (W-600,
 D-1507) read no `portfolio.instrument_business_trusts` before and the table, empty, after on all three, and was removed (run log; its text is in
@@ -639,3 +592,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-24 | dev | start `m1.73` (b0f2e9a7; PRs #166 to #169: W-622a, W-622b, W-540q7, W-635, W-650; V75 – V79), §1.90, §1.5, `deploy-m1.73.sh` | session A, on the owner's word | dump `dev-pre-m1.73.dump` 1348833 B; v74 → v79, 0 failed; portfolio 18 tables, others unchanged; pending trades 0; 112 instruments confirmed from the lists, 3 test or old codes left unconfirmed, a second pass proposed 0; 47 staged BSE events given BSE's number, 0 left; 2025-26 holdings shares of 23 funds registered, then 0; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.70), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-24 | staging | start `m1.73` (b0f2e9a7; PRs #166 to #169: W-622a, W-622b, W-540q7, W-635, W-650; V75 – V79), §1.90, §1.5, `deploy-m1.73.sh` | session A, on the owner's word | dump `staging-pre-m1.73.dump` 858375 B; v74 → v79, 0 failed; portfolio 18 tables, others unchanged; pending trades 0; 115 instruments confirmed from the lists, 5 test or old codes left unconfirmed, a second pass proposed 0; 94 staged BSE events given BSE's number, 0 left; 2025-26 holdings shares of 27 funds registered, then 0; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.70), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-24 | prod | start `m1.73` (b0f2e9a7; PRs #166 to #169: W-622a, W-622b, W-540q7, W-635, W-650; V75 – V79), §1.90, §1.5, `deploy-m1.73.sh` | session A, on the owner's word | dump `prod-pre-m1.73.dump` 863675 B; v74 → v79, 0 failed; portfolio 18 tables, others unchanged; pending trades 0; one ICICIBANK trade and its lot corrected from a mutual fund to a share, copied first; 114 instruments confirmed from the lists, 1 test or old codes left unconfirmed, a second pass proposed 0; 95 staged BSE events given BSE's number, 0 left; 2025-26 holdings shares of 27 funds registered, then 0; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.70), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.73 now on every database |
+| 2026-12-25 | dev | start `m1.79` (e72c8298; PRs #170, #172, #174, #175: W-636, W-540q5, W-651, W-653; V80), §1.91, `deploy-m1.79.sh` | session A, on the owner's word | dump `dev-pre-m1.79.dump` 1549719 B; v79 → v80, 0 failed; tables by schema unchanged; pending trades 0; five `STATUTORY_ETF_…` cards created (81 → 86), a second seed creating 0, no drift; a purchase priced and not recorded: a fund bears no securities transaction tax, a share does; every equity code has a kind; `PHARMABEES` and `SMALL250` have no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.73), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-25 | staging | start `m1.79` (e72c8298; PRs #170, #172, #174, #175: W-636, W-540q5, W-651, W-653; V80), §1.91, `deploy-m1.79.sh` | session A, on the owner's word | dump `staging-pre-m1.79.dump` 871520 B; v79 → v80, 0 failed; tables by schema unchanged; pending trades 0; five `STATUTORY_ETF_…` cards created (81 → 86), a second seed creating 0, no drift; a purchase priced and not recorded: a fund bears no securities transaction tax, a share does; 5 test codes have no kind; `SMALL250` has no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.73), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-25 | prod | start `m1.79` (e72c8298; PRs #170, #172, #174, #175: W-636, W-540q5, W-651, W-653; V80), §1.91, `deploy-m1.79.sh` | session A, on the owner's word | dump `prod-pre-m1.79.dump` 876755 B; v79 → v80, 0 failed; tables by schema unchanged; pending trades 0; five `STATUTORY_ETF_…` cards created (81 → 86), a second seed creating 0, no drift; a purchase priced and not recorded: a fund bears no securities transaction tax, a share does; one test code has no kind; `SMALL250` has no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.73), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.79 now on every database |
