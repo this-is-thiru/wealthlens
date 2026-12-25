@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
+import com.thiru.wealthlens.shared.entity.query.SearchableField;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
 import jakarta.persistence.Column;
@@ -28,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.*;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -196,6 +198,16 @@ public class TransactionEntity {
 	@Embedded
 	@Setter(value = AccessLevel.NONE)
 	private AuditColumns auditMetadata = new AuditColumns();
+
+	/** What a search may filter on; the owner's email is never one, it comes from the token (W-663). */
+	public static final Map<String, SearchableField> SEARCHABLE_FIELDS = Map.of(
+			"transaction_date", SearchableField.date("transactionDate"),
+			"transaction_type", SearchableField.constant("transactionType", TransactionType.class),
+			"account_holder_id", SearchableField.text("accountHolderId"),
+			"exchange_name", SearchableField.text("exchangeName"),
+			"stock_code", SearchableField.text("stockCode"),
+			"broker_name", SearchableField.constant("brokerName", BrokerName.class),
+			"asset_type", SearchableField.constant("assetType", AssetType.class));
 
 	@PrePersist
 	void assignIdIfAbsent() {

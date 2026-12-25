@@ -169,7 +169,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-647 (part 1), W-660, W-661, W-662 | B, `m1.75` | none | Nothing: rule data in the jar, and reads |
+| W-647 (part 1), W-660, W-661, W-662, W-663 | B, `m1.75` | none | Nothing: rule data in the jar, and reads |
 | W-655, W-656, W-657 | A, `m1.87` | none | Nothing: two routes and the tool of §1.92 |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**

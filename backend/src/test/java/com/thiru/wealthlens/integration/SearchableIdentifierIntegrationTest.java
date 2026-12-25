@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.entity.query.FilterOperation;
 import com.thiru.wealthlens.shared.entity.query.QueryBuilder;
 import com.thiru.wealthlens.shared.entity.query.QueryFilter;
 import java.time.LocalDate;
@@ -73,10 +74,9 @@ class SearchableIdentifierIntegrationTest extends AbstractIntegrationTest {
     void find_whenAnAdHocSpecificationNamesTheJavaField_findsTheAsset() {
         // Given — the admin search path's QueryFilter shape: account_holder_id, remapped to its Java name (accountHolderId)
         List<QueryFilter> filters = new ArrayList<>(List.of(
-                QueryFilter.builder().filterKey("account_holder_id").operation(QueryFilter.FilterOperation.EQUALS)
+                QueryFilter.builder().filterKey("account_holder_id").operation(FilterOperation.EQUALS)
                         .value(holderId(USER, HOLDER)).isDateField(false).build()));
-        QueryFilter.validateAndSanitizationOfQueryFilters(filters, UserMail.from(USER));
-        Specification<AssetEntity> specification = QueryBuilder.build(filters);
+        Specification<AssetEntity> specification = QueryBuilder.build(UserMail.from(USER), AssetEntity.SEARCHABLE_FIELDS, filters);
 
         // When / Then
         assertThat(portfolioRepository.findAll(specification)).hasSize(1);

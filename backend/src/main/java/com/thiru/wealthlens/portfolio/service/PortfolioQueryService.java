@@ -271,8 +271,7 @@ public class PortfolioQueryService {
     }
 
     private static Specification<AssetEntity> filtersFor(UserMail userMail, List<QueryFilter> queryFilters) {
-        QueryFilter.validateAndSanitizationOfQueryFilters(queryFilters, userMail);
-        return QueryBuilder.build(queryFilters);
+        return QueryBuilder.build(userMail, AssetEntity.SEARCHABLE_FIELDS, queryFilters);
     }
 
     private record LotEvidenceKey(LocalDate buyDate, CostEvidence costEvidence, AcquisitionDateBound acquisitionDateBound) {

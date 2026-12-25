@@ -130,9 +130,7 @@ public class TransactionService {
     }
 
     public Page<TransactionResponse> userTransactions(UserMail userMail, List<QueryFilter> queryFilters, Pageable pageable) {
-        QueryFilter.validateAndSanitizationOfQueryFilters(queryFilters, userMail);
-        Specification<TransactionEntity> specification = QueryBuilder.build(queryFilters);
-        return withCharges(userMail, transactionRepository.findAll(specification, newestFirst(pageable)));
+        return withCharges(userMail, transactionRepository.findAll(filtersFor(userMail, queryFilters), newestFirst(pageable)));
     }
 
     /**
@@ -140,11 +138,14 @@ public class TransactionService {
      * trade is not recorded yet and the sheet has no column to say so (W-386d). Oldest first, the id breaking a tie.
      */
     public List<TransactionEntity> exportedTransactions(UserMail userMail, List<QueryFilter> queryFilters) {
-        QueryFilter.validateAndSanitizationOfQueryFilters(queryFilters, userMail);
         Specification<TransactionEntity> recorded = (root, query, cb) -> cb.or(cb.isNull(root.get("status")),
                 cb.notEqual(root.get("status"), TransactionStatus.TEMPORARY));
-        Specification<TransactionEntity> filters = QueryBuilder.build(queryFilters);
-        return transactionRepository.findAll(filters.and(recorded), Sort.by("transactionDate").and(Sort.by("id")));
+        return transactionRepository.findAll(filtersFor(userMail, queryFilters).and(recorded),
+                Sort.by("transactionDate").and(Sort.by("id")));
+    }
+
+    private static Specification<TransactionEntity> filtersFor(UserMail userMail, List<QueryFilter> queryFilters) {
+        return QueryBuilder.build(userMail, TransactionEntity.SEARCHABLE_FIELDS, queryFilters);
     }
 
     public Page<TransactionResponse> getAllUserTransactions(UserMail userMail, Pageable pageable) {

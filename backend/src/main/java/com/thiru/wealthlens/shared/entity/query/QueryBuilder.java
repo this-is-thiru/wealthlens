@@ -1,86 +1,59 @@
 package com.thiru.wealthlens.shared.entity.query;
 
-import com.thiru.wealthlens.shared.util.time.TLocalDate;
-import jakarta.persistence.criteria.Path;
-import java.time.format.DateTimeParseException;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.entity.query.QueryFilter.LogicalOperation;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Builds a {@link Specification} from a caller's ad-hoc {@link QueryFilter} list (W-337e, D-949 C6a).
- *
- * <p>Every filter's key is the Java property name on the target entity (not the stored column name), the same way
- * a JPQL {@code WHERE} clause always is.
+ * Builds the {@link Specification} of one user's search from the {@link QueryFilter}s they sent (W-337e, D-949 C6a; W-663). The
+ * user's own email is joined by "and" outside every group, so no filter reaches another user's rows.
  */
 public final class QueryBuilder {
 
-    /**
-     * {@code QueryFilter}'s keys are the stored field's own name (snake_case). A JPQL-style
-     * {@link Specification} always needs the Java property name, so every key is translated here.
-     */
-    private static final Map<String, String> JAVA_PROPERTY_NAMES = Map.ofEntries(
-            Map.entry("email", "email"),
-            Map.entry("transaction_date", "transactionDate"),
-            Map.entry("transaction_type", "transactionType"),
-            Map.entry("account_holder_id", "accountHolderId"),
-            Map.entry("exchange_name", "exchangeName"),
-            Map.entry("stock_code", "stockCode"),
-            Map.entry("broker_name", "brokerName"),
-            Map.entry("asset_type", "assetType")
-    );
-
-    /** The LIKE escape character a `STARTS_WITH` prefix is written with. */
-    private static final char ESCAPE = '\\';
+    private static final String EMAIL = "email";
 
     private QueryBuilder() {
     }
 
-    public static <T> Specification<T> build(List<QueryFilter> queryFilters) {
-        return Specification.allOf(queryFilters.stream().map(QueryBuilder::<T>toSpecification).toList());
+    /** @param fields the fields the searched entity may be filtered on, by the name a caller sends */
+    public static <T> Specification<T> build(UserMail userMail, Map<String, SearchableField> fields, List<QueryFilter> queryFilters) {
+        Specification<T> owned = (row, _, criteria) -> criteria.equal(row.get(EMAIL), userMail.getEmail());
+        // An email the caller names is dropped: whose rows are read comes from the token alone
+        Stream<Specification<T>> asked = queryFilters.stream().filter(filter -> !EMAIL.equals(filter.getFilterKey()))
+                .map(filter -> toSpecification(fields, filter));
+        return Specification.allOf(Stream.concat(Stream.of(owned), asked).toList());
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static <T> Specification<T> toSpecification(QueryFilter queryFilter) {
-        sanitize(queryFilter);
-        String attribute = JAVA_PROPERTY_NAMES.getOrDefault(queryFilter.getFilterKey(), queryFilter.getFilterKey());
-        Object value = queryFilter.getValue();
-
-        return (root, query, cb) -> {
-            Path path = root.get(attribute);
-            return switch (queryFilter.getOperation()) {
-                case EQUALS -> cb.equal(path, value);
-                case NOT_EQUALS -> cb.notEqual(path, value);
-                case GREATER_THAN -> cb.greaterThan(path, (Comparable) value);
-                case LESSER_THAN -> cb.lessThan(path, (Comparable) value);
-                case GREATER_THAN_OR_EQUAL_TO -> cb.greaterThanOrEqualTo(path, (Comparable) value);
-                case LESSER_THAN_OR_EQUAL_TO -> cb.lessThanOrEqualTo(path, (Comparable) value);
-                case STARTS_WITH -> cb.like((Path<String>) path, literal(String.valueOf(value)) + "%", ESCAPE);
-                case CONTAINS -> path.in(queryFilter.getValues());
-                case IS_NULL -> cb.isNull(path);
-                case IS_NOT_NULL -> cb.isNotNull(path);
-            };
-        };
-    }
-
-    /** The caller's text as a literal LIKE prefix: its own % and _ match themselves, not any text (W-388a, D-1092). */
-    private static String literal(String text) {
-        return text.replace(String.valueOf(ESCAPE), String.valueOf(ESCAPE) + ESCAPE)
-                .replace("%", ESCAPE + "%").replace("_", ESCAPE + "_");
-    }
-
-    // A request refuses a filter without isDateField (QueryFilter, W-388a); one built in code without it still fails on unboxing
-    // (QueryFilterSearchIntegrationTest#search_whenIsDateFieldNotSet_throwsNullPointerException).
-    private static void sanitize(QueryFilter queryFilter) {
-        if (queryFilter.getIsDateField()) {
-            String value = (String) queryFilter.getValue();
-            try {
-                queryFilter.setValue(TLocalDate.convertToDate(value));
-            } catch (DateTimeParseException e) {
-                // The caller's value, so a 400 naming it (W-415), not the parser's 500
-                throw new IllegalArgumentException("A date filter's value must be a date as yyyy-MM-dd; got '" + value + "' for "
-                        + queryFilter.getFilterKey(), e);
-            }
+    private static <T> Specification<T> toSpecification(Map<String, SearchableField> fields, QueryFilter filter) {
+        if (filter.getLogicalOperation() == LogicalOperation.OR || filter.getExpressionLogicalOperation() == LogicalOperation.OR) {
+            throw new BadRequestException("Filters are joined by AND; put the ones of which any may hold in a group: {\"anyOf\": [...]}");
         }
+        if (filter.getAnyOf() == null) {
+            return condition(fields, filter);
+        }
+        if (filter.getFilterKey() != null || filter.getAnyOf().isEmpty()) {
+            throw new BadRequestException("An anyOf group holds at least one filter and names no filterKey of its own");
+        }
+        return Specification.anyOf(filter.getAnyOf().stream().map(member -> QueryBuilder.<T>condition(fields, member)).toList());
+    }
+
+    private static <T> Specification<T> condition(Map<String, SearchableField> fields, QueryFilter filter) {
+        if (filter.getAnyOf() != null) {
+            throw new BadRequestException("An anyOf group cannot hold another group");
+        }
+        String filterKey = filter.getFilterKey();
+        if (filterKey == null || !fields.containsKey(filterKey)) {
+            throw new BadRequestException("These fields are not allowed for filtering: [" + filterKey + "]");
+        }
+        if (filter.getOperation() == null) {
+            throw new BadRequestException("A filter on " + filterKey + " needs an operation");
+        }
+        SearchableField field = fields.get(filterKey);
+        FilterOperation.Condition condition = filter.getOperation().on(field, filter);
+        return (row, _, criteria) -> condition.on(criteria, row.get(field.property()));
     }
 }

@@ -215,14 +215,14 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void searchAssets_whenAFilterDoesNotSayWhetherItIsADate_expected400NamingIt() {
-        // Given — W-388a (D-1092): a filter without isDateField unboxed a null and answered 500
+    void searchAssets_whenAFilterAsksForOrOutsideAGroup_expected400NamingTheGroup() {
+        // Given — W-663: OR was accepted and joined by AND; the field's own type now says whether a value is a date
         String body = """
-                {"queryFilters": [{"filterKey": "stock_code", "operation": "EQUALS", "value": "TCS"}]}""";
+                {"queryFilters": [{"filterKey": "stock_code", "operation": "EQUALS", "value": "TCS", "logicalOperation": "OR"}]}""";
 
         // When / Then
         assertAnswered(exchange(HttpMethod.POST, "/api/v1/me/portfolio/assets/search", MediaType.APPLICATION_JSON, body),
-                HttpStatus.BAD_REQUEST, "Field 'queryFilters[0].isDateField' must say whether the filter's value is a date: true or false");
+                HttpStatus.BAD_REQUEST, "Filters are joined by AND; put the ones of which any may hold in a group: {\"anyOf\": [...]}");
     }
 
     @Test
