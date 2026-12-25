@@ -82,13 +82,20 @@
             <artifactId>flying-saucer-pdf</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.itextpdf</groupId>
-            <artifactId>itextpdf</artifactId>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
         </dependency>
-        <!-- iText 5 opens an encrypted PDF only through BouncyCastle: an uploaded certificate may be one (W-126b) -->
+        <!-- Spring Security's Argon2 encoder runs on BouncyCastle (W-358d3) -->
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
+        </dependency>
+
+        <!-- PDFBox loads its certificate security handler for any encrypted PDF, and that needs this (W-670) -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
+            <scope>runtime</scope>
         </dependency>
 
         <!-- The spec only, no UI: a browser cannot carry the admin token a page in the admin zone needs (W-359b C1a) -->

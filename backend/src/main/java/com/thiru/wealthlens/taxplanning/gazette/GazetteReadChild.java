@@ -1,8 +1,6 @@
 package com.thiru.wealthlens.taxplanning.gazette;
 
-import com.itextpdf.text.ExceptionConverter;
-import com.itextpdf.text.pdf.PdfReader;
-import com.itextpdf.text.pdf.parser.PdfTextExtractor;
+import com.thiru.wealthlens.taxplanning.isolation.BundledFont;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -14,11 +12,14 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The child process that reads a Gazette copy (W-398f, {@code DR 14} O6 "Parsing isolation"): with {@code PdfReadChild} the only
- * code that hands untrusted bytes to iText. It reads the copy from stdin and the terms from its one argument, writes one
+ * code that hands untrusted bytes to PDFBox. It reads the copy from stdin and the terms from its one argument, writes one
  * {@link GazetteReading} as JSON to stdout and exits; it has no Spring, no rule pack and no database, so a hostile copy that takes
  * it over reaches nothing but this process.
  *
@@ -41,6 +42,7 @@ public final class GazetteReadChild {
 
     /** @param args one {@link GazetteReading.Terms} as JSON */
     public static void main(String[] args) throws IOException {
+        BundledFont.useForEveryMissingFont();
         GazetteReading.Terms terms = JSON.readValue(args[0], GazetteReading.Terms.class);
         GazetteReading reply = read(System.in.readAllBytes(), terms);
         // The reply is the process's output, not a log line: FileDescriptor.out, so no logger can interleave with it.
@@ -50,39 +52,31 @@ public final class GazetteReadChild {
     }
 
     static GazetteReading read(byte[] pdf, GazetteReading.Terms terms) {
-        PdfReader reader;
-        try {
-            reader = new PdfReader(pdf);
-        } catch (IOException | ExceptionConverter e) {
-            return unreadable(e);
-        }
-        try {
-            return search(reader, lowered(terms.leadWhenAny()), lowered(terms.leadWhenAll()));
-        } catch (IOException | ExceptionConverter e) {
-            return unreadable(e);
-        } finally {
-            reader.close();
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            return search(document, lowered(terms.leadWhenAny()), lowered(terms.leadWhenAll()));
+        } catch (IOException e) {
+            return new GazetteReading(GazetteReading.Outcome.UNREADABLE, 0, List.of(), List.of(), String.valueOf(e.getMessage()));
         }
     }
 
-    private static GazetteReading search(PdfReader reader, List<String> any, List<String> all) throws IOException {
+    private static GazetteReading search(PDDocument document, List<String> any, List<String> all) throws IOException {
         Set<String> seen = new LinkedHashSet<>();
-        for (int page = 1; page <= reader.getNumberOfPages(); page++) {
-            String lower = normalised(PdfTextExtractor.getTextFromPage(reader, page)).toLowerCase(Locale.ROOT);
+        for (int page = 1; page <= document.getNumberOfPages(); page++) {
+            String lower = normalised(text(document, page)).toLowerCase(Locale.ROOT);
             any.stream().filter(lower::contains).forEach(seen::add);
             all.stream().filter(lower::contains).forEach(seen::add);
             if (any.stream().anyMatch(seen::contains) || (!all.isEmpty() && seen.containsAll(all))) {
-                return new GazetteReading(GazetteReading.Outcome.READ, page, List.copyOf(seen), sections(reader, page), "");
+                return new GazetteReading(GazetteReading.Outcome.READ, page, List.copyOf(seen), sections(document, page), "");
             }
         }
         return new GazetteReading(GazetteReading.Outcome.READ, 0, List.of(), List.of(), "");
     }
 
-    private static List<String> sections(PdfReader reader, int page) throws IOException {
+    private static List<String> sections(PDDocument document, int page) throws IOException {
         Set<String> sections = new TreeSet<>();
-        int last = Math.min(reader.getNumberOfPages(), page + PAGES_AFTER_MATCH);
+        int last = Math.min(document.getNumberOfPages(), page + PAGES_AFTER_MATCH);
         for (int read = page; read <= last; read++) {
-            Matcher section = SECTION_OF_ACT.matcher(normalised(PdfTextExtractor.getTextFromPage(reader, read)));
+            Matcher section = SECTION_OF_ACT.matcher(normalised(text(document, read)));
             while (section.find()) {
                 sections.add(section.group(2) + " s." + section.group(1));
             }
@@ -99,8 +93,12 @@ public final class GazetteReadChild {
         return terms.stream().map(term -> term.toLowerCase(Locale.ROOT)).toList();
     }
 
-    private static GazetteReading unreadable(Exception e) {
-        Throwable cause = e instanceof ExceptionConverter converter ? converter.getException() : e;
-        return new GazetteReading(GazetteReading.Outcome.UNREADABLE, 0, List.of(), List.of(), String.valueOf(cause.getMessage()));
+    /** One page's text as it reads down the page, whatever order the PDF draws it in. */
+    private static String text(PDDocument document, int page) throws IOException {
+        PDFTextStripper stripper = new PDFTextStripper();
+        stripper.setSortByPosition(true);
+        stripper.setStartPage(page);
+        stripper.setEndPage(page);
+        return stripper.getText(document);
     }
 }

@@ -1,16 +1,15 @@
 package com.thiru.wealthlens.taxplanning.documents.parser;
 
-import com.itextpdf.text.pdf.PdfReader;
-import com.itextpdf.text.pdf.parser.ImageRenderInfo;
-import com.itextpdf.text.pdf.parser.LineSegment;
-import com.itextpdf.text.pdf.parser.PdfReaderContentParser;
-import com.itextpdf.text.pdf.parser.RenderListener;
-import com.itextpdf.text.pdf.parser.TextRenderInfo;
-import com.itextpdf.text.pdf.parser.Vector;
 import java.io.IOException;
+import java.io.Writer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.font.PDFontDescriptor;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.pdfbox.text.TextPosition;
 
 /**
  * A PDF's printed words with their places, page by page, top to bottom and left to right (W-126b): what L1 matches labels
@@ -31,22 +30,19 @@ record PrintedText(List<Word> words) {
     record Word(int page, int line, String text, float left, float right, float top, float bottom) {
     }
 
-    /** One run of text as the PDF draws it. */
-    private record Run(String text, float left, float right, float baseline, float top, float bottom) {
+    /** One run of text as the PDF draws it, with where each of its characters starts and ends. */
+    private record Run(String text, List<Float> lefts, List<Float> rights, float baseline, float top, float bottom) {
+
+        float left() {
+            return lefts.getFirst();
+        }
     }
 
-
     /** @throws IOException where a page's content cannot be read */
-    static PrintedText of(PdfReader reader) throws IOException {
-        List<Word> words = new ArrayList<>();
-        PdfReaderContentParser parser = new PdfReaderContentParser(reader);
-        int line = 0;
-        for (int page = 1; page <= reader.getNumberOfPages(); page++) {
-            float height = reader.getPageSize(page).getHeight();
-            List<Run> runs = parser.processContent(page, new Runs(height, new ArrayList<>())).runs();
-            line = addLines(words, runs, page, line);
-        }
-        return new PrintedText(words);
+    static PrintedText of(PDDocument document) throws IOException {
+        Runs runs = new Runs();
+        runs.writeText(document, Writer.nullWriter());
+        return new PrintedText(runs.words);
     }
 
     private static int addLines(List<Word> words, List<Run> runs, int page, int firstLine) {
@@ -77,7 +73,6 @@ record PrintedText(List<Word> words) {
         boolean spaceBefore = true;
         for (Run run : line) {
             String text = run.text();
-            float width = (run.right() - run.left()) / Math.max(1, text.length());
             int start = 0;
             while (start < text.length()) {
                 if (Character.isWhitespace(text.charAt(start))) {
@@ -89,8 +84,8 @@ record PrintedText(List<Word> words) {
                 while (end < text.length() && !Character.isWhitespace(text.charAt(end))) {
                     end++;
                 }
-                Word word = new Word(page, lineNumber, text.substring(start, end), run.left() + width * start,
-                        run.left() + width * end, run.top(), run.bottom());
+                Word word = new Word(page, lineNumber, text.substring(start, end), run.lefts().get(start),
+                        run.rights().get(end - 1), run.top(), run.bottom());
                 if (previous != null && !spaceBefore && word.left() - previous.right() < SAME_WORD) {
                     word = new Word(page, lineNumber, previous.text() + word.text(), previous.left(), word.right(),
                             Math.min(previous.top(), word.top()), Math.max(previous.bottom(), word.bottom()));
@@ -105,31 +100,63 @@ record PrintedText(List<Word> words) {
         }
     }
 
-    /** Gathers each run the page draws, its box measured from the page's top. */
-    private record Runs(float pageHeight, List<Run> runs) implements RenderListener {
+    /** Gathers each run a page draws, then sets the page's runs into words. */
+    private static final class Runs extends PDFTextStripper {
+
+        private final List<Word> words = new ArrayList<>();
+        private final List<Run> page = new ArrayList<>();
+        private final List<TextPosition> shown = new ArrayList<>();
+        private int line;
 
         @Override
-        public void renderText(TextRenderInfo info) {
-            LineSegment baseline = info.getBaseline();
-            float y = baseline.getStartPoint().get(Vector.I2);
-            runs.add(new Run(info.getText(), baseline.getStartPoint().get(Vector.I1), baseline.getEndPoint().get(Vector.I1),
-                    pageHeight - y, pageHeight - info.getAscentLine().getStartPoint().get(Vector.I2),
-                    pageHeight - info.getDescentLine().getStartPoint().get(Vector.I2)));
+        protected void startPage(PDPage started) {
+            page.clear();
         }
 
         @Override
-        public void beginTextBlock() {
-            // Runs carry their own places; a text block adds nothing to them
+        protected void showText(byte[] string) throws IOException {
+            shown.clear();
+            super.showText(string);
+            if (!shown.isEmpty()) {
+                page.add(run(shown));
+            }
+        }
+
+        /** Keeps the glyph; not handed on, as the stripper's own layout of the text is not used. */
+        @Override
+        protected void processTextPosition(TextPosition glyph) {
+            if (!glyph.getUnicode().isEmpty()) {
+                shown.add(glyph);
+            }
         }
 
         @Override
-        public void endTextBlock() {
-            // As beginTextBlock
+        protected void endPage(PDPage ended) {
+            line = addLines(words, page, getCurrentPageNo(), line);
         }
 
-        @Override
-        public void renderImage(ImageRenderInfo info) {
-            // Images hold no text for L1; a page of images alone is a scan (DR 13 row 72)
+        private static Run run(List<TextPosition> glyphs) {
+            StringBuilder text = new StringBuilder();
+            List<Float> lefts = new ArrayList<>();
+            List<Float> rights = new ArrayList<>();
+            for (TextPosition glyph : glyphs) {
+                // One glyph may stand for several characters, as "fi" does
+                String characters = glyph.getUnicode();
+                float width = glyph.getWidth() / characters.length();
+                for (int at = 0; at < characters.length(); at++) {
+                    lefts.add(glyph.getX() + width * at);
+                    rights.add(glyph.getX() + width * (at + 1));
+                }
+                text.append(characters);
+            }
+            TextPosition first = glyphs.getFirst();
+            float baseline = first.getY();
+            PDFontDescriptor font = first.getFont().getFontDescriptor();
+            // A font that states no ascent or descent is measured by its glyph
+            boolean measured = font != null && font.getAscent() != 0;
+            float top = measured ? baseline - font.getAscent() / 1000 * first.getYScale() : baseline - first.getHeight();
+            float bottom = measured ? baseline + Math.abs(font.getDescent()) / 1000 * first.getYScale() : baseline;
+            return new Run(text.toString(), lefts, rights, baseline, top, bottom);
         }
     }
 }

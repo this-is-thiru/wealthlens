@@ -171,6 +171,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 |---|---|---|---|
 | W-658, W-659 | A, `m1.88` | none | Nothing: libraries and one reader fix. Rehearse the packaged app on a copy first: Spring Boot, Flyway and the driver all move |
 | W-664, W-665 | B, `m1.75` | none | Nothing: reads |
+| W-670, W-671 | A, `m1.89` | none | Nothing: the PDF reader and the way an export is written. In the rehearsal, upload one PDF and download one workbook |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

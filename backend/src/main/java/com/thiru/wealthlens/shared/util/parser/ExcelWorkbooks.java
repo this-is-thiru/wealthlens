@@ -8,10 +8,12 @@ import java.util.List;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CreationHelper;
 import org.apache.poi.ss.usermodel.Font;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
 /**
- * Writes sheets to an XLSX stream.
+ * Writes sheets to an XLSX stream, holding {@value #ROWS_IN_MEMORY} rows of a sheet in memory at a time (W-671): earlier rows wait
+ * in a temporary file, deleted when the workbook closes, so a large export does not hold every cell on the heap.
  *
  * <p>The single place a workbook is produced. There were two, and three of the four faults fixed in
  * one of them were still present in the other a day later — a {@code CellStyle} per cell, a bare
@@ -19,6 +21,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
  * copies come to differ.
  */
 public final class ExcelWorkbooks {
+
+    private static final int ROWS_IN_MEMORY = 100;
 
     private ExcelWorkbooks() {
     }
@@ -32,7 +36,7 @@ public final class ExcelWorkbooks {
      */
     public static ByteArrayInputStream toStream(List<ExcelSheet<?>> sheets) {
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+        try (Workbook workbook = new SXSSFWorkbook(ROWS_IN_MEMORY)) {
             CellStyle headerStyle = headerStyle(workbook);
             CellStyle dateStyle = dateStyle(workbook);
             for (ExcelSheet<?> sheet : sheets) {
@@ -45,7 +49,7 @@ public final class ExcelWorkbooks {
         }
     }
 
-    private static CellStyle headerStyle(XSSFWorkbook workbook) {
+    private static CellStyle headerStyle(Workbook workbook) {
         CellStyle style = workbook.createCellStyle();
         Font font = workbook.createFont();
         font.setBold(true);
@@ -53,7 +57,7 @@ public final class ExcelWorkbooks {
         return style;
     }
 
-    private static CellStyle dateStyle(XSSFWorkbook workbook) {
+    private static CellStyle dateStyle(Workbook workbook) {
         CellStyle style = workbook.createCellStyle();
         CreationHelper createHelper = workbook.getCreationHelper();
         style.setDataFormat(createHelper.createDataFormat().getFormat(TCollectionUtil.DATE_FORMAT));

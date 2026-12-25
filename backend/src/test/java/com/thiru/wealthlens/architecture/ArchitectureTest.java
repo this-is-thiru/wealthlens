@@ -115,7 +115,7 @@ class ArchitectureTest {
                     .because("CLAUDE.md: controllers carry no business logic; they delegate to services");
 
     /**
-     * iText is handed untrusted bytes only in a child process ({@code DR 14} O6; W-131f for an upload, W-398f for a Gazette copy):
+     * PDFBox is handed untrusted bytes only in a child process ({@code DR 14} O6; W-131f for an upload, W-398f for a Gazette copy):
      * the two children and {@code PrintedText}, which only {@code PdfReadChild} calls, may read a PDF; nothing in the
      * application's own process may.
      */
@@ -123,8 +123,8 @@ class ArchitectureTest {
     static final ArchRule only_children_read_pdfs =
             noClasses()
                     .that().haveNameNotMatching(".*\\.(PdfReadChild|PrintedText|GazetteReadChild)(\\$.*)?")
-                    .should().dependOnClassesThat().haveFullyQualifiedName("com.itextpdf.text.pdf.PdfReader")
-                    .orShould().dependOnClassesThat().resideInAPackage("com.itextpdf.text.pdf.parser..")
+                    .should().dependOnClassesThat().haveFullyQualifiedName("org.apache.pdfbox.Loader")
+                    .orShould().dependOnClassesThat().resideInAPackage("org.apache.pdfbox.text..")
                     .because("DR 14 O6: a hostile PDF may reach only a child process under limits, never the application");
 
     /**
