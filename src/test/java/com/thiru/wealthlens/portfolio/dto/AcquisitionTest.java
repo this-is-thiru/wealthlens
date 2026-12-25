@@ -3,8 +3,8 @@ package com.thiru.wealthlens.portfolio.dto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;

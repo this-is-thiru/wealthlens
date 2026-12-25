@@ -1,8 +1,8 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
-import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
-import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
+import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;

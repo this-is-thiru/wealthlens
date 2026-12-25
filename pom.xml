@@ -320,7 +320,7 @@
                                 <rule>
                                     <element>PACKAGE</element>
                                     <includes>
-                                        <include>com.thiru.wealthlens.brokercharges.engine*</include>
+                                        <include>com.thiru.wealthlens.portfolio.charges.engine*</include>
                                     </includes>
                                     <limits>
                                         <limit>
@@ -338,7 +338,7 @@
                                 <rule>
                                     <element>CLASS</element>
                                     <includes>
-                                        <include>com.thiru.wealthlens.brokercharges.service.*</include>
+                                        <include>com.thiru.wealthlens.portfolio.charges.service.*</include>
                                     </includes>
                                     <limits>
                                         <limit>
@@ -655,15 +655,15 @@
                         <artifactId>pitest-maven</artifactId>
                         <configuration>
                             <targetClasses>
-                                <param>com.thiru.wealthlens.brokercharges.engine.*</param>
-                                <param>com.thiru.wealthlens.brokercharges.service.*</param>
+                                <param>com.thiru.wealthlens.portfolio.charges.engine.*</param>
+                                <param>com.thiru.wealthlens.portfolio.charges.service.*</param>
                                 <!-- Not taxplanning.engine: the legacy compute path, deleted by W-159; taxengine has its own
                                      profile above (W-288, D-574). -->
                                 <param>com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder*</param>
                                 <param>com.thiru.wealthlens.portfolio.service.TransactionService*</param>
                             </targetClasses>
                             <targetTests>
-                                <param>com.thiru.wealthlens.brokercharges.*</param>
+                                <param>com.thiru.wealthlens.portfolio.charges.*</param>
                                 <param>com.thiru.wealthlens.taxplanning.*</param>
                                 <!-- The trade ledger's own unit tests by name, not the whole portfolio suite (W-287, D-572). -->
                                 <param>com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorderTest</param>

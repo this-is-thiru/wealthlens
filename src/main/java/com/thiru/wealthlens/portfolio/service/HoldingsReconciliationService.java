@@ -1,8 +1,5 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
-import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
-import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.dto.HoldingStatement;
 import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation;
@@ -17,6 +14,9 @@ import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationCause;
 import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationStatus;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;

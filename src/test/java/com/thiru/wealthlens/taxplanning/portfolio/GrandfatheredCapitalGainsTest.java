@@ -7,8 +7,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation.Basis;
@@ -16,6 +14,8 @@ import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;

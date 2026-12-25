@@ -1,9 +1,9 @@
 package com.thiru.wealthlens.portfolio.service;
-import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
-import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
-import com.thiru.wealthlens.brokercharges.entity.model.ChargeSummaryReport;
-import com.thiru.wealthlens.brokercharges.entity.model.MonthlyChargeSummary;
-import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
+import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeComputation;
+import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.charges.entity.model.ChargeSummaryReport;
+import com.thiru.wealthlens.portfolio.charges.entity.model.MonthlyChargeSummary;
+import com.thiru.wealthlens.portfolio.charges.entity.model.YearlyChargeSummary;
 import com.thiru.wealthlens.portfolio.dto.FinancialReportResponse;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.dto.RealisedProfitsResponse;

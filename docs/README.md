@@ -35,8 +35,8 @@ One current doc per module, written from the code and citing it (W-357b, D-901; 
 | `portfolio.calculator` — loan, SIP and chit calculators | [`modules/calculator.md`](modules/calculator.md) |
 | `portfolio.template` — the upload template | [`modules/template.md`](modules/template.md) |
 | `auth` — accounts, sign-in, tokens | [`modules/auth.md`](modules/auth.md) |
-| `corporate` — corporate actions, recorded then applied per user and broker | [`modules/corporate.md`](modules/corporate.md) |
-| `brokercharges` — rate cards, the charge engine, what each trade cost | [`modules/brokercharges.md`](modules/brokercharges.md) |
+| `portfolio.event` — corporate actions, recorded then applied per user and broker | [`modules/event.md`](modules/event.md) |
+| `portfolio.charges` — rate cards, the charge engine, what each trade cost | [`modules/charges.md`](modules/charges.md) |
 | `portfolio` — trades, holdings, outcomes and reports | [`modules/portfolio.md`](modules/portfolio.md) |
 | `shared` — the privacy duties, and what every module stands on | [`modules/shared.md`](modules/shared.md) |
 | `taxengine` — income tax as data, and the engine | [`modules/taxengine.md`](modules/taxengine.md) |
@@ -45,6 +45,6 @@ One current doc per module, written from the code and citing it (W-357b, D-901; 
 Every module has its doc (W-357b complete).
 
 `charges-engine/` and `trade-ledger/`, the charge engine's and the trade ledger's design notes, were deleted by W-357b6b (D-909) and
-W-357b7c (D-913): what the code shows is in `modules/brokercharges.md` and `modules/portfolio.md`, each of which also says what the
+W-357b7c (D-913): what the code shows is in `modules/charges.md` and `modules/portfolio.md`, each of which also says what the
 design names the code cites mean (§10). Plans, reviews and D-rows that cite either folder read it at tag `docs-history-m1`:
 `git show docs-history-m1:docs/charges-engine/<file>` (or `…/trade-ledger/<file>`).

@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.SameDaySetOffRequest;
 import com.thiru.wealthlens.portfolio.dto.SameDaySetOffResponse;
@@ -12,6 +11,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TradeAmendmentEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.service.intake.InsideTenderWindow;

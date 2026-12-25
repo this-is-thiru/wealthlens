@@ -1,10 +1,5 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
-import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasesRegistered;
 import com.thiru.wealthlens.portfolio.dto.PendingTradeReleaseResponse;
@@ -18,6 +13,11 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionLegKind;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.repository.CorporateActionLegRepository;
+import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.service.PortfolioService.HeldTradeAttempt;
 import com.thiru.wealthlens.portfolio.service.intake.InsideTenderWindow;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;

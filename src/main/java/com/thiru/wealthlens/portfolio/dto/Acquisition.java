@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.dto;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import java.util.Collection;
 import java.util.Optional;
 

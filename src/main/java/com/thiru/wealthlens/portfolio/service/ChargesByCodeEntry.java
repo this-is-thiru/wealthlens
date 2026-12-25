@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.brokercharges.entity.ChargeCatalogueEntity;
-import com.thiru.wealthlens.brokercharges.repository.ChargeCatalogueRepository;
+import com.thiru.wealthlens.portfolio.charges.entity.ChargeCatalogueEntity;
+import com.thiru.wealthlens.portfolio.charges.repository.ChargeCatalogueRepository;
 import com.thiru.wealthlens.portfolio.dto.ChargesByCodeRequest;
 import com.thiru.wealthlens.portfolio.dto.HoldingCorrected;
 import com.thiru.wealthlens.portfolio.dto.TradeAmendmentResponse;

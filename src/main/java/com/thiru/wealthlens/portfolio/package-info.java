@@ -1,6 +1,6 @@
 @ApplicationModule(
     type = ApplicationModule.Type.OPEN,
-    allowedDependencies = {"shared", "auth", "corporate", "brokercharges"}
+    allowedDependencies = {"shared", "auth"}
 )
 package com.thiru.wealthlens.portfolio;
 

@@ -9,8 +9,6 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
-import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation;
 import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation.Line;
 import com.thiru.wealthlens.portfolio.dto.StockLastTrade;
@@ -21,6 +19,8 @@ import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationCause;
 import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationStatus;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;

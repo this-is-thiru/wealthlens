@@ -1,5 +1,5 @@
 package com.thiru.wealthlens.portfolio.entity.model;
-import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
+import com.thiru.wealthlens.portfolio.charges.entity.model.YearlyChargeSummary;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import java.time.LocalDateTime;

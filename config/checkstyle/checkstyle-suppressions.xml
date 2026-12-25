@@ -16,33 +16,33 @@
          from the repository root, where src sits. -->
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]WealthLensModulithTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]architecture[\\/]ArchitectureTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]ChargeAccumulatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]ChargeCalculatorRegistryTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]ChargeEngineTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]ChargeFormulaEvaluatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]ChargeGoldenFileTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]ChargeInstrumentResolverTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]ChargeInvariantTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]ChargeRoundingTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]ChargeScheduleResolverTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]DerivedChargeCalculatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]FlatChargeCalculatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]FormulaChargeCalculatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]PerUnitChargeCalculatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]ScopedFlatChargeCalculatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]SlabChargeCalculatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]engine[\\/]TurnoverChargeCalculatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]entity[\\/]model[\\/]ChargeSummaryReportTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]AmcChargeServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]ChargeAccountServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]ChargeCatalogueServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]ChargeReconciliationServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]ChargeRecordingGatewayImplTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]ChargeScheduleServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]ChargeScheduleValidatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]ChargeSeederServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]ChargeSimulationServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]UserChargeServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]ChargeAccumulatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]ChargeCalculatorRegistryTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]ChargeEngineTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]ChargeFormulaEvaluatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]ChargeGoldenFileTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]ChargeInstrumentResolverTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]ChargeInvariantTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]ChargeRoundingTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]ChargeScheduleResolverTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]DerivedChargeCalculatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]FlatChargeCalculatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]FormulaChargeCalculatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]PerUnitChargeCalculatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]ScopedFlatChargeCalculatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]SlabChargeCalculatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]engine[\\/]TurnoverChargeCalculatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]entity[\\/]model[\\/]ChargeSummaryReportTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]service[\\/]AmcChargeServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]service[\\/]ChargeAccountServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]service[\\/]ChargeCatalogueServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]service[\\/]ChargeReconciliationServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]service[\\/]ChargeRecordingGatewayImplTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]service[\\/]ChargeScheduleServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]service[\\/]ChargeScheduleValidatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]service[\\/]ChargeSeederServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]service[\\/]ChargeSimulationServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]charges[\\/]service[\\/]UserChargeServiceTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]AnalyticsIntegrationTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]platform[\\/]ApplicationContextIntegrationTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]identity[\\/]AuthIntegrationTest\.java$"/>

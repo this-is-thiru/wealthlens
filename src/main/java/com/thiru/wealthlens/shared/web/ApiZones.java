@@ -27,7 +27,7 @@ public class ApiZones implements WebMvcConfigurer {
      * segments names a sub-package whose routes are not its module's word: `shared`'s are `/privacy`, its settings are not
      * (W-403).
      */
-    static final Map<String, String> MODULE_PATHS = Map.of("auth", "auth", "brokercharges", "charges", "corporate", "corporate-actions",
+    static final Map<String, String> MODULE_PATHS = Map.of("auth", "auth", "portfolio.charges", "charges", "portfolio.event", "corporate-actions",
             "portfolio", "portfolio", "portfolio.calculator", "finances", "portfolio.template", "templates", "shared", "privacy", "shared.settings", "settings",
             "taxplanning", "tax");
 
