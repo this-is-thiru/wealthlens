@@ -59,7 +59,8 @@ Act, 2022 (`2022/234693`), Finance Act, 2024 interim (`2024/252143`).
   only transfers from 1-4-2026, which are TY 2026-27 and under the 2025 Act (S4) anyway. Not ruled.
 - **Q2 — what the fund publishes, and which year's figure.** Both definitions turn on the fund's *"annual average"*
   holdings (E1, E6: of monthly averages of opening and closing figures; S2, S4: of daily closing figures) and name no
-  year. These are the fund's figures, not the investor's.
+  year. These are the fund's figures, not the investor's. **A part year (owner, 2026-12-25, D-1638):** a fund that began during
+  the year is averaged over the months it existed; neither definition names a method, and no official text on it was found.
 - **Q3 — a fund that is neither.** A unit that is not of an equity-oriented fund and not of a Specified Mutual Fund (for
   example, a fund between 35% and 65% in domestic listed equity) is held long-term after twenty-four months (holding-period
   row 3 / row 7) and charged at the residual rates; those rows are W-437a's too.
