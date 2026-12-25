@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.client.RestTestClient.BodyContentSpec;
 import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
@@ -61,6 +62,52 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
                 coverageRange("2024-04-01", "2025-03-31"), coverageRange("2025-06-01", "2025-09-30"));
         assertThat(separated.<List<Object>>read("$.gaps")).containsExactly(coverageRange("2025-04-01", "2025-05-31"));
         assertThat(coverageSources()).containsExactly("STATED", "STATED", "STATED");
+    }
+
+    @Test
+    void importTradebook_whenRowsAreRecordedAndHeld_answersInCounts() {
+        // Given — a sale with no shares before it waits; the other stock's buy is recorded
+        setStart();
+        registerIsins("INFY");
+        byte[] file = tradebook(equity("2025-05-02", "sell", 4, 150, "T1", "O1"), stockRow("INFY", "2025-05-03", "buy", 5, 110, "T3"));
+
+        // When / Then
+        importCounted(file).jsonPath("$.recorded").isEqualTo(1).jsonPath("$.alreadyRecorded").isEqualTo(0)
+                .jsonPath("$.held").isEqualTo(1).jsonPath("$.ipoCredits.recorded").isEqualTo(0)
+                .jsonPath("$.refusals.length()").isEqualTo(0)
+                .jsonPath("$.summary").value(String.class, summary -> assertThat(summary).contains("1 recorded, 0 already recorded"));
+        importCounted(file).jsonPath("$.recorded").isEqualTo(0).jsonPath("$.alreadyRecorded").isEqualTo(2).jsonPath("$.held").isEqualTo(0);
+    }
+
+    private BodyContentSpec importCounted(byte[] file) {
+        return client.post().uri("/api/v1/me/portfolio/tradebook-imports")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.xlsx", file).with("brokerName", "ZERODHA").with("accountHolderId", holderId(USER, HOLDER)).parts())
+                .exchange().expectStatus().isEqualTo(200).expectBody();
+    }
+
+    @Test
+    void coverageByAccount_whenTwoHoldersHaveFiles_answersBothAtOnceEachWithItsOwnHeldSales() {
+        // Given — a sale of the first holder's waits behind a gap; the second holder's one file has none
+        buyBeforeGap();
+        importCoveredFile(tradebook(equity("2025-06-10", "sell", 40, 150, "S1", "S1")), "2025-06-01", "2025-09-30")
+                .expectStatus().isEqualTo(200);
+        setStartFor("Holder Two", "2024-04-01");
+        importCoveredFileFor("Holder Two", tradebook(), "2024-04-01", "2024-06-30").expectStatus().isEqualTo(200);
+
+        // When
+        DocumentContext all = JsonPath.parse(send(HttpRequest.newBuilder(URI.create(serverUrl
+                        + "/api/v1/me/portfolio/covered-periods/by-account"))
+                .header("Authorization", "Bearer " + generateToken(USER)).GET().build(), 200));
+
+        // Then — the first holder's is what the one-account route answers
+        assertThat(all.<Integer>read("$.length()")).isEqualTo(2);
+        String first = "$[?(@.accountHolderId=='" + holderId(USER, HOLDER) + "')].coverage";
+        String second = "$[?(@.accountHolderId=='" + holderId(USER, "Holder Two") + "')].coverage";
+        assertThat(all.<List<Object>>read(first)).containsExactly(readCoverage().<Object>read("$"));
+        assertThat(all.<List<Object>>read(first + ".blockingGaps[*].heldSales[*].stockCode")).containsExactly("ACME");
+        assertThat(all.<List<Object>>read(second + ".islands[*]")).containsExactly(coverageRange("2024-04-01", "2024-06-30"));
+        assertThat(all.<List<Object>>read(second + ".blockingGaps[*]")).isEmpty();
     }
 
     @Test

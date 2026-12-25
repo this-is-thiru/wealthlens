@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.profitloss.dto.analytics;
 
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,4 +22,6 @@ public class PerformanceMetricsResponse {
     private Double portfolioTurnover;
     private StockPerformance bestPerformingStock;
     private StockPerformance worstPerformingStock;
+    /** Stocks left out because what some of the sold shares cost is not known (W-709). */
+    private List<String> stocksWithoutProfit;
 }

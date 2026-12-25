@@ -32,6 +32,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
 
@@ -216,6 +217,28 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         assertTrue(response.getBody().contains("\"totalTrades\":2")); // buy + sell
         assertTrue(response.getBody().contains("\"buyTrades\":1"));
         assertTrue(response.getBody().contains("\"sellTrades\":1"));
+    }
+
+    @Test
+    void analytics_whenAHolderIsNamed_answersForThemAndRefusesAnotherLoginsHolder() {
+        // Given — everything seeded is the own holder's
+        seedData_BuyAndSell();
+        String analytics = "/api/v1/me/portfolio/analytics/";
+        String sister = holderId(TEST_EMAIL, "Sister");
+        String stranger = holderId("stranger@example.com", "Stranger");
+
+        // When / Then
+        get(analytics + "portfolio-summary?accountHolderId=" + ownHolderId(TEST_EMAIL)).expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.totalTrades").isEqualTo(2);
+        get(analytics + "portfolio-summary?accountHolderId=" + sister).expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.totalTrades").isEqualTo(0).jsonPath("$.totalRealizedProfit").isEqualTo(0.0);
+        for (String figures : List.of("portfolio-summary", "asset-allocation", "performance-metrics", "trade-activity")) {
+            get(analytics + figures + "?accountHolderId=" + stranger).expectStatus().isEqualTo(400);
+        }
+    }
+
+    private ResponseSpec get(String path) {
+        return client.get().uri(path).header("Authorization", "Bearer " + generateToken(TEST_EMAIL)).exchange();
     }
 
     @Test

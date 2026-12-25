@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
+import com.thiru.wealthlens.portfolio.holding.dto.OpeningCostRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
@@ -112,7 +113,7 @@ public class SecurityMovementService {
         securityMovementRepository.save(movement);
 
         lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
-        rebuildOrRefuse(userMail, key, movement.getMovementDate());
+        rebuildOrRefuse(userMail, key, movement.getMovementDate(), "Movement not recorded: ");
         if (reason == MovementReasonCode.OPENING_POSITION) {
             eventPublisher.publishEvent(new PendingTradeRelease.OpeningRecorded(key));
         }
@@ -274,11 +275,36 @@ public class SecurityMovementService {
     }
 
     private void requireRebuilt(UserMail userMail, HoldingKey key, LocalDate movementDate) {
-        deliveryTradeCorrection.priceSchemeSalesFrom(userMail, key, movementDate);
-        HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
-        if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
-            throw new BadRequestException("Movement not voided: " + result.reason());
+        rebuildOrRefuse(userMail, key, movementDate, "Movement not voided: ");
+    }
+
+    /**
+     * States what an opening position's shares cost, where it was recorded without a cost or with a wrong one, and works the holding
+     * and its sales out again (W-720). Voiding and entering it again cannot do this once some of the shares are sold.
+     */
+    public SecurityMovementResponse stateOpeningCost(UserMail userMail, String id, OpeningCostRequest cost) {
+        String email = userMail.getEmail();
+        SecurityMovementEntity opening = securityMovementRepository.findById(id)
+                .filter(row -> email.equals(row.getEmail()))
+                .orElseThrow(() -> new BadRequestException("No security movement found with id: " + id));
+        if (opening.isVoided() || opening.getReasonCode() != MovementReasonCode.OPENING_POSITION) {
+            throw new BadRequestException("Only an opening position that is not voided takes a cost afterwards");
         }
+        if ((cost.unitCost() == null) == (cost.totalCost() == null)) {
+            throw new BadRequestException("Send unitCost or totalCost, one of them");
+        }
+        boolean allowZero = opening.getAcquisitionMode() == AcquisitionMode.CORPORATE_ACTION;
+        if (invalidCost(cost.unitCost(), allowZero) || invalidCost(cost.totalCost(), allowZero)) {
+            throw new BadRequestException("An opening position's cost must be above zero");
+        }
+        HoldingKey key = HoldingKey.of(opening);
+        holdingKeyLock.holdFor(key);
+        opening.setUnitCost(cost.unitCost());
+        opening.setTotalCost(cost.totalCost());
+        securityMovementRepository.save(opening);
+        rebuildOrRefuse(userMail, key, opening.getMovementDate(), "Cost not recorded: ");
+        log.info("Recorded the cost of an opening position of {} at {}", opening.getStockCode(), opening.getMovementDate());
+        return SecurityMovementResponse.from(opening);
     }
 
     /** The caller's movements, newest credit first, narrowed by any filter given. */
@@ -351,7 +377,7 @@ public class SecurityMovementService {
         refuseRepeat(email, holder.getId(), request, request.unitCost(), request.totalCost());
         securityMovementRepository.save(movement);
         lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
-        rebuildOrRefuse(userMail, key, movement.getMovementDate());
+        rebuildOrRefuse(userMail, key, movement.getMovementDate(), "Movement not recorded: ");
         log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(),
                 movement.getMovementDate());
         return SecurityMovementResponse.from(movement);
@@ -410,8 +436,8 @@ public class SecurityMovementService {
         credits.forEach(securityMovementRepository::save);
         lateTradeRebuild.namePerformedActionsAfter(userMail, giverKey, request.movementDate());
         lateTradeRebuild.namePerformedActionsAfter(userMail, receiverKey, request.movementDate());
-        rebuildOrRefuse(userMail, giverKey, request.movementDate());
-        rebuildOrRefuse(userMail, receiverKey, request.movementDate());
+        rebuildOrRefuse(userMail, giverKey, request.movementDate(), "Movement not recorded: ");
+        rebuildOrRefuse(userMail, receiverKey, request.movementDate(), "Movement not recorded: ");
         log.info("Recorded a {} gift of {} {} from {} to {}", reason, request.quantity(), request.stockCode(),
                 giver.getId(), receiver.getId());
         return SecurityMovementResponse.from(request.direction() == MovementDirection.DEBIT ? debit : credits.getFirst());
@@ -544,11 +570,11 @@ public class SecurityMovementService {
     }
 
     /** A movement can give a scheme's later sales other lots, so they are priced again before the rebuild reads their charges (W-625b). */
-    private void rebuildOrRefuse(UserMail userMail, HoldingKey key, LocalDate movementDate) {
+    private void rebuildOrRefuse(UserMail userMail, HoldingKey key, LocalDate movementDate, String refused) {
         deliveryTradeCorrection.priceSchemeSalesFrom(userMail, key, movementDate);
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
-            throw new BadRequestException("Movement not recorded: " + result.reason());
+            throw new BadRequestException(refused + result.reason());
         }
     }
 

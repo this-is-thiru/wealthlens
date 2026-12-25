@@ -33,6 +33,7 @@ import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Resolved;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Source;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTradebook;
+import com.thiru.wealthlens.portfolio.importing.dto.TradebookImportAnswer;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerCreditImport;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerTradebookImport;
@@ -61,6 +62,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.intake.SameDaySetOff;
 import com.thiru.wealthlens.portfolio.trade.service.intake.TenderPairOrder;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -186,7 +188,7 @@ class UnknownInstrumentHoldTest {
 
         // When
         String answer = importer.importTrades(USER, BrokerName.FYERS, Optional.empty(), Optional.of("NSE"), List.of(),
-                new MockMultipartFile("file", "fyers.csv", "text/csv", new byte[1]), UNSTATED);
+                new MockMultipartFile("file", "fyers.csv", "text/csv", new byte[1]), UNSTATED).summary();
 
         // Then — rows 1 and 3 recorded, row 2 held UNKNOWN_INSTRUMENT with stock_code = "BAJAJ AUTO"
         assertThat(answer).contains("2 recorded").contains("1 held");
@@ -214,7 +216,7 @@ class UnknownInstrumentHoldTest {
 
         // When
         String answer = importer.importTrades(USER, BrokerName.ZERODHA, Optional.empty(), Optional.empty(), List.of("NEWIPO:2024-05-03"),
-                new MockMultipartFile("file", "zerodha.xlsx", "application/octet-stream", new byte[1]), UNSTATED);
+                new MockMultipartFile("file", "zerodha.xlsx", "application/octet-stream", new byte[1]), UNSTATED).summary();
 
         // Then
         assertThat(answer).contains("0 IPO credits recorded, 0 already recorded, 1 held until its stock is on file");
@@ -240,13 +242,38 @@ class UnknownInstrumentHoldTest {
 
         // When
         String answer = importer.importTrades(USER, BrokerName.FYERS, Optional.empty(), Optional.of("NSE"), List.of(),
-                new MockMultipartFile("file", "fyers.csv", "text/csv", new byte[1]), UNSTATED);
+                new MockMultipartFile("file", "fyers.csv", "text/csv", new byte[1]), UNSTATED).summary();
 
         // Then
         assertThat(answer).contains("2 recorded").doesNotContain("held");
         var order = inOrder(coveredPeriods, portfolioService);
         order.verify(coveredPeriods).record(eq(USER.getEmail()), eq(BrokerName.FYERS), eq("h-1"), eq("fyers.csv"), any());
         order.verify(portfolioService, times(2)).addImportedTradeV2(eq(USER), any(), any(), any());
+    }
+
+    @Test
+    void importTrades_whenOneStocksRowsAreRefused_namesTheStockAndCountsTheRest() {
+        // Given
+        BrokerTrade recorded = fyersTrade(9, "ACME", LocalDate.of(2024, 5, 1), TransactionType.BUY, 10, 100);
+        BrokerTrade refused = fyersTrade(10, "BETA", LocalDate.of(2024, 5, 2), TransactionType.BUY, 5, 8000);
+        when(registry.read(eq(BrokerName.FYERS), eq(Optional.of("NSE")), any(), eq(false)))
+                .thenReturn(new BrokerTradebook(List.of(recorded, refused), List.of()));
+        when(aliasService.stockCodeOf(InstrumentAliasKind.BROKER_SYMBOL, BrokerName.FYERS, "ACME")).thenReturn(Optional.of("ACME"));
+        when(aliasService.stockCodeOf(InstrumentAliasKind.BROKER_SYMBOL, BrokerName.FYERS, "BETA")).thenReturn(Optional.of("BETA"));
+        when(portfolioService.addImportedTradeV2(eq(USER), any(), any(), any())).thenAnswer(call -> {
+            if ("BETA".equals(call.<AssetRequest>getArgument(1).getStockCode())) {
+                throw new BadRequestException("the reason");
+            }
+            return "Recorded";
+        });
+
+        // When
+        TradebookImportAnswer answer = importer.importTrades(USER, BrokerName.FYERS, Optional.empty(), Optional.of("NSE"), List.of(),
+                new MockMultipartFile("file", "fyers.csv", "text/csv", new byte[1]), UNSTATED);
+
+        // Then
+        assertThat(answer.recorded()).isEqualTo(1);
+        assertThat(answer.refusals()).singleElement().asString().startsWith("BETA: row 10: the reason");
     }
 
     @Test

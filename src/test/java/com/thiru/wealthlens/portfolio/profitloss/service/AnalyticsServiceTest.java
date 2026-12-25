@@ -20,7 +20,6 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
-import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferLotRepository;
@@ -53,6 +52,8 @@ import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -123,10 +124,8 @@ class AnalyticsServiceTest {
 
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
 
-        ownHolderIs(email, "own-holder");
-
         // When
-        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail);
+        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail, Optional.empty());
 
         // Then
         assertNotNull(result);
@@ -160,36 +159,112 @@ class AnalyticsServiceTest {
 
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(pnl));
 
-        ownHolderIs(email, "own-holder");
-
         // When
-        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail);
+        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail, Optional.empty());
 
         // Then
         assertCanonical(800.0, result.getTotalRealizedProfit());
     }
 
-    /** The total is the own holder's, as it was SELF's before W-505a (D-1276 C4a); every row names its holder (W-507). */
+    /** Every figure covers the same holders (W-708, D-1690, replacing D-1276 C4a's own holder alone). */
     @Test
-    void getPortfolioSummary_whenAnotherHolderHasProfit_countsOnlyTheOwnHolders() {
-        // Given — own ₹500 and Ravi's ₹300: ₹500 is the login's own
-        String email = "test@example.com";
-        when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
-        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of());
-        when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(rowOf("own-holder", 500.0), rowOf("ravi", 300.0)));
-        ownHolderIs(email, "own-holder");
+    void getPortfolioSummary_whenAnotherHolderHasProfit_countsEveryHolder() {
+        // Given — own: 1 share at ₹100 and ₹500 earned; Ravi: 2 shares at ₹200 and ₹300 earned
+        givenTwoHolders();
 
         // When
-        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(UserMail.from(email));
+        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(UserMail.from("test@example.com"), Optional.empty());
 
         // Then
-        MoneyAssert.assertMoney(500.0, result.getTotalRealizedProfit());
+        MoneyAssert.assertMoney(800.0, result.getTotalRealizedProfit());
+        MoneyAssert.assertMoney(500.0, result.getTotalInvested());
+        assertEquals(2L, result.getBuyTrades());
     }
 
-    private void ownHolderIs(String email, String holderId) {
-        AccountHolderEntity own = new AccountHolderEntity();
-        own.setId(holderId);
-        when(accountHolders.own(email)).thenReturn(own);
+    @Test
+    void getPortfolioSummary_whenAHolderIsNamed_countsOnlyTheirs() {
+        // Given
+        givenTwoHolders();
+        when(accountHolders.narrowedTo("test@example.com", Optional.of("ravi"))).thenReturn(Optional.of("ravi"));
+
+        // When
+        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(UserMail.from("test@example.com"), Optional.of("ravi"));
+
+        // Then
+        MoneyAssert.assertMoney(300.0, result.getTotalRealizedProfit());
+        MoneyAssert.assertMoney(400.0, result.getTotalInvested());
+        assertEquals(1L, result.getBuyTrades());
+        assertEquals(1L, result.getHoldingCount());
+    }
+
+    private void givenTwoHolders() {
+        String email = "test@example.com";
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of(lotOf("own-holder", 100.0, 1.0), lotOf("ravi", 200.0, 2.0)));
+        TransactionEntity own = new TransactionEntity();
+        own.setTransactionType(TransactionType.BUY);
+        own.setAccountHolderId("own-holder");
+        TransactionEntity ravis = new TransactionEntity();
+        ravis.setTransactionType(TransactionType.BUY);
+        ravis.setAccountHolderId("ravi");
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(own, ravis));
+        when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(rowOf("own-holder", 500.0), rowOf("ravi", 300.0)));
+    }
+
+    private static AssetEntity lotOf(String holderId, double price, double quantity) {
+        AssetEntity lot = new AssetEntity();
+        lot.setAccountHolderId(holderId);
+        lot.setAssetType(AssetType.EQUITY);
+        lot.setStockCode("TCS");
+        lot.setPrice(price);
+        lot.setQuantity(quantity);
+        return lot;
+    }
+
+    @Test
+    void getAssetAllocation_whenALotHasNoKnownCost_leavesItOutOfTheSharesAndNamesIt() {
+        // Given — equity: ₹500 known and INFY unknown; gold bond: ₹500. Half and half, INFY named
+        AssetEntity unknown = lotOf("own-holder", 0.0, 150.0);
+        unknown.setStockCode("INFY");
+        unknown.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        AssetEntity bond = lotOf("own-holder", 500.0, 1.0);
+        bond.setAssetType(AssetType.GOLD_BOND);
+        AssetEntity onlyUnknown = lotOf("own-holder", 0.0, 5.0);
+        onlyUnknown.setStockCode("FUND");
+        onlyUnknown.setAssetType(AssetType.MUTUAL_FUND);
+        onlyUnknown.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        when(portfolioRepository.findByEmail("test@example.com"))
+                .thenReturn(List.of(lotOf("own-holder", 100.0, 5.0), unknown, bond, onlyUnknown));
+
+        // When
+        Map<AssetType, AssetAllocationResponse> byType = analyticsService
+                .getAssetAllocation(UserMail.from("test@example.com"), Optional.empty()).stream()
+                .collect(Collectors.toMap(AssetAllocationResponse::getAssetType, share -> share));
+
+        // Then
+        MoneyAssert.assertMoney(500.0, byType.get(AssetType.EQUITY).getInvestedValue());
+        assertThat(byType.get(AssetType.EQUITY).getPercentage()).isCloseTo(50.0, within(0.01));
+        assertThat(byType.get(AssetType.EQUITY).getUnknownCostStocks()).containsExactly("INFY");
+        assertThat(byType.get(AssetType.GOLD_BOND).getUnknownCostStocks()).isEmpty();
+        assertThat(byType.get(AssetType.MUTUAL_FUND).getUnknownCostStocks()).containsExactly("FUND");
+        MoneyAssert.assertMoney(0.0, byType.get(AssetType.MUTUAL_FUND).getInvestedValue());
+    }
+
+    @Test
+    void getPerformanceMetrics_whenASoldStockHasNoKnownCost_leavesItOutAndNamesIt() {
+        // Given — one win of ₹100, and a sale stored with a profit of zero because its cost is not known
+        TradeOutcomeEntity unknown = namedSale("INFY", "Infosys", LocalDate.of(2025, 6, 2), 0.0);
+        unknown.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        when(tradeOutcomeRepository.findByEmail("test@example.com"))
+                .thenReturn(List.of(namedSale("TCS", "TCS", LocalDate.of(2025, 6, 2), 100.0), unknown));
+
+        // When
+        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(UserMail.from("test@example.com"), Optional.empty());
+
+        // Then
+        assertEquals(1L, result.getTotalTrades());
+        assertEquals(0L, result.getBreakevenCount());
+        assertEquals("TCS", result.getWorstPerformingStock().getStockCode());
+        assertThat(result.getStocksWithoutProfit()).containsExactly("INFY");
     }
 
     private static ProfitAndLossEntity rowOf(String holderId, double profit) {
@@ -210,7 +285,7 @@ class AnalyticsServiceTest {
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
 
         // When
-        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail);
+        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail, Optional.empty());
 
         // Then
         assertNotNull(result);
@@ -236,7 +311,7 @@ class AnalyticsServiceTest {
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(equity, mf));
 
         // When
-        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail);
+        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail, Optional.empty());
 
         // Then
         assertNotNull(result);
@@ -272,10 +347,8 @@ class AnalyticsServiceTest {
         when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of());
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
 
-        ownHolderIs(email, "own-holder");
-
         // When
-        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail);
+        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail, Optional.empty());
 
         // Then
         assertEquals(0L, result.getHoldingCount());
@@ -300,7 +373,7 @@ class AnalyticsServiceTest {
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(equity, noType));
 
         // When
-        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail);
+        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail, Optional.empty());
 
         // Then
         assertEquals(1, result.size());
@@ -344,7 +417,7 @@ class AnalyticsServiceTest {
         when(tradeOutcomeRepository.findByEmail(email)).thenReturn(List.of(win, loss, breakeven, anotherWin));
 
         // When
-        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail);
+        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail, Optional.empty());
 
         // Then
         assertEquals(4L, result.getTotalTrades());
@@ -387,7 +460,7 @@ class AnalyticsServiceTest {
         when(tradeOutcomeRepository.findByEmail(email)).thenReturn(List.of(relianceWin, hdfcLoss, tcsSmallWin));
 
         // When
-        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail);
+        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail, Optional.empty());
 
         // Then
         assertNotNull(result.getBestPerformingStock());
@@ -406,7 +479,7 @@ class AnalyticsServiceTest {
         when(tradeOutcomeRepository.findByEmail(email)).thenReturn(List.of());
 
         // When
-        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail);
+        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail, Optional.empty());
 
         // Then
         assertEquals(0L, result.getTotalTrades());
@@ -443,7 +516,7 @@ class AnalyticsServiceTest {
         when(tradeOutcomeRepository.findByEmail(email)).thenReturn(List.of(withProfit, migratedRecord));
 
         // When & Then - should not throw NPE
-        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail);
+        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail, Optional.empty());
 
         assertEquals(2L, result.getTotalTrades());
         assertEquals(1L, result.getWinCount());
@@ -475,7 +548,7 @@ class AnalyticsServiceTest {
         when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, sell));
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
 
-        XirrResponse result = analyticsService.calculateXirr(userMail, new XirrRequest());
+        XirrResponse result = analyticsService.calculateXirr(userMail, Optional.empty(), new XirrRequest());
 
         assertTrue(result.getConverged());
         assertTrue(result.getXirr() > 0);
@@ -504,7 +577,7 @@ class AnalyticsServiceTest {
         XirrRequest request = new XirrRequest();
         request.setCurrentPrices(List.of(new MarketPriceEntry("INFY", 150.0)));
 
-        XirrResponse result = analyticsService.calculateXirr(userMail, request);
+        XirrResponse result = analyticsService.calculateXirr(userMail, Optional.empty(), request);
 
         assertTrue(result.getConverged());
         assertTrue(result.getIncludesOpenPositions());
@@ -519,7 +592,7 @@ class AnalyticsServiceTest {
         when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of());
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
 
-        XirrResponse result = analyticsService.calculateXirr(userMail, new XirrRequest());
+        XirrResponse result = analyticsService.calculateXirr(userMail, Optional.empty(), new XirrRequest());
 
         assertFalse(result.getConverged());
         assertThat(result.getXirr()).isEqualTo(0.0);
@@ -555,7 +628,7 @@ class AnalyticsServiceTest {
         when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, sell));
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(asset));
 
-        XirrResponse result = analyticsService.calculateXirr(userMail, new XirrRequest());
+        XirrResponse result = analyticsService.calculateXirr(userMail, Optional.empty(), new XirrRequest());
 
         assertNotNull(result.getMessage());
         // The open lot, INFY, has no price, so it is named as left out (W-318)
@@ -583,7 +656,7 @@ class AnalyticsServiceTest {
         when(tradeOutcomeRepository.findByEmail("test@example.com")).thenReturn(List.of(stock, plot));
 
         // When
-        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail);
+        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail, Optional.empty());
 
         // Then — the stock alone: one win, turnover 6,000 / 5,000, the best stock RELIANCE
         assertEquals(1L, result.getTotalTrades());
@@ -602,7 +675,7 @@ class AnalyticsServiceTest {
         when(tradeOutcomeRepository.findByEmail("test@example.com")).thenReturn(List.of(later, earlier, unnamed));
 
         // When
-        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(UserMail.from("test@example.com"));
+        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(UserMail.from("test@example.com"), Optional.empty());
 
         // Then
         assertEquals("Eternal Ltd", result.getBestPerformingStock().getStockName());
@@ -658,7 +731,7 @@ class AnalyticsServiceTest {
                 new MarketPriceEntry("ITCHOTELS", 1500.0)));
 
         // When
-        XirrResponse result = analyticsService.calculateXirr(userMail, request);
+        XirrResponse result = analyticsService.calculateXirr(userMail, Optional.empty(), request);
 
         // Then — only the original buy (-₹1,00,000) and open value (+₹1,10,000) enter cashFlows, never the demerger split
         assertEquals(2, result.getCashFlowsCount());
@@ -684,7 +757,7 @@ class AnalyticsServiceTest {
         request.setCurrentPrices(List.of(new MarketPriceEntry("NEWCO", 2500.0)));
 
         // When
-        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), request);
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), request);
 
         // Then — only the ₹2,50,000 outflow and the ₹2,50,000 open value enter; the credit is no cash flow
         assertEquals(2, result.getCashFlowsCount());
@@ -703,7 +776,7 @@ class AnalyticsServiceTest {
                 "B1", recordedCharge(ChargeResolution.RESOLVED, 20.0), "S1", recordedCharge(ChargeResolution.RESOLVED, 22.0)));
 
         // When
-        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), new XirrRequest());
 
         // Then — a year at 10%; read from the entered ₹0 it would be 1,144 / 1,000 − 1 = 14.4%
         assertEquals(2, result.getCashFlowsCount());
@@ -722,7 +795,7 @@ class AnalyticsServiceTest {
                 "B1", recordedCharge(ChargeResolution.NO_SCHEDULE, 0.0)));
 
         // When
-        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), new XirrRequest());
 
         // Then
         assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));
@@ -741,15 +814,12 @@ class AnalyticsServiceTest {
         infy.setPrice(0.0);
         infy.setQuantity(150.0);
         infy.setCostEvidence(CostEvidence.UNKNOWN_COST);
-        AccountHolderEntity own = new AccountHolderEntity();
-        own.setId("own-id");
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(tcs, infy));
         when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of());
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
-        when(accountHolders.own(email)).thenReturn(own);
 
         // When
-        PortfolioSummaryResponse summary = analyticsService.getPortfolioSummary(UserMail.from(email));
+        PortfolioSummaryResponse summary = analyticsService.getPortfolioSummary(UserMail.from(email), Optional.empty());
 
         // Then
         assertMoney(10000.0, summary.getTotalInvested());
@@ -772,7 +842,7 @@ class AnalyticsServiceTest {
         request.setCurrentPrices(List.of(new MarketPriceEntry("INFY", 1500.0)));
 
         // When
-        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), request);
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), request);
 
         // Then — INFY left out and named; X computes as before (10%)
         assertTrue(result.getConverged());
@@ -798,7 +868,7 @@ class AnalyticsServiceTest {
         when(tradeOutcomeRepository.findByEmail(email)).thenReturn(List.of(statedRow));
 
         // When
-        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), new XirrRequest());
 
         // Then — TCS's sale cash flow is left out and TCS is named; X stays at 10%
         assertTrue(result.getConverged());
@@ -818,7 +888,7 @@ class AnalyticsServiceTest {
                 .thenReturn(List.of(credit("X", MovementReasonCode.IPO_CREDIT)));
 
         // When
-        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), new XirrRequest());
 
         // Then — 11,000 / 10,000 − 1 = 10 %
         assertEquals(2, result.getCashFlowsCount());
@@ -838,7 +908,7 @@ class AnalyticsServiceTest {
                 .thenReturn(List.of(credit("ESOPCO", MovementReasonCode.ESOP_CREDIT)));
 
         // When
-        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), new XirrRequest());
 
         // Then
         assertEquals(2, result.getCashFlowsCount());
@@ -856,10 +926,8 @@ class AnalyticsServiceTest {
                 .thenReturn(List.of(trade("S1", TransactionType.SELL, 110.0, LocalDate.of(2026, 1, 1), 0.0, 0.0)));
         when(securityMovementRepository.findByEmailAndVoidedFalse(email))
                 .thenReturn(List.of(credit("X", MovementReasonCode.IPO_CREDIT)));
-        ownHolderIs(email, "own-holder");
-
         // When
-        PortfolioSummaryResponse summary = analyticsService.getPortfolioSummary(UserMail.from(email));
+        PortfolioSummaryResponse summary = analyticsService.getPortfolioSummary(UserMail.from(email), Optional.empty());
 
         // Then
         assertEquals(1L, summary.getTotalTrades());

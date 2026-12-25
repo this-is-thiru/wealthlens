@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.service;
 
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
@@ -39,15 +40,19 @@ public class TradeActivityService {
 
     private final HoldingLedger holdingLedger;
     private final TradeOutcomeRepository tradeOutcomeRepository;
+    private final AccountHolders accountHolders;
 
-    /** Both dates included; both or neither. */
-    public TradeActivityResponse activity(UserMail userMail, LocalDate from, LocalDate to) {
+    /** Both dates included; both or neither. Every holder of the login, or the one named (W-708). */
+    public TradeActivityResponse activity(UserMail userMail, Optional<String> holderId, LocalDate from, LocalDate to) {
         Optional<DatePeriod> period = DatePeriod.of(from, to);
+        Optional<String> holder = accountHolders.narrowedTo(userMail.getEmail(), holderId);
         List<HoldingEntry.Trade> trades = holdingLedger.entriesOf(userMail.getEmail()).stream()
+                .filter(entry -> covers(holder, entry.accountHolderId()))
                 .filter(HoldingEntry.Trade.class::isInstance).map(HoldingEntry.Trade.class::cast)
                 .filter(trade -> isIn(period, trade.date())).toList();
         // A property sale is not a market trade (W-227, D-1201)
         Map<String, List<TradeOutcomeEntity>> salesByStock = tradeOutcomeRepository.findByEmail(userMail.getEmail()).stream()
+                .filter(sale -> covers(holder, sale.getAccountHolderId()))
                 .filter(sale -> sale.getAssetType() != AssetType.LAND_OR_BUILDING)
                 .filter(sale -> isIn(period, sale.getSellDate()))
                 .collect(Collectors.groupingBy(TradeOutcomeEntity::getStockCode));
@@ -64,6 +69,10 @@ public class TradeActivityService {
                         .sorted(Comparator.comparingDouble(StockRealisedProfit::profitRupees).reversed()
                                 .thenComparing(StockRealisedProfit::stockCode)).toList(),
                 salesByStock.entrySet().stream().filter(stock -> hasUnknownCost(stock.getValue())).map(Map.Entry::getKey).sorted().toList());
+    }
+
+    private static boolean covers(Optional<String> holder, String accountHolderId) {
+        return holder.map(id -> id.equals(accountHolderId)).orElse(true);
     }
 
     private static boolean isIn(Optional<DatePeriod> period, LocalDate date) {

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
@@ -44,6 +45,9 @@ class TradeActivityServiceTest {
     @Mock
     private TradeOutcomeRepository tradeOutcomeRepository;
 
+    @Mock
+    private AccountHolders accountHolders;
+
     @InjectMocks
     private TradeActivityService service;
 
@@ -54,7 +58,7 @@ class TradeActivityServiceTest {
         when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of());
 
         // When
-        TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), null, null);
+        TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), Optional.empty(), null, null);
 
         // Then -- bought 500 + 1,000 and not the demerger's 300; sold 1,500; charges 15 on the April buy and 20 on the sale
         assertThat(activity.buys()).isEqualTo(3);
@@ -80,7 +84,7 @@ class TradeActivityServiceTest {
                 sale("INFY", "sale-1", 700, 100, MAY), sale("TCS", "sale-2", 400, -50, MAY.plusDays(1))));
 
         // When
-        TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), APRIL, MAY);
+        TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), Optional.empty(), APRIL, MAY);
 
         // Then
         assertThat(activity.buys()).isEqualTo(2);
@@ -103,7 +107,7 @@ class TradeActivityServiceTest {
                 sale("INFY", "sale-1", 800, 65, MAY), unknownCost, land));
 
         // When
-        TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), null, null);
+        TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), Optional.empty(), null, null);
 
         // Then
         assertThat(activity.profitByStock()).containsExactly(
@@ -116,7 +120,28 @@ class TradeActivityServiceTest {
 
     @Test
     void activity_whenOnlyOneDateIsGiven_isRefused() {
-        assertThatThrownBy(() -> service.activity(UserMail.from(EMAIL), APRIL, null)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.activity(UserMail.from(EMAIL), Optional.empty(), APRIL, null)).isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void activity_whenAHolderIsNamed_countsOnlyTheirs() {
+        // Given — ten bought at ₹100 by each of two holders; Ravi sold for a profit of ₹40
+        TransactionEntity own = trade(TransactionType.BUY, APRIL, 100, 0, 0);
+        own.setAccountHolderId("own");
+        TransactionEntity ravis = trade(TransactionType.BUY, APRIL, 100, 0, 0);
+        ravis.setAccountHolderId("ravi");
+        TradeOutcomeEntity ravisSale = sale("TCS", "sale-1", 400, 40, MAY);
+        ravisSale.setAccountHolderId("ravi");
+        when(accountHolders.narrowedTo(EMAIL, Optional.of("ravi"))).thenReturn(Optional.of("ravi"));
+        when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of(entry(own), entry(ravis)));
+        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of(sale("INFY", "sale-2", 700, 100, MAY), ravisSale));
+
+        // When
+        TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), Optional.of("ravi"), null, null);
+
+        // Then
+        assertMoney(1000, activity.boughtRupees());
+        assertThat(activity.profitByStock()).extracting(StockRealisedProfit::stockCode).containsExactly("TCS");
     }
 
     private void givenTrades() {

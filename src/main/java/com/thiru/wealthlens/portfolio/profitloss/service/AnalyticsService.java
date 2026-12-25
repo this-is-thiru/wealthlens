@@ -54,32 +54,22 @@ public class AnalyticsService {
     private final AccountHolders accountHolders;
     private final Clock clock;
 
-    public PortfolioSummaryResponse getPortfolioSummary(UserMail userMail) {
+    /** Every figure covers the same holders: the one named, or all of the login's (W-708, D-1690). */
+    public PortfolioSummaryResponse getPortfolioSummary(UserMail userMail, Optional<String> holderId) {
         String email = userMail.getEmail();
+        Optional<String> holder = accountHolders.narrowedTo(email, holderId);
 
-        List<AssetEntity> assets = portfolioRepository.findByEmail(email);
-        List<HoldingEntry> entries = holdingLedger.entriesOf(email);
+        List<AssetEntity> assets = lotsOf(email, holder);
+        List<HoldingEntry> entries = entriesOf(email, holder);
         List<TransactionEntity> transactions = entries.stream().filter(HoldingEntry.Trade.class::isInstance)
                 .map(HoldingEntry.Trade.class::cast).map(HoldingEntry.Trade::row).toList();
         List<ProfitAndLossEntity> pnlList = profitAndLossRepository.findAllByEmail(email);
 
-        double totalInvested = assets.stream()
-                .filter(a -> a.getCostEvidence() != CostEvidence.UNKNOWN_COST)
-                .mapToDouble(a -> a.getPrice() * a.getQuantity())
-                .sum();
-        List<String> unknownCostStocks = assets.stream()
-                .filter(a -> a.getQuantity() != null && a.getQuantity() > 0)
-                .filter(a -> a.getCostEvidence() == CostEvidence.UNKNOWN_COST)
-                .map(AssetEntity::getStockCode)
-                .filter(Objects::nonNull)
-                .distinct()
-                .sorted()
-                .toList();
+        double totalInvested = knownCost(assets);
+        List<String> unknownCostStocks = unknownCostStocks(assets);
 
-        // The login's own holder, as SELF was before W-505a (D-1276 C4a)
-        String ownId = accountHolders.own(email).getId();
         double totalRealizedProfit = pnlList.stream()
-                .filter(pnl -> ownId.equals(pnl.getAccountHolderId()))
+                .filter(pnl -> covers(holder, pnl.getAccountHolderId()))
                 .map(ProfitAndLossEntity::getRealisedProfits)
                 .filter(Objects::nonNull)
                 .flatMap(realised -> realised.getGainsByAssetAndSegment().values().stream())
@@ -110,38 +100,65 @@ public class AnalyticsService {
                 .build();
     }
 
-    public List<AssetAllocationResponse> getAssetAllocation(UserMail userMail) {
+    private List<AssetEntity> lotsOf(String email, Optional<String> holder) {
+        return portfolioRepository.findByEmail(email).stream().filter(lot -> covers(holder, lot.getAccountHolderId())).toList();
+    }
+
+    private List<HoldingEntry> entriesOf(String email, Optional<String> holder) {
+        return holdingLedger.entriesOf(email).stream().filter(entry -> covers(holder, entry.accountHolderId())).toList();
+    }
+
+    private List<TradeOutcomeEntity> salesOf(String email, Optional<String> holder) {
+        return tradeOutcomeRepository.findByEmail(email).stream().filter(sale -> covers(holder, sale.getAccountHolderId())).toList();
+    }
+
+    private static boolean covers(Optional<String> holder, String accountHolderId) {
+        return holder.map(id -> id.equals(accountHolderId)).orElse(true);
+    }
+
+    /** What is held by kind, at cost. A lot of unknown cost adds nothing to a share and is named, never counted as costing zero (W-709). */
+    public List<AssetAllocationResponse> getAssetAllocation(UserMail userMail, Optional<String> holderId) {
         String email = userMail.getEmail();
-        List<AssetEntity> assets = portfolioRepository.findByEmail(email);
+        Map<AssetType, List<AssetEntity>> lotsByType = lotsOf(email, accountHolders.narrowedTo(email, holderId)).stream()
+                .filter(lot -> lot.getAssetType() != null)
+                .collect(Collectors.groupingBy(AssetEntity::getAssetType));
+        double total = lotsByType.values().stream().mapToDouble(AnalyticsService::knownCost).sum();
 
-        Map<AssetType, Double> investedByType = assets.stream()
-                .filter(a -> a.getAssetType() != null)
-                .collect(Collectors.groupingBy(
-                        AssetEntity::getAssetType,
-                        Collectors.summingDouble(a -> a.getPrice() * a.getQuantity())
-                ));
-
-        double total = investedByType.values().stream().mapToDouble(Double::doubleValue).sum();
-
-        return investedByType.entrySet().stream()
-                .map(e -> new AssetAllocationResponse(
-                        e.getKey(),
-                        e.getValue(),
-                        null,
-                        total > 0 ? (e.getValue() / total) * 100 : 0.0
-                ))
+        return lotsByType.entrySet().stream()
+                .map(e -> {
+                    double invested = knownCost(e.getValue());
+                    return new AssetAllocationResponse(e.getKey(), invested, null, total > 0 ? (invested / total) * 100 : 0.0,
+                            unknownCostStocks(e.getValue()));
+                })
                 .collect(Collectors.toList());
     }
 
-    public PerformanceMetricsResponse getPerformanceMetrics(UserMail userMail) {
+    private static double knownCost(List<AssetEntity> lots) {
+        return lots.stream().filter(lot -> lot.getCostEvidence() != CostEvidence.UNKNOWN_COST)
+                .mapToDouble(lot -> lot.getPrice() * lot.getQuantity()).sum();
+    }
+
+    private static List<String> unknownCostStocks(List<AssetEntity> lots) {
+        return lots.stream().filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
+                .filter(lot -> lot.getCostEvidence() == CostEvidence.UNKNOWN_COST)
+                .map(AssetEntity::getStockCode).filter(Objects::nonNull).distinct().sorted().toList();
+    }
+
+    /** A stock is left out whole and named when what some of its sold shares cost is not known, as the trade activity does (W-709). */
+    public PerformanceMetricsResponse getPerformanceMetrics(UserMail userMail, Optional<String> holderId) {
+        String email = userMail.getEmail();
         // A property sale is not a market trade (W-227, D-1201): it would count as a trade, a win and a best stock
-        List<TradeOutcomeEntity> outcomes = tradeOutcomeRepository.findByEmail(userMail.getEmail()).stream()
+        List<TradeOutcomeEntity> sales = salesOf(email, accountHolders.narrowedTo(email, holderId)).stream()
                 .filter(outcome -> outcome.getAssetType() != AssetType.LAND_OR_BUILDING).toList();
+        List<String> withoutProfit = sales.stream().filter(sale -> sale.getCostEvidence() == CostEvidence.UNKNOWN_COST)
+                .map(TradeOutcomeEntity::getStockCode).distinct().sorted().toList();
+        List<TradeOutcomeEntity> outcomes = sales.stream().filter(sale -> !withoutProfit.contains(sale.getStockCode())).toList();
+        PerformanceMetricsResponse metrics = outcomes.isEmpty() ? emptyPerformanceMetrics() : metricsOf(outcomes);
+        metrics.setStocksWithoutProfit(withoutProfit);
+        return metrics;
+    }
 
-        if (outcomes.isEmpty()) {
-            return emptyPerformanceMetrics();
-        }
-
+    private static PerformanceMetricsResponse metricsOf(List<TradeOutcomeEntity> outcomes) {
         // Separate outcomes by profit category (treat null netProfit as 0)
         List<TradeOutcomeEntity> wins = outcomes.stream().filter(o -> o.getNetProfit() > 0).toList();
         List<TradeOutcomeEntity> losses = outcomes.stream().filter(o -> o.getNetProfit() < 0).toList();
@@ -224,14 +241,15 @@ public class AnalyticsService {
      * counting what it cost and not what it is worth reads as a loss of all of it (W-318). So is a stock some of whose shares came
      * or went for a sum that was never recorded. Held trades are not recorded yet, so they are not cash flows (W-319).
      */
-    public XirrResponse calculateXirr(UserMail userMail, XirrRequest request) {
+    public XirrResponse calculateXirr(UserMail userMail, Optional<String> holderId, XirrRequest request) {
         String email = userMail.getEmail();
+        Optional<String> holder = accountHolders.narrowedTo(email, holderId);
         Map<String, Double> prices = currentPrices(request);
-        List<AssetEntity> holdings = portfolioRepository.findByEmail(email).stream()
+        List<AssetEntity> holdings = lotsOf(email, holder).stream()
                 .filter(asset -> asset.getQuantity() != null && asset.getQuantity() > 0)
                 .toList();
-        Set<String> incomplete = incompleteCostStocks(email, holdings);
-        List<HoldingEntry> entries = holdingLedger.entriesOf(email);
+        Set<String> incomplete = incompleteCostStocks(holdings, salesOf(email, holder));
+        List<HoldingEntry> entries = entriesOf(email, holder);
         Set<String> cashNotRecorded = entries.stream()
                 .filter(entry -> entry.cash() instanceof HoldingEntry.Cash.NotRecorded)
                 .map(HoldingEntry::stockCode)
@@ -263,13 +281,13 @@ public class AnalyticsService {
     }
 
     /** Stocks with any open lot or realised sale row not resting on complete trade history (W-586c C5). */
-    private Set<String> incompleteCostStocks(String email, List<AssetEntity> holdings) {
+    private Set<String> incompleteCostStocks(List<AssetEntity> holdings, List<TradeOutcomeEntity> sales) {
         Set<String> incomplete = holdings.stream()
                 .filter(asset -> asset.getCostEvidence() != null && asset.getCostEvidence() != CostEvidence.COMPLETE)
                 .map(AssetEntity::getStockCode)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-        tradeOutcomeRepository.findByEmail(email).stream()
+        sales.stream()
                 .filter(row -> row.getCostEvidence() != null && row.getCostEvidence() != CostEvidence.COMPLETE)
                 .map(TradeOutcomeEntity::getStockCode)
                 .filter(Objects::nonNull)
