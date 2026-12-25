@@ -83,15 +83,33 @@ public class UserChargeService {
      */
     public Page<UserChargeEntity> findHistory(String email, LocalDate from, LocalDate to, AssetType assetType, Pageable pageable) {
         Optional<DatePeriod> period = DatePeriod.of(from, to);
-        // Newest first, the id breaking a tie (W-358c3b, D-861 C3a); the asset type is matched in the query, so a page is a full page
-        Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                Sort.by(Sort.Direction.DESC, "transactionDate").and(Sort.by("id")));
+        // The asset type is matched in the query, so a page is a full page
+        Pageable newestFirst = newestFirst(pageable);
         if (period.isEmpty()) {
             return assetType == null ? userChargeRepository.findByEmail(email, newestFirst)
                     : userChargeRepository.findByEmailAndAssetType(email, assetType, newestFirst);
         }
         return assetType == null ? userChargeRepository.findByEmailAndTransactionDateBetween(email, from, to, newestFirst)
                 : userChargeRepository.findByEmailAndTransactionDateBetweenAndAssetType(email, from, to, assetType, newestFirst);
+    }
+
+    /**
+     * A page of {@link #findHistory(String, LocalDate, LocalDate, AssetType, Pageable)} narrowed to the rows whose stock, trade id,
+     * broker or rate card contains {@code text}; every row when it is null or blank (W-660).
+     */
+    public Page<UserChargeEntity> searchHistory(String email, LocalDate from, LocalDate to, AssetType assetType, String text,
+            Pageable pageable) {
+        if (text == null || text.isBlank()) {
+            return findHistory(email, from, to, assetType, pageable);
+        }
+        ChargeHistorySearch search = new ChargeHistorySearch(email, DatePeriod.of(from, to), Optional.ofNullable(assetType), text.strip());
+        return userChargeRepository.findAll(search.matching(), newestFirst(pageable));
+    }
+
+    /** Newest first, the id breaking a tie (W-358c3b, D-861 C3a). */
+    private static Pageable newestFirst(Pageable pageable) {
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "transactionDate").and(Sort.by("id")));
     }
 
     /** Rows whose charges could not be fully assessed. Drives the gaps report. */

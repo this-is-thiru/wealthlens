@@ -28,20 +28,23 @@ import java.util.stream.Stream;
  * @param saleValue what the sale fetched, beside the stamp duty value compared with it (W-634)
  * @param exemption the part of the gain a reinvestment takes out of the charge; nil where none does (W-634)
  * @param indexed the working of the cap on the tax, as Schedule CG asks for it; empty for a sale the cap does not reach (W-635)
+ * @param gainBeforeIndexing the gain before indexation, where {@code gain} is measured with the indexed cost (W-645)
+ * @param gainOnceIndexed the gain measured with the indexed cost, before any exemption, where {@code gain} is not and the Act compares
+ *     the two (W-647)
  */
 public record BucketOutcome(BucketFacts facts, Money gain, List<ChargeOutcome> charges, Optional<TermDecision> term,
         Optional<RuleId> leftOutBy, Money consideration, Money costOfAcquisition, Money costOfImprovement,
         Money transferExpenditure,
         Optional<CapitalGainsPart> part, SaleValue saleValue, Money exemption, Optional<IndexedMeasure> indexed,
-        Optional<Money> gainBeforeIndexing) {
+        Optional<Money> gainBeforeIndexing, Optional<Money> gainOnceIndexed) {
 
     public BucketOutcome {
         if (Stream.of(consideration, costOfAcquisition, costOfImprovement, transferExpenditure, part, saleValue, exemption, indexed,
-                        gainBeforeIndexing)
+                        gainBeforeIndexing, gainOnceIndexed)
                 .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A bucket's outcome states its consideration, costs and expenditure, its part or"
                     + " none, its sale value, its exemption, its indexed measure or none and its gain before"
-                    + " indexation or none");
+                    + " and once indexed or none");
         }
         if (facts == null || gain == null || charges == null || term == null || leftOutBy == null || term.isPresent() == leftOutBy.isPresent()) {
             throw new IllegalArgumentException("A bucket's outcome names its facts and gain, and either its term or the row"

@@ -1,7 +1,7 @@
 {
   "ruleId": "RATE-CG-BY-TRANSFER-DATE",
   "ruleSet": "RS-RATE-CG-BY-TRANSFER-DATE",
-  "_note": "The flat rates of TY 2024-25's capital gains, which changed inside the year (W-639, D-1615). Finance (No. 2) Act, 2024 (Gazette 256436): s.29 (p.26), 1961 s.111A(1)(i), 15% before 23-7-2024 and 20% from it; s.30 (pp.26-27), s.112(1), 20% and 12.5%; s.31 (pp.27-28), s.112A(2)(i), 10% and 12.5% on gains exceeding Rs. 1,25,000, 'Provided that the limit of one lakh twenty-five thousand rupees shall apply on aggregate of the long-term capital gains under sub-clauses (a) and (b)'. Declared defaults, no provision prescribing either: a loss takes the bands in the order listed (highest rate first, the s.112A bands last, as SETOFF-WITHIN-CAPITAL-GAINS; OQ-32), and the Rs. 1,25,000 is used in the same order, so by the 12.5% gains first. The first band whose part and conditions a sale meets is its band. beforeIndexing names the band that takes a sale's gain before indexation where its tax is the less (W-645, D-1619): s.112(1)'s proviso ignores the tax on listed securities other than a unit, sold before 23-7-2024, above 10% of the gain 'before giving effect to the provisions of the second proviso to section 48'; an exemption is taken off both gains, as Schedule CG does. Each sale is compared before any loss is set off, as the return asks it line by line. A share or gold bond is listed where its sale is recorded on NSE or BSE (D-305). NOT_WORKED_OUT marks a sale whose tax the Act limits by a measure the facts recorded cannot decide: a share or gold bond with no such sale recorded, s.112(1)(c)(iii) for a non-resident's unlisted securities, an unlisted bond since no fact says whether it is a zero coupon bond, which the same proviso covers, and s.112(1)(a)'s second proviso for a resident individual's or HUF's land or building acquired before 23-7-2024. A listed bond is not indexed, so 10% of its gain is always the lesser. Read by CapitalGainsTaxByDate for a year held for gains only; surcharge, cess, rebate, the unused basic exemption and earlier years' losses are not in it.",
+  "_note": "The flat rates of TY 2024-25's capital gains, which changed inside the year (W-639, D-1615). Finance (No. 2) Act, 2024 (Gazette 256436): s.29 (p.26), 1961 s.111A(1)(i), 15% before 23-7-2024 and 20% from it; s.30 (pp.26-27), s.112(1), 20% and 12.5%; s.31 (pp.27-28), s.112A(2)(i), 10% and 12.5% on gains exceeding Rs. 1,25,000, 'Provided that the limit of one lakh twenty-five thousand rupees shall apply on aggregate of the long-term capital gains under sub-clauses (a) and (b)'. Declared defaults, no provision prescribing either: a loss takes the bands in the order listed (highest rate first, the s.112A bands last, as SETOFF-WITHIN-CAPITAL-GAINS; OQ-32), and the Rs. 1,25,000 is used in the same order, so by the 12.5% gains first. The first band whose part and conditions a sale meets is its band. beforeIndexing names the band that takes a sale's gain before indexation where its tax is the less (W-645, D-1619): s.112(1)'s proviso ignores the tax on listed securities other than a unit, sold before 23-7-2024, above 10% of the gain 'before giving effect to the provisions of the second proviso to section 48'; an exemption is taken off both gains, as Schedule CG does. Each sale is compared before any loss is set off, as the return asks it line by line. A share or gold bond is listed where its sale is recorded on NSE or BSE (D-305). NOT_WORKED_OUT marks a sale whose tax the Act limits by a measure the facts recorded cannot decide: a share or gold bond with no such sale recorded, s.112(1)(c)(iii) for a non-resident's unlisted securities, an unlisted bond since no fact says whether it is a zero coupon bond, which the same proviso covers. A resident individual's or HUF's land or building acquired before 23-7-2024 and sold from it is taxed at 12.5% of its gain, or at 20% of its gain with indexed cost where that is less (W-647, D-1661): s.112(1)(a)'s second proviso ignores the excess over the tax 'computed in accordance with the provisions of this Act, as they stood immediately before their amendment'. It limits a tax and makes no loss, so a gain that indexation turns into a loss is taxed at nil and sets nothing off. A listed bond is not indexed, so 10% of its gain is always the lesser. Read by CapitalGainsTaxByDate for a year held for gains only; surcharge, cess, rebate, the unused basic exemption and earlier years' losses are not in it.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -113,7 +113,7 @@
             "basis": "NOT_WORKED_OUT"
           },
           {
-            "name": "Long-term gains on land or building bought before and sold from 23 July 2024",
+            "name": "Long-term gains on land or building bought before and sold from 23 July 2024, with indexation",
             "part": "LONG_TERM_OTHER",
             "when": [
               {
@@ -145,7 +145,9 @@
                 ]
               }
             ],
-            "basis": "NOT_WORKED_OUT"
+            "basis": "PERCENT",
+            "percent": "20",
+            "beforeIndexing": "Other long-term gains on sales from 23 July 2024"
           },
           {
             "name": "Long-term gains on unlisted bonds sold before 23 July 2024",

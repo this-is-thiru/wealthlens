@@ -12,6 +12,8 @@ import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.dto.DateRangeFilter;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.entity.query.QueryBuilder;
@@ -111,12 +113,18 @@ public class PortfolioQueryService {
         ChargeViewAssembler.ChargeLookup lookup = chargeViewAssembler.forLots(userMail.getEmail(), held);
         Map<String, String> names = accountHolders.names(TCollectionUtil.map(held, AssetEntity::getAccountHolderId));
         Map<String, HoldingAcquisition> acquisitions = holdingLedger.acquisitionsOf(buyIdsOf(held));
+        Map<HoldingKey, DatePeriod> tradedDays = holdingLedger.tradedDaysOf(userMail.getEmail(),
+                held.stream().map(AssetEntity::getStockCode).filter(Objects::nonNull).collect(Collectors.toSet()));
         return TCollectionUtil.map(assetMap.values(), lots -> {
             AssetResponse assetResponse = combineAllDetailsOfEntities(lots);
             assetResponse.setAccountHolder(names.get(lots.getFirst().getAccountHolderId()));
             assetResponse.setAcquisitions(acquisitionsOf(lots, acquisitions));
             assetResponse.setMaturityDate(maturityOf(lots.getFirst()));
             assetResponse.setCharges(chargeViewAssembler.assetCharges(lookup, lots));
+            Optional.ofNullable(tradedDays.get(HoldingKey.of(lots.getFirst()))).ifPresent(days -> {
+                assetResponse.setFirstTradedOn(days.from());
+                assetResponse.setLastTradedOn(days.to());
+            });
             return assetResponse;
         });
     }

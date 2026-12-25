@@ -147,6 +147,34 @@ class GainsTaxTest {
         assertThat(tax(sale(asset, "NOT_PAID", IN_2012, BEFORE, gain, Map.of())).tax()).contains(Money.of(expected));
     }
 
+    /** Bought in 2012-13 (index 200) for 10,00,000 and sold from the day in 2024-25 (index 363): the indexed cost is 18,15,000. */
+    @ParameterizedTest(name = "gain {0}: {1}")
+    @CsvSource({
+        // 25,00,000 less 18,15,000 is 6,85,000 at 20%, below 12.5% of 15,00,000 (1,87,500)
+        "1500000, 137000",
+        // 60,00,000 less 18,15,000 is 41,85,000, 8,37,000 at 20%, above 12.5% of 50,00,000
+        "5000000, 625000",
+        // 15,00,000 is less than the indexed cost, so no tax at all
+        "500000, 0"
+    })
+    void gainsTax_whenLandBoughtBeforeTheDayIsSoldFromIt_takesTheLesserTax(long gain, String expected) {
+        // When / Then
+        assertThat(tax(sale("LAND_OR_BUILDING", "NOT_PAID", IN_2012, FROM, gain, Map.of())).tax()).contains(Money.of(expected));
+    }
+
+    @ParameterizedTest(name = "land gain {0}: {1}")
+    @CsvSource({
+        // the indexed cost is above the price: nil on the land, and all of 4,15,000 at 12.5%
+        "500000, 51875",
+        // a loss of 1,00,000 before indexation is a loss: 3,15,000 at 12.5%
+        "-100000, 39375"
+    })
+    void gainsTax_whenLandIsSoldBesideAnotherGain_setsOffOnlyALossMadeWithoutIndexation(long landGain, String expected) {
+        // When / Then
+        assertThat(tax(sale("LAND_OR_BUILDING", "NOT_PAID", IN_2012, FROM, landGain, Map.of()),
+                sale("EQUITY", "NOT_PAID", LONG_AGO, FROM, 415_000, Map.of())).tax()).contains(Money.of(expected));
+    }
+
     @Test
     void gainsTax_whenIndexationLeavesALoss_setsTheLossOff() {
         // When — 15,00,000 less 18,15,000 is a loss of 3,15,000, against 4,15,000 made from the day

@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -164,13 +165,14 @@ public class AnalyticsService {
         Map<String, Double> investedByStock = outcomes.stream().collect(
                 Collectors.groupingBy(TradeOutcomeEntity::getStockCode, Collectors.summingDouble(TradeOutcomeEntity::getTotalBuyValue)));
 
+        Map<String, String> names = latestNames(outcomes);
         StockPerformance best = profitByStock.entrySet().stream()
                 .max(Map.Entry.comparingByValue())
-                .map(e -> toStockPerformance(e, investedByStock))
+                .map(e -> toStockPerformance(e, investedByStock, names))
                 .orElse(null);
         StockPerformance worst = profitByStock.entrySet().stream()
                 .min(Map.Entry.comparingByValue())
-                .map(e -> toStockPerformance(e, investedByStock))
+                .map(e -> toStockPerformance(e, investedByStock, names))
                 .orElse(null);
 
         return PerformanceMetricsResponse.builder()
@@ -202,10 +204,18 @@ public class AnalyticsService {
                 .build();
     }
 
-    private static StockPerformance toStockPerformance(Map.Entry<String, Double> entry, Map<String, Double> investedByStock) {
+    /** Each stock's name as its latest sale recorded it; a stock sold out has no holding to read a name from (W-662). */
+    private static Map<String, String> latestNames(List<TradeOutcomeEntity> outcomes) {
+        return outcomes.stream().filter(outcome -> outcome.getStockName() != null)
+                .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .collect(Collectors.toMap(TradeOutcomeEntity::getStockCode, TradeOutcomeEntity::getStockName, (_, later) -> later));
+    }
+
+    private static StockPerformance toStockPerformance(Map.Entry<String, Double> entry, Map<String, Double> investedByStock,
+            Map<String, String> names) {
         double invested = investedByStock.getOrDefault(entry.getKey(), 1.0);
         double pct = invested > 0 ? (entry.getValue() / invested) * 100 : 0.0;
-        return new StockPerformance(entry.getKey(), null, pct, entry.getValue());
+        return new StockPerformance(entry.getKey(), names.get(entry.getKey()), pct, entry.getValue());
     }
 
     /**

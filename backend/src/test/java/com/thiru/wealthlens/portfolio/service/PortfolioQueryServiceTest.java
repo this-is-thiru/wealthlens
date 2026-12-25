@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
@@ -9,6 +10,8 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.Clock;
 import java.time.Instant;
@@ -17,6 +20,9 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -88,6 +94,26 @@ class PortfolioQueryServiceTest {
 
         // Then
         assertEquals(LocalDate.of(2032, 2, 28), holdings.getFirst().getMaturityDate());
+    }
+
+    @Test
+    void getAllStocks_whenAHoldingWasTraded_answersItsFirstAndLastTradedDays() {
+        // Given
+        AssetEntity traded = lot(LocalDate.of(2025, 3, 3), 5.0);
+        AssetEntity allotted = lot(LocalDate.of(2025, 3, 3), 2.0);
+        allotted.setStockCode("ALLOTTED");
+        when(portfolioRepository.findByEmail(userMail.getEmail())).thenReturn(List.of(traded, allotted));
+        when(holdingLedger.tradedDaysOf(userMail.getEmail(), Set.of("STOCK1", "ALLOTTED"))).thenReturn(Map.of(HoldingKey.of(traded),
+                new DatePeriod(LocalDate.of(2025, 3, 3), LocalDate.of(2025, 9, 9))));
+
+        // When
+        Map<String, AssetResponse> holdings = portfolioQueryService.getAllStocks(userMail).stream()
+                .collect(Collectors.toMap(AssetResponse::getStockCode, Function.identity()));
+
+        // Then
+        assertEquals(LocalDate.of(2025, 3, 3), holdings.get("STOCK1").getFirstTradedOn());
+        assertEquals(LocalDate.of(2025, 9, 9), holdings.get("STOCK1").getLastTradedOn());
+        assertNull(holdings.get("ALLOTTED").getFirstTradedOn());
     }
 
     private static AssetEntity lot(LocalDate boughtOn, double quantity) {

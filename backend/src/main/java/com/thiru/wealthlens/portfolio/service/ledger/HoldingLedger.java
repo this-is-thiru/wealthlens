@@ -10,6 +10,8 @@ import com.thiru.wealthlens.portfolio.repository.CustodyTransferLotRepository;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.shared.dto.DatePeriod;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -17,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -90,6 +93,17 @@ public class HoldingLedger {
         transactionRepository.findAllById(buyIds)
                 .forEach(row -> acquisitions.put(row.getId(), new HoldingAcquisition(HoldingEntryKind.TRADE, row.getId())));
         return Map.copyOf(acquisitions);
+    }
+
+    /** The first and last day each of the user's holdings of these stocks was traded; a holding never traded is not there (W-661). */
+    public Map<HoldingKey, DatePeriod> tradedDaysOf(String email, Collection<String> stockCodes) {
+        if (stockCodes.isEmpty()) {
+            return Map.of();
+        }
+        return transactionRepository.findRecordedInTradeOrder(email, stockCodes).stream()
+                .filter(trade -> trade.getVoidedAt() == null && trade.getTransactionDate() != null)
+                .collect(Collectors.toMap(HoldingKey::of, trade -> new DatePeriod(trade.getTransactionDate(), trade.getTransactionDate()),
+                        (earlier, later) -> new DatePeriod(earlier.from(), later.to())));
     }
 
     /** A trade stored before statuses were written has none. */
