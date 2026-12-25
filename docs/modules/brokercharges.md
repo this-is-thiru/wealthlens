@@ -38,7 +38,7 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 | `GET /api/v1/me/charges/charge-catalogue` | me | → the active codes, sorted by code | `ChargeScheduleController.java:56` – `:59`; `service/ChargeCatalogueService.java:30` – `:34` |
 | `POST /api/v1/me/charges/charge-accounts` | me | `ChargeAccountRequest` → `ChargeAccountResponse`; registers or updates by broker and demat id | `controller/ChargeAccountController.java:30` – `:33`; `service/ChargeAccountService.java:34` – `:54` |
 | `GET /api/v1/me/charges/charge-accounts` | me | → the caller's accounts | `ChargeAccountController.java:35` – `:38` |
-| `GET /api/v1/me/charges/user-charges?from=&to=&assetType=` | me | → a page of `UserChargeResponse`, newest trade date first, the id breaking a tie | `controller/UserChargesController.java:45` – `:53`; `service/UserChargeService.java:78` – `:94` |
+| `GET /api/v1/me/charges/user-charges?from=&to=&assetType=&search=` | me | → a page of `UserChargeResponse`, newest trade date first, the id breaking a tie; `search` keeps rows whose stock, trade id, broker or rate card contains it (W-660) | `controller/UserChargesController.java:45` – `:53`; `service/UserChargeService.java:78` – `:94` |
 | `GET /api/v1/me/charges/user-charges/totals?from=&to=&assetType=` | me | → what the history adds up to over the same filters, by charge code (W-648) | `UserChargesController.totals`; `service/ChargeTotalsService.java` |
 | `GET /api/v1/me/charges/user-charges/transaction/{transactionId}` | me | → that trade's contract note | `UserChargesController.java:56` – `:59` |
 | `GET /api/v1/me/charges/user-charges/gaps` | me | → rows the engine could not fully price | `UserChargesController.java:68` – `:71`; `UserChargeService.java:97` – `:99` |

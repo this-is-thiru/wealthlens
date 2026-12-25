@@ -30,6 +30,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 /**
  * Verifies the charge entities map and the repository queries execute against a real PostgreSQL.
@@ -293,6 +295,68 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
 
         // Then — the paged history's rule (D-861 C3a) on the unpaged list too (W-412)
         assertThat(history).extracting(UserChargeEntity::getId).containsExactly("uc-a", "uc-b", "uc-c");
+    }
+
+    @Test
+    void searchHistory_whenTheTextIsInTheStockTradeBrokerOrCard_findsTheRowWhateverItsCase() {
+        // Given — one row for each place the text is looked for, and one that holds it nowhere
+        userChargeRepository.save(searched("s-stock", "ABCFIN", "t-1", BrokerName.ZERODHA, "CARD_1", IN_2024));
+        userChargeRepository.save(searched("s-trade", "INFY", "t-abc-2", BrokerName.ZERODHA, "CARD_1", IN_2024));
+        userChargeRepository.save(searched("s-card", "TCS", "t-3", BrokerName.ZERODHA, "ABC_2024", IN_2024.plusDays(1)));
+        userChargeRepository.save(searched("s-broker", "ITC", "t-4", BrokerName.UPSTOX, "CARD_1", IN_2024));
+
+        // When / Then — newest first, then by id
+        assertThat(found(null, null, " abc ")).containsExactly("s-card", "s-stock", "s-trade");
+        assertThat(found(null, null, "upst")).containsExactly("s-broker");
+        assertThat(found(null, null, "nowhere")).isEmpty();
+        assertThat(found(IN_2024, IN_2024, "ABC")).containsExactly("s-stock", "s-trade");
+        assertThat(found(null, null, "  ")).hasSize(4);
+    }
+
+    @Test
+    void searchHistory_whenTheTextHoldsAWildcard_readsItAsALetter() {
+        // Given
+        userChargeRepository.save(searched("s-under", "A_B", "t-1", BrokerName.ZERODHA, "CARD-1", IN_2024));
+        userChargeRepository.save(searched("s-plain", "AXB", "t-2", BrokerName.ZERODHA, "CARD-1", IN_2024));
+
+        // When / Then
+        assertThat(found(null, null, "a_b")).containsExactly("s-under");
+        assertThat(found(null, null, "%")).isEmpty();
+    }
+
+    @Test
+    void searchHistory_whenMatchesFillMoreThanAPage_pagesOverTheMatchesAlone() {
+        // Given — a row of another asset type and one of another user, both holding the text
+        for (int trade = 1; trade <= 3; trade++) {
+            userChargeRepository.save(searched("s-" + trade, "INFY", "t-" + trade, BrokerName.ZERODHA, "CARD", IN_2024));
+        }
+        UserChargeEntity fund = searched("s-fund", "INFY", "t-9", BrokerName.ZERODHA, "CARD", IN_2024);
+        fund.setAssetType(AssetType.MUTUAL_FUND);
+        userChargeRepository.save(fund);
+        UserChargeEntity another = searched("s-another", "INFY", "t-10", BrokerName.ZERODHA, "CARD", IN_2024);
+        another.setEmail("another@example.com");
+        userChargeRepository.save(another);
+
+        // When
+        Page<UserChargeEntity> second = userChargeService.searchHistory(EMAIL, null, null, AssetType.EQUITY, "infy", PageRequest.of(1, 2));
+
+        // Then
+        assertThat(second.getTotalElements()).isEqualTo(3);
+        assertThat(second.getContent()).extracting(UserChargeEntity::getId).containsExactly("s-3");
+    }
+
+    private List<String> found(LocalDate from, LocalDate to, String text) {
+        return userChargeService.searchHistory(EMAIL, from, to, null, text, PageRequest.of(0, 50)).map(UserChargeEntity::getId).getContent();
+    }
+
+    private UserChargeEntity searched(String id, String stockCode, String transactionId, BrokerName broker, String scheduleCode,
+            LocalDate tradeDate) {
+        UserChargeEntity charge = userCharge(transactionId, null, stockCode, Map.of("BROKERAGE", 1.0));
+        charge.setId(id);
+        charge.setBrokerName(broker);
+        charge.setScheduleCode(scheduleCode);
+        charge.setTransactionDate(tradeDate);
+        return charge;
     }
 
     @Test

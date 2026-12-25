@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.shared.dto.DatePeriod;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -96,6 +97,22 @@ class HoldingLedgerTest {
         assertThat(ledger.entryOf(USER, "voided")).isEmpty();
         assertThat(ledger.entryOf("other@example.com", "transfer")).isEmpty();
         assertThat(ledger.entryOf(USER, "transfer")).get().extracting(HoldingEntry::kind).isEqualTo(HoldingEntryKind.TRANSFER);
+    }
+
+    @Test
+    void tradedDaysOf_whenAStockIsHeldAtTwoBrokers_answersEachHoldingsFirstAndLastDay() {
+        // Given — bought and later sold at one broker, bought once at the other, with a voided trade after both
+        TransactionEntity elsewhere = trade("upstox", TransactionType.BUY, JAN_1.plusDays(2));
+        elsewhere.setBrokerName(BrokerName.UPSTOX);
+        TransactionEntity voided = trade("voided", TransactionType.SELL, JAN_1.plusDays(30));
+        voided.setVoidedAt(JAN_1.plusDays(31).atStartOfDay());
+        when(transactionRepository.findRecordedInTradeOrder(USER, List.of("ACME"))).thenReturn(List.of(trade("buy", TransactionType.BUY, JAN_1),
+                elsewhere, trade("sale", TransactionType.SELL, JAN_1.plusDays(9)), voided));
+
+        // When / Then
+        assertThat(ledger.tradedDaysOf(USER, List.of("ACME"))).isEqualTo(Map.of(AT_ZERODHA, new DatePeriod(JAN_1, JAN_1.plusDays(9)),
+                AT_UPSTOX, new DatePeriod(JAN_1.plusDays(2), JAN_1.plusDays(2))));
+        assertThat(ledger.tradedDaysOf(USER, List.of())).isEmpty();
     }
 
     @Test

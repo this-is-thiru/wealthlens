@@ -595,6 +595,35 @@ class AnalyticsServiceTest {
     }
 
     @Test
+    void getPerformanceMetrics_whenAStockWasRenamedBetweenSales_namesItAsTheLatestSaleDid() {
+        // Given — read back latest first, so the order of the rows does not decide
+        TradeOutcomeEntity later = namedSale("ZOMATO", "Eternal Ltd", LocalDate.of(2025, 6, 2), 500.0);
+        TradeOutcomeEntity earlier = namedSale("ZOMATO", "Zomato Ltd", LocalDate.of(2024, 6, 3), 100.0);
+        TradeOutcomeEntity unnamed = namedSale("IDEA", null, LocalDate.of(2025, 1, 2), -200.0);
+        when(tradeOutcomeRepository.findByEmail("test@example.com")).thenReturn(List.of(later, earlier, unnamed));
+
+        // When
+        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(UserMail.from("test@example.com"));
+
+        // Then
+        assertEquals("Eternal Ltd", result.getBestPerformingStock().getStockName());
+        assertThat(result.getWorstPerformingStock().getStockName()).isNull();
+    }
+
+    private static TradeOutcomeEntity namedSale(String stockCode, String stockName, LocalDate soldOn, double profit) {
+        TradeOutcomeEntity sale = new TradeOutcomeEntity();
+        sale.setStockCode(stockCode);
+        sale.setStockName(stockName);
+        sale.setAssetType(AssetType.EQUITY);
+        sale.setSellDate(soldOn);
+        sale.setNetProfit(profit);
+        sale.setTotalBuyValue(1000.0);
+        sale.setTotalSellValue(1000.0 + profit);
+        sale.setHoldingPeriodDays(30L);
+        return sale;
+    }
+
+    @Test
     void calculateXirr_whenADemergerAllotmentTransactionExists_excludesItFromCashFlows() {
         // Given — 100 ITC bought at ₹1,000, plus a non-cash DEMERGER allotment of 10 ITCHOTELS @ ₹1,351 (W-476)
         String email = "test@example.com";

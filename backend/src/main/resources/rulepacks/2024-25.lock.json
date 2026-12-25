@@ -3,8 +3,8 @@
   "taxYear": "2024-25",
   "layers": {
     "law": {
-      "version": "2024-25.law.6",
-      "checksum": "sha256:eb44fa89e5a19baa215da4666114442daa4795160c95c2b0aba2a9018bbe32fe"
+      "version": "2024-25.law.7",
+      "checksum": "sha256:d3f15bcd5853d862937b2df69b9a14b0c817e98e9e727331f08097c8bd1f3b9a"
     },
     "exec": {
       "version": "2024-25.exec.1",
@@ -15,8 +15,8 @@
       "checksum": "sha256:2feac77c6b5768c2b181499d2c2fcb2633a7917b7ff7536545f8cc42a86afc5e"
     },
     "content": {
-      "version": "2024-25.content.4",
-      "checksum": "sha256:a0d5b162231b4e793b216bf694f23fbebbf919ed8f872a62da6bb7f23c323c0f"
+      "version": "2024-25.content.5",
+      "checksum": "sha256:9238304d76cf9d558ecff65e21a43b7a2e98d06f88ab931f16e343245e2892e8"
     }
   },
   "rules": {
@@ -40,6 +40,7 @@
     "CG-FULL-VALUE-STAMPDUTY": "sha256:b6b72d3d6c7ef6bbd23bd22467a669e3c194902857be7ba824f225eb860ab703",
     "CG-GIFT-ESOP": "sha256:06c8ce8c40f17fa4bffa753996fff4c2e4a374ae71f13bcb06809b2b08613f2d",
     "CG-GOLD-BOND-REDEMPTION": "sha256:fa64bbf69c9ec8f3300a33591eccef11dfcb65d7d53a837bd659bda6871ae8b8",
+    "CG-INDEXED-COST-LAND-BUILDING": "sha256:f8483395e74caa33268fbc4ecd63174f40ba3dddd950d2e7fba5e5299c7d4c56",
     "CG-INDEXED-COST-LONG-TERM": "sha256:1fe541377b4c4993872954916703600c38edd6bd94d5829658dbb13cade9318d",
     "CG-PART-LONG-LISTED": "sha256:728fbea456f412b6e1a5c4057075c18f99c49609820837a5e16ee772d5a83807",
     "CG-PART-LONG-NOTIFIED": "sha256:eff10386b006fa966d7c9cc1c0cdea6e04582f9ed11b6b9a20ac107a369131d8",
@@ -64,7 +65,7 @@
     "CG-TERM-UNIT-OTHER": "sha256:d3ce0edc3fae8a4373ac500fc6af37aef87e75ddf1c34fa23afa441b628cde3e",
     "CG-TERM-UNIT-OTHER-EARLIER": "sha256:457e95b30d413aebb29ee6792daf2a4032bb26d6813cec9a2c353575d8271749",
     "CG-TERM-UNIT-SPECIFIED": "sha256:06ea995eac4db58bc077f984d579f6b6b36ca0c5ea2168eaff0e388c5357a224",
-    "RATE-CG-BY-TRANSFER-DATE": "sha256:efc7117b53a070a3ffbd4364abaa66744ca0cfe2c880151f233395e9d2db8c09",
+    "RATE-CG-BY-TRANSFER-DATE": "sha256:b1809f2e5fe0cb6cbf59a0045e463cec45c7b6a0eef470891fd5eb2bb16b648f",
     "RATE-CG-COST-INFLATION-INDEX": "sha256:4e35aa513c1dcc39bf8fae762df0c0715c557c6f30bdeb1ed40f9b93b96cee95",
     "SETOFF-CARRIED-CAPITAL-GAINS": "sha256:9377bc7295d7e46813030064df0bd9866fc0567b2a57c8e4749ff4d0c98a6a59",
     "SETOFF-WITHIN-CAPITAL-GAINS": "sha256:a2cf11c472a53ad117a1014daab754b6dd473563cad945232b5f59b6b5ba3d6a",
