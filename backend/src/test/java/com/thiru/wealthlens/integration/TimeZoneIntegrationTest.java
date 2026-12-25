@@ -2,7 +2,6 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -18,7 +17,7 @@ class TimeZoneIntegrationTest extends AbstractIntegrationTest {
     void timeZone_whenReadWithoutSigningIn_answersTheBusinessZone() throws IOException, InterruptedException {
         // When
         HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
-                URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/public/settings/time-zone")).GET().build(),
+                URI.create(serverUrl + "/api/v1/public/settings/time-zone")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
 
         // Then — application.yaml's app.time.zone

@@ -1,33 +1,26 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.nullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.auth.dto.LoginRequest;
 import com.thiru.wealthlens.auth.dto.PasswordChangeRequest;
 import com.thiru.wealthlens.auth.dto.RegistrationRequest;
 import com.thiru.wealthlens.auth.entity.UserDetail;
 import com.thiru.wealthlens.shared.privacy.PrivacySettings;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
-import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 public class AuthIntegrationTest extends AbstractIntegrationTest {
 
@@ -38,18 +31,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     private PrivacySettings privacy;
 
     private String baseUrl() {
-        return "http://localhost:" + RestAssured.port;
-    }
-
-    private RestTemplate createNoErrorRestTemplate() {
-        RestTemplate rt = new RestTemplate();
-        rt.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return rt;
+        return serverUrl;
     }
 
     @Test
@@ -61,14 +43,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         request.setPrivacyNoticeVersion(privacy.notice().version());
 
         // WHEN / THEN
-        given()
-                .contentType(ContentType.JSON)
-                .body(request)
-                .when()
-                .post("/api/v1/public/auth/register")
-                .then()
-                .statusCode(201)
-                .body(equalTo(""));
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(request).exchange()
+                .expectStatus().isEqualTo(201).expectBody().isEmpty();
     }
 
     @Test
@@ -78,14 +54,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
                 + "\"privacyNoticeVersion\":\"" + privacy.notice().version() + "\"}";
 
         // WHEN / THEN
-        given()
-                .contentType(ContentType.JSON)
-                .body(body)
-                .when()
-                .post("/api/v1/public/auth/register")
-                .then()
-                .statusCode(400)
-                .body(containsString("role"));
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(body).exchange()
+                .expectStatus().isEqualTo(400).expectBody(String.class).value(answer -> assertThat(answer).contains("role"));
         assertNull(storedLogin("chooser@test.com"));
     }
 
@@ -95,7 +65,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         RegistrationRequest request = registration("plain@test.com");
 
         // WHEN
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(201);
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(request).exchange()
+                .expectStatus().isEqualTo(201);
 
         // THEN
         assertEquals("USER", storedLogin("plain@test.com").getRoles());
@@ -105,21 +76,24 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     void login_whenRegistered_tokenCarriesOnlyTheUserRoleAndCannotSeed() {
         // GIVEN
         RegistrationRequest request = registration("signed@test.com");
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(201);
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(request).exchange()
+                .expectStatus().isEqualTo(201);
         LoginRequest loginRequest = new LoginRequest();
         loginRequest.setEmail("signed@test.com");
         loginRequest.setPassword("password123-long");
 
         // WHEN
-        String token = given().contentType(ContentType.JSON).body(loginRequest).when().post("/api/v1/public/auth/login")
-                .then().statusCode(200).extract().path("access_token");
+        String token = JsonPath.read(client.post().uri("/api/v1/public/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .body(loginRequest).exchange().expectStatus().isEqualTo(200).expectBody(String.class)
+                .returnResult().getResponseBody(), "$.access_token");
 
         // THEN — the claims part of the JWT, read without the app's own parser; Spring Security adds FACTOR_PASSWORD,
         // which is not a role, so the check is that ROLE_USER is the one role
         String claims = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
         assertTrue(claims.contains("\"ROLE_USER\""), claims);
         assertEquals(1, claims.split("ROLE_", -1).length - 1, claims);
-        given().header("Authorization", "Bearer " + token).when().post("/api/v1/admin/charges/seed").then().statusCode(403);
+        client.post().uri("/api/v1/admin/charges/seed").header("Authorization", "Bearer " + token).exchange()
+                .expectStatus().isEqualTo(403);
     }
 
     @Test
@@ -128,8 +102,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         String body = "{\"email\":\" \",\"password\":\"password123-long\"}";
 
         // WHEN / THEN
-        given().contentType(ContentType.JSON).body(body).when().post("/api/v1/public/auth/login")
-                .then().statusCode(400).body("detail", equalTo("Field 'email' must not be blank"));
+        client.post().uri("/api/v1/public/auth/login").contentType(MediaType.APPLICATION_JSON).body(body).exchange()
+                .expectStatus().isEqualTo(400).expectBody().jsonPath("$.detail").isEqualTo("Field 'email' must not be blank");
     }
 
     @Test
@@ -139,8 +113,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         request.setPassword(null);
 
         // WHEN / THEN
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register")
-                .then().statusCode(400).body("detail", equalTo("Field 'password' must not be blank"));
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(request).exchange()
+                .expectStatus().isEqualTo(400).expectBody().jsonPath("$.detail").isEqualTo("Field 'password' must not be blank");
         assertNull(storedLogin("nopassword@test.com"));
     }
 
@@ -188,7 +162,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
                 + "\"privacyNoticeVersion\":\"" + privacy.notice().version() + "\"}";
 
         // WHEN / THEN
-        given().contentType(ContentType.JSON).body(body).when().post("/api/v1/public/auth/register").then().statusCode(400);
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(body).exchange()
+                .expectStatus().isEqualTo(400);
         assertNull(storedLogin("newpass@test.com"));
     }
 
@@ -199,8 +174,9 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         request.setPassword("fourteen-chars");
 
         // WHEN / THEN
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register")
-                .then().statusCode(400).body("detail", equalTo("Field 'password' must be from 15 to 64 characters long"));
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(request).exchange()
+                .expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").isEqualTo("Field 'password' must be from 15 to 64 characters long");
         assertNull(storedLogin("shortpassword@test.com"));
     }
 
@@ -227,7 +203,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(email));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return createNoErrorRestTemplate().exchange(URI.create(baseUrl() + "/api/v1/me/auth/password"), HttpMethod.PUT,
+        return exchange(URI.create(baseUrl() + "/api/v1/me/auth/password"), HttpMethod.PUT,
                 new HttpEntity<>(body, headers), String.class);
     }
 
@@ -255,20 +231,11 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         loginRequest.setPassword(rawPassword);
 
         // WHEN / THEN
-        String token = given()
-                .contentType(ContentType.JSON)
-                .body(loginRequest)
-                .when()
-                .post("/api/v1/public/auth/login")
-                .then()
-                .statusCode(200)
-                .body("access_token", notNullValue())
-                .body("token_type", equalTo("Bearer"))
-                .body("tokenType", nullValue())
-                .extract()
-                .path("access_token");
-
-        assertNotNull(token);
+        client.post().uri("/api/v1/public/auth/login").contentType(MediaType.APPLICATION_JSON).body(loginRequest).exchange()
+                .expectStatus().isEqualTo(200).expectBody()
+                .jsonPath("$.access_token").isNotEmpty()
+                .jsonPath("$.token_type").isEqualTo("Bearer")
+                .jsonPath("$.tokenType").doesNotExist();
     }
 
     @Test
@@ -295,8 +262,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<PasswordChangeRequest> entity = new HttpEntity<>(changeRequest, headers);
 
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
         assertEquals(204, response.getStatusCode().value());
         assertNull(response.getBody());
     }
@@ -312,15 +278,9 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         saveLogin(existingUser);
 
         // WHEN / THEN — with the current notice version, so the address is what is refused; named nowhere (W-358d2, D-884 C2a)
-        given()
-                .contentType(ContentType.JSON)
-                .body(registration(email))
-                .when()
-                .post("/api/v1/public/auth/register")
-                .then()
-                .statusCode(400)
-                .body(containsString("This email cannot be registered"))
-                .body(not(containsString(email)));
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(registration(email)).exchange()
+                .expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("This email cannot be registered").doesNotContain(email));
     }
 
     @Test
@@ -343,13 +303,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         loginRequest.setPassword("wrongpassword");
 
         // WHEN / THEN
-        given()
-                .contentType(ContentType.JSON)
-                .body(loginRequest)
-                .when()
-                .post("/api/v1/public/auth/login")
-                .then()
-                .statusCode(401);
+        client.post().uri("/api/v1/public/auth/login").contentType(MediaType.APPLICATION_JSON).body(loginRequest).exchange()
+                .expectStatus().isEqualTo(401);
     }
 
     @Test
@@ -360,13 +315,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         loginRequest.setPassword("password123-long");
 
         // WHEN / THEN
-        given()
-                .contentType(ContentType.JSON)
-                .body(loginRequest)
-                .when()
-                .post("/api/v1/public/auth/login")
-                .then()
-                .statusCode(401);
+        client.post().uri("/api/v1/public/auth/login").contentType(MediaType.APPLICATION_JSON).body(loginRequest).exchange()
+                .expectStatus().isEqualTo(401);
     }
 
     @Test
@@ -392,8 +342,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<PasswordChangeRequest> entity = new HttpEntity<>(changeRequest, headers);
 
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
         assertEquals(400, response.getStatusCode().value());
         assertEquals(true, response.getBody().contains("Old password cannot be same as new password"));
     }
@@ -419,8 +368,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<PasswordChangeRequest> entity = new HttpEntity<>(changeRequest, headers);
 
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
         assertEquals(400, response.getStatusCode().value());
         assertEquals(true, response.getBody().contains("Invalid old password"));
     }
@@ -440,8 +388,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<PasswordChangeRequest> entity = new HttpEntity<>(changeRequest, headers);
 
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
         assertEquals(500, response.getStatusCode().value());
     }
 
@@ -457,8 +404,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(expiredToken);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
         assertEquals(401, response.getStatusCode().value());
     }
 
@@ -473,8 +419,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth("invalid.malformed.token");
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
         assertEquals(401, response.getStatusCode().value());
     }
 
@@ -498,8 +443,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
         assertEquals(403, response.getStatusCode().value());
     }
 
@@ -507,12 +451,13 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     void protectedEndpoint_whenBasicCredentials_returns401() {
         // Given — a registered user's right password, sent as HTTP Basic instead of signing in (W-361)
         String email = "basic@test.com";
-        given().contentType(ContentType.JSON).body(registration(email)).when().post("/api/v1/public/auth/register").then().statusCode(201);
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(registration(email)).exchange()
+                .expectStatus().isEqualTo(201);
         HttpHeaders headers = new HttpHeaders();
         headers.setBasicAuth(email, "password123-long");
 
         // When
-        ResponseEntity<String> response = createNoErrorRestTemplate().exchange(URI.create(baseUrl() + "/api/v1/me/portfolio/transactions"),
+        ResponseEntity<String> response = exchange(URI.create(baseUrl() + "/api/v1/me/portfolio/transactions"),
                 HttpMethod.GET, new HttpEntity<Void>(headers), String.class);
 
         // Then

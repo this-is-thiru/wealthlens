@@ -1,22 +1,19 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.greaterThan;
-import static org.hamcrest.Matchers.is;
 
+import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation.Basis;
 import com.thiru.wealthlens.portfolio.service.InstrumentValuationService;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
-import io.restassured.http.ContentType;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 
 /**
  * Proves the 2018-01-31 seed maps ISINs by their active days, skips repeats, leaves hand rows untouched, counts unregistered
@@ -45,20 +42,15 @@ class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
                         Map.of("kind", "ISIN", "value", "INE144J01027", "stockCode", "20MICRONS",
                                 "validTo", "2017-12-31")));
 
-        given().header("Authorization", "Bearer " + admin).contentType(ContentType.JSON)
-                .body(Map.of("valuations", List.of(
-                        Map.of("stockCode", "ABB", "valuedOn", "2018-01-31", "basis", "QUOTED_HIGH",
-                                "valuePerUnitRupees", 1400))))
-                .post(VALUATIONS_PATH).then().statusCode(200);
+        client.post().uri(VALUATIONS_PATH).header("Authorization", "Bearer " + admin).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("valuations", List.of( Map.of("stockCode", "ABB", "valuedOn", "2018-01-31", "basis", "QUOTED_HIGH", "valuePerUnitRupees", 1400))))
+                .exchange().expectStatus().isEqualTo(200);
 
         // When — first seed
-        given().header("Authorization", "Bearer " + admin)
-                .post(SEED_PATH).then()
-                .statusCode(200)
-                .body("created", is(2))
-                .body("skipped", is(0))
-                .body("handEntered", contains("ABB"))
-                .body("unregistered", greaterThan(3000));
+        client.post().uri(SEED_PATH).header("Authorization", "Bearer " + admin).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.created").isEqualTo(2).jsonPath("$.skipped").isEqualTo(0)
+                .jsonPath("$.handEntered").isEqualTo(List.of("ABB"))
+                .jsonPath("$.unregistered").value(Integer.class, count -> assertThat(count).isGreaterThan(3000));
 
         // Then — INFY has both NSE 1166.6 and BSE 1166.00; ABB kept only its hand row; dated-out ISINs were not seeded
         Map<String, List<InstrumentValuation>> stored = instrumentValuationService.forStocks(
@@ -79,13 +71,10 @@ class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
         assertThat(stored).doesNotContainKeys("AEGISCHEM", "20MICRONS");
 
         // When / Then — W-590 figure 5: second seed creates 0 and skips 2
-        given().header("Authorization", "Bearer " + admin)
-                .post(SEED_PATH).then()
-                .statusCode(200)
-                .body("created", is(0))
-                .body("skipped", is(2))
-                .body("handEntered", contains("ABB"))
-                .body("unregistered", greaterThan(3000));
+        client.post().uri(SEED_PATH).header("Authorization", "Bearer " + admin).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.created").isEqualTo(0).jsonPath("$.skipped").isEqualTo(2)
+                .jsonPath("$.handEntered").isEqualTo(List.of("ABB"))
+                .jsonPath("$.unregistered").value(Integer.class, count -> assertThat(count).isGreaterThan(3000));
     }
 
     @Test
@@ -97,19 +86,16 @@ class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
                         Map.of("kind", "ISIN", "value", "INF209K01XB7", "stockCode", "ABSLMIP"),
                         Map.of("kind", "ISIN", "value", "INF109K012R6", "stockCode", "NIFTYIWIN"),
                         Map.of("kind", "ISIN", "value", "INF209K01R21", "stockCode", "ABSLMIPB")));
-        given().header("Authorization", "Bearer " + admin).contentType(ContentType.JSON)
-                .body(Map.of("valuations", List.of(
-                        Map.of("stockCode", "ABSLMIPB", "valuedOn", "2018-01-31", "basis", "NAV",
-                                "valuePerUnitRupees", 13))))
-                .post(VALUATIONS_PATH).then().statusCode(200);
+        client.post().uri(VALUATIONS_PATH).header("Authorization", "Bearer " + admin).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("valuations", List.of( Map.of("stockCode", "ABSLMIPB", "valuedOn", "2018-01-31", "basis", "NAV", "valuePerUnitRupees", 13))))
+                .exchange().expectStatus().isEqualTo(200);
 
         // When
-        int created = given().header("Authorization", "Bearer " + admin)
-                .post(SEED_PATH).then()
-                .statusCode(200)
-                .body("skipped", is(0))
-                .body("handEntered", contains("ABSLMIPB"))
-                .extract().path("created");
+        String seeded = client.post().uri(SEED_PATH).header("Authorization", "Bearer " + admin).exchange()
+                .expectStatus().isEqualTo(200).expectBody(String.class).returnResult().getResponseBody();
+        assertThat(JsonPath.<Integer>read(seeded, "$.skipped")).isZero();
+        assertThat(JsonPath.<List<String>>read(seeded, "$.handEntered")).containsExactly("ABSLMIPB");
+        int created = JsonPath.read(seeded, "$.created");
 
         // Then — W-608 figure 3: the ETF has its exchange highs and no NAV row; the hand row stands
         Map<String, List<InstrumentValuation>> stored = instrumentValuationService.forStocks(
@@ -129,12 +115,9 @@ class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
         assertThat(created).isEqualTo(1 + stored.get("NIFTYIWIN").size());
 
         // When / Then — W-608 figure 4: a second seed creates 0 and skips every row of the first
-        given().header("Authorization", "Bearer " + admin)
-                .post(SEED_PATH).then()
-                .statusCode(200)
-                .body("created", is(0))
-                .body("skipped", is(created))
-                .body("handEntered", contains("ABSLMIPB"));
+        client.post().uri(SEED_PATH).header("Authorization", "Bearer " + admin).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.created").isEqualTo(0).jsonPath("$.skipped").isEqualTo(created)
+                .jsonPath("$.handEntered").isEqualTo(List.of("ABSLMIPB"));
     }
 
     @Test
@@ -143,8 +126,6 @@ class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
         String user = generateToken("valuation-seed-user@example.com");
 
         // When / Then
-        given().header("Authorization", "Bearer " + user)
-                .post(SEED_PATH).then()
-                .statusCode(403);
+        client.post().uri(SEED_PATH).header("Authorization", "Bearer " + user).exchange().expectStatus().isEqualTo(403);
     }
 }

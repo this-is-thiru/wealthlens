@@ -19,7 +19,6 @@ import com.thiru.wealthlens.taxplanning.workspace.RegimeElectionHistory;
 import com.thiru.wealthlens.taxplanning.workspace.RegimeElectionHistoryRepository;
 import com.thiru.wealthlens.taxplanning.workspace.TaxYearWorkspace;
 import com.thiru.wealthlens.taxplanning.workspace.TaxYearWorkspaceRepository;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -38,13 +37,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -93,20 +88,13 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
     private String draftId;
 
     private ResponseEntity<String> call(HttpMethod method, String caller, String path, String body, String ifMatch) {
-        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(caller));
         headers.setContentType(MediaType.APPLICATION_JSON);
         if (ifMatch != null) {
             headers.set(HttpHeaders.IF_MATCH, ifMatch);
         }
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax" + path), method,
+        return exchange(URI.create(serverUrl + "/api/v1/me/tax" + path), method,
                 new HttpEntity<>(body, headers), String.class);
     }
 

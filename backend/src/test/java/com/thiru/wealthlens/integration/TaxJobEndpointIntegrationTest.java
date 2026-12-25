@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.taxplanning.jobs.JobFailure;
 import com.thiru.wealthlens.taxplanning.jobs.JobFailureRepository;
 import com.thiru.wealthlens.taxplanning.jobs.JobLeaseRepository;
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -104,19 +103,19 @@ class TaxJobEndpointIntegrationTest extends AbstractIntegrationTest {
     }
 
     private HttpRequest get(String path, String role) {
-        return HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path))
+        return HttpRequest.newBuilder(URI.create(serverUrl + path))
                 .header("Authorization", "Bearer " + generateToken("admin@example.com", role))
                 .GET().build();
     }
 
     private HttpRequest delete(String path, String role) {
-        return HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path))
+        return HttpRequest.newBuilder(URI.create(serverUrl + path))
                 .header("Authorization", "Bearer " + generateToken("admin@example.com", role))
                 .DELETE().build();
     }
 
     private HttpRequest post(String path, String role) {
-        return HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path))
+        return HttpRequest.newBuilder(URI.create(serverUrl + path))
                 .header("Authorization", "Bearer " + generateToken("admin@example.com", role))
                 .POST(HttpRequest.BodyPublishers.noBody()).build();
     }

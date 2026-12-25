@@ -5,7 +5,7 @@ import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import org.apache.commons.lang3.StringUtils;
+import org.springframework.util.StringUtils;
 
 /**
  * An ISIN that recording an action puts on file for a stock from a day (W-523, C1a): a split, demerger or ISIN change replaces the stock's
@@ -26,18 +26,18 @@ record IssuedIsin(String stockCode, String isin, LocalDate from, boolean replace
         if (demerger == null) {
             return replacing(action.getStockCode(), action);
         }
-        String parentCode = StringUtils.isNotBlank(demerger.getMainStockCode()) ? demerger.getMainStockCode() : action.getStockCode();
+        String parentCode = StringUtils.hasText(demerger.getMainStockCode()) ? demerger.getMainStockCode() : action.getStockCode();
         List<IssuedIsin> issued = new ArrayList<>(replacing(parentCode, action));
         if (demerger.getDemergerStocks() != null) {
             LocalDate start = action.getAllotmentDate() != null ? action.getAllotmentDate() : action.getExDate();
-            demerger.getDemergerStocks().stream().filter(stock -> StringUtils.isNotBlank(stock.getIsin()))
+            demerger.getDemergerStocks().stream().filter(stock -> StringUtils.hasText(stock.getIsin()))
                     .map(stock -> new IssuedIsin(stock.getStockCode(), stock.getIsin(), start, false)).forEach(issued::add);
         }
         return issued;
     }
 
     private static List<IssuedIsin> replacing(String stockCode, CorporateActionEntity action) {
-        return StringUtils.isBlank(action.getToIsin()) ? List.of()
+        return !StringUtils.hasText(action.getToIsin()) ? List.of()
                 : List.of(new IssuedIsin(stockCode, action.getToIsin(), action.getExDate(), true));
     }
 

@@ -10,8 +10,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
-import org.apache.commons.lang3.StringUtils;
+import org.springframework.util.StringUtils;
 
 /**
  * Validates corporate action windows, tender terms and typed leg shapes, and derives canonical legs from legacy fields when an
@@ -74,7 +75,7 @@ public final class CorporateActionLegShapes {
         String message = "A " + dto.getType() + " requires a positive offer price in actionPrice or a CASH_PER_UNIT leg";
         double price;
         try {
-            price = new BigDecimal(StringUtils.defaultString(dto.getActionPrice()).strip()).doubleValue();
+            price = new BigDecimal(Objects.requireNonNullElse(dto.getActionPrice(), "").strip()).doubleValue();
         } catch (NumberFormatException invalidPrice) {
             throw new IllegalArgumentException(message, invalidPrice);
         }
@@ -104,8 +105,8 @@ public final class CorporateActionLegShapes {
             return List.of();
         }
         String[] costParts = demerger.demergerPriceRatio().split(":");
-        String parentCode = StringUtils.isNotBlank(demerger.mainStockCode()) ? demerger.mainStockCode() : dto.getStockCode();
-        String parentName = StringUtils.isNotBlank(demerger.mainStockName()) ? demerger.mainStockName() : dto.getStockName();
+        String parentCode = StringUtils.hasText(demerger.mainStockCode()) ? demerger.mainStockCode() : dto.getStockCode();
+        String parentName = StringUtils.hasText(demerger.mainStockName()) ? demerger.mainStockName() : dto.getStockName();
         List<CorporateActionLegDto> legs = new ArrayList<>();
         legs.add(toInstrument(parentCode, parentName, dto.getToIsin(), null, new BigDecimal(costParts[0]), null));
         List<CorporateActionDto.DemergerStockDto> children = demerger.demergerStocks();
@@ -202,11 +203,11 @@ public final class CorporateActionLegShapes {
     }
 
     private static void validateToInstrumentLeg(CorporateActionLegDto leg, int index, Consumer<String> isinValidator) {
-        if (StringUtils.isBlank(leg.targetStockCode())) {
+        if (!StringUtils.hasText(leg.targetStockCode())) {
             throw new IllegalArgumentException("TO_INSTRUMENT leg " + index + " must name targetStockCode");
         }
         if (leg.targetIsin() != null) {
-            if (StringUtils.isBlank(leg.targetIsin())) {
+            if (!StringUtils.hasText(leg.targetIsin())) {
                 throw new IllegalArgumentException("TO_INSTRUMENT leg " + index + " has a blank targetIsin");
             }
             isinValidator.accept(leg.targetIsin());
@@ -259,14 +260,14 @@ public final class CorporateActionLegShapes {
 
     private static void validateRenameLegs(List<CorporateActionLegDto> legs) {
         if (legs.size() != 1 || legs.getFirst().kind() != CorporateActionLegKind.TO_INSTRUMENT
-                || StringUtils.isBlank(legs.getFirst().targetStockName())) {
+                || !StringUtils.hasText(legs.getFirst().targetStockName())) {
             throw new IllegalArgumentException("A NAME_OR_SYMBOL_CHANGE requires one TO_INSTRUMENT leg naming targetStockCode and targetStockName");
         }
     }
 
     private static void validateIsinChangeLegs(List<CorporateActionLegDto> legs) {
         if (legs.size() != 1 || legs.getFirst().kind() != CorporateActionLegKind.TO_INSTRUMENT
-                || StringUtils.isBlank(legs.getFirst().targetIsin())) {
+                || !StringUtils.hasText(legs.getFirst().targetIsin())) {
             throw new IllegalArgumentException("An ISIN_CHANGE requires one TO_INSTRUMENT leg naming targetIsin");
         }
     }

@@ -7,7 +7,6 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -22,9 +21,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * A perform and a trade on the same ex-date, run together (W-540e3 E5): the trade's intake applies the due action first (action
@@ -93,14 +89,7 @@ class CorporateActionConcurrencyIntegrationTest extends AbstractIntegrationTest 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(generateToken(EMAIL));
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/portfolio/transaction/v2"),
+        return exchange(URI.create(serverUrl + "/api/v1/me/portfolio/transaction/v2"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
     }
 }

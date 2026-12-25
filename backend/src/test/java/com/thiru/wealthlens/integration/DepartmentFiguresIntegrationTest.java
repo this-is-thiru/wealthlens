@@ -18,7 +18,6 @@ import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
 import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
 import com.thiru.wealthlens.taxplanning.workspace.FilingDraftRepository;
 import com.thiru.wealthlens.testsupport.TestPdfs;
-import io.restassured.RestAssured;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -39,12 +38,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -77,22 +72,11 @@ class DepartmentFiguresIntegrationTest extends AbstractIntegrationTest {
     private String profileId;
     private String draftId;
 
-    private static RestTemplate client() {
-        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return client;
-    }
-
     private ResponseEntity<String> call(HttpMethod method, String caller, String path, String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(caller));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return client().exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax" + path), method,
+        return exchange(URI.create(serverUrl + "/api/v1/me/tax" + path), method,
                 new HttpEntity<>(body, headers), String.class);
     }
 
@@ -110,7 +94,7 @@ class DepartmentFiguresIntegrationTest extends AbstractIntegrationTest {
         form.add("profileId", profileId);
         form.add("taxYear", String.valueOf(taxYear));
         form.add("documentType", "FORM_168");
-        return client().exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/documents"), HttpMethod.POST,
+        return exchange(URI.create(serverUrl + "/api/v1/me/tax/documents"), HttpMethod.POST,
                 new HttpEntity<>(form, headers), String.class);
     }
 
@@ -227,8 +211,8 @@ class DepartmentFiguresIntegrationTest extends AbstractIntegrationTest {
         patchHeaders.setBearerAuth(generateToken(OWNER));
         patchHeaders.setContentType(MediaType.APPLICATION_JSON);
         patchHeaders.set(HttpHeaders.IF_MATCH, "\"rev-0\"");
-        ResponseEntity<String> patched = client().exchange(
-                URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/drafts/" + draftId), HttpMethod.PATCH,
+        ResponseEntity<String> patched = exchange(
+                URI.create(serverUrl + "/api/v1/me/tax/drafts/" + draftId), HttpMethod.PATCH,
                 new HttpEntity<>("[{\"op\":\"replace\",\"path\":\"/filing/taxAtSource\",\"value\":{\"amountInRupees\":240000}}]",
                         patchHeaders), String.class);
         assertThat(patched.getStatusCode()).as(patched.getBody()).isEqualTo(HttpStatus.OK);
@@ -282,8 +266,8 @@ class DepartmentFiguresIntegrationTest extends AbstractIntegrationTest {
         form.add("profileId", profileId);
         form.add("taxYear", "2026");
         form.add("documentType", type);
-        ResponseEntity<String> uploaded = client().exchange(
-                URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/documents"), HttpMethod.POST,
+        ResponseEntity<String> uploaded = exchange(
+                URI.create(serverUrl + "/api/v1/me/tax/documents"), HttpMethod.POST,
                 new HttpEntity<>(form, headers), String.class);
         assertThat(uploaded.getStatusCode()).as(uploaded.getBody()).isEqualTo(HttpStatus.OK);
         return JSON.readTree(uploaded.getBody()).get("documentId").asString();

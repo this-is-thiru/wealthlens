@@ -2,7 +2,6 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -91,13 +90,12 @@ class RouteAccessIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    /** Over {@code java.net.http}: RestAssured's GET throws an NPE in this suite's Groovy dispatch (session 59). */
     private static Answer call(Route route, String token) {
         return call(route, route.path(), token);
     }
 
     private static Answer call(Route route, String path, String token) {
-        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path))
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(serverUrl + path))
                 .header("Content-Type", "application/json");
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
@@ -226,8 +224,7 @@ class RouteAccessIntegrationTest extends AbstractIntegrationTest {
         raise("bala@example.com", "Bala's");
 
         // When
-        HttpResponse<String> anu = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":"
-                + RestAssured.port + ME + "privacy/grievances")).header("Authorization", "Bearer " + generateToken("anu@example.com"))
+        HttpResponse<String> anu = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(serverUrl + ME + "privacy/grievances")).header("Authorization", "Bearer " + generateToken("anu@example.com"))
                 .GET().build(), HttpResponse.BodyHandlers.ofString());
 
         // Then
@@ -236,8 +233,7 @@ class RouteAccessIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void raise(String email, String text) throws IOException, InterruptedException {
-        HttpResponse<String> raised = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":"
-                + RestAssured.port + ME + "privacy/grievances")).header("Authorization", "Bearer " + generateToken(email))
+        HttpResponse<String> raised = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(serverUrl + ME + "privacy/grievances")).header("Authorization", "Bearer " + generateToken(email))
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{\"text\": \"" + text + "\"}"))
                 .build(), HttpResponse.BodyHandlers.ofString());
         assertThat(raised.statusCode()).as(raised.body()).isEqualTo(201);

@@ -1,9 +1,7 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
@@ -15,8 +13,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
 import com.thiru.wealthlens.portfolio.service.SecurityMovementService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -29,7 +25,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -67,7 +65,7 @@ class BeforeOpeningConcurrencyIntegrationTest extends AbstractIntegrationTest {
     @Test
     void handBuy_whenOpeningCommitsWhileTradeWaitsOnKeyLock_refusesWith400AndHoldingStays10() throws Exception {
         try (var executor = Executors.newSingleThreadExecutor()) {
-            AtomicReference<Future<ValidatableResponse>> buy = new AtomicReference<>();
+            AtomicReference<Future<ResponseSpec>> buy = new AtomicReference<>();
             new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
                 movements.record(USER, new SecurityMovementRequest(
                         holder, BrokerName.ZERODHA, AssetType.EQUITY, "INFY", "Infosys", isinFor("INFY"),
@@ -80,8 +78,8 @@ class BeforeOpeningConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 buy.set(executor.submit(this::buyBeforeOpening));
                 await().atMost(Duration.ofSeconds(15)).until(() -> Boolean.TRUE.equals(waitingOnKeyLock(writerPid)));
             });
-            buy.get().get(15, TimeUnit.SECONDS).statusCode(400)
-                    .body("detail", containsString("opening on 2025-12-10"));
+            buy.get().get(15, TimeUnit.SECONDS).expectStatus().isEqualTo(400).expectBody().jsonPath("$.detail")
+                    .value(String.class, found -> assertThat(found).contains("opening on 2025-12-10"));
         }
         assertThat(jdbc.queryForObject(
                 "SELECT SUM(quantity) FROM portfolio.assets WHERE email = ? AND stock_code = 'INFY'", Double.class, EMAIL))
@@ -91,7 +89,7 @@ class BeforeOpeningConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(0);
     }
 
-    private ValidatableResponse buyBeforeOpening() {
+    private ResponseSpec buyBeforeOpening() {
         Map<String, Object> body = new HashMap<>();
         body.put("stockCode", "INFY");
         body.put("stockName", "Infosys");
@@ -104,11 +102,9 @@ class BeforeOpeningConcurrencyIntegrationTest extends AbstractIntegrationTest {
         body.put("price", 100.0);
         body.put("quantity", 10.0);
         body.put("transactionDate", "2025-12-09");
-        return given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .contentType(ContentType.JSON)
-                .body(body)
-                .post("/api/v1/me/portfolio/transaction/v2")
-                .then();
+        return client.post().uri("/api/v1/me/portfolio/transaction/v2")
+                .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.APPLICATION_JSON).body(body)
+                .exchange();
     }
 
     private Boolean waitingOnKeyLock(Integer writerPid) {

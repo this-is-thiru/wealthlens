@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -188,7 +187,7 @@ class CorporateActionFactsAndLegsIntegrationTest extends AbstractIntegrationTest
 
     private static HttpResponse<String> send(String method, String path, String token, String body)
             throws IOException, InterruptedException {
-        HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path))
+        HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(serverUrl + path))
                 .header("Authorization", "Bearer " + token)
                 .header("Content-Type", "application/json");
         req.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));

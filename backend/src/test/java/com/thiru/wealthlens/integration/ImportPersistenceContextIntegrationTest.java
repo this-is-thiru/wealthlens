@@ -1,9 +1,9 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.integration.OpeningBackfillIntegrationTest.tradebook;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.portfolio.dto.BrokerImportStartRequest;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -14,7 +14,7 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import io.restassured.http.ContentType;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.hibernate.Interceptor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -118,12 +119,9 @@ class ImportPersistenceContextIntegrationTest extends AbstractIntegrationTest {
         // Given — holder 2 has 3 sale rows in FY 2023-24 recorded through the import route
         registerAliases(new String[] {"INFY", "WIPRO"}, new String[] {"INE009A01021", "INE075A01022"});
         String holder1 = ownHolderId(HOLDER_EMAIL);
-        String holder2 = given().header("Authorization", "Bearer " + generateToken(HOLDER_EMAIL))
-                .contentType(ContentType.JSON)
-                .body(Map.of("name", "Spouse"))
-                .post(HOLDERS)
-                .then().statusCode(200)
-                .extract().path("id");
+        String holder2 = JsonPath.read(client.post().uri(HOLDERS).header("Authorization", "Bearer " + generateToken(HOLDER_EMAIL))
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("name", "Spouse")).exchange().expectStatus().isEqualTo(200)
+                .expectBody(String.class).returnResult().getResponseBody(), "$.id");
         starts.setStart(UserMail.from(HOLDER_EMAIL),
                 new BrokerImportStartRequest(BrokerName.ZERODHA, holder2, LocalDate.of(2023, 1, 1)));
         starts.setStart(UserMail.from(HOLDER_EMAIL),
@@ -158,12 +156,9 @@ class ImportPersistenceContextIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void upload(String email, String holderId, String filename, byte[] file) {
-        given().header("Authorization", "Bearer " + generateToken(email))
-                .multiPart("file", filename, file)
-                .queryParam("brokerName", "ZERODHA")
-                .queryParam("accountHolderId", holderId)
-                .post(IMPORTS)
-                .then().statusCode(200);
+        client.post().uri(uri -> uri.path(IMPORTS).queryParam("brokerName", "ZERODHA").queryParam("accountHolderId", holderId).build())
+                .header("Authorization", "Bearer " + generateToken(email)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of(filename, file).parts()).exchange().expectStatus().isEqualTo(200);
     }
 
     private static String[] tradeRow(String stock, String isin, LocalDate date, String side, int quantity, int price, String id) {

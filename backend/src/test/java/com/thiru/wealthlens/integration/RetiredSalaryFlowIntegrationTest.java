@@ -2,7 +2,6 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -46,6 +45,6 @@ class RetiredSalaryFlowIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static HttpRequest.Builder request(String path) {
-        return HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path));
+        return HttpRequest.newBuilder(URI.create(serverUrl + path));
     }
 }

@@ -16,7 +16,6 @@ import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
 import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
 import com.thiru.wealthlens.taxplanning.workspace.FilingDraftRepository;
 import com.thiru.wealthlens.testsupport.TestPdfs;
-import io.restassured.RestAssured;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDateTime;
@@ -36,12 +35,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -70,17 +65,6 @@ class DraftCompletenessOmittedIncomeIntegrationTest extends AbstractIntegrationT
     private String profileId;
     private String draftId;
 
-    private static RestTemplate client() {
-        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return client;
-    }
-
     private ResponseEntity<String> call(HttpMethod method, String path, String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(OWNER));
@@ -88,7 +72,7 @@ class DraftCompletenessOmittedIncomeIntegrationTest extends AbstractIntegrationT
         if (method == HttpMethod.PATCH) {
             headers.set(HttpHeaders.IF_MATCH, "\"rev-0\"");
         }
-        return client().exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax" + path), method,
+        return exchange(URI.create(serverUrl + "/api/v1/me/tax" + path), method,
                 new HttpEntity<>(body, headers), String.class);
     }
 
@@ -106,8 +90,8 @@ class DraftCompletenessOmittedIncomeIntegrationTest extends AbstractIntegrationT
         form.add("profileId", profileId);
         form.add("taxYear", "2026");
         form.add("documentType", "FORM_168");
-        ResponseEntity<String> uploaded = client().exchange(
-                URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/documents"), HttpMethod.POST,
+        ResponseEntity<String> uploaded = exchange(
+                URI.create(serverUrl + "/api/v1/me/tax/documents"), HttpMethod.POST,
                 new HttpEntity<>(form, headers), String.class);
         assertThat(uploaded.getStatusCode()).as(uploaded.getBody()).isEqualTo(HttpStatus.OK);
         String documentId = JSON.readTree(uploaded.getBody()).get("documentId").asString();

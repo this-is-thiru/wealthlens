@@ -1,11 +1,9 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import io.restassured.http.ContentType;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 
 /**
  * A request body carrying a property its DTO does not have is refused, not quietly trimmed (W-202, D-406).
@@ -25,9 +23,9 @@ class RequestBodyStrictnessIntegrationTest extends AbstractIntegrationTest {
         String body = "{\"entityName\": \"assets\", \"emailAddresses\": [\"" + EMAIL + "\"], \"filters\": []}";
 
         // When / Then
-        given().header("Authorization", "Bearer " + generateToken(EMAIL)).contentType(ContentType.JSON).body(body)
-                .when().post(EXPORT)
-                .then().statusCode(400).body("detail", containsString("filters"));
+        client.post().uri(EXPORT).header("Authorization", "Bearer " + generateToken(EMAIL)).contentType(MediaType.APPLICATION_JSON)
+                .body(body).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("filters"));
     }
 
     @Test
@@ -36,8 +34,7 @@ class RequestBodyStrictnessIntegrationTest extends AbstractIntegrationTest {
         String body = "{\"entityName\": \"assets\", \"emailAddresses\": [\"" + EMAIL + "\"], \"queryFilters\": []}";
 
         // When / Then
-        given().header("Authorization", "Bearer " + generateToken(EMAIL)).contentType(ContentType.JSON).body(body)
-                .when().post(EXPORT)
-                .then().statusCode(equalTo(200));
+        client.post().uri(EXPORT).header("Authorization", "Bearer " + generateToken(EMAIL)).contentType(MediaType.APPLICATION_JSON)
+                .body(body).exchange().expectStatus().isEqualTo(200);
     }
 }

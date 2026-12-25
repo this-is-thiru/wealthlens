@@ -48,7 +48,6 @@ import com.thiru.wealthlens.taxplanning.workspace.RegimeElectionHistoryRepositor
 import com.thiru.wealthlens.taxplanning.workspace.TaxYearWorkspace;
 import com.thiru.wealthlens.taxplanning.workspace.TaxYearWorkspaceRepository;
 import com.thiru.wealthlens.testsupport.TestPdfs;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -69,10 +68,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * Erasure on request over HTTP and PostgreSQL (W-235, C1a – C5a), on a clock the test sets. The dates are worked by hand in
@@ -168,17 +164,10 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<String> call(HttpMethod method, String path, String body) {
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(OWNER));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax" + path), method,
+        return exchange(URI.create(serverUrl + "/api/v1/me/tax" + path), method,
                 new HttpEntity<>(body, headers), String.class);
     }
 

@@ -2,16 +2,13 @@ package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.integration.BrokerImportRoundTripIntegrationTest.rows;
 import static com.thiru.wealthlens.integration.BrokerImportRoundTripIntegrationTest.workbook;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.specification.RequestSpecification;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -27,6 +24,7 @@ import java.util.Set;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
@@ -51,7 +49,7 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
         rowAccount = new Account(generateToken(ROW_USER), ownHolderId(ROW_USER));
         fileAccount = new Account(generateToken(FILE_USER), ownHolderId(FILE_USER));
         String admin = generateToken(ADMIN_USER, "SUPER_USER");
-        given().header("Authorization", "Bearer " + admin).post("/api/v1/admin/charges/seed").then().statusCode(200);
+        client.post().uri("/api/v1/admin/charges/seed").header("Authorization", "Bearer " + admin).exchange().expectStatus().isEqualTo(200);
         List<Map<String, String>> aliases = IntStream.range(0, 5).mapToObj(index -> "PRB" + index)
                 .map(stock -> Map.of("kind", "ISIN", "value", isin(stock), "stockCode", stock)).toList();
         putOnFile(aliases);
@@ -159,13 +157,13 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
         request.put("orderId", row[11]);
         request.put("tradeNature", product == null ? "DELIVERY" : "INTRADAY");
         request.put("product", product);
-        given().header("Authorization", "Bearer " + account.token()).contentType(ContentType.JSON).body(request)
-                .post("/api/v1/me/portfolio/transaction/v2").then().log().ifValidationFails().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + account.token())
+                .contentType(MediaType.APPLICATION_JSON).body(request).exchange().expectStatus().isEqualTo(200);
     }
 
     private void importFile(String broker, String filename, byte[] content, int count) throws IOException, InterruptedException {
         String json = JSON.writeValueAsString(Map.of("brokerName", broker, "accountHolderId", fileAccount.holder(), "startsOn", "2025-03-01"));
-        HttpRequest start = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        HttpRequest start = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + fileAccount.token()).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(json)).build();
@@ -175,13 +173,13 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
         }
         Integer timedBefore = new JdbcTemplate(postgresDataSource).queryForObject(
                 "SELECT count(*) FROM portfolio.transactions WHERE email = ? AND order_execution_time IS NOT NULL", Integer.class, FILE_USER);
-        RequestSpecification upload = given().header("Authorization", "Bearer " + fileAccount.token()).multiPart("file", filename, content)
-                .multiPart("brokerName", broker).multiPart("accountHolderId", fileAccount.holder());
+        UploadForm form = UploadForm.of(filename, content).with("brokerName", broker).with("accountHolderId", fileAccount.holder());
         if ("FYERS".equals(broker)) {
-            upload.multiPart("exchangeName", "NSE");
+            form.with("exchangeName", "NSE");
         }
-        String answer = upload.post("/api/v1/me/portfolio/transactions/broker-imports")
-                .then().log().ifValidationFails().statusCode(200).extract().asString();
+        String answer = client.post().uri("/api/v1/me/portfolio/transactions/broker-imports")
+                .header("Authorization", "Bearer " + fileAccount.token()).contentType(MediaType.MULTIPART_FORM_DATA).body(form.parts())
+                .exchange().expectStatus().isEqualTo(200).expectBody(String.class).returnResult().getResponseBody();
         assertThat(answer).contains(count + " recorded, 0 already recorded");
         Integer timed = new JdbcTemplate(postgresDataSource).queryForObject(
                 "SELECT count(*) FROM portfolio.transactions WHERE email = ? AND order_execution_time IS NOT NULL", Integer.class, FILE_USER);

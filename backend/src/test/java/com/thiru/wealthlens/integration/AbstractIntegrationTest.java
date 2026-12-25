@@ -35,7 +35,7 @@ import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.testsupport.FakeClamd;
-import io.restassured.RestAssured;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -56,6 +56,11 @@ import org.junit.jupiter.api.parallel.Isolated;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -65,6 +70,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @Tag("integration")
@@ -89,6 +96,7 @@ public abstract class AbstractIntegrationTest {
             // class happened to run first. A test needing a rate card writes one.
             "charge_catalogue");
 
+    @ServiceConnection
     static final PostgreSQLContainer POSTGRES_CONTAINER;
     static {
         /*
@@ -114,10 +122,7 @@ public abstract class AbstractIntegrationTest {
     }
 
     @DynamicPropertySource
-    static void databaseProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES_CONTAINER::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES_CONTAINER::getUsername);
-        registry.add("spring.datasource.password", POSTGRES_CONTAINER::getPassword);
+    static void applicationProperties(DynamicPropertyRegistry registry) {
         registry.add("app.tax.documents.scan.host", () -> "localhost");
         registry.add("app.tax.documents.scan.port", CLAMD::port);
     }
@@ -183,10 +188,33 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     private Clock clock;
 
+    /** Where this class's application answers, and the client that calls it. Static, as helpers are: every class here runs alone. */
+    protected static String serverUrl;
+    protected static RestTestClient client;
+
     @BeforeAll
-    void setUpRestAssured() {
-        RestAssured.baseURI = "http://localhost";
-        RestAssured.port = port;
+    void connectClient() {
+        serverUrl = "http://localhost:" + port;
+        client = RestTestClient.bindToServer(new JdkClientHttpRequestFactory()).baseUrl(serverUrl).build();
+    }
+
+    /** The application's answer to {@code request}, whatever its status. */
+    protected static <T> ResponseEntity<T> exchange(URI uri, HttpMethod method, HttpEntity<?> request, Class<T> type) {
+        return entity(request(uri, method, request).exchange().returnResult(type));
+    }
+
+    /** As {@link #exchange}, where any answer but a 2xx fails the test: for a step the test takes for granted. */
+    protected static <T> ResponseEntity<T> exchangeSuccessfully(URI uri, HttpMethod method, HttpEntity<?> request, Class<T> type) {
+        return entity(request(uri, method, request).exchangeSuccessfully().returnResult(type));
+    }
+
+    private static RestTestClient.RequestHeadersSpec<?> request(URI uri, HttpMethod method, HttpEntity<?> request) {
+        RestTestClient.RequestBodySpec sent = client.method(method).uri(uri).headers(headers -> headers.addAll(request.getHeaders()));
+        return request.getBody() == null ? sent : sent.body(request.getBody());
+    }
+
+    private static <T> ResponseEntity<T> entity(EntityExchangeResult<T> answer) {
+        return ResponseEntity.status(answer.getStatus()).headers(answer.getResponseHeaders()).body(answer.getResponseBody());
     }
 
     /**

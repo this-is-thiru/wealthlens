@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.integration.OpeningBackfillIntegrationTest.tradebook;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
@@ -20,7 +19,7 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.testsupport.FakeClamd;
-import io.restassured.RestAssured;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Clock;
 import java.time.Duration;
@@ -46,6 +45,9 @@ import org.mockito.invocation.Invocation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -55,6 +57,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
@@ -75,6 +78,7 @@ class LongBackfillBenchmarkTest {
     private static final int KEYS = 200;
     private static final int TRADES_PER_KEY = 40;
 
+    @ServiceConnection
     static final PostgreSQLContainer POSTGRES_CONTAINER = new PostgreSQLContainer("postgres:18")
             .withCommand("postgres", "-c", "max_connections=400")
             .withInitScript("postgres-schema.sql");
@@ -86,10 +90,7 @@ class LongBackfillBenchmarkTest {
     }
 
     @DynamicPropertySource
-    static void databaseProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES_CONTAINER::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES_CONTAINER::getUsername);
-        registry.add("spring.datasource.password", POSTGRES_CONTAINER::getPassword);
+    static void applicationProperties(DynamicPropertyRegistry registry) {
         registry.add("app.tax.documents.scan.host", () -> "localhost");
         registry.add("app.tax.documents.scan.port", CLAMD::port);
         registry.add("spring.jpa.properties.hibernate.generate_statistics", () -> "true");
@@ -121,9 +122,11 @@ class LongBackfillBenchmarkTest {
 
     private String holder;
 
+    private RestTestClient client;
+
     @BeforeAll
     void setUpBenchmark() {
-        RestAssured.port = port;
+        client = RestTestClient.bindToServer(new JdkClientHttpRequestFactory()).baseUrl("http://localhost:" + port).build();
         List<InstrumentAliasRequest> aliases = new ArrayList<>(KEYS);
         for (int k = 0; k < KEYS; k++) {
             String code = stockCode(k);
@@ -208,12 +211,9 @@ class LongBackfillBenchmarkTest {
     }
 
     private void importZerodha(byte[] workbook, String filename) {
-        given().header("Authorization", "Bearer " + token())
-                .multiPart("file", filename, workbook)
-                .queryParam("brokerName", "ZERODHA")
-                .queryParam("accountHolderId", holder)
-                .post(IMPORTS)
-                .then().log().ifValidationFails().statusCode(200);
+        client.post().uri(uri -> uri.path(IMPORTS).queryParam("brokerName", "ZERODHA").queryParam("accountHolderId", holder).build())
+                .header("Authorization", "Bearer " + token()).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of(filename, workbook).parts()).exchange().expectStatus().isEqualTo(200);
     }
 
     private String token() {

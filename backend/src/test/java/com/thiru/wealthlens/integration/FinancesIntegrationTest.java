@@ -10,15 +10,13 @@ import com.thiru.wealthlens.finance.dto.FinanceRequest;
 import com.thiru.wealthlens.finance.dto.FinanceResponse;
 import com.thiru.wealthlens.finance.dto.enums.CalculationType;
 import com.thiru.wealthlens.finance.service.FinancesService;
-import io.restassured.RestAssured;
-import java.io.IOException;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 
 public class FinancesIntegrationTest extends AbstractIntegrationTest {
 
@@ -27,19 +25,8 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private FinancesService financesService;
 
-    private RestTemplate createRestTemplate() {
-        RestTemplate rt = new RestTemplate();
-        rt.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) throws IOException {
-                return false;
-            }
-        });
-        return rt;
-    }
-
     private String baseUrl() {
-        return "http://localhost:" + RestAssured.port;
+        return serverUrl;
     }
 
     @Test
@@ -60,8 +47,7 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<FinanceRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<FinanceResponse> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, FinanceResponse.class);
+        ResponseEntity<FinanceResponse> response = exchange(URI.create(url), HttpMethod.POST, entity, FinanceResponse.class);
 
         // THEN
         assertEquals(200, response.getStatusCode().value());
@@ -87,8 +73,7 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<FinanceRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<FinanceResponse> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, FinanceResponse.class);
+        ResponseEntity<FinanceResponse> response = exchange(URI.create(url), HttpMethod.POST, entity, FinanceResponse.class);
 
         // THEN
         assertEquals(200, response.getStatusCode().value());
@@ -113,8 +98,7 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<FinanceRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<FinanceResponse> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, FinanceResponse.class);
+        ResponseEntity<FinanceResponse> response = exchange(URI.create(url), HttpMethod.POST, entity, FinanceResponse.class);
 
         // THEN
         assertEquals(200, response.getStatusCode().value());
@@ -137,8 +121,7 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<FinanceRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         // THEN
         assertEquals(400, response.getStatusCode().value());
@@ -162,8 +145,7 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<FinanceRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<FinanceResponse> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, FinanceResponse.class);
+        ResponseEntity<FinanceResponse> response = exchange(URI.create(url), HttpMethod.POST, entity, FinanceResponse.class);
 
         // THEN - EMI with 0 principal should be 0
         assertEquals(200, response.getStatusCode().value());
@@ -179,7 +161,7 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
 
         // WHEN
-        ResponseEntity<String> response = createRestTemplate().exchange(URI.create(baseUrl() + "/api/v1/public/finances/interest-rate"),
+        ResponseEntity<String> response = exchange(URI.create(baseUrl() + "/api/v1/public/finances/interest-rate"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
 
         // THEN

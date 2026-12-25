@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxplanning.gazette.GazetteCursor;
 import com.thiru.wealthlens.taxplanning.gazette.GazetteCursorRepository;
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -15,8 +14,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * The Gazette watch's two endpoints: {@code SUPER_USER} only, and the cursor validated and recorded with its caller (W-236).
- * Called with the JDK's client: RestAssured 5.5.7 throws a NullPointerException inside its own response handling on these paths, while the
- * server's answers are correct (403, 200, 400 — seen with this client).
  */
 class GazetteWatchEndpointIntegrationTest extends AbstractIntegrationTest {
 
@@ -92,7 +89,7 @@ class GazetteWatchEndpointIntegrationTest extends AbstractIntegrationTest {
     }
 
     private HttpRequest.Builder request(String path, String role) {
-        return HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path))
+        return HttpRequest.newBuilder(URI.create(serverUrl + path))
                 .header("Authorization", "Bearer " + generateToken("admin@example.com", role));
     }
 

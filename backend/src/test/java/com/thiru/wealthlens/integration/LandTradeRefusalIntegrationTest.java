@@ -7,7 +7,6 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import io.restassured.RestAssured;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -26,11 +25,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * A land or building refused on the three broker trade paths — V1, V2 and the Excel upload — before anything is written
@@ -46,18 +42,7 @@ class LandTradeRefusalIntegrationTest extends AbstractIntegrationTest {
             "BROKER CHARGES", "MISC CHARGES", "COMMENTS"};
 
     private static URI uri(String path) {
-        return URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/portfolio" + path);
-    }
-
-    private static RestTemplate restTemplate() {
-        RestTemplate rt = new RestTemplate();
-        rt.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return rt;
+        return URI.create(serverUrl + "/api/v1/me/portfolio" + path);
     }
 
     /** A buy of one plot for 40,00,000 with 2,40,000 of entered charges, otherwise a well-formed trade. */
@@ -91,7 +76,7 @@ class LandTradeRefusalIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(EMAIL));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate().exchange(uri(path), HttpMethod.POST, new HttpEntity<>(plotBuy(), headers),
+        return exchange(uri(path), HttpMethod.POST, new HttpEntity<>(plotBuy(), headers),
                 String.class);
     }
 
@@ -159,7 +144,7 @@ class LandTradeRefusalIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
 
         // When
-        ResponseEntity<String> response = restTemplate().exchange(uri("/transactions/uploads?quarter=" + quarter),
+        ResponseEntity<String> response = exchange(uri("/transactions/uploads?quarter=" + quarter),
                 HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
 
         // Then

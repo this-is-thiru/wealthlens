@@ -3,7 +3,6 @@ package com.thiru.wealthlens.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxplanning.documents.store.StoredDocumentRepository;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
@@ -14,13 +13,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 /** W-131d1 (D-765 C2a): with the switch off, as every profile yaml ships it, each documents endpoint is a 503 and writes nothing. */
 @TestPropertySource(properties = "app.tax.documents.enabled=false")
@@ -32,17 +27,10 @@ class DocumentSwitchOffIntegrationTest extends AbstractIntegrationTest {
     private StoredDocumentRepository documents;
 
     private HttpStatus status(HttpMethod method, String path, Object body, MediaType type) {
-        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(OWNER));
         headers.setContentType(type);
-        return HttpStatus.valueOf(client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax" + path), method,
+        return HttpStatus.valueOf(exchange(URI.create(serverUrl + "/api/v1/me/tax" + path), method,
                 new HttpEntity<>(body, headers), String.class).getStatusCode().value());
     }
 

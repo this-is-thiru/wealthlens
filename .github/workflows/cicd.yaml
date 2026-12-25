@@ -52,7 +52,6 @@ jobs:
           name: unit-results
           path: |
             backend/target/surefire-reports/TEST-*.xml
-            test-report/target/surefire-reports/TEST-*.xml
             backend/target/jacoco-unit.exec
             backend/target/classes.tar
             backend/target/wealthlens.jar
@@ -60,7 +59,7 @@ jobs:
       # The jobs share one Maven cache, saved by the first to finish, normally this one. Running the gate's report here puts its plugin in
       # that cache; the gate fetched it on every run and failed when Central refused it (W-614).
       - name: Fetch what the gate's report needs into the cache
-        run: ./mvnw -B -pl test-report compile org.codehaus.mojo:exec-maven-plugin:3.8.0:java@generate-consolidated-report
+        run: ./mvnw -B -pl backend org.apache.maven.plugins:maven-surefire-report-plugin:3.7.0:report-only@html-report
 
   integration:
     runs-on: [ubuntu-latest]
@@ -111,13 +110,12 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      # An artifact keeps paths relative to its files' common folder: the repository root for the unit tier's,
-      # backend/target for the integration tier's.
+      # An artifact keeps paths relative to its files' common folder, backend/target for both tiers.
       - name: Download the unit tier's results
         uses: actions/download-artifact@v8
         with:
           name: unit-results
-          path: .
+          path: backend/target
 
       - name: Download the integration tier's results
         uses: actions/download-artifact@v8
@@ -142,8 +140,7 @@ jobs:
         run: |
           # Too few reports means the suite did not run; absent evidence is not a pass.
           MIN_REPORTS=25
-          REPORT_COUNT=$(ls backend/target/surefire-reports/TEST-*.xml \
-                            test-report/target/surefire-reports/TEST-*.xml 2>/dev/null | wc -l | tr -d ' ')
+          REPORT_COUNT=$(ls backend/target/surefire-reports/TEST-*.xml 2>/dev/null | wc -l | tr -d ' ')
           echo "Found $REPORT_COUNT surefire report(s)."
           if [ "$REPORT_COUNT" -lt "$MIN_REPORTS" ]; then
             echo "Expected at least $MIN_REPORTS reports. The test suite did not run to completion."
@@ -151,7 +148,7 @@ jobs:
           fi
 
           FAILED=0
-          for f in backend/target/surefire-reports/TEST-*.xml test-report/target/surefire-reports/TEST-*.xml; do
+          for f in backend/target/surefire-reports/TEST-*.xml; do
             [ -f "$f" ] || continue
             if grep -E 'failures="[1-9]' "$f" >/dev/null || grep -E 'errors="[1-9]' "$f" >/dev/null; then
               echo "Test failures found in: $f"
@@ -176,17 +173,17 @@ jobs:
             exit 1
           fi
 
-      - name: Generate the consolidated report
+      - name: Write the HTML test report
         if: always()
-        # Fully-qualified: exec-maven-plugin 3.8.0 must match the version test-report/pom.xml declares (test-report/pom.xml:67).
-        run: ./mvnw -B -pl test-report compile org.codehaus.mojo:exec-maven-plugin:3.8.0:java@generate-consolidated-report
+        # Fully-qualified: the version must match the one backend/pom.xml declares.
+        run: ./mvnw -B -pl backend org.apache.maven.plugins:maven-surefire-report-plugin:3.7.0:report-only@html-report
 
-      - name: Upload consolidated test report
+      - name: Upload the HTML test report
         uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: consolidated-test-report
-          path: test-report/target/consolidated-test-report.html
+          name: test-report
+          path: backend/target/reports/
 
       # Only the XML: the HTML site is hundreds of files and is reproducible locally.
       - name: Upload coverage data

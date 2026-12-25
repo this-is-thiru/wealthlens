@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -24,8 +23,6 @@ class RetiredRebuildRoutesIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(OPERATOR, "SUPER_USER");
 
         // When / Then
-        given().header("Authorization", "Bearer " + token)
-                .when().post(path)
-                .then().statusCode(404);
+        client.post().uri(path).header("Authorization", "Bearer " + token).exchange().expectStatus().isEqualTo(404);
     }
 }

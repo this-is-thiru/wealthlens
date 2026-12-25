@@ -61,7 +61,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -69,6 +68,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @Log4j2
 @Service
@@ -391,7 +391,7 @@ public class CorporateActionService {
             return;
         }
         for (CorporateActionLegEntity leg : legs) {
-            if (leg.getKind() != CorporateActionLegKind.TO_INSTRUMENT || StringUtils.isBlank(leg.getTargetIsin())) {
+            if (leg.getKind() != CorporateActionLegKind.TO_INSTRUMENT || !StringUtils.hasText(leg.getTargetIsin())) {
                 continue;
             }
             Optional<String> registered = instrumentAliasService.isinOn(leg.getTargetStockCode(), action.getExDate());
@@ -766,7 +766,7 @@ public class CorporateActionService {
     private void renameStock(CorporateActionEntity rename) {
         validateRenameData(rename.getToStockCode(), rename.getToStockName());
         stockRenameService.rename(rename);
-        if (StringUtils.isNotBlank(rename.getToIsin())) {
+        if (StringUtils.hasText(rename.getToIsin())) {
             instrumentAliasService.moveIsin(rename.getToStockCode(), rename.getToIsin(), rename.getExDate());
         }
         stockCodeReferences.move(rename.getStockCode(), rename.getToStockCode(), rename.getToStockName());
@@ -899,7 +899,7 @@ public class CorporateActionService {
     /** Every stock the demerger gives is on file under its type before a lot moves to it, so an unknown one is refused with nothing changed. */
     private void requireStocksOf(CorporateActionEntity demerger) {
         DemergerDetail detail = demerger.getDemergerDetail();
-        Stream.concat(Stream.of(StringUtils.defaultIfBlank(detail.getMainStockCode(), demerger.getStockCode())),
+        Stream.concat(Stream.of(StringUtils.hasText(detail.getMainStockCode()) ? detail.getMainStockCode() : demerger.getStockCode()),
                         detail.getDemergerStocks().stream().map(DemergerDetail.DemergerStock::getStockCode))
                 .forEach(stockCode -> instrumentService.requireType(stockCode, demerger.getAssetType()));
     }
@@ -980,7 +980,7 @@ public class CorporateActionService {
         if (actionWrapper == null) {
             throw new IllegalArgumentException("Corporate action data is missing");
         }
-        if (StringUtils.isBlank(actionWrapper.getStockCode())) {
+        if (!StringUtils.hasText(actionWrapper.getStockCode())) {
             throw new IllegalArgumentException("Stock code is missing");
         }
         refuseOuterSpace(actionWrapper.getStockCode());
@@ -1016,7 +1016,7 @@ public class CorporateActionService {
     }
 
     private void validateIsinChangeData(String toIsin) {
-        if (StringUtils.isBlank(toIsin)) {
+        if (!StringUtils.hasText(toIsin)) {
             throw new IllegalArgumentException("An ISIN change names the stock's new ISIN (toIsin), but none was given");
         }
     }
@@ -1026,7 +1026,7 @@ public class CorporateActionService {
         if (toIsin == null) {
             return;
         }
-        if (StringUtils.isBlank(toIsin)) {
+        if (!StringUtils.hasText(toIsin)) {
             throw new IllegalArgumentException("toIsin is blank; omit it when the action does not issue a new ISIN");
         }
         switch (type) {
@@ -1037,10 +1037,10 @@ public class CorporateActionService {
 
     /** A rename's new code and name are what every row moves to; a missing one would leave rows with no code or name. */
     private static void validateRenameData(String toStockCode, String toStockName) {
-        if (StringUtils.isBlank(toStockCode)) {
+        if (!StringUtils.hasText(toStockCode)) {
             throw new IllegalArgumentException("A name or symbol change names the stock's new code, but none was given");
         }
-        if (StringUtils.isBlank(toStockName)) {
+        if (!StringUtils.hasText(toStockName)) {
             throw new IllegalArgumentException("A name or symbol change names the stock's new name, but none was given");
         }
     }
@@ -1070,7 +1070,7 @@ public class CorporateActionService {
         requireWholeCost(demergerPriceRatio);
         for (CorporateActionDto.DemergerStockDto stock : demergerDetail.demergerStocks()) {
             if (stock.isin() != null) {
-                if (StringUtils.isBlank(stock.isin())) {
+                if (!StringUtils.hasText(stock.isin())) {
                     throw new IllegalArgumentException("Demerged stock " + stock.stockCode()
                             + " has a blank isin; omit it when unknown");
                 }

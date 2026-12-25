@@ -31,7 +31,6 @@ import com.thiru.wealthlens.shared.dto.BulkGetRequest;
 import com.thiru.wealthlens.shared.dto.DateRangeFilter;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
-import io.restassured.RestAssured;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -50,13 +49,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
-import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
@@ -96,18 +95,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     private TransactionService transactionService;
 
     private String baseUrl() {
-        return "http://localhost:" + RestAssured.port;
-    }
-
-    private RestTemplate createRestTemplate() {
-        RestTemplate rt = new RestTemplate();
-        rt.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) throws IOException {
-                return false;
-            }
-        });
-        return rt;
+        return serverUrl;
     }
 
     // ============================================================
@@ -130,8 +118,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(sell, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertEquals("Stock sell updated in portfolio and profit and loss updated in profit and loss", response.getBody());
@@ -157,8 +144,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(sell, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
 
@@ -195,8 +181,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         // Nothing waits (W-540d3c): the due bonus is applied first — it reaches no lot, none being held — and the buy is recorded
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -221,8 +206,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(sell, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
         // W-385b: no lot and too few lots are one refusal, naming the segment, held and sold
@@ -247,8 +231,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(sell, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
         assertTrue(response.getBody().contains("Not enough DELIVERY holdings of " + TEST_STOCK_CODE + " to sell"), response.getBody());
@@ -270,8 +253,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
         assertTrue(response.getBody().contains("Email does not match"));
@@ -290,8 +272,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         // Application may return 400 or 500 depending on validation depth
         assertTrue(response.getStatusCode().value() == HttpStatus.BAD_REQUEST.value()
@@ -322,8 +303,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // quarter sent as URL query param, not needed in body
         HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         AssetEntity stored = portfolioRepository.findAll().stream()
@@ -357,8 +337,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // quarter sent as URL query param, not needed in body
         HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
         // Parser may return various error messages - accept any error response
@@ -408,7 +387,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
         // When
-        ResponseEntity<String> response = createRestTemplate().exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         // Then — both rows recorded; the bonus reaches no lot (the row is dated on its record date, not before), so 7 stay 7
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -450,8 +429,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         });
         HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertTrue(response.getBody().contains("1 recorded"), response.getBody());
@@ -503,8 +481,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -527,8 +504,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         String url = baseUrl() + "/api/v1/me/portfolio/stocks";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, new HttpEntity<>(headers),
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, new HttpEntity<>(headers),
                 String.class);
 
         // Then
@@ -547,8 +523,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertEquals("[]", response.getBody());
@@ -566,8 +541,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -583,8 +557,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
         assertTrue(response.getBody().contains("Stock not found"));
@@ -613,8 +586,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<BulkGetRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -633,8 +605,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
     }
@@ -665,8 +636,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.DELETE, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.DELETE, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertTrue(response.getBody().contains("deleted successfully"));
@@ -730,8 +700,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        ResponseEntity<String> response = createRestTemplate()
-                .exchange(URI.create(url), HttpMethod.DELETE, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.DELETE, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertEquals(0, portfolioRepository.findByEmail(TEST_EMAIL).size(), "assets still holds rows for the cleared user");
@@ -775,8 +744,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.DELETE, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.DELETE, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -795,8 +763,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
     }
@@ -823,8 +790,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(sell, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
 
@@ -862,8 +828,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(sell, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
 
@@ -897,8 +862,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(sell, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
 
@@ -930,8 +894,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<BulkGetRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
     }
@@ -964,8 +927,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // quarter sent as URL query param, not needed in body
         HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
         assertTrue(response.getBody().contains("Row 1, TRANSACTION DATE: expected a date"), response.getBody());
@@ -985,8 +947,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
 
@@ -1011,8 +972,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> buyEntity = new HttpEntity<>(buyRequest, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> buyResponse = rt.exchange(URI.create(buyUrl), HttpMethod.POST, buyEntity, String.class);
+        ResponseEntity<String> buyResponse = exchange(URI.create(buyUrl), HttpMethod.POST, buyEntity, String.class);
         assertEquals(HttpStatus.OK.value(), buyResponse.getStatusCode().value());
 
         // Then SELL via v2
@@ -1023,7 +983,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         sellHeaders.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> sellEntity = new HttpEntity<>(sellRequest, sellHeaders);
 
-        ResponseEntity<String> sellResponse = rt.exchange(URI.create(sellUrl), HttpMethod.POST, sellEntity, String.class);
+        ResponseEntity<String> sellResponse = exchange(URI.create(sellUrl), HttpMethod.POST, sellEntity, String.class);
         assertEquals(HttpStatus.OK.value(), sellResponse.getStatusCode().value());
 
         // Verify portfolio quantity reduced
@@ -1046,8 +1006,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
         assertTrue(response.getBody().contains("A GOLD_BOND needs its MATURITY DATE; it is not assumed"));
@@ -1069,8 +1028,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<AssetRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         TransactionEntity stored = firstTransactionOf(TEST_EMAIL);

@@ -169,7 +169,8 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-670, W-671 | A, `m1.89` | none | Nothing: the PDF reader and the way an export is written. In the rehearsal, upload one PDF and download one workbook |
+| W-670, W-671 | A, #187 | none | Nothing: the PDF reader and the way an export is written. In the rehearsal, upload one PDF and download one workbook |
+| W-672, W-673, W-674 | A, `m1.90` | none | Nothing: tests, the build, and how three classes check for blank text |
 | W-666, W-667 | B, `m1.75` | none | §1.84: seed four fund profiles, then one call that takes false gaps off |
 | W-668, W-669 | B, `m1.75` | none | Nothing |
 

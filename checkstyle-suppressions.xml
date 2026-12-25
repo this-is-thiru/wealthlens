@@ -136,8 +136,5 @@
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]util[\\/]calculator[\\/]XirrCalculatorTest\.java$"/>
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]util[\\/]collection[\\/]TJsonMapperTest\.java$"/>
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]util[\\/]time[\\/]TLocalDateTimeTest\.java$"/>
-    <suppress id="methodNameTest" files="test-report[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]testreport[\\/]parser[\\/]JacksonXmlSurefireParserTest\.java$"/>
-    <suppress id="methodNameTest" files="test-report[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]testreport[\\/]service[\\/]ReportDataAggregatorTest\.java$"/>
-    <suppress id="methodNameTest" files="test-report[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]testreport[\\/]service[\\/]ReportGenerationServiceTest\.java$"/>
     <!-- BASELINE END -->
 </suppressions>

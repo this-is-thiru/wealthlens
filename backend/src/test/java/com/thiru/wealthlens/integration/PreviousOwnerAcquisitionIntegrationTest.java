@@ -19,7 +19,6 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.test.LockedInstruments;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
@@ -33,9 +32,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * End-to-end tests for {@code previousOwnerAcquisition} on movements, sales and TY 2026-27 capital gains (W-582,
@@ -165,17 +161,10 @@ class PreviousOwnerAcquisitionIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<String> post(String path, Object body) {
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(OWNER));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + path), HttpMethod.POST,
+        return exchange(URI.create(serverUrl + path), HttpMethod.POST,
                 new HttpEntity<>(body, headers), String.class);
     }
 }

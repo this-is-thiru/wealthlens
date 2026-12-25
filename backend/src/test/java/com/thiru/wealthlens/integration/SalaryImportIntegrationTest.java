@@ -8,7 +8,6 @@ import com.thiru.wealthlens.taxplanning.protection.AccessRecord;
 import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
 import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
 import com.thiru.wealthlens.taxplanning.workspace.FilingDraftRepository;
-import io.restassured.RestAssured;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -26,12 +25,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -52,22 +47,11 @@ class SalaryImportIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private AccessRecordRepository accessRecords;
 
-    private static RestTemplate client() {
-        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return client;
-    }
-
     private ResponseEntity<String> call(HttpMethod method, String caller, String path, Object body, MediaType type) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(caller));
         headers.setContentType(type);
-        return client().exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax" + path), method,
+        return exchange(URI.create(serverUrl + "/api/v1/me/tax" + path), method,
                 new HttpEntity<>(body, headers), String.class);
     }
 
@@ -138,7 +122,7 @@ class SalaryImportIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(generateToken(caller));
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         headers.setIfMatch(ifMatch);
-        return client().exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/drafts/" + draftId + "/salary-import/apply"), HttpMethod.POST, new HttpEntity<>(form, headers), String.class);
+        return exchange(URI.create(serverUrl + "/api/v1/me/tax/drafts/" + draftId + "/salary-import/apply"), HttpMethod.POST, new HttpEntity<>(form, headers), String.class);
     }
 
     private static final String DECISIONS = """

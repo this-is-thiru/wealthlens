@@ -43,9 +43,6 @@ The rest of each module's gaps (W-357b's audits).
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-666a | B | **Remove the profile gap review**: `ProfileGapController`, `ProfileGapReview`, `ProfileGapReport`, `ProfileGapReason`, their tests, the api-collection request, and the repository's `findByResolutionOrderByTransactionDateAscIdAsc` *(CLAUDE.md §6)* | D-1668 | when runbook §1.84 is logged for dev, staging and prod |
-| W-672 | · | **Integration tests call the app with Spring's `RestTestClient`**, not REST Assured or `RestTemplate` *(from W-658)*: REST Assured is a second client beside Spring's own, and Spring 7.1 marks `RestTemplate` for removal | D-1645 | next, session A |
-| W-673 | · | **Spring's own parts where the code goes round them** *(from W-658)*: the test database through `@ServiceConnection`, and no undeclared commons-lang3 `StringUtils` | D-1645 | with W-672 |
-| W-674 | · | **Surefire's report instead of the `test-report` module** *(from W-658)*: some 600 lines of our own draw a page Maven's report plugin draws | D-1645 | with W-672 |
 
 ## Phase 5 — Parked and later
 

@@ -2,7 +2,6 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -22,7 +21,7 @@ class CrossOriginIntegrationTest extends AbstractIntegrationTest {
     void preflight_whenAFrontEndOnAnotherOriginAsksForAMethod_allowsIt(String method) throws IOException, InterruptedException {
         // Given -- the preflight Edge sent before PUT /api/v1/me/portfolio/broker-import-starts from an Angular dev server
         HttpRequest preflight = HttpRequest.newBuilder(
-                        URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/me/portfolio/broker-import-starts"))
+                        URI.create(serverUrl + "/api/v1/me/portfolio/broker-import-starts"))
                 .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
                 .header("Origin", "http://localhost:4200")
                 .header("Access-Control-Request-Method", method)

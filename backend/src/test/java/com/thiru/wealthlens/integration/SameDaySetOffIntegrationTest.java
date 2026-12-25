@@ -1,18 +1,14 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -27,6 +23,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 /**
  * One day's buys and sales of a share in a broker's file (W-616). The files are Fyers', every row marked {@code Delivery}: the broker's
@@ -58,8 +56,8 @@ class SameDaySetOffIntegrationTest extends AbstractIntegrationTest {
         byte[] file = tradebook(row("2025-05-02", "buy", 50, 100, "O1"), row("2025-05-02", "sell", 30, 110, "O2"));
 
         // When
-        importFile(file, NSE).statusCode(200).body(containsString("3 recorded, 0 already recorded"))
-                .body(containsString("30 ACME bought and sold on 2025-05-02 recorded as intraday"));
+        importFile(file, NSE).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("3 recorded, 0 already recorded").contains("30 ACME bought and sold on 2025-05-02 recorded as intraday"));
 
         // Then
         assertThat(sidesAndNatures()).containsExactlyInAnyOrder("BUY 30.0 INTRADAY", "SELL 30.0 INTRADAY", "BUY 20.0 DELIVERY");
@@ -70,7 +68,8 @@ class SameDaySetOffIntegrationTest extends AbstractIntegrationTest {
         assertThat(tradeOutcomeRepository.findByEmail(USER)).isEmpty();
 
         // When — the same file again
-        importFile(file, NSE).statusCode(200).body(containsString("0 recorded, 2 already recorded"));
+        importFile(file, NSE).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("0 recorded, 2 already recorded"));
 
         // Then — the split row is not recorded twice
         assertThat(trades()).hasSize(3);
@@ -81,11 +80,12 @@ class SameDaySetOffIntegrationTest extends AbstractIntegrationTest {
     void importTrades_whenTheDaysSaleComesBeforeItsBuy_sellsOnlyTheNetQuantityFromTheHolding() {
         // Given
         setStart();
-        importFile(tradebook(row("2025-05-02", "buy", 10, 80, "O1")), NSE).statusCode(200);
+        importFile(tradebook(row("2025-05-02", "buy", 10, 80, "O1")), NSE).expectStatus().isEqualTo(200);
 
         // When
         importFile(tradebook(row("2025-05-05", "sell", 7, 110, "O2"), row("2025-05-05", "buy", 5, 100, "O3")),
-                NSE).statusCode(200).body(containsString("3 recorded"));
+                NSE)
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("3 recorded"));
 
         // Then
         assertThat(lots()).singleElement().satisfies(lot -> {
@@ -103,7 +103,8 @@ class SameDaySetOffIntegrationTest extends AbstractIntegrationTest {
 
         // When — 30 of the 50 bought at 100 are sold at 100
         importFile(tradebook(row("2025-05-02", "buy", 50, 100, "O1"), row("2025-05-02", "sell", 30, 100, "O2")),
-                NSE).statusCode(200).body(containsString("3 recorded"));
+                NSE)
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("3 recorded"));
 
         // Then
         assertThat(pendingTradeRepository.findAll()).isEmpty();
@@ -115,12 +116,11 @@ class SameDaySetOffIntegrationTest extends AbstractIntegrationTest {
         // Given — the buy alone is imported first
         setStart();
         String buy = row("2025-05-02", "buy", 10, 100, "O1");
-        importFile(tradebook(buy), NSE).statusCode(200);
+        importFile(tradebook(buy), NSE).expectStatus().isEqualTo(200);
 
         // When — the whole day follows
-        importFile(tradebook(buy, row("2025-05-02", "sell", 4, 110, "O2")), NSE).statusCode(200)
-                .body(containsString("1 recorded, 1 already recorded"))
-                .body(containsString("part of that day was recorded by an earlier import"));
+        importFile(tradebook(buy, row("2025-05-02", "sell", 4, 110, "O2")), NSE).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 recorded, 1 already recorded").contains("part of that day was recorded by an earlier import"));
 
         // Then
         assertThat(sidesAndNatures()).containsExactlyInAnyOrder("BUY 10.0 DELIVERY", "SELL 4.0 DELIVERY");
@@ -134,8 +134,9 @@ class SameDaySetOffIntegrationTest extends AbstractIntegrationTest {
 
         // When
         importFile(tradebook(row("2025-05-02", "buy", 10, 100, "O1"), row("2025-05-02", "sell", 4, 110, "O2")),
-                NSE).statusCode(200).body(containsString("2 held for your answer"))
-                .body(containsString("a trade of that day was entered by hand"));
+                NSE)
+                .expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("2 held for your answer").contains("a trade of that day was entered by hand"));
 
         // Then — the buy is not recorded a second time
         assertThat(trades()).hasSize(1);
@@ -147,7 +148,8 @@ class SameDaySetOffIntegrationTest extends AbstractIntegrationTest {
         // Given — a sale of 4 with nothing held keeps the next day's rows waiting
         setStart();
         importFile(tradebook(row("2025-05-02", "sell", 4, 150, "O1"), row("2025-05-05", "sell", 5, 110, "O2"),
-                row("2025-05-05", "buy", 5, 100, "O3")), NSE).statusCode(200).body(containsString("3 held"));
+                row("2025-05-05", "buy", 5, 100, "O3")), NSE)
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("3 held"));
 
         // When — an opening of 10 covers it
         recordOpening(10);
@@ -192,16 +194,16 @@ class SameDaySetOffIntegrationTest extends AbstractIntegrationTest {
         return ("Report Title,Tradebook report\n\n" + HEADER + "\n" + String.join("\n", rows) + "\n").getBytes(StandardCharsets.UTF_8);
     }
 
-    private ValidatableResponse importFile(byte[] file, String exchange) {
-        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.csv", file)
-                .multiPart("brokerName", "FYERS").multiPart("accountHolderId", holderId(USER, HOLDER))
-                .multiPart("exchangeName", exchange).post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    private ResponseSpec importFile(byte[] file, String exchange) {
+        return client.post().uri("/api/v1/me/portfolio/transactions/broker-imports")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.csv", file).with("brokerName", "FYERS").with("accountHolderId", holderId(USER, HOLDER)).with("exchangeName", exchange).parts())
+                .exchange();
     }
 
-    /** Sent through {@link HttpClient}: a RestAssured call other than POST throws inside its Groovy dispatch in this suite. */
     private void setStart() {
         String body = "{\"brokerName\":\"FYERS\",\"accountHolderId\":\"" + holderId(USER, HOLDER) + "\",\"startsOn\":\"2025-04-01\"}";
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
@@ -217,22 +219,17 @@ class SameDaySetOffIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void buyThroughV2(double quantity, String date) {
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("stockCode", "ACME", "stockName", "Acme Ltd", "exchangeName", NSE, "brokerName", "FYERS",
-                        "accountHolderId", holderId(USER, HOLDER), "assetType", "EQUITY", "transactionType", "BUY",
-                        "quantity", quantity, "price", 100.0, "transactionDate", date))
-                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("stockCode", "ACME", "stockName", "Acme Ltd", "exchangeName", NSE, "brokerName", "FYERS", "accountHolderId", holderId(USER, HOLDER), "assetType", "EQUITY", "transactionType", "BUY", "quantity", quantity, "price", 100.0, "transactionDate", date))
+                .exchange().expectStatus().isEqualTo(200);
     }
 
     private void recordOpening(int quantity) {
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.ofEntries(Map.entry("stockCode", "ACME"), Map.entry("isin", isinFor("ACME")), Map.entry("brokerName", "FYERS"),
-                        Map.entry("direction", "CREDIT"), Map.entry("reasonCode", "OPENING_POSITION"),
-                        Map.entry("movementDate", "2025-05-01"), Map.entry("acquisitionDate", "2025-04-01"),
-                        Map.entry("acquisitionDateBound", "EXACT"), Map.entry("acquisitionMode", "PURCHASE"),
-                        Map.entry("quantity", quantity), Map.entry("unitCost", 100),
-                        Map.entry("accountHolderId", holderId(USER, HOLDER))))
-                .post("/api/v1/me/portfolio/movements").then().statusCode(201);
+        client.post().uri("/api/v1/me/portfolio/movements").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.ofEntries(Map.entry("stockCode", "ACME"), Map.entry("isin", isinFor("ACME")), Map.entry("brokerName", "FYERS"), Map.entry("direction", "CREDIT"), Map.entry("reasonCode", "OPENING_POSITION"), Map.entry("movementDate", "2025-05-01"), Map.entry("acquisitionDate", "2025-04-01"), Map.entry("acquisitionDateBound", "EXACT"), Map.entry("acquisitionMode", "PURCHASE"), Map.entry("quantity", quantity), Map.entry("unitCost", 100), Map.entry("accountHolderId", holderId(USER, HOLDER))))
+                .exchange().expectStatus().isEqualTo(201);
     }
 
     private List<TransactionEntity> trades() {

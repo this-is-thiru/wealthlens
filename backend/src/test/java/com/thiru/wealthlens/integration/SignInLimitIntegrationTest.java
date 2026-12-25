@@ -1,14 +1,11 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.auth.entity.UserDetail;
 import com.thiru.wealthlens.shared.privacy.AccountErasureRequest;
 import com.thiru.wealthlens.shared.privacy.AccountErasureRequestRepository;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.response.Response;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,8 +20,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -66,20 +65,20 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         Instant day = aFreshDay();
         known();
         for (int attempt = 0; attempt < 5; attempt++) {
-            assertThat(login(KNOWN, "wrong").statusCode()).isEqualTo(401);
+            assertThat(login(KNOWN, "wrong").getStatus().value()).isEqualTo(401);
         }
 
         // When
-        Response sixth = login(KNOWN, "wrong");
-        Response rightButBlocked = login(KNOWN, RIGHT);
+        EntityExchangeResult<String> sixth = login(KNOWN, "wrong");
+        EntityExchangeResult<String> rightButBlocked = login(KNOWN, RIGHT);
         clock.set(day.plus(Duration.ofMinutes(15)).toString());
-        Response afterTheWindow = login(KNOWN, RIGHT);
+        EntityExchangeResult<String> afterTheWindow = login(KNOWN, RIGHT);
 
         // Then — refused until 15 minutes after the first failure, even with the right password
-        assertThat(sixth.statusCode()).isEqualTo(429);
-        assertThat(sixth.header("Retry-After")).isEqualTo("900");
-        assertThat(rightButBlocked.statusCode()).isEqualTo(429);
-        assertThat(afterTheWindow.statusCode()).isEqualTo(200);
+        assertThat(sixth.getStatus().value()).isEqualTo(429);
+        assertThat(sixth.getResponseHeaders().getFirst("Retry-After")).isEqualTo("900");
+        assertThat(rightButBlocked.getStatus().value()).isEqualTo(429);
+        assertThat(afterTheWindow.getStatus().value()).isEqualTo(200);
     }
 
     @Test
@@ -92,7 +91,7 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         }
 
         // When / Then
-        assertThat(login(KNOWN, RIGHT).statusCode()).isEqualTo(200);
+        assertThat(login(KNOWN, RIGHT).getStatus().value()).isEqualTo(200);
     }
 
     @Test
@@ -103,13 +102,13 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         for (int attempt = 0; attempt < 4; attempt++) {
             login(KNOWN, "wrong");
         }
-        assertThat(login(KNOWN, RIGHT).statusCode()).isEqualTo(200);
+        assertThat(login(KNOWN, RIGHT).getStatus().value()).isEqualTo(200);
         for (int attempt = 0; attempt < 4; attempt++) {
             login(KNOWN, "wrong");
         }
 
         // When / Then — the success cleared the first four, so a fifth wrong password is still only wrong
-        assertThat(login(KNOWN, "wrong").statusCode()).isEqualTo(401);
+        assertThat(login(KNOWN, "wrong").getStatus().value()).isEqualTo(401);
     }
 
     @Test
@@ -117,15 +116,15 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         // Given
         aFreshDay();
         for (int call = 0; call < 30; call++) {
-            assertThat(refresh().statusCode()).isEqualTo(401);
+            assertThat(refresh().getStatus().value()).isEqualTo(401);
         }
 
         // When
-        Response thirtyFirst = refresh();
+        EntityExchangeResult<String> thirtyFirst = refresh();
 
         // Then
-        assertThat(thirtyFirst.statusCode()).isEqualTo(429);
-        assertThat(thirtyFirst.header("Retry-After")).isEqualTo("900");
+        assertThat(thirtyFirst.getStatus().value()).isEqualTo(429);
+        assertThat(thirtyFirst.getResponseHeaders().getFirst("Retry-After")).isEqualTo("900");
     }
 
     @Test
@@ -135,11 +134,11 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         known();
 
         // When
-        Response answer = register(KNOWN, version());
+        EntityExchangeResult<String> answer = register(KNOWN, version());
 
         // Then
-        assertThat(answer.statusCode()).isEqualTo(400);
-        assertThat(answer.jsonPath().getString("detail")).isEqualTo("This email cannot be registered").doesNotContain(KNOWN);
+        assertThat(answer.getStatus().value()).isEqualTo(400);
+        assertThat(JsonPath.<String>read(answer.getResponseBody(), "$.detail")).isEqualTo("This email cannot be registered").doesNotContain(KNOWN);
     }
 
     @Test
@@ -152,11 +151,11 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         accountErasureRequestRepository.save(held);
 
         // When
-        Response answer = register("held@example.com", version());
+        EntityExchangeResult<String> answer = register("held@example.com", version());
 
         // Then — no word of an erasure
-        assertThat(answer.statusCode()).isEqualTo(400);
-        assertThat(answer.jsonPath().getString("detail")).isEqualTo("This email cannot be registered");
+        assertThat(answer.getStatus().value()).isEqualTo(400);
+        assertThat(JsonPath.<String>read(answer.getResponseBody(), "$.detail")).isEqualTo("This email cannot be registered");
     }
 
     @Test
@@ -166,11 +165,11 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         known();
 
         // When
-        Response answer = register(KNOWN, "not-the-version");
+        EntityExchangeResult<String> answer = register(KNOWN, "not-the-version");
 
         // Then — the same answer a free address gets, so the version check reveals nothing
-        assertThat(answer.statusCode()).isEqualTo(400);
-        assertThat(answer.jsonPath().getString("detail")).contains("privacy notice").doesNotContain("cannot be registered");
+        assertThat(answer.getStatus().value()).isEqualTo(400);
+        assertThat(JsonPath.<String>read(answer.getResponseBody(), "$.detail")).contains("privacy notice").doesNotContain("cannot be registered");
     }
 
     private Instant aFreshDay() {
@@ -187,25 +186,26 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         saveLogin(user);
     }
 
-    private static Response login(String email, String password) {
-        return given().contentType(ContentType.JSON).body("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}")
-                .when().post(LOGIN);
+    private static EntityExchangeResult<String> login(String email, String password) {
+        return post(LOGIN, "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}");
     }
 
-    private static Response refresh() {
-        return given().contentType(ContentType.JSON).body("{\"refresh_token\":\"not-a-token\"}").when().post("/api/v1/public/auth/token/refresh");
+    private static EntityExchangeResult<String> refresh() {
+        return post("/api/v1/public/auth/token/refresh", "{\"refresh_token\":\"not-a-token\"}");
     }
 
-    private static Response register(String email, String noticeVersion) {
-        return given().contentType(ContentType.JSON)
-                .body("{\"email\":\"" + email + "\",\"password\":\"p-long-password-1\",\"privacyNoticeVersion\":\"" + noticeVersion + "\"}")
-                .when().post(REGISTER);
+    private static EntityExchangeResult<String> register(String email, String noticeVersion) {
+        return post(REGISTER,
+                "{\"email\":\"" + email + "\",\"password\":\"p-long-password-1\",\"privacyNoticeVersion\":\"" + noticeVersion + "\"}");
     }
 
-    /** Read with java.net.http: RestAssured's GET meets a Groovy NullPointerException in this suite (as in PropertySaleIntegrationTest). */
+    private static EntityExchangeResult<String> post(String path, String json) {
+        return client.post().uri(path).contentType(MediaType.APPLICATION_JSON).body(json).exchange().returnResult(String.class);
+    }
+
     private static String version() throws IOException, InterruptedException {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            String body = client.send(HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/public/privacy/rights"))
+            String body = client.send(HttpRequest.newBuilder(URI.create(serverUrl + "/api/v1/public/privacy/rights"))
                     .GET().build(), HttpResponse.BodyHandlers.ofString()).body();
             return JsonMapper.builder().build().readTree(body).get("version").asString();
         }
