@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.81` (PR #173, merge 517b476f), at Flyway v80.
+hosted. Dev, staging and prod run `m1.83` (PR #178, merge 46815836), at Flyway v80.
 
 | § | What | When |
 |---|---|---|
@@ -161,14 +161,11 @@ V80 ran on dev, staging and prod with `m1.79` (PRs #170, #172, #174 and #175, me
 each (81 → 86), a second seed creating nothing, no recorded charge changed. Delete those five cards before starting an older build, which would
 refuse share trades. A sale of a fund with no holdings figures is recorded as not priced: register them first (§1.5).
 
-**The next release, both sessions.** One release carries everything on `master` after `517b476f`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `46815836`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-641 | B, #178 | none | After the start, §1.81: the owner lists the days and sets each off; nothing else depends on it |
-| W-639 | B, #178 | none | Nothing: rule data in the jar |
-| W-078j7d | B, #178 | none | Nothing: a source note |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -634,3 +631,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-25 | dev | start `m1.81` (517b476f; PR #173: W-637, W-640, W-638, W-609; no migration), `deploy-m1.81.sh` | session A, on the owner's word | dump `dev-pre-m1.81.dump` 1552612 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; every equity code has a kind; `PHARMABEES` and `SMALL250` have no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.79), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-25 | staging | start `m1.81` (517b476f; PR #173: W-637, W-640, W-638, W-609; no migration), `deploy-m1.81.sh` | session A, on the owner's word | dump `staging-pre-m1.81.dump` 874570 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; 5 test codes have no kind; `SMALL250` has no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.79), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-25 | prod | start `m1.81` (517b476f; PR #173: W-637, W-640, W-638, W-609; no migration), `deploy-m1.81.sh` | session A, on the owner's word | dump `prod-pre-m1.81.dump` 879650 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; one test code has no kind; `SMALL250` has no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.79), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.81 now on every database |
+| 2026-12-25 | dev | start `m1.83` (46815836; PR #178: W-641, W-639, W-078j7d; no migration), `deploy-m1.83.sh` | session B, on the owner's word | dump `dev-pre-m1.83.dump` 1553333 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; every equity code has a kind; `PHARMABEES` and `SMALL250` have no holdings figures; 4 days bought and sold recorded as deliveries, for the owner (§1.81); 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.81), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-25 | staging | start `m1.83` (46815836; PR #178: W-641, W-639, W-078j7d; no migration), `deploy-m1.83.sh` | session B, on the owner's word | dump `staging-pre-m1.83.dump` 875842 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; 5 test codes have no kind; `SMALL250` has no holdings figures; 7 such days, all with old-flow trades, which §1.81 refuses; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.81), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-25 | prod | start `m1.83` (46815836; PR #178: W-641, W-639, W-078j7d; no migration), `deploy-m1.83.sh` | session B, on the owner's word | dump `prod-pre-m1.83.dump` 880850 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; one test code has no kind; `SMALL250` has no holdings figures; 8 such days, all with old-flow trades, which §1.81 refuses; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.81), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.83 now on every database |
