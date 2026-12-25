@@ -121,7 +121,7 @@ class PropertySaleCapitalGainsTest {
 
     /** The head the row {@code request} saves makes, through the summary, the adapter and {@code CapitalGainsNode}. */
     private CapitalGainsHead headOf(PropertySaleRequest request) {
-        new PropertySaleService(tradeOutcomeRepository, TradeHolders.ownHolderOnly()).recordSale(UserMail.from(EMAIL), request);
+        new PropertySaleService(tradeOutcomeRepository, TradeHolders.ownHolderOnly(), Clock.systemUTC()).recordSale(UserMail.from(EMAIL), request);
         ArgumentCaptor<TradeOutcomeEntity> saved = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
         verify(tradeOutcomeRepository).save(saved.capture());
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
@@ -299,7 +299,7 @@ class PropertySaleCapitalGainsTest {
     }
 
     private CapitalGainsHead headOfWithReinvestment(PropertySaleRequest request, HouseReinvestment house) {
-        new PropertySaleService(tradeOutcomeRepository, TradeHolders.ownHolderOnly()).recordSale(UserMail.from(EMAIL), request);
+        new PropertySaleService(tradeOutcomeRepository, TradeHolders.ownHolderOnly(), Clock.systemUTC()).recordSale(UserMail.from(EMAIL), request);
         ArgumentCaptor<TradeOutcomeEntity> saved = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
         verify(tradeOutcomeRepository).save(saved.capture());
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))

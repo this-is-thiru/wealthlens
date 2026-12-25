@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Component;
@@ -66,7 +67,7 @@ public class PendingTradeRelease {
         PendingTradeEntity row = pendingTradeService.findOwned(userMail, id);
         if (pendingTradeService.isAlreadyResolvedAs(row, request.resolution())) {
             return new PendingTradeResolutionResponse(row.getId(), row.getGroupId(), row.getStatus(), row.getResolution(),
-                    true, 0, "Pending trade " + row.getId() + " was already resolved as " + row.getResolution());
+                    true, 0, "Pending trade " + row.getId() + " was already resolved as " + row.getResolution(), List.of(), List.of());
         }
         pendingTradeService.requireNotBlockedBehindEarlier(row);
 
@@ -83,8 +84,9 @@ public class PendingTradeRelease {
                     id, userMail.getEmail(), request.resolution(), request.note());
             ReleaseOutcome released = releaseWaiting(userMail, saved);
             return new PendingTradeResolutionResponse(saved.getId(), saved.getGroupId(), saved.getStatus(),
-                    saved.getResolution(), false, released.recorded(),
-                    capitalized(HeldTradeService.describe(saved)) + " resolved as " + saved.getResolution() + released.summary());
+                    saved.getResolution(), false, released.recorded().size(),
+                    capitalized(HeldTradeService.describe(saved)) + " resolved as " + saved.getResolution() + released.summary(),
+                    pendingTradeService.asStored(userMail, released.recorded()), pendingTradeService.asStored(userMail, released.stillWaiting()));
         }
 
         if (row.getReasonCode() == PendingReasonCode.UNKNOWN_INSTRUMENT && row.getInstrumentKind() != null) {
@@ -97,8 +99,9 @@ public class PendingTradeRelease {
         recordRow(userMail, row, request, action);
         ReleaseOutcome released = releaseWaiting(userMail, row);
         return new PendingTradeResolutionResponse(row.getId(), row.getGroupId(), PendingTradeStatus.RECORDED,
-                request.resolution(), false, released.recorded(),
-                capitalized(HeldTradeService.describe(row)) + " recorded (" + request.resolution() + ")" + released.summary());
+                request.resolution(), false, released.recorded().size(),
+                capitalized(HeldTradeService.describe(row)) + " recorded (" + request.resolution() + ")" + released.summary(),
+                pendingTradeService.asStored(userMail, released.recorded()), pendingTradeService.asStored(userMail, released.stillWaiting()));
     }
 
     public PendingTradeResolutionResponse resolveGroup(UserMail userMail, String groupId, PendingTradeResolutionRequest request) {
@@ -109,7 +112,7 @@ public class PendingTradeRelease {
                 .allMatch(row -> row.getStatus() != PendingTradeStatus.PENDING && row.getResolution() == request.resolution());
         if (allResolvedSame) {
             return new PendingTradeResolutionResponse(null, groupId, rows.getFirst().getStatus(), request.resolution(),
-                    true, 0, "Pending trade group " + groupId + " was already resolved as " + request.resolution());
+                    true, 0, "Pending trade group " + groupId + " was already resolved as " + request.resolution(), List.of(), List.of());
         }
         boolean anyResolved = rows.stream().anyMatch(row -> row.getStatus() != PendingTradeStatus.PENDING);
         if (anyResolved) {
@@ -128,21 +131,21 @@ public class PendingTradeRelease {
         if (isNonRecording(request.resolution())) {
             List<PendingTradeEntity> saved = pendingTradeService.resolveGroupNonRecording(
                     rows, userMail.getEmail(), request.resolution(), request.note());
-            int released = releaseWaitingForDistinctKeys(userMail, saved);
+            ReleaseOutcome released = releaseWaitingForDistinctKeys(userMail, saved);
             PendingTradeStatus finalStatus = saved.getFirst().getStatus();
-            return new PendingTradeResolutionResponse(null, groupId, finalStatus, request.resolution(), false, released,
+            return new PendingTradeResolutionResponse(null, groupId, finalStatus, request.resolution(), false, released.recorded().size(),
                     "Group " + groupId + " (" + saved.size() + " rows) resolved as " + request.resolution()
-                            + "; " + released + " waiting rows recorded");
+                            + "; " + released.recorded().size() + " waiting rows recorded", pendingTradeService.asStored(userMail, released.recorded()), pendingTradeService.asStored(userMail, released.stillWaiting()));
         }
 
         CorporateActionEntity action = resolveCorporateAction(request.corporateActionId());
         for (PendingTradeEntity row : rows) {
             recordRow(userMail, row, request, action);
         }
-        int released = releaseWaitingForDistinctKeys(userMail, rows);
+        ReleaseOutcome released = releaseWaitingForDistinctKeys(userMail, rows);
         return new PendingTradeResolutionResponse(null, groupId, PendingTradeStatus.RECORDED, request.resolution(),
-                false, released, "Group " + groupId + " (" + rows.size() + " rows) recorded (" + request.resolution()
-                        + "); " + released + " waiting rows recorded");
+                false, released.recorded().size(), "Group " + groupId + " (" + rows.size() + " rows) recorded (" + request.resolution()
+                        + "); " + released.recorded().size() + " waiting rows recorded", pendingTradeService.asStored(userMail, released.recorded()), pendingTradeService.asStored(userMail, released.stillWaiting()));
     }
 
     public PendingTradeReleaseResponse releaseAll(UserMail userMail) {
@@ -349,10 +352,11 @@ public class PendingTradeRelease {
         }
         List<String> recorded = openingBackfill.keepResidual(userMail, row, request.note());
         ReleaseOutcome released = releaseWaiting(userMail, row);
-        int extraRecorded = Math.max(0, recorded.size() - 1) + released.recorded();
+        List<String> others = Stream.concat(recorded.stream().filter(id -> !id.equals(row.getId())), released.recorded().stream()).distinct().toList();
         return new PendingTradeResolutionResponse(row.getId(), row.getGroupId(), PendingTradeStatus.RECORDED,
-                PendingTradeResolution.KEEP_RESIDUAL_OPENING, false, extraRecorded,
-                capitalized(HeldTradeService.describe(row)) + " recorded with residual opening" + released.summary());
+                PendingTradeResolution.KEEP_RESIDUAL_OPENING, false, others.size(),
+                capitalized(HeldTradeService.describe(row)) + " recorded with residual opening" + released.summary(),
+                pendingTradeService.asStored(userMail, others), pendingTradeService.asStored(userMail, released.stillWaiting()));
     }
 
     /** The row and the rows still open in its group: a tender answered on the sale alone closes its pair too (W-540f3). */
@@ -397,7 +401,8 @@ public class PendingTradeRelease {
                 + " at " + offerPrice(action) + released.summary();
         return new PendingTradeResolutionResponse(sale.getId(), sale.getGroupId(),
                 accepted > 0 ? PendingTradeStatus.RECORDED : PendingTradeStatus.NOT_A_TRADE,
-                PendingTradeResolution.TENDER, false, released.recorded(), message);
+                PendingTradeResolution.TENDER, false, released.recorded().size(), message,
+                pendingTradeService.asStored(userMail, released.recorded()), pendingTradeService.asStored(userMail, released.stillWaiting()));
     }
 
     /** The buyback whose window holds the sale's day; refused by name when there is none (W-540f2). */
@@ -518,41 +523,50 @@ public class PendingTradeRelease {
     }
 
     private ReleaseOutcome releaseWaiting(UserMail userMail, PendingTradeEntity anchor) {
-        int recorded = 0;
-        for (PendingTradeEntity waiting : heldTradeService.waitingBehind(anchor)) {
+        List<PendingTradeEntity> waiting = heldTradeService.waitingBehind(anchor);
+        List<String> recorded = new ArrayList<>();
+        Optional<String> stopped = recordUntilHeld(userMail, waiting, recorded);
+        log.info("Pending trade resolved; {} waiting rows recorded", recorded.size());
+        List<String> stillWaiting = waiting.stream().map(PendingTradeEntity::getId).filter(id -> !recorded.contains(id)).toList();
+        return new ReleaseOutcome(recorded, stillWaiting,
+                "; " + recorded.size() + " waiting rows recorded" + stopped.map(why -> "; " + why).orElse(""));
+    }
+
+    /** Records the waiting rows in order until one is held, since those after it wait behind it; the sentence says why that one was. */
+    private Optional<String> recordUntilHeld(UserMail userMail, List<PendingTradeEntity> waitingRows, List<String> recorded) {
+        for (PendingTradeEntity waiting : waitingRows) {
             Optional<TransactionEntity> resembled = heldTradeService.resembled(userMail, waiting);
             if (resembled.isPresent()) {
-                return new ReleaseOutcome(recorded, "; " + recorded + " waiting rows recorded; "
-                        + heldTradeService.holdOnRelease(waiting.getId(), resembled.get()));
+                return Optional.of(heldTradeService.holdOnRelease(waiting.getId(), resembled.get()));
             }
             try {
                 HeldTradeAttempt attempt = recordUnchanged(userMail, waiting);
                 if (attempt.shortfall().isPresent()) {
-                    return new ReleaseOutcome(recorded, "; " + recorded + " waiting rows recorded; "
-                            + HeldTradeService.describe(waiting) + " is held: " + attempt.answer());
+                    return Optional.of(HeldTradeService.describe(waiting) + " is held: " + attempt.answer());
                 }
                 if (attempt.recorded()) {
-                    recorded++;
+                    recorded.add(waiting.getId());
                 }
             } catch (IllegalArgumentException refused) {
-                return new ReleaseOutcome(recorded, "; " + recorded + " waiting rows recorded; "
-                        + heldTradeService.holdRefused(waiting.getId(), refused.getMessage()));
+                return Optional.of(heldTradeService.holdRefused(waiting.getId(), refused.getMessage()));
             }
         }
-        log.info("Pending trade resolved; {} waiting rows recorded", recorded);
-        return new ReleaseOutcome(recorded, "; " + recorded + " waiting rows recorded");
+        return Optional.empty();
     }
 
-    private int releaseWaitingForDistinctKeys(UserMail userMail, List<PendingTradeEntity> rows) {
+    private ReleaseOutcome releaseWaitingForDistinctKeys(UserMail userMail, List<PendingTradeEntity> rows) {
         Set<String> seenKeys = new LinkedHashSet<>();
-        int totalReleased = 0;
+        List<String> recorded = new ArrayList<>();
+        List<String> stillWaiting = new ArrayList<>();
         for (PendingTradeEntity row : rows) {
             String key = row.getStockCode() + "|" + row.getBrokerName() + "|" + row.getAccountHolderId();
             if (seenKeys.add(key)) {
-                totalReleased += releaseWaiting(userMail, row).recorded();
+                ReleaseOutcome released = releaseWaiting(userMail, row);
+                recorded.addAll(released.recorded());
+                stillWaiting.addAll(released.stillWaiting());
             }
         }
-        return totalReleased;
+        return new ReleaseOutcome(recorded, stillWaiting, "");
     }
 
     private static boolean isNonRecording(PendingTradeResolution resolution) {
@@ -563,6 +577,6 @@ public class PendingTradeRelease {
         return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
-    private record ReleaseOutcome(int recorded, String summary) {
+    private record ReleaseOutcome(List<String> recorded, List<String> stillWaiting, String summary) {
     }
 }

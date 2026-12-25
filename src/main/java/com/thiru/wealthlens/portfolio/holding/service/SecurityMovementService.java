@@ -3,11 +3,13 @@ package com.thiru.wealthlens.portfolio.holding.service;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.holding.dto.OpeningCostRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
@@ -37,7 +39,10 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -86,6 +91,7 @@ public class SecurityMovementService {
     private final CustodyTransferRepository custodyTransferRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final InstrumentService instrumentService;
+    private final Clock clock;
 
     /** Stores one movement and rebuilds the affected holding key from its entries. */
     public SecurityMovementResponse record(UserMail userMail, SecurityMovementRequest request) {
@@ -94,6 +100,10 @@ public class SecurityMovementService {
         refuseOpeningFieldsOnOtherReasons(request);
         MovementReasonCode reason = requireAcceptedReason(request.direction(), request.reasonCode());
         refusePreviousOwnerAcquisitionWhereDisallowed(request, reason);
+        if (request.movementDate() != null && request.movementDate().isAfter(LocalDate.now(clock))) {
+            throw EntryRefusal.of(EntryRefusalReason.DATED_IN_THE_FUTURE,
+                    "A movement cannot be dated in the future: " + request.movementDate());
+        }
         if (isGift(reason)) {
             return recordGift(userMail, request, reason);
         }
@@ -174,7 +184,7 @@ public class SecurityMovementService {
     }
 
     /** Voids one of the caller's non-voided movements and rebuilds its holding; a second void changes nothing (W-574). */
-    public SecurityMovementResponse voidMovement(UserMail userMail, String id) {
+    public SecurityMovementResponse voidMovement(UserMail userMail, String id, Optional<String> why) {
         String email = userMail.getEmail();
         SecurityMovementEntity movement = securityMovementRepository.findById(id)
                 .filter(row -> email.equals(row.getEmail()))
@@ -183,11 +193,11 @@ public class SecurityMovementService {
             return SecurityMovementResponse.from(movement);
         }
         if (movement.getCounterpartyHolderId() != null) {
-            return voidTrackedGift(userMail, movement);
+            return voidTrackedGift(userMail, movement, why);
         }
         HoldingKey key = new HoldingKey(email, movement.getStockCode(), movement.getBrokerName(), movement.getAccountHolderId());
         holdingKeyLock.holdFor(key);
-        movement.setVoided(true);
+        markVoided(movement, why);
         securityMovementRepository.save(movement);
         requireRebuilt(userMail, key, movement.getMovementDate());
         if (movement.getReasonCode() == MovementReasonCode.OPENING_POSITION) {
@@ -198,7 +208,7 @@ public class SecurityMovementService {
     }
 
     /** Voids both halves of a tracked gift and rebuilds the giver's and receiver's holdings together (W-576). */
-    private SecurityMovementResponse voidTrackedGift(UserMail userMail, SecurityMovementEntity movement) {
+    private SecurityMovementResponse voidTrackedGift(UserMail userMail, SecurityMovementEntity movement, Optional<String> why) {
         String email = userMail.getEmail();
         SecurityMovementEntity debit;
         List<SecurityMovementEntity> credits;
@@ -223,7 +233,7 @@ public class SecurityMovementService {
         rows.addAll(credits);
         for (SecurityMovementEntity row : rows) {
             if (!row.isVoided()) {
-                row.setVoided(true);
+                markVoided(row, why);
                 securityMovementRepository.save(row);
             }
         }
@@ -234,6 +244,12 @@ public class SecurityMovementService {
         log.info("Voided a {} gift of {} from {} to {}", debit.getReasonCode(), debit.getStockCode(),
                 debit.getAccountHolderId(), receiverKeys.getFirst().accountHolderId());
         return SecurityMovementResponse.from(movement);
+    }
+
+    private static void markVoided(SecurityMovementEntity movement, Optional<String> why) {
+        movement.setVoided(true);
+        movement.setVoidedAt(LocalDateTime.now(ZoneOffset.UTC));
+        movement.setVoidReason(why.orElse(null));
     }
 
     private List<SecurityMovementEntity> giftCredits(String email, SecurityMovementEntity debit) {
@@ -488,7 +504,7 @@ public class SecurityMovementService {
                 .toList();
         double available = open.stream().mapToDouble(AssetEntity::getQuantity).sum();
         if (available < request.quantity() && !DoubleUtil.equal(available, request.quantity())) {
-            throw new BadRequestException("Not enough DELIVERY holdings of " + request.stockCode() + " at "
+            throw EntryRefusal.of(EntryRefusalReason.NOT_ENOUGH_SHARES, "Not enough DELIVERY holdings of " + request.stockCode() + " at "
                     + request.brokerName() + " for this holder to gift: " + wholeOrDecimal(available) + " held, "
                     + wholeOrDecimal(request.quantity()) + " requested");
         }
@@ -574,7 +590,7 @@ public class SecurityMovementService {
         deliveryTradeCorrection.priceSchemeSalesFrom(userMail, key, movementDate);
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
-            throw new BadRequestException(refused + result.reason());
+            throw EntryRefusal.of(result, refused + result.reason());
         }
     }
 

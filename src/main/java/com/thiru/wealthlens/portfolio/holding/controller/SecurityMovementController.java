@@ -1,9 +1,12 @@
 package com.thiru.wealthlens.portfolio.holding.controller;
 
+import com.thiru.wealthlens.portfolio.holding.dto.EntryEffect;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryVoidRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.OpeningCostRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.holding.service.EntryPreview;
 import com.thiru.wealthlens.portfolio.holding.service.SecurityMovementService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -11,6 +14,7 @@ import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SecurityMovementController {
 
     private final SecurityMovementService securityMovementService;
+    private final EntryPreview entryPreview;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -39,8 +44,21 @@ public class SecurityMovementController {
     }
 
     @PostMapping("/{id}/void")
-    public SecurityMovementResponse voidMovement(@CallerEmail String email, @PathVariable String id) {
-        return securityMovementService.voidMovement(UserMail.from(email), id);
+    public SecurityMovementResponse voidMovement(@CallerEmail String email, @PathVariable String id,
+                                                 @Valid @RequestBody(required = false) EntryVoidRequest request) {
+        return securityMovementService.voidMovement(UserMail.from(email), id, EntryVoidRequest.reasonIn(request));
+    }
+
+    /** What recording the same movement would change; nothing is kept (W-731). */
+    @PostMapping("/preview")
+    public EntryEffect previewRecord(@CallerEmail String email, @Valid @RequestBody SecurityMovementRequest request) {
+        return entryPreview.effectOf(UserMail.from(email), user -> securityMovementService.record(user, request));
+    }
+
+    /** What voiding the movement would change; nothing is kept (W-731). */
+    @PostMapping("/{id}/void/preview")
+    public EntryEffect previewVoid(@CallerEmail String email, @PathVariable String id) {
+        return entryPreview.effectOf(UserMail.from(email), user -> securityMovementService.voidMovement(user, id, Optional.empty()));
     }
 
     /** What an opening position's shares cost, stated afterwards (W-720). */

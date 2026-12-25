@@ -6,8 +6,10 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.holding.dto.CustodyTransferRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.CustodyTransferResponse;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
@@ -36,7 +38,10 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -85,10 +90,15 @@ public class CustodyTransferService {
     private final DeliveryTradeCorrection deliveryTradeCorrection;
     private final HoldingRebuild holdingRebuild;
     private final InstrumentService instrumentService;
+    private final Clock clock;
 
     /** Records a transfer from one broker of the holder to another and moves the chosen lots atomically. */
     public CustodyTransferResponse record(UserMail userMail, CustodyTransferRequest request) {
         requireValidRequest(request);
+        if (request.transferDate().isAfter(LocalDate.now(clock))) {
+            throw EntryRefusal.of(EntryRefusalReason.DATED_IN_THE_FUTURE,
+                    "A custody transfer cannot be dated in the future: " + request.transferDate());
+        }
         instrumentService.requireType(request.stockCode(), request.assetType());
         String email = userMail.getEmail();
         AccountHolderEntity holder = accountHolders.resolve(email, Optional.ofNullable(request.accountHolderId()));
@@ -142,13 +152,13 @@ public class CustodyTransferService {
      * Undoes a transfer no corporate action followed. Where a later sale took the moved units, or took others at the sender
      * because these had left, the holding is rebuilt without the transfer, and one left short refuses the undo (W-625c).
      */
-    public CustodyTransferResponse voidTransfer(UserMail userMail, String id) {
+    public CustodyTransferResponse voidTransfer(UserMail userMail, String id, Optional<String> why) {
         String email = userMail.getEmail();
         CustodyTransferEntity transfer = custodyTransferRepository.findById(id)
                 .filter(row -> email.equals(row.getEmail()))
                 .orElseThrow(() -> new BadRequestException("No custody transfer found with id: " + id));
         if (transfer.isVoided()) {
-            throw new BadRequestException("Custody transfer " + id + " is already undone");
+            throw EntryRefusal.of(EntryRefusalReason.ALREADY_VOIDED, "Custody transfer " + id + " is already undone");
         }
         HoldingKey fromKey = new HoldingKey(email, transfer.getStockCode(), transfer.getFromBroker(), transfer.getAccountHolderId());
         HoldingKey toKey = new HoldingKey(email, transfer.getStockCode(), transfer.getToBroker(), transfer.getAccountHolderId());
@@ -163,6 +173,8 @@ public class CustodyTransferService {
             moveBack(transfer, destinations, links);
         }
         transfer.setVoided(true);
+        transfer.setVoidedAt(LocalDateTime.now(ZoneOffset.UTC));
+        transfer.setVoidReason(why.orElse(null));
         custodyTransferRepository.save(transfer);
         if (!unsold || hasSaleSince(fromKey, transfer.getTransferDate())) {
             rebuildOrRefuse(userMail, fromKey, transfer.getTransferDate(), "undone");
@@ -222,7 +234,7 @@ public class CustodyTransferService {
                     .filter(performed -> UNIT_CHANGING_ACTIONS.contains(performed.getType()))
                     .findFirst();
             if (action.isPresent()) {
-                throw new BadRequestException("Custody transfer dated " + request.transferDate() + " is on or before the performed "
+                throw EntryRefusal.of(EntryRefusalReason.CORPORATE_ACTION_PERFORMED, "Custody transfer dated " + request.transferDate() + " is on or before the performed "
                         + action.get().getType() + " " + action.get().getId() + " (ex-date " + action.get().getExDate()
                         + "); record it dated after the action");
             }
@@ -235,7 +247,7 @@ public class CustodyTransferService {
                     .performedActionsAfter(userMail, transfer.getStockCode(), transfer.getTransferDate(), broker).stream()
                     .findFirst();
             if (action.isPresent()) {
-                throw new BadRequestException("Custody transfer " + transfer.getId() + " cannot be undone: "
+                throw EntryRefusal.of(EntryRefusalReason.CORPORATE_ACTION_PERFORMED, "Custody transfer " + transfer.getId() + " cannot be undone: "
                         + action.get().getType() + " " + action.get().getId() + " was performed at " + broker
                         + " after the transfer");
             }
@@ -264,7 +276,7 @@ public class CustodyTransferService {
                 ? oldestFirst(candidates) : namedLots(request.sourceLotIds(), candidates, request);
         double available = ordered.stream().mapToDouble(AssetEntity::getQuantity).sum();
         if (available < request.quantity() && !DoubleUtil.equal(available, request.quantity())) {
-            throw new BadRequestException("Not enough DELIVERY holdings of " + request.stockCode() + " at "
+            throw EntryRefusal.of(EntryRefusalReason.NOT_ENOUGH_SHARES, "Not enough DELIVERY holdings of " + request.stockCode() + " at "
                     + request.fromBroker() + " to transfer: " + wholeOrDecimal(available) + " held, "
                     + wholeOrDecimal(request.quantity()) + " requested");
         }
@@ -475,7 +487,7 @@ public class CustodyTransferService {
     private static void requireNotActedOn(List<AssetEntity> destinations, List<CustodyTransferLotEntity> links, String transferId) {
         for (AssetEntity destination : destinations) {
             if (corporateActionCount(destination) != corporateActionCount(linkTo(destination, links))) {
-                throw new BadRequestException("Custody transfer " + transferId + " cannot be undone: destination lot "
+                throw EntryRefusal.of(EntryRefusalReason.CORPORATE_ACTION_PERFORMED, "Custody transfer " + transferId + " cannot be undone: destination lot "
                         + destination.getId() + " was acted on since the move");
             }
         }
@@ -520,7 +532,7 @@ public class CustodyTransferService {
         deliveryTradeCorrection.priceSchemeSalesFrom(userMail, key, transferDate);
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
-            throw new BadRequestException("Custody transfer not " + outcome + ": a sale of " + key.stockCode() + " at "
+            throw EntryRefusal.of(result, "Custody transfer not " + outcome + ": a sale of " + key.stockCode() + " at "
                     + key.brokerName() + " on or after " + transferDate + " would take other units, and the holding cannot be rebuilt ("
                     + result.reason() + ")");
         }
