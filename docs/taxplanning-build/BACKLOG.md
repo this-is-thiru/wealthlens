@@ -42,6 +42,7 @@ The rest of each module's gaps (W-357b's audits).
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-670 | · | **Read PDFs with Apache PDFBox instead of iText 5** *(from W-658)*: iText 5 is at its end of life (security fixes only) and AGPL; three classes use it (`PrintedText`, `PdfReadChild`, `GazetteReadChild`). Word positions, encrypted files and unreadable files must read as they do today | D-1643 | next, on the owner's word |
 
 ## Phase 5 — Parked and later
 

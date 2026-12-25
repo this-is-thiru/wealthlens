@@ -37,7 +37,7 @@ jobs:
           echo "names=$TESTS" >> "$GITHUB_OUTPUT"
 
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           submodules: true
 

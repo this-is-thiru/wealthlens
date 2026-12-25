@@ -63,6 +63,36 @@ class HeadingMatchTest {
     }
 
     @Test
+    void find_whenTheNextColumnPrintsTheSameWordCloseBy_takesTheWordUnderItself() {
+        // Given — Form No. 130 Part B as Flying Saucer 10.9.0 draws it: the next column's "tax" is 11.85 pt after "of"
+        List<Word> words = List.of(
+                word(19, "Rate", 357.15f, 373.83f), word(19, "of", 378.00f, 386.34f),
+                word(19, "Amount", 412.39f, 441.49f), word(19, "of", 446.34f, 456.04f),
+                word(20, "deduction", 346.58f, 384.32f), word(20, "of", 388.51f, 396.90f),
+                word(20, "tax", 408.75f, 421.47f), word(20, "deducted", 425.71f, 459.62f),
+                word(21, "tax", 365.63f, 377.86f));
+
+        // When
+        Optional<List<Word>> rate = HeadingMatch.find(words, 0, words.size(), "Rate of deduction of tax", none());
+        Set<Word> claimed = none();
+        claimed.addAll(rate.orElseThrow());
+        Optional<List<Word>> amount = HeadingMatch.find(words, 0, words.size(), "Amount of tax deducted", claimed);
+
+        // Then
+        assertThat(rate.get().get(4).line()).isEqualTo(21);
+        assertThat(texts(amount)).containsExactly("Amount", "of", "tax", "deducted");
+    }
+
+    @Test
+    void find_whenAHeadingsOwnWordsStandFarApart_stillTakesTheWordBeside() {
+        // Given — 11 pt between the words, and nothing under them
+        List<Word> words = List.of(word(1, "Amount", 100, 130), word(1, "paid", 141, 160));
+
+        // When / Then
+        assertThat(texts(HeadingMatch.find(words, 0, words.size(), "Amount paid", none()))).containsExactly("Amount", "paid");
+    }
+
+    @Test
     void find_whenTheFirstPlaceIsClaimed_takesTheNext() {
         // Given — "Sl. No." printed twice; the first already claimed by an earlier table
         List<Word> words = List.of(word(1, "Sl.", 58, 70), word(1, "No.", 74, 86), word(5, "Sl.", 58, 70), word(5, "No.", 74, 86));

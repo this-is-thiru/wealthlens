@@ -69,13 +69,19 @@ final class HeadingMatch {
         return Optional.empty();
     }
 
-    /** The next word on the last word's line, if close to it; then, on each line below, the leftmost word under the heading. */
+    /**
+     * The next word on the last word's line, if a word space away; then, on each line below, the leftmost word under the
+     * heading; last, the word on its line across a wider gap, which may be the next column's own (W-659).
+     */
     private static List<Word> candidates(List<Word> words, List<Word> found, int to, Set<Word> claimed) {
         Word last = found.get(found.size() - 1);
         int at = words.indexOf(last) + 1;
         List<Word> candidates = new ArrayList<>();
-        if (at < to && isBeside(last, words.get(at)) && !claimed.contains(words.get(at))) {
-            candidates.add(words.get(at));
+        Optional<Word> beside = at < to && isBeside(last, words.get(at)) && !claimed.contains(words.get(at))
+                ? Optional.of(words.get(at)) : Optional.empty();
+        boolean isNextWord = beside.filter(word -> isWordSpaceAway(last, word)).isPresent();
+        if (isNextWord) {
+            candidates.add(beside.get());
         }
         float left = (float) found.stream().mapToDouble(Word::left).min().orElseThrow();
         float right = (float) found.stream().mapToDouble(Word::right).max().orElseThrow();
@@ -87,7 +93,15 @@ final class HeadingMatch {
                 line = word.line();
             }
         }
+        if (!isNextWord) {
+            beside.ifPresent(candidates::add);
+        }
         return candidates;
+    }
+
+    /** A word space is about a quarter of the text's height, up to half of it where a line is stretched. */
+    private static boolean isWordSpaceAway(Word last, Word word) {
+        return word.left() - last.right() <= (last.bottom() - last.top()) / 2;
     }
 
     private static boolean isBeside(Word last, Word word) {
