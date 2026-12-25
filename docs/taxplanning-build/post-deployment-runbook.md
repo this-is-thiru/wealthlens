@@ -174,7 +174,8 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | W-677 | A, #193 | none | Nothing: classes moved, routes, tables and schemas unchanged |
 | W-678 | A, #194 | none | Nothing: classes moved, routes, tables and schemas unchanged |
 | W-679 | A, #195 | none | Nothing: classes moved, routes, tables and schemas unchanged |
-| W-690 | A, `m1.96` | none | Nothing: classes moved, routes, tables and schemas unchanged |
+| W-690 | A, #196 | none | Nothing: classes moved, routes, tables and schemas unchanged |
+| W-691 | A, `m1.97` | none | Nothing: classes moved, routes and tables unchanged |
 | W-666a | B, `m1.75` | none | Nothing: the one-time review of charge gaps is gone |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**

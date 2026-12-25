@@ -1,4 +1,4 @@
-package com.thiru.wealthlens.portfolio.trade.entity;
+package com.thiru.wealthlens.shared.entity;
 
 import jakarta.persistence.AttributeConverter;
 import tools.jackson.core.type.TypeReference;
@@ -6,8 +6,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Serializes an opaque, never-queried-into attribute to and from a {@code TEXT} JSON column, same pattern as
- * brokercharges' {@code ChargeRuleListConverter} (W-337d2, D-947 C1a). Shared by portfolio's own converters
- * (W-337e, D-949 C2a/C3a/C4a) since every one of them repeats the same three lines.
+ * brokercharges' {@code ChargeRuleListConverter} (W-337d2, D-947 C1a). Shared by portfolio's
+ * converters (W-337e, D-949 C2a/C3a/C4a) and tax's, since every one of them repeats the same three lines.
  */
 public abstract class JsonColumnConverter<T> implements AttributeConverter<T, String> {
 

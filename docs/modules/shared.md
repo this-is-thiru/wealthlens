@@ -8,15 +8,13 @@
 `shared` is what every module stands on, and holds no business of its own:
 - the route zones and `@CallerEmail` (`web/`);
 - the one error shape (`exception/`);
-- audit metadata and the dynamic query filter (`entity/`);
+- audit metadata, the JSON column converter and the dynamic query filter (`entity/`);
 - transaction and Mongo configuration (`config/`);
 - the `T`-prefixed utilities (`util/`).
 
 ## 2. Boundaries
 
-- `OPEN` module, `allowedDependencies = {"portfolio"}`
-  (`src/main/java/com/thiru/wealthlens/shared/package-info.java:1` – `:5`). The reverse dependency exists because shared types
-  name portfolio's: `XirrCalculator` and the asset and transaction prototypes in `dto`.
+- `OPEN` module, `allowedDependencies = {}` (`package-info.java`): a library that uses no module (W-691, D-1656).
 - **Every module depends on it.**
 - URL segment `settings` for `shared.settings` (`web/ApiZones.java`, `MODULE_PATHS`).
 
@@ -70,7 +68,6 @@ transaction switch and `TransactionSafetyAuditor` went with the port to PostgreS
 **Utilities** (`util/`):
 - `TMoney`: paise canonicalisation, decision TL-8 (`docs/modules/portfolio.md` §10).
 - `FinancialYear`: `2025-2026` labels and parsing.
-- `XirrCalculator`: Newton, up to 100 iterations to 1e-7, then bisection (`util/calculator/XirrCalculator.java:10` – `:12`).
 - `DoubleUtil`'s tolerance.
 - The Excel writers and parser.
 - `TJsonMapper`, `TCollectionUtil`, `TOptional` and `TStringUtil`.
@@ -81,7 +78,6 @@ transaction switch and `TransactionSafetyAuditor` went with the port to PostgreS
 |---|---|
 | `ControllerAdviserTest` | 28 |
 | `RouteAccessIntegrationTest`, `FinancialYearTest` | 8 each |
-| `XirrCalculatorTest` | 7 |
 | others | `CallerMistakeIntegrationTest` (the error shapes), `EmailLogMaskTest`, `PanLogMaskTest`, `RequestIdIntegrationTest` |
 
 Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not executions.

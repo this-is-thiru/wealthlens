@@ -25,8 +25,8 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
   (`trade/service/PortfolioService.java:70`, `:480`, `:663`); `portfolio.charges`' `UserChargeService` and `ChargeAccountService` on erasure
   (`trade/service/UserRecordsErasureService.java:50` – `:51`).
 - **Called by** `portfolio.template` (the upload template, `EntityExportService.template()`, and its columns, `AssetRequestParser.columns()`),
-  `portfolio.event` (it rewrites lots and transactions on a perform), `portfolio.charges` (it reads `transactions` for the
-  reconciliation) and `shared`, which depends back on it for the asset and transaction prototypes (CLAUDE.md's module table).
+  `portfolio.event` (it rewrites lots and transactions on a perform), and `portfolio.charges` (it reads `transactions` for the
+  reconciliation).
 - **Read by** `tax.planning`, which takes a year's capital gains from `CapitalGainsSummaryService.summaryFor`
   (`tax/planning/portfolio/CapitalGainsAdapter.java:46`, `:51`).
 - URL segment `portfolio` (`shared/web/ApiZones.java:26` – `:27`).
@@ -101,7 +101,7 @@ upload row and an answered held trade all meet them:
 PostgreSQL tables (W-337e, D-949; Flyway `db/migration/portfolio/V9__portfolio.sql`). Primary keys are caller-assigned `VARCHAR(255)`
 with `@PrePersist` random-UUID default — not time-ordered the way a Mongo `ObjectId` was (see gaps 1 and 3). Nested, never-queried-into
 structures (`order_time_quantities`, `corporate_actions`, `realised_profits`, request/charge maps) are
-`TEXT` JSON columns via `AttributeConverter`s (`trade/entity/JsonColumnConverter.java`; `CorporateActionListConverter`,
+`TEXT` JSON columns via `AttributeConverter`s (`shared/entity/JsonColumnConverter.java`; `CorporateActionListConverter`,
 `OrderTimeQuantityListConverter`, `RealisedProfitsConverter`, `StringListConverter`, `StringDoubleMapConverter`, `AssetRequestConverter`).
 A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` for a collection column, but `null` for
 `RealisedProfitsConverter` — a null `realised_profits` means the row was never folded into, which

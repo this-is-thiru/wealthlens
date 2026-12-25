@@ -11,9 +11,8 @@ import java.util.regex.Pattern;
  * place outside the tax engine where a date becomes a year (W-161, D-374).
  *
  * <p>Its label, {@code "2025-2026"}, is the form {@code portfolio} stores (W-086a). The tax engine keeps
- * {@code TaxYearId} for the same period (D-269): the engine imports nothing from {@code shared}, and doing so would
- * be the first step of a module cycle ({@code shared} depends on {@code portfolio}), so the boundary is stated here
- * and there, nowhere else.
+ * {@code TaxYearId} for the same period (D-269): the engine imports nothing from {@code shared}, so the boundary is
+ * stated here and there, nowhere else.
  *
  * @param startYear the calendar year the financial year begins in
  */

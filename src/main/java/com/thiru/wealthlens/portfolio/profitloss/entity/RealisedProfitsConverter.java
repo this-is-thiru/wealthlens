@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.profitloss.entity;
 
 import com.thiru.wealthlens.portfolio.profitloss.entity.model.RealisedProfits;
-import com.thiru.wealthlens.portfolio.trade.entity.JsonColumnConverter;
+import com.thiru.wealthlens.shared.entity.JsonColumnConverter;
 import jakarta.persistence.Converter;
 import tools.jackson.core.type.TypeReference;
 

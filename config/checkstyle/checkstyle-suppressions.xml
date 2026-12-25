@@ -133,7 +133,7 @@
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]tax[\\/]planning[\\/]documents[\\/]parser[\\/]TracesStatementLayoutTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]tax[\\/]planning[\\/]gazette[\\/]GazetteReadChildTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]tax[\\/]planning[\\/]portfolio[\\/]CapitalGainsAdapterTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]util[\\/]calculator[\\/]XirrCalculatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]profitloss[\\/]service[\\/]XirrCalculatorTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]util[\\/]collection[\\/]TJsonMapperTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]util[\\/]time[\\/]TLocalDateTimeTest\.java$"/>
     <!-- BASELINE END -->

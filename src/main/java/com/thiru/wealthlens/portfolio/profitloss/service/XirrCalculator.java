@@ -1,4 +1,4 @@
-package com.thiru.wealthlens.shared.util.calculator;
+package com.thiru.wealthlens.portfolio.profitloss.service;
 
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.CashFlow;
 import java.time.LocalDate;
