@@ -690,9 +690,8 @@ public final class HoldingReplay {
                         ? source.getPreviousOwnerAcquisition() : PreviousOwnerAcquisition.UNSTATED;
             }
             if (ca == null && mode == null) {
-                Map<String, Double> breakup = sourceBreakup(source);
-                if (breakup != null && !breakup.isEmpty()
-                        && breakup.getOrDefault(CapitalGainsSummaryService.STT, 0.0) > 0) {
+                // A nil line is a tax levied that rounded to nothing, so the purchase was on an exchange all the same (D-1633)
+                if (sourceBreakup(source).containsKey(CapitalGainsSummaryService.STT)) {
                     return PreviousOwnerAcquisition.ON_EXCHANGE;
                 }
             }

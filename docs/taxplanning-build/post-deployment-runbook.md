@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.66` (PRs #159 to #162, merge 5b68f966), at Flyway v73.
+hosted. Dev, staging and prod run `m1.73` (PRs #166 to #169, merge b0f2e9a7), at Flyway v79.
 
 | § | What | When |
 |---|---|---|
@@ -155,6 +155,17 @@ V75 – V79 ran on dev, staging and prod with `m1.73` (PRs #166 to #169, merge `
 (W-650) was read and removed (run log; its text is in git at `b0f2e9a7`): each instrument confirmed from the exchanges' lists, every staged
 BSE event given BSE's number, eight links on file, and prod's one ICICIBANK trade and lot corrected to a share. Its recurring step, confirming
 what a new instrument is, is now in §1.3.
+
+**The next release, both sessions.** One release carries everything on `master` after `b0f2e9a7`, on dev, then staging, then prod, each after a
+backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
+
+| Item | Session, PR | Migration | What a database needs |
+|---|---|---|---|
+| W-636, gains for 2024-25 | B, #170 | none | nothing: rule data in the jar |
+| W-540q5, a merger's cost across lots | A, #172 | none | nothing: no merger is on file |
+| W-651, exchange-traded funds' charges | A, #174 | V80 | the charges seed right after the start, §1.91 |
+| W-653, a merged share's route | A, #175 | none | nothing: no merger is on file |
+| W-637, gains for 2023-24 | B, #173, not merged | none | nothing: rule data in the jar |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
