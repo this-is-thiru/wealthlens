@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository
 import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimeline;
 import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimeline.Range;
 import com.thiru.wealthlens.portfolio.holding.dto.OpeningSuggestion;
+import com.thiru.wealthlens.portfolio.holding.service.CoveredPeriods.BrokerHolder;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
@@ -166,9 +167,6 @@ public class OpeningSuggestions {
             }
         }
         return -minBalance;
-    }
-
-    private record BrokerHolder(BrokerName broker, String holderId) {
     }
 
     private record BalanceChange(LocalDate date, double delta) {

@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface CoveredPeriodRepository extends JpaRepository<CoveredPeriodEntity, String> {
 
+    List<CoveredPeriodEntity> findByEmail(String email);
+
     List<CoveredPeriodEntity> findByEmailAndBrokerNameAndAccountHolderId(String email, BrokerName brokerName, String accountHolderId);
 
     @Modifying

@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -87,6 +88,47 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(acme.get("confirmedAt").isNull()).isTrue();
         assertThat(acme.get("aliases")).extracting(alias -> alias.get("value").asString())
                 .containsExactlyInAnyOrder(isinFor("ACME"), "500001");
+    }
+
+    /** BETA and ZED still to be confirmed, ALPHA confirmed, and a deposit, which has no kind to confirm. */
+    private JsonNode listed(String query) {
+        registerIsins("ZED");
+        new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.instruments (stock_code, name, asset_type, kind, confirmed_at)"
+                + " VALUES ('ALPHA', 'Alpha Power', 'EQUITY', 'COMPANY_SHARE', TIMESTAMP '2026-01-01 00:00:00'),"
+                + " ('BETA', 'Beta Power', 'EQUITY', 'COMPANY_SHARE', NULL), ('A-DEPOSIT', NULL, 'FD', NULL, NULL)");
+        return JSON.readTree(call(HttpMethod.GET, query, "SUPER_USER", null).getBody());
+    }
+
+    private static List<String> codesOf(JsonNode page) {
+        return page.get("content").valueStream().map(instrument -> instrument.get("stockCode").asString()).toList();
+    }
+
+    @Test
+    void instruments_whenSomeAreUnconfirmed_listsThoseFirst() {
+        // When / Then
+        assertThat(codesOf(listed(""))).containsExactly("BETA", "ZED", "A-DEPOSIT", "ALPHA");
+    }
+
+    @Test
+    void instruments_whenOnlyTheUnconfirmedAreAsked_countsThemWithoutTheDeposit() {
+        // When
+        JsonNode page = listed("?unconfirmedOnly=true&size=1");
+
+        // Then
+        assertThat(codesOf(page)).containsExactly("BETA");
+        assertThat(page.at("/page/totalElements").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void instruments_whenPartOfANameIsSearched_findsItWhateverItsCase() {
+        // When / Then
+        assertThat(codesOf(listed("?search=%20pOWER%20"))).containsExactly("BETA", "ALPHA");
+    }
+
+    @Test
+    void instruments_whenAnIdentifierIsSearched_findsTheInstrumentItNames() {
+        // When / Then
+        assertThat(codesOf(listed("?search=" + isinFor("ZED").toLowerCase(Locale.ROOT)))).containsExactly("ZED");
     }
 
     private static InstrumentConfirmationRequest confirmation(String stockCode, String name, InstrumentKind kind, Identifier... identifiers) {

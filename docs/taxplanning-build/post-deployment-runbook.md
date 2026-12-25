@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.88` (PRs #187 to #189, merge 54c663006), at Flyway v80.
+hosted. Dev, staging and prod run `m1.89` (PRs #190 to #196, merge 828d2e3a6), at Flyway v80.
 
 | § | What | When |
 |---|---|---|
@@ -164,19 +164,13 @@ refuse share trades. A sale of a fund with no holdings figures is recorded as no
 W-654 (D-1639) made the static data the same on dev, staging and prod on 2026-12-25 via `align-w654.sh` (run log): each dumped first, 186, 94 and 93
 differences → 0 on each, users' rows and the rebuild differences unchanged. Keeping it so is §1.92.
 
-**The next release, both sessions.** One release carries everything on `master` after `54c663006`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `828d2e3a6`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-675 | A, #190 | none | Nothing: classes and tests moved, routes and tables unchanged |
-| W-676 | A, #191 | none | Nothing. The jar is built with `./mvnw clean package` and is `target/wealthlens.jar`, no longer under `backend/`: a deploy script that names the old path needs the new one |
-| W-677 | A, #193 | none | Nothing: classes moved, routes, tables and schemas unchanged |
-| W-678 | A, #194 | none | Nothing: classes moved, routes, tables and schemas unchanged |
-| W-679 | A, #195 | none | Nothing: classes moved, routes, tables and schemas unchanged |
-| W-690 | A, #196 | none | Nothing: classes moved, routes, tables and schemas unchanged |
-| W-691 | A, `m1.97` | none | Nothing: classes moved, routes and tables unchanged |
-| W-666a | B, `m1.75` | none | Nothing: the one-time review of charge gaps is gone |
+| W-691 | A, #197 | none | Nothing: classes moved, routes and tables unchanged |
+| W-680 to W-684 | B, `m1.75` | none | Nothing. The summary, trade activity and charge totals answer in about a second on prod, not a minute |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -759,3 +753,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-25 | staging | start `m1.88` (54c663006; PRs #187 to #189: W-666 to W-674; no migration) and §1.84, `deploy-m1.88.sh` | session B, on the owner's word | dump `staging-pre-m1.88.dump` 889830 B; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; four fund profiles created (31 → 35), a second seed creating none; 113 purchases and 7 sales marked for want of a profile → 1 sale, 119 settled, a second review settling 0; every charge's amount unchanged; lots, trades, movements and sales unchanged; trade searches as the database counts; the trade template workbook downloaded; no PDF uploaded, as uploads are switched off; rebuild differences 251 as before; sign-in 200 — OK |
 | 2026-12-25 | prod | start `m1.88` (54c663006; PRs #187 to #189: W-666 to W-674; no migration) and §1.84, `deploy-m1.88.sh` | session B, on the owner's word | dump `prod-pre-m1.88.dump` 895792 B; v80 before and after, 0 failed; tables by schema, 86 rate cards and 42 fund figures unchanged; four fund profiles created (31 → 35), a second seed creating none; 113 purchases and 7 sales marked for want of a profile → 1 sale, 119 settled, a second review settling 0; every charge's amount unchanged; lots, trades, movements and sales unchanged; trade searches as the database counts; the trade template workbook downloaded; no PDF uploaded, as uploads are switched off; rebuild differences 272 as before; sign-in 200 — OK |
 | 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.88` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-25 | dev | start `m1.89` (828d2e3a6; PRs #190 to #196: W-666a, W-675 to W-679, W-690; no migration, no step), `deploy-m1.89.sh` | session B, on the owner's word | dump `dev-pre-m1.89.dump` 1569929 B; v80 before and after, 0 failed; tables by schema, 86 rate cards, 35 fund profiles and 42 fund figures unchanged; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; charge gaps for want of a profile 1 sale, as before; rebuild differences 0, as before; sign-in 200 — OK |
+| 2026-12-25 | staging | start `m1.89` (828d2e3a6; PRs #190 to #196: W-666a, W-675 to W-679, W-690; no migration, no step), `deploy-m1.89.sh` | session B, on the owner's word | dump `staging-pre-m1.89.dump` 893467 B; v80 before and after, 0 failed; tables by schema, 86 rate cards, 35 fund profiles and 42 fund figures unchanged; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; charge gaps for want of a profile 1 sale, as before; rebuild differences 251, as before; sign-in 200 — OK |
+| 2026-12-25 | prod | start `m1.89` (828d2e3a6; PRs #190 to #196: W-666a, W-675 to W-679, W-690; no migration, no step), `deploy-m1.89.sh` | session B, on the owner's word | dump `prod-pre-m1.89.dump` 899458 B; v80 before and after, 0 failed; tables by schema, 86 rate cards, 35 fund profiles and 42 fund figures unchanged; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; charge gaps for want of a profile 1 sale, as before; rebuild differences 272, as before; sign-in 200 — OK |
+| 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.89` | session B | `static data: 0 differences between dev, staging, prod` — OK |

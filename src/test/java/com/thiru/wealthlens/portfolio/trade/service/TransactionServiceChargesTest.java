@@ -28,6 +28,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -74,7 +75,7 @@ class TransactionServiceChargesTest {
                 .thenReturn(ChargeViewAssembler.ChargeLookup.empty());
 
         // When
-        List<TransactionResponse> responses = service().getAllUserTransactions(USER, PageRequest.of(0, 50)).getContent();
+        List<TransactionResponse> responses = service().getAllUserTransactions(USER, Optional.empty(), PageRequest.of(0, 50)).getContent();
 
         // Then
         assertEquals("txn-1", responses.getFirst().getTransactionId());
@@ -90,7 +91,7 @@ class TransactionServiceChargesTest {
         when(chargeViewAssembler.transactionNote(any(), eq("txn-1"))).thenReturn(note(23.60));
 
         // When
-        List<TransactionResponse> responses = service().getAllUserTransactions(USER, PageRequest.of(0, 50)).getContent();
+        List<TransactionResponse> responses = service().getAllUserTransactions(USER, Optional.empty(), PageRequest.of(0, 50)).getContent();
 
         // Then
         assertMoney(23.60, responses.getFirst().getCharges().getTotal());
@@ -107,7 +108,7 @@ class TransactionServiceChargesTest {
         when(chargeViewAssembler.transactionNote(any(), anyString())).thenReturn(null);
 
         // When
-        List<TransactionResponse> responses = service().getAllUserTransactions(USER, PageRequest.of(0, 50)).getContent();
+        List<TransactionResponse> responses = service().getAllUserTransactions(USER, Optional.empty(), PageRequest.of(0, 50)).getContent();
 
         // Then
         assertNull(responses.getFirst().getCharges());
@@ -124,7 +125,7 @@ class TransactionServiceChargesTest {
                 .thenReturn(ChargeViewAssembler.ChargeLookup.empty());
 
         // When
-        service().getAllUserTransactions(USER, PageRequest.of(0, 50));
+        service().getAllUserTransactions(USER, Optional.empty(), PageRequest.of(0, 50));
 
         // Then
         verify(chargeViewAssembler, times(1)).forTransactions(eq(EMAIL), any());

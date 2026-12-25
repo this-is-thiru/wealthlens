@@ -1,14 +1,17 @@
 package com.thiru.wealthlens.portfolio.holding.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimeline.Range;
 import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimelineAnswer;
 import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimelineAnswer.BlockingGap;
 import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimelineAnswer.HeldSale;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.CoveredPeriodEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.CoveredPeriodRepository;
+import com.thiru.wealthlens.portfolio.holding.service.CoveredPeriods.BrokerHolder;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Source;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
@@ -17,6 +20,7 @@ import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,7 +56,7 @@ class CoveredPeriodsTest {
         coveredPeriods = new CoveredPeriods(coveredPeriodRepository, accountHolders, pendingTradeRepository, events);
         AccountHolderEntity holderEntity = new AccountHolderEntity();
         holderEntity.setId(HOLDER);
-        when(accountHolders.resolve(EMAIL, Optional.of(HOLDER))).thenReturn(holderEntity);
+        lenient().when(accountHolders.resolve(EMAIL, Optional.of(HOLDER))).thenReturn(holderEntity);
     }
 
     @Test
@@ -98,6 +102,23 @@ class CoveredPeriodsTest {
         assertThat(answer.blockingGaps()).hasSize(1);
         assertThat(answer.blockingGaps().getFirst().coversFrom()).isEqualTo(LocalDate.parse("2020-04-01"));
         assertThat(answer.blockingGaps().getFirst().coversTo()).isEqualTo(LocalDate.parse("2021-03-31"));
+    }
+
+    @Test
+    void blockingGaps_whenTwoHoldersHaveFiles_keepsEachOnesOwn() {
+        // Given: one holder's files leave March out; the other's leave none, though the two together would cover March
+        CoveredPeriodEntity theirs = period("2024-01-01", "2024-12-31", Source.STATED);
+        theirs.setAccountHolderId(OTHER_HOLDER);
+        when(coveredPeriodRepository.findByEmail(EMAIL)).thenReturn(List.of(period("2024-01-01", "2024-02-29", Source.STATED), theirs,
+                period("2024-04-01", "2024-12-31", Source.STATED)));
+
+        // When
+        Map<BrokerHolder, List<Range>> gaps = coveredPeriods.blockingGaps(EMAIL);
+
+        // Then
+        assertThat(gaps).containsExactlyInAnyOrderEntriesOf(Map.of(
+                new BrokerHolder(BrokerName.ZERODHA, HOLDER), List.of(new Range(LocalDate.parse("2024-03-01"), LocalDate.parse("2024-03-31"))),
+                new BrokerHolder(BrokerName.ZERODHA, OTHER_HOLDER), List.of()));
     }
 
     private static CoveredPeriodEntity period(String from, String to, Source source) {

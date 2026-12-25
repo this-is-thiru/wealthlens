@@ -12,7 +12,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -56,8 +55,8 @@ public class ProcessingLogFilter extends OncePerRequestFilter {
     }
 
     private ProcessingRecord record(String principal, HttpServletRequest request, HttpServletResponse response) {
+        // No id is set here: a row that names its own is looked up before it is written (W-681)
         ProcessingRecord record = new ProcessingRecord();
-        record.setId(UUID.randomUUID().toString());
         record.setPrincipal(principal);
         record.setSubjectEmail(subject(request).orElse(principal));
         record.setMethod(request.getMethod());

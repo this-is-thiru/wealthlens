@@ -152,8 +152,12 @@ public class TransactionService {
         return QueryBuilder.build(userMail, TransactionEntity.SEARCHABLE_FIELDS, queryFilters);
     }
 
-    public Page<TransactionResponse> getAllUserTransactions(UserMail userMail, Pageable pageable) {
-        return withCharges(userMail, transactionRepository.findByEmail(userMail.getEmail(), newestFirst(pageable)));
+    /** The user's trades, or with a search those {@link TradeSearch} matches; a blank search is none. */
+    public Page<TransactionResponse> getAllUserTransactions(UserMail userMail, Optional<String> search, Pageable pageable) {
+        Page<TransactionEntity> trades = search.filter(typed -> !typed.isBlank())
+                .map(typed -> transactionRepository.findAll(new TradeSearch(userMail, typed).matching(), newestFirst(pageable)))
+                .orElseGet(() -> transactionRepository.findByEmail(userMail.getEmail(), newestFirst(pageable)));
+        return withCharges(userMail, trades);
     }
 
     /** A user's trades have no stored order, so a page reads newest first, the id breaking a tie (W-358c3b, D-861 C3a). */

@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -97,6 +98,14 @@ public class CoveredPeriods {
         return CoverageTimeline.blockingGaps(periods(email, broker, holderId));
     }
 
+    /** Every broker and holder of the user's with a file on record, read at once (W-682). */
+    @Transactional(readOnly = true)
+    public Map<BrokerHolder, List<Range>> blockingGaps(String email) {
+        return coveredPeriodRepository.findByEmail(email).stream().collect(Collectors.groupingBy(
+                row -> new BrokerHolder(row.getBrokerName(), row.getAccountHolderId()),
+                Collectors.collectingAndThen(Collectors.mapping(CoveredPeriods::periodOf, Collectors.toList()), CoverageTimeline::blockingGaps)));
+    }
+
     public static List<AssetEntity> lotsAfterGap(List<AssetEntity> lots, List<Range> gaps, LocalDate saleDate) {
         return CoverageTimeline.lastBlockingDayBefore(gaps, saleDate)
                 .map(cutoff -> lots.stream()
@@ -107,6 +116,14 @@ public class CoveredPeriods {
 
     private List<Resolved> periods(String email, BrokerName broker, String holderId) {
         return coveredPeriodRepository.findByEmailAndBrokerNameAndAccountHolderId(email, broker, holderId)
-                .stream().map(row -> new Resolved(new Range(row.getCoversFrom(), row.getCoversTo()), row.getPeriodSource())).toList();
+                .stream().map(CoveredPeriods::periodOf).toList();
+    }
+
+    private static Resolved periodOf(CoveredPeriodEntity row) {
+        return new Resolved(new Range(row.getCoversFrom(), row.getCoversTo()), row.getPeriodSource());
+    }
+
+    /** One holder's account at one broker, which a broker's file covers. */
+    public record BrokerHolder(BrokerName broker, String holderId) {
     }
 }
