@@ -17,6 +17,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @RequiredArgsConstructor
 public class InstrumentValuationService {
+
+    private static final Sort BY_STOCK_AND_DAY = Sort.by("stockCode", "valuedOn", "exchange");
 
     private final InstrumentValuationRepository repository;
     private final TradeExchangeProperties tradeExchangeProperties;
@@ -58,6 +64,13 @@ public class InstrumentValuationService {
         instrumentService.requireOnFile(created.stream().map(InstrumentValuation::stockCode).collect(Collectors.toSet()));
         repository.saveAll(created.stream().map(InstrumentValuationService::entityOf).toList());
         return new Registration(created, skipped);
+    }
+
+    /** Every valuation on file, by stock code, then day, then exchange (W-705). */
+    @Transactional(readOnly = true)
+    public Page<InstrumentValuation> valuations(Pageable pageable) {
+        return repository.findAll(PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), BY_STOCK_AND_DAY))
+                .map(InstrumentValuationEntity::valuation);
     }
 
     @Transactional(readOnly = true)

@@ -155,8 +155,8 @@ purpose-lapse and re-application integration tests sign in through the module. N
 
 ## 8. Known gaps (placed as W-380, D-905)
 
-1. **Every origin may call the API** (`config/CrossOriginWebMvcConfigurer.java:10`, `allowedOrigins("*")`; `AuthConfig.java:55`). Tokens travel
-   in a header, not a cookie, which limits the harm. A host (W-374) should name its origins.
+1. **Every origin may call the API** (`config/CrossOriginWebMvcConfigurer.java`, `allowedOrigins("*")`; `AuthConfig.java:55`), and may read
+   `X-Held-Trades`, `ETag`, `Retry-After` and `X-Request-Id` (W-703). Tokens travel in a header, not a cookie, which limits the harm. A host (W-374) should name its origins.
 2. *Length done by W-380f (D-1167).* A new password (registration, change) is 15 to 64 code points (`AcceptablePassword`, NIST SP
    800-63B Sec. 3.1.1.2). The standard's blocklist of common or compromised passwords (a SHALL) and NFC normalisation (a
    SHOULD) are not built: the owner ruled them not required (D-1168). Before: neither registration nor a change checked length or strength.

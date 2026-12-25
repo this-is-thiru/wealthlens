@@ -19,6 +19,7 @@ import com.thiru.wealthlens.tax.engine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.tax.engine.rules.id.CertificateCode;
 import com.thiru.wealthlens.tax.engine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
+import com.thiru.wealthlens.tax.engine.rules.id.ReturnKind;
 import com.thiru.wealthlens.tax.engine.rules.id.RuleSetId;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
@@ -40,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -134,6 +136,23 @@ public class TaxLaw {
      */
     public List<RegimeCode> regimes(TaxYearId year) {
         return pack(year).regimes().keySet().stream().sorted(Comparator.comparing(RegimeCode::value)).toList();
+    }
+
+    /** The years a whole return is worked out for, earliest first, each with its regimes and kinds of return (W-706). */
+    public List<TaxYearChoices> taxYears() {
+        return rulePacks.availableYears().stream().sorted(Comparator.comparing(TaxYearId::startYear)).map(year -> {
+            RulePack pack = rulePacks.load(year);
+            List<TaxYearChoices.OfferedRegime> regimes = pack.regimes().values().stream()
+                    .map(regime -> new TaxYearChoices.OfferedRegime(regime.code().value(), regime.displayName(), regime.isDefault()))
+                    .sorted(Comparator.comparing(TaxYearChoices.OfferedRegime::code)).toList();
+            return new TaxYearChoices(year.startYear(), year.label(), regimes, List.copyOf(returnKinds(pack)));
+        }).toList();
+    }
+
+    /** The kinds of return any form of the pack serves, by code. */
+    static SortedSet<String> returnKinds(RulePack pack) {
+        return pack.itrForms().values().stream().flatMap(form -> form.returnKinds().stream()).map(ReturnKind::value)
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     /**

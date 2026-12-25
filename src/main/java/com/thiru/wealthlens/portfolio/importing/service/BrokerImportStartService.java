@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.importing.service;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartRequest;
+import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartResponse;
 import com.thiru.wealthlens.portfolio.importing.entity.BrokerImportStartEntity;
 import com.thiru.wealthlens.portfolio.importing.repository.BrokerImportStartRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -10,6 +11,7 @@ import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -47,6 +49,13 @@ public class BrokerImportStartService {
         start.setStartsOn(request.startsOn());
         brokerImportStartRepository.save(start);
         return "Imports from " + request.brokerName() + " for " + holder.getName() + " start on " + request.startsOn();
+    }
+
+    /** Every start this user has set, one for each broker and holder. */
+    @Transactional(readOnly = true)
+    public List<BrokerImportStartResponse> starts(UserMail userMail) {
+        return brokerImportStartRepository.findByEmailOrderByBrokerNameAscAccountHolderIdAsc(userMail.getEmail()).stream()
+                .map(BrokerImportStartResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
