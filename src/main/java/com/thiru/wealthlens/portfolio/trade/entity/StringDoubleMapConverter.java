@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.entity;
 
+import com.thiru.wealthlens.shared.entity.JsonColumnConverter;
 import jakarta.persistence.Converter;
 import java.util.LinkedHashMap;
 import java.util.Map;

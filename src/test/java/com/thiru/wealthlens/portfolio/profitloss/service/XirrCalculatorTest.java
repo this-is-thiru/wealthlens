@@ -1,4 +1,4 @@
-package com.thiru.wealthlens.util.calculator;
+package com.thiru.wealthlens.portfolio.profitloss.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.CashFlow;
-import com.thiru.wealthlens.shared.util.calculator.XirrCalculator;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;

@@ -220,8 +220,7 @@ allowed dependencies are `portfolio` only and this converter must import a `tax.
 declared `date_of_birth` as a real `DATE` column, not knowing it would hold ciphertext; V10 corrects the column
 type to `TEXT` on both tables.
 
-**Opaque, never-queried-into fields** are `TEXT` JSON columns via `portfolio.entity.JsonColumnConverter` (reused
-directly, not duplicated - `tax.planning`'s allowed dependencies permit `-> portfolio`): `DraftComputation.ruleChecksums`
+**Opaque, never-queried-into fields** are `TEXT` JSON columns via `shared.entity.JsonColumnConverter`: `DraftComputation.ruleChecksums`
 (`Map<String,String>`, a new `compute.StringMapConverter`), `DraftRevision.importedFrom` (`WorkbookImport`) and
 `FilingDraft.staleness` (`DraftStaleness`) - the latter two converters' `empty()` returns `null`, not a default
 instance, since a column with no stored JSON means "never happened" here (a revision that didn't come from a

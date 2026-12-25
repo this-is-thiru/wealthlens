@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.entity;
 
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyImprovement;
+import com.thiru.wealthlens.shared.entity.JsonColumnConverter;
 import jakarta.persistence.Converter;
 import java.util.ArrayList;
 import java.util.List;

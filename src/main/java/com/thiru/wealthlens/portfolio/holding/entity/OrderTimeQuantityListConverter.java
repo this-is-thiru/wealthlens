@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.holding.entity;
 
 import com.thiru.wealthlens.portfolio.holding.dto.OrderTimeQuantity;
-import com.thiru.wealthlens.portfolio.trade.entity.JsonColumnConverter;
+import com.thiru.wealthlens.shared.entity.JsonColumnConverter;
 import jakarta.persistence.Converter;
 import java.util.ArrayList;
 import java.util.List;

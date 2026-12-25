@@ -13,8 +13,6 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
-import com.thiru.wealthlens.shared.dto.AssetEntityProtoType;
-import com.thiru.wealthlens.shared.dto.TransactionEntityProtoType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
@@ -32,7 +30,7 @@ import lombok.ToString;
 @Setter
 @NoArgsConstructor
 @ToString
-public class AssetRequest implements AssetEntityProtoType, TransactionEntityProtoType {
+public class AssetRequest {
     /**
      * The temporary row a redrive replays, set by the redrive itself; never read from a body, since it becomes the saved row's
      * id and a caller naming another user's transaction would replace it (W-385a, D-911).
@@ -133,7 +131,6 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         throw new BadRequestException("A trade belongs to the holder its accountHolderId names; the account type is no longer taken");
     }
 
-    @Override
     @JsonIgnore
     public TransactionEntity asTransaction() {
 
@@ -173,7 +170,6 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         return transactionEntity;
     }
 
-    @Override
     @JsonIgnore
     public AssetEntity asAsset() {
         AssetEntity assetEntity = new AssetEntity();
