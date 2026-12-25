@@ -10,8 +10,8 @@ breach notices, whole-account erasure, the processing log and its retention.
 
 ## 2. Boundaries
 
-- A package of the `identity` module, beside `auth`; it was part of `shared` until W-679 (D-1654). Its tables stay in the schema
-  `shared`. `identity` depends on `shared` alone (`package-info.java`).
+- A package of the `identity` module, beside `auth`; it was part of `shared` until W-679 (D-1654). Its tables are in the schema
+  `identity` (W-694). `identity` depends on `shared` alone (`package-info.java`).
 - **Other modules see only two named interfaces** (W-692, D-1657): `erasure` (`PersonalDataHolder`, `HeldAccounts`,
   `AccountErasureService`, `AccountErasureRequest`), which `portfolio` and `tax` use, and `retention` (`LogRetention`,
   `PrivacySettings`), which `tax` uses.

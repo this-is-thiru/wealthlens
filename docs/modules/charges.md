@@ -16,8 +16,8 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 
 ## 2. Boundaries
 
-- A package of the `portfolio` module; it was the module `brokercharges` until W-677 (D-1652). Its tables stay in the schema
-  `brokercharges`. Its `engine` uses only the portfolio's enums and instrument lookups, which `ArchitectureTest` checks.
+- A package of the `portfolio` module; it was the module `brokercharges` until W-677 (D-1652). Its tables are in the schema
+  `portfolio` (W-694). Its `engine` uses only the portfolio's enums and instrument lookups, which `ArchitectureTest` checks.
 - **The rest of `portfolio` depends on it** (11 classes, grep): `ChargeRecordingGateway` is declared in `portfolio`
   (`portfolio/trade/service/ChargeRecordingGateway.java:8`) and implemented here (`service/ChargeRecordingGatewayImpl.java:49`).
   `PortfolioService` prices each buy and sale through it (`portfolio/trade/service/PortfolioService.java:433`, `:533`); `ProfitAndLossService`

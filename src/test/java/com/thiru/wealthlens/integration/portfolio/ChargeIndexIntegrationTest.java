@@ -44,13 +44,13 @@ class ChargeIndexIntegrationTest extends AbstractIntegrationTest {
 
     private List<String> pgIndexNamesOf(String table) {
         return new JdbcTemplate(postgresDataSource).queryForList(
-                "SELECT indexname FROM pg_indexes WHERE schemaname IN ('portfolio', 'brokercharges') AND tablename = ?",
+                "SELECT indexname FROM pg_indexes WHERE schemaname = 'portfolio' AND tablename = ?",
                 String.class, table);
     }
 
     private boolean isPgIndexUnique(String table, String indexName) {
         String def = new JdbcTemplate(postgresDataSource).queryForObject(
-                "SELECT indexdef FROM pg_indexes WHERE schemaname IN ('portfolio', 'brokercharges') AND tablename = ? AND indexname = ?",
+                "SELECT indexdef FROM pg_indexes WHERE schemaname = 'portfolio' AND tablename = ? AND indexname = ?",
                 String.class, table, indexName);
         return def != null && def.startsWith("CREATE UNIQUE INDEX");
     }

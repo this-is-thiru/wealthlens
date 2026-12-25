@@ -45,7 +45,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(schema = "brokercharges", name = "user_charges")
+@Table(schema = "portfolio", name = "user_charges")
 @EntityListeners(AuditingEntityListener.class)
 public class UserChargeEntity {
 
@@ -127,13 +127,13 @@ public class UserChargeEntity {
 
     /** The contract note. */
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(schema = "brokercharges", name = "user_charge_lines", joinColumns = @JoinColumn(name = "user_charge_id"))
+    @CollectionTable(schema = "portfolio", name = "user_charge_lines", joinColumns = @JoinColumn(name = "user_charge_id"))
     @OrderColumn(name = "line_order")
     private List<ChargeLine> lines = new ArrayList<>();
 
     /** Denormalised from {@code lines} so reports and deduplication queries read by charge code directly. */
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(schema = "brokercharges", name = "user_charge_amounts", joinColumns = @JoinColumn(name = "user_charge_id"))
+    @CollectionTable(schema = "portfolio", name = "user_charge_amounts", joinColumns = @JoinColumn(name = "user_charge_id"))
     @MapKeyColumn(name = "charge_code")
     @Column(name = "amount")
     private Map<String, Double> amountByCode = new HashMap<>();

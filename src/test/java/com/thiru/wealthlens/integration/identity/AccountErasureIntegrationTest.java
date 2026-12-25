@@ -244,7 +244,7 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
             "custody_transfers", "INSERT INTO portfolio.custody_transfers (id, email, account_holder_id, from_broker, to_broker,"
                     + " asset_type, stock_code, quantity, transfer_date) VALUES (?, ?, 'Holder', 'ZERODHA', 'UPSTOX', 'EQUITY',"
                     + " 'ACME', 1, DATE '2025-05-02')",
-            "privacy_processing_log", "INSERT INTO shared.privacy_processing_log (id, principal, status) VALUES (?, ?, 200)");
+            "privacy_processing_log", "INSERT INTO identity.privacy_processing_log (id, principal, status) VALUES (?, ?, 200)");
 
     private void aRowInEveryCollectionFor(String email) {
         personTables().forEach((table, column) -> {
@@ -256,14 +256,14 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                 } else if (table.equals("tax_draft_computations")) {
                     // the receipt index refuses a second null, as m1.6.1's unique index did (D-969)
                     new JdbcTemplate(postgresDataSource).update(
-                            "INSERT INTO taxplanning.tax_draft_computations (id, email, receipt) VALUES (?, ?, ?)",
+                            "INSERT INTO tax.tax_draft_computations (id, email, receipt) VALUES (?, ?, ?)",
                             UUID.randomUUID().toString(), email, UUID.randomUUID().toString());
                 } else if (table.equals("applied_corporate_actions")) {
                     String caId = UUID.randomUUID().toString();
                     JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-                    jdbc.update("INSERT INTO corporate.corporate_action (id, stock_code, type, asset_type, record_date, ex_date, priority)"
+                    jdbc.update("INSERT INTO portfolio.corporate_action (id, stock_code, type, asset_type, record_date, ex_date, priority)"
                             + " VALUES (?, 'ACME', 'STOCK_SPLIT', 'EQUITY', DATE '2025-05-01', DATE '2025-05-01', 1)", caId);
-                    jdbc.update("INSERT INTO corporate.applied_corporate_actions (id, corporate_action_id, email, stock_code, broker_name,"
+                    jdbc.update("INSERT INTO portfolio.applied_corporate_actions (id, corporate_action_id, email, stock_code, broker_name,"
                             + " applied_at) VALUES (?, ?, ?, 'ACME', 'ZERODHA', NOW())", UUID.randomUUID().toString(), caId, email);
                 } else if (ROW_SEEDS.containsKey(table)) {
                     putOnFile("ACME", AssetType.EQUITY);

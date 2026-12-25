@@ -22,7 +22,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * stops two saves of one revision.
  */
 @Entity
-@Table(schema = "taxplanning", name = "tax_draft_revisions")
+@Table(schema = "tax", name = "tax_draft_revisions")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor

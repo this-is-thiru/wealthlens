@@ -13,7 +13,7 @@ server, configured here.
 ## 2. Boundaries
 
 - A package of the `identity` module (`CLOSED`, `allowedDependencies = {"shared"}`), beside `privacy`; it was the module `auth` until W-679
-  (D-1654). Its tables stay in the schema `auth`.
+  (D-1654). Its tables are in the schema `identity` (W-694).
 - **From `shared` and `identity.privacy` it uses:**
   - `ApiZones` (`config/AuthConfig.java:4`);
   - `ProcessingLogFilter` (`:3`);

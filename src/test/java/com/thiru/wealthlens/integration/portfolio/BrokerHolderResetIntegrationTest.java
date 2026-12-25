@@ -182,7 +182,7 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
         seedTwoBrokerTrades(USER, selfHolder);
         String profileId = profile(USER, selfHolder, "ABCDE1234F");
         String draftId = draft(USER, profileId, 2023);
-        jdbcTemplate.update("UPDATE taxplanning.tax_filing_drafts SET holdings_changed = ? WHERE id = ?",
+        jdbcTemplate.update("UPDATE tax.tax_filing_drafts SET holdings_changed = ? WHERE id = ?",
                 "{\"since\":\"2026-03-10T10:00:00\",\"accountHolderId\":\"" + selfHolder + "\",\"correctionIds\":[\"corr-old\"]}",
                 draftId);
 

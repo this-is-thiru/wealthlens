@@ -21,7 +21,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * precedent as {@code refresh_tokens} (D-937 C3a).
  */
 @Entity
-@Table(schema = "taxplanning", name = "tax_job_leases")
+@Table(schema = "tax", name = "tax_job_leases")
 @EntityListeners(AuditingEntityListener.class)
 @Data
 @NoArgsConstructor

@@ -22,19 +22,19 @@ import subprocess
 import sys
 
 AUDIT = {"id", "created_at", "created_by", "updated_at", "updated_by", "corporate_action_id", "promoted_action_id"}
-SCHEMAS = ("portfolio", "corporate", "brokercharges")
+SCHEMA = "portfolio"
 KEYS = {
     "portfolio.instruments": ("stock_code",),
     "portfolio.instrument_aliases": ("kind", "broker_name", "value"),
     "portfolio.instrument_fund_shares": ("stock_code", "tax_year"),
     "portfolio.instrument_valuations": ("stock_code", "valued_on", "exchange"),
-    "corporate.corporate_action": ("stock_code", "type", "record_date"),
-    "corporate.staged_corporate_actions": ("source_exchange", "exchange_code", "ex_date", "raw_purpose"),
-    "brokercharges.charge_catalogue": ("code",),
-    "brokercharges.charge_instruments": ("isin", "stock_code", "plan_type", "start_date"),
-    "brokercharges.charge_schedules": ("schedule_code", "start_date"),
+    "portfolio.corporate_action": ("stock_code", "type", "record_date"),
+    "portfolio.staged_corporate_actions": ("source_exchange", "exchange_code", "ex_date", "raw_purpose"),
+    "portfolio.charge_catalogue": ("code",),
+    "portfolio.charge_instruments": ("isin", "stock_code", "plan_type", "start_date"),
+    "portfolio.charge_schedules": ("schedule_code", "start_date"),
 }
-EVENTS = "corporate.corporate_action"
+EVENTS = "portfolio.corporate_action"
 # The event's columns its route takes by the same name; the demerger's own are nested in the request
 EVENT_FACTS = ("stock_code", "stock_name", "to_stock_code", "to_stock_name", "to_isin", "type", "asset_type", "description", "action_price",
                "ratio", "priority", "ex_date", "record_date", "allotment_date", "announcement_date", "window_opens", "window_closes",
@@ -42,12 +42,12 @@ EVENT_FACTS = ("stock_code", "stock_name", "to_stock_code", "to_stock_name", "to
 DEMERGER_FACTS = ("demerger_ratio", "demerger_price_ratio", "main_stock_code", "main_stock_name")
 LEG_FACTS = ("kind", "target_stock_code", "target_stock_name", "target_isin", "ratio", "cost_share_percent", "credited_on", "cash_per_unit",
              "face_value_to", "call_amount", "call_due_date", "lapse_date")
-EVENT_PARTS = {"legs": "corporate.corporate_action_legs", "demerger_stocks": "corporate.corporate_action_demerger_stocks"}
+EVENT_PARTS = {"legs": "portfolio.corporate_action_legs", "demerger_stocks": "portfolio.corporate_action_demerger_stocks"}
 # Rows of one account. A table in neither list stops the export, so a new one is placed before it can drift unseen
 ACCOUNT_TABLES = {
-    "brokercharges.charge_account_billing_events", "brokercharges.charge_accounts", "brokercharges.user_charge_amounts",
-    "brokercharges.user_charge_lines", "brokercharges.user_charges", "corporate.applied_corporate_actions",
-    "corporate.lastly_performed_corporate_action", "portfolio.account_holders", "portfolio.assets",
+    "portfolio.charge_account_billing_events", "portfolio.charge_accounts", "portfolio.user_charge_amounts",
+    "portfolio.user_charge_lines", "portfolio.user_charges", "portfolio.applied_corporate_actions",
+    "portfolio.lastly_performed_corporate_action", "portfolio.account_holders", "portfolio.assets",
     "portfolio.broker_import_starts", "portfolio.covered_periods", "portfolio.custody_transfer_lots",
     "portfolio.custody_transfers", "portfolio.held_trades", "portfolio.holding_corrections", "portfolio.pending_trades",
     "portfolio.profit_and_loss", "portfolio.security_movements", "portfolio.trade_amendments", "portfolio.trade_outcomes",
@@ -82,9 +82,8 @@ def export(env_file, out):
             sys.exit("STOP: the database could not be read: " + run.stderr.strip()[-300:])
         return run.stdout
 
-    names = ", ".join(f"'{schema}'" for schema in SCHEMAS)
     found = set(read("SELECT table_schema || '.' || table_name FROM information_schema.tables WHERE table_type = 'BASE TABLE'"
-                     f" AND table_schema IN ({names});").split())
+                     f" AND table_schema = '{SCHEMA}';").split())
     static = set(KEYS) | set(EVENT_PARTS.values())
     unplaced = found - static - ACCOUNT_TABLES
     if unplaced or static - found:
@@ -113,7 +112,7 @@ def keyed(rows):
             if row.get("stock_code") in TEST_CODES:
                 continue
             fact = facts(row)
-            if table == "corporate.corporate_action":
+            if table == "portfolio.corporate_action":
                 for part, source in EVENT_PARTS.items():
                     fact[part] = sorted((facts(child) for child in rows[source] if child["corporate_action_id"] == row["id"]),
                                         key=lambda child: json.dumps(child, sort_keys=True))

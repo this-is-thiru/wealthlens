@@ -205,12 +205,12 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         insertProfile("held-2", "PQRST5678K", holder, null);
 
         // Then
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM taxplanning.tax_profiles WHERE account_holder_id = ?", Integer.class,
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tax.tax_profiles WHERE account_holder_id = ?", Integer.class,
                 holder)).isEqualTo(2);
     }
 
     private void insertProfile(String id, String pan, String holder, Timestamp erasureRequestedAt) {
-        jdbc.update("INSERT INTO taxplanning.tax_profiles (id, email, pan, name, kind, residential_status, date_of_birth,"
+        jdbc.update("INSERT INTO tax.tax_profiles (id, email, pan, name, kind, residential_status, date_of_birth,"
                 + " account_holder_id, erasure_requested_at) VALUES (?, ?, ?, 'Ravi', 'INDIVIDUAL', 'RESIDENT', DATE '1985-06-01', ?, ?)",
                 id, OWNER, pan, holder, erasureRequestedAt);
     }

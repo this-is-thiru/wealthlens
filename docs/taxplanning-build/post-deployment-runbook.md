@@ -171,8 +171,10 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 |---|---|---|---|
 | W-691 | A, #197 | none | Nothing: classes moved, routes and tables unchanged |
 | W-692 | A, #199 | none | Nothing: no behaviour, route or table changes |
-| W-693 | A, `m1.99` | none | Nothing: routes, tables and answers unchanged |
+| W-693 | A, #200 | none | Nothing: routes, tables and answers unchanged |
 | W-680 to W-684 | B, `m1.75` | none | Nothing. The summary, trade activity and charge totals answer in about a second on prod, not a minute |
+
+**The release after it carries W-694 alone** (session A, `m1.100`, V81): §1.93. Its pull request is merged only once the release above is cut.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -224,6 +226,43 @@ To remove aliases posted by mistake, back up first, then delete by the time of t
 PSQL <<< "\copy (SELECT * FROM instrument_aliases) TO '/w/instrument-aliases-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_aliases WHERE created_at >= :'since';"
 ```
+
+### 1.93 W-694 (D-1659, V81) — one schema for each module · whoever runs the release · **every database · in a release of its own**
+
+**Why.** `identity`, `portfolio` and `tax` each own one schema, so a module that is split off takes its schema with it. V81 runs at the app's
+start, in one transaction, and copies no row:
+
+| Schema before | Tables | Schema after |
+|---|---|---|
+| `auth` | 3 | `identity` (renamed) |
+| `shared` | 7 | `identity`; `shared` is dropped |
+| `brokercharges` | 8 | `portfolio`; `brokercharges` is dropped |
+| `corporate` | 6 | `portfolio`; `corporate` is dropped |
+| `portfolio` | 18 | `portfolio`, 32 tables with those |
+| `taxplanning` | 26 | `tax` (renamed) |
+
+No table is renamed. **Every script and saved query that names an old schema fails after it** (`relation … does not exist`): change the deploy script and
+each load script that will be used again before the release. `static_data.py` (§1.92) reads the new names only: from this version run it on a database that has V81.
+
+**Before.** Stop the app, take the backup, and read the tables in each schema:
+
+```sql
+SELECT table_schema, count(*) FROM information_schema.tables
+WHERE table_type = 'BASE TABLE' AND table_schema NOT IN ('pg_catalog', 'information_schema') GROUP BY table_schema ORDER BY table_schema;
+```
+
+Expected: `auth` 3, `brokercharges` 8, `corporate` 6, `portfolio` 18, `shared` 7, `taxplanning` 26, `wealthlens` 1. Another table in one of the
+dropped schemas makes V81 refuse, and nothing moves. **After**, the same query gives `identity` 10, `portfolio` 32, `tax` 26, `wealthlens` 1, and every
+table holds as many rows as before. **A second start** applies nothing.
+
+**Way back.** An older version does not start on this layout. Stop the app and return the tables, from the repository's root, with `$PGURL` naming the
+database as for the backup; then start the older version:
+
+```zsh
+psql "$PGURL" --single-transaction -v ON_ERROR_STOP=1 -f docs/taxplanning-build/tools/undo_v81.sql
+```
+
+It removes V81 from the history too, so that a later version applies it again; run twice, it refuses and changes nothing. Otherwise, restore the backup.
 
 ### 1.92 W-654 (D-1639) — the static data is the same on every database · whoever runs the release or load · **after every release and every load of static data**
 

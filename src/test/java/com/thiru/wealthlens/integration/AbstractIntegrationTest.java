@@ -225,9 +225,9 @@ public abstract class AbstractIntegrationTest {
     @AfterEach
     void cleanDatabase() {
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        // Every module's schema (W-399, D-1190); wealthlens holds only Flyway's history
+        // Every module's schema (W-694, D-1659); wealthlens holds only Flyway's history
         List<Map<String, Object>> tables = jdbc.queryForList("SELECT table_schema, table_name FROM information_schema.tables"
-                + " WHERE table_schema IN ('auth', 'portfolio', 'brokercharges', 'corporate', 'shared', 'taxplanning')"
+                + " WHERE table_schema IN ('identity', 'portfolio', 'tax')"
                 + " AND table_type = 'BASE TABLE'");
         List<String> toTruncate = tables.stream()
                 .filter(table -> !SEEDED_REFERENCE_TABLES.contains((String) table.get("table_name")))
@@ -300,7 +300,7 @@ public abstract class AbstractIntegrationTest {
         return transactionRepository.save(onFile(transaction));
     }
 
-    /** Records a fixture corporate action as applied in {@code corporate.applied_corporate_actions} (W-540c1). */
+    /** Records a fixture corporate action as applied in {@code portfolio.applied_corporate_actions} (W-540c1). */
     protected AppliedCorporateActionEntity saveAppliedAction(String email, CorporateActionEntity action, BrokerName brokerName) {
         return appliedCorporateActionRepository.save(AppliedCorporateActionEntity.builder()
                 .corporateActionId(action.getId())
