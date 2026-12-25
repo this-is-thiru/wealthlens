@@ -3,8 +3,8 @@
   "taxYear": "2024-25",
   "layers": {
     "law": {
-      "version": "2024-25.law.5",
-      "checksum": "sha256:10fa2f13df8934e8209e39665f48d89484e8e4d1c6d8079202df0296c1f1decc"
+      "version": "2024-25.law.6",
+      "checksum": "sha256:eb44fa89e5a19baa215da4666114442daa4795160c95c2b0aba2a9018bbe32fe"
     },
     "exec": {
       "version": "2024-25.exec.1",
@@ -64,7 +64,7 @@
     "CG-TERM-UNIT-OTHER": "sha256:d3ce0edc3fae8a4373ac500fc6af37aef87e75ddf1c34fa23afa441b628cde3e",
     "CG-TERM-UNIT-OTHER-EARLIER": "sha256:457e95b30d413aebb29ee6792daf2a4032bb26d6813cec9a2c353575d8271749",
     "CG-TERM-UNIT-SPECIFIED": "sha256:06ea995eac4db58bc077f984d579f6b6b36ca0c5ea2168eaff0e388c5357a224",
-    "RATE-CG-BY-TRANSFER-DATE": "sha256:b0f50ca61e822a73fdac7679c5bbe122e6b9144f66d767b8c74f864eb7f32eeb",
+    "RATE-CG-BY-TRANSFER-DATE": "sha256:efc7117b53a070a3ffbd4364abaa66744ca0cfe2c880151f233395e9d2db8c09",
     "RATE-CG-COST-INFLATION-INDEX": "sha256:4e35aa513c1dcc39bf8fae762df0c0715c557c6f30bdeb1ed40f9b93b96cee95",
     "SETOFF-CARRIED-CAPITAL-GAINS": "sha256:9377bc7295d7e46813030064df0bd9866fc0567b2a57c8e4749ff4d0c98a6a59",
     "SETOFF-WITHIN-CAPITAL-GAINS": "sha256:a2cf11c472a53ad117a1014daab754b6dd473563cad945232b5f59b6b5ba3d6a",

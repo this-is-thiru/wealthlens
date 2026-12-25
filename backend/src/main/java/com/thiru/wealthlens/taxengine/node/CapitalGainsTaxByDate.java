@@ -36,6 +36,8 @@ public final class CapitalGainsTaxByDate {
 
     private static final ItemFactId TRANSFERRED_ON = new ItemFactId("capitalgains.transferred.on");
 
+    private static final ItemFactId TRANSFER_EXCHANGE = new ItemFactId("trade.transfer.exchange");
+
     private CapitalGainsTaxByDate() {
     }
 
@@ -61,7 +63,8 @@ public final class CapitalGainsTaxByDate {
                         + " is among \"" + bands.get(band).name() + "\", whose tax the Act limits by a second calculation not worked out"
                         + " here, so the year's tax is not shown"));
             }
-            gains[band] = gains[band].plus(outcome.gain().minus(outcome.exemption()));
+            Placed placed = lesserTaxed(bands, band, outcome);
+            gains[placed.band()] = gains[placed.band()].plus(placed.gain());
         }
         DeclaredCapitalGainsParts declared = DeclaredCapitalGainsParts.of(ctx);
         Money longTermLoss = lossOf(bands, gains, declared::collectsLongTerm);
@@ -71,8 +74,32 @@ public final class CapitalGainsTaxByDate {
         return new GainsTaxByDate(linesOf(rates, gains), shortTermLeft, longTermLeft, Optional.empty());
     }
 
+    /** Where a sale's gain is taxed, and the gain taxed there. */
+    private record Placed(int band, Money gain) {
+    }
+
+    /**
+     * The sale's gain in the band it met, or its gain before indexation in the band that one names, where the tax there is less (1961
+     * s.112(1) proviso). A loss once indexed has no tax to compare, so it stays the loss the Act computes.
+     */
+    private static Placed lesserTaxed(List<Band> bands, int met, BucketOutcome outcome) {
+        Placed indexed = new Placed(met, outcome.gain().minus(outcome.exemption()));
+        Optional<String> other = bands.get(met).beforeIndexing();
+        if (other.isEmpty() || outcome.gainBeforeIndexing().isEmpty()) {
+            return indexed;
+        }
+        int named = bands.stream().map(Band::name).toList().indexOf(other.get());
+        Placed before = new Placed(named, outcome.gainBeforeIndexing().get().minus(outcome.exemption()));
+        return taxOn(bands, before).isLessThan(taxOn(bands, indexed)) ? before : indexed;
+    }
+
+    private static Money taxOn(List<Band> bands, Placed placed) {
+        return bands.get(placed.band()).percent().orElseThrow().of(placed.gain().floorAtZero());
+    }
+
     private static int bandOf(NodeContext ctx, List<Band> bands, CapitalGainsPart part, BucketFacts facts) {
-        ConditionContext about = ctx.conditions().about(new ItemFacts(Map.of(ASSET, facts.assetKind()), CapitalGainsTerm.countsOf(facts),
+        ConditionContext about = ctx.conditions().about(new ItemFacts(Map.of(ASSET, facts.assetKind(), TRANSFER_EXCHANGE,
+                facts.transferVenue().exchange().orElse("UNRECORDED")), CapitalGainsTerm.countsOf(facts),
                 Map.of(ACQUIRED_ON, facts.acquiredOn(), TRANSFERRED_ON, facts.transferredOn())));
         for (int index = 0; index < bands.size(); index++) {
             Band band = bands.get(index);

@@ -33,6 +33,7 @@ import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.shared.util.money.TMoney;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -48,6 +49,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -62,8 +64,8 @@ import org.springframework.transaction.annotation.Transactional;
  * A bucket publishes what its rows fetched, what they cost and every charge on each side — the breakdown by code and
  * the user-entered misc charge — never a gain: which charges reduce a gain is the law of the year, the tax side's rule
  * data (2025 s.72; 1961 s.48; W-162a, D-375). Each row's sale value and cost are taken to the paisa before they are
- * summed, as a contract note shows them. A row that bore broker charges but kept no breakdown of them cannot be
- * quantified at all, and refuses the year rather than publish a charge of unknown kind. A row with no breakdown on a
+ * summed, as a contract note shows them. A sale that bore broker charges but kept no breakdown of them joins
+ * no bucket and is listed by name instead, since which of them reduce its gain is unknown (W-643). A row with no breakdown on a
  * side says nothing of securities transaction tax there, so that side's STT is {@code UNKNOWN}, never
  * {@code NOT_PAID} (D-292).
  *
@@ -90,7 +92,7 @@ public class CapitalGainsSummaryService {
      * The summary of {@code email}'s disposals sold in {@code financialYear} that {@code holder} takes (W-485).
      *
      * @param financialYear the year as {@link FinancialYear#label()} writes it, such as {@code 2025-2026}
-     * @throws IllegalArgumentException if the year is malformed, or a disposal's charges are not broken down
+     * @throws IllegalArgumentException if the year is malformed, or a disposal rests on an unknown cost
      */
     public CapitalGainsSummary summaryFor(String email, String financialYear, TradeHolder holder) {
         FinancialYear year = FinancialYear.parse(financialYear);
@@ -99,16 +101,17 @@ public class CapitalGainsSummaryService {
                 year.startsOn().minusDays(1), year.endsOn().plusDays(1)).stream()
                 .filter(row -> holder.includes(row.getAccountHolderId()))
                 .toList();
-        requireQuantifiable(rows);
+        requireKnownCost(rows);
         InstrumentFacts facts = factsOf(rows, year);
-        List<SaleWithoutFacts> withoutFacts = rows.stream().flatMap(row -> withoutFacts(row, facts, year).stream())
+        List<SaleWithoutFacts> withoutFacts = Stream.concat(rows.stream().flatMap(row -> withoutFacts(row, facts, year).stream()),
+                        withoutChargesByCode(rows).stream())
                 .sorted(Comparator.comparing(SaleWithoutFacts::soldOn)
                         .thenComparing(SaleWithoutFacts::stockCode, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
         Map<String, List<InstrumentValuation>> observations = instrumentValuationService.forStocks(rows.stream()
                 .filter(SaleValuationBasis::carriesValuations).map(TradeOutcomeEntity::getStockCode)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<BucketKey, List<TradeOutcomeEntity>> groups = rows.stream()
-                .filter(row -> withoutFacts(row, facts, year).isEmpty())
+                .filter(row -> !withoutBreakup(row) && withoutFacts(row, facts, year).isEmpty())
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate,
                         Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(TradeOutcomeEntity::getId))
                 .collect(Collectors.groupingBy(row -> keyOf(row, facts, observations), LinkedHashMap::new, Collectors.toList()));
@@ -284,8 +287,8 @@ public class CapitalGainsSummaryService {
                 ? instrumentService.maturityOf(row.getStockCode(), recorded) : recorded;
     }
 
-    /** Every row's cost and charges are quantifiable before the year computes (W-586c C6; bounded dates are decided by the engine, W-597). */
-    private static void requireQuantifiable(List<TradeOutcomeEntity> rows) {
+    /** Every row's cost is known before the year computes (W-586c C6; bounded dates are decided by the engine, W-597). */
+    private static void requireKnownCost(List<TradeOutcomeEntity> rows) {
         List<TradeOutcomeEntity> ordered = rows.stream()
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate, Comparator.nullsFirst(Comparator.naturalOrder()))
                         .thenComparing(TradeOutcomeEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
@@ -298,17 +301,33 @@ public class CapitalGainsSummaryService {
                             + first.getStockCode() + " on " + first.getSellDate()
                             + " rests on an opening of unknown cost; state its cost to compute this year");
                 });
-        List<TradeOutcomeEntity> unknown = rows.stream()
-                .filter(row -> withoutBreakup(row.getBuyBrokerCharges(), row.getBuyChargeBreakup())
-                        || withoutBreakup(row.getSellBrokerCharges(), row.getSellChargeBreakup()))
-                .toList();
-        if (!unknown.isEmpty()) {
-            TradeOutcomeEntity first = unknown.getFirst();
-            throw new IllegalArgumentException(unknown.size() + " disposal(s) bore broker charges but kept no breakdown"
-                    + " of them, so which of them reduce a capital gain is unknown — the first sold "
-                    + first.getStockCode() + " on " + first.getSellDate() + "; a trade a rate card prices can be recorded again,"
-                    + " and one no card prices cannot be computed until its charges can be entered by code");
-        }
+    }
+
+    /** Each sale whose charges on a side kept no breakdown, once however many lots it took, with the amounts to break down (W-643). */
+    private static List<SaleWithoutFacts> withoutChargesByCode(List<TradeOutcomeEntity> rows) {
+        return rows.stream().filter(CapitalGainsSummaryService::withoutBreakup)
+                .collect(Collectors.groupingBy(row -> Objects.requireNonNullElse(row.getSourceSellTransactionId(), row.getId()),
+                        LinkedHashMap::new, Collectors.toList()))
+                .values().stream().map(CapitalGainsSummaryService::saleWithoutChargesByCode).toList();
+    }
+
+    private static SaleWithoutFacts saleWithoutChargesByCode(List<TradeOutcomeEntity> sale) {
+        TradeOutcomeEntity first = sale.getFirst();
+        double bought = TMoney.sum(sale.stream().filter(row -> withoutBreakup(row.getBuyBrokerCharges(), row.getBuyChargeBreakup()))
+                .map(TradeOutcomeEntity::getBuyBrokerCharges).toList());
+        double sold = TMoney.sum(sale.stream().filter(row -> withoutBreakup(row.getSellBrokerCharges(), row.getSellChargeBreakup()))
+                .map(TradeOutcomeEntity::getSellBrokerCharges).toList());
+        String where = first.getSourceSellTransactionId() == null ? "" : "; enter them by code at POST /api/v1/me/portfolio/transactions/"
+                + first.getSourceSellTransactionId() + "/charges-by-code, or record the sale again once a rate card prices it";
+        return new SaleWithoutFacts(first.getAssetType(), first.getStockCode(), BucketKey.transferredOnOf(first),
+                sale.stream().mapToDouble(TradeOutcomeEntity::getSellQuantity).sum(), "The sale of " + first.getStockCode() + " on "
+                + first.getSellDate() + " bore charges recorded without a breakdown, ₹" + bought + " on its purchase and ₹" + sold
+                + " on its sale, so which of them reduce the gain is unknown" + where);
+    }
+
+    private static boolean withoutBreakup(TradeOutcomeEntity row) {
+        return withoutBreakup(row.getBuyBrokerCharges(), row.getBuyChargeBreakup())
+                || withoutBreakup(row.getSellBrokerCharges(), row.getSellChargeBreakup());
     }
 
     private static boolean withoutBreakup(double charges, Map<String, Double> breakup) {

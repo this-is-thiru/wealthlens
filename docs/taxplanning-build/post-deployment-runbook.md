@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.81` (PR #173, merge 517b476f), at Flyway v80.
+hosted. Dev, staging and prod run `m1.83` (PR #178, merge 46815836), at Flyway v80.
 
 | § | What | When |
 |---|---|---|
@@ -161,14 +161,12 @@ V80 ran on dev, staging and prod with `m1.79` (PRs #170, #172, #174 and #175, me
 each (81 → 86), a second seed creating nothing, no recorded charge changed. Delete those five cards before starting an older build, which would
 refuse share trades. A sale of a fund with no holdings figures is recorded as not priced: register them first (§1.5).
 
-**The next release, both sessions.** One release carries everything on `master` after `517b476f`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `46815836`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-641 | B, #178 | none | After the start, §1.81: the owner lists the days and sets each off; nothing else depends on it |
-| W-639 | B, #178 | none | Nothing: rule data in the jar |
-| W-078j7d | B, #178 | none | Nothing: a source note |
+| W-642, W-643, W-644, W-645, W-648, W-649 | B, `m1.75` (PR #180) | none | the owner's two steps after the start: §1.82, §1.83 |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -316,6 +314,43 @@ curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application
 to be computed again. **A second run is safe:** it answers 0 and changes nothing. A day refused changes nothing either.
 **Way back:** the backup; a set-off is not undone by a call. A day with `old_trades` waits until that broker and holder's
 records are cleared and its files imported again, which splits it (W-616); importing on top of what is recorded changes nothing.
+
+### 1.82 W-644 (D-1618) — an old sale's charges by code · owner · **every database · once, for each sale listed**
+
+**Why.** The first trade flow kept one total of charges. Which charges reduce a gain is decided code by code, so such a sale has no gain and its year no
+tax until they are entered. The gains page lists the same sales.
+
+**Before (read-only, `PSQL`, §0.2).** The sales, one line each, with the total to break down on each side:
+
+```zsh
+PSQL -v email='<email>' <<'EOF'
+SELECT source_sell_transaction_id, stock_code, broker_name, sell_date, sum(sell_quantity) AS sold,
+       round(sum(buy_broker_charges) FILTER (WHERE coalesce(buy_charge_breakup_json, '{}') IN ('{}', 'null'))::numeric, 2) AS purchase_charges,
+       round(sum(sell_broker_charges) FILTER (WHERE coalesce(sell_charge_breakup_json, '{}') IN ('{}', 'null'))::numeric, 2) AS sale_charges
+FROM portfolio.trade_outcomes
+WHERE email = :'email' AND ((buy_broker_charges <> 0 AND coalesce(buy_charge_breakup_json, '{}') IN ('{}', 'null'))
+   OR (sell_broker_charges <> 0 AND coalesce(sell_charge_breakup_json, '{}') IN ('{}', 'null')))
+GROUP BY 1, 2, 3, 4
+ORDER BY sell_date, stock_code;
+EOF
+```
+
+**Run it.** Back the database up first. Read each sale's charges from its contract note: the codes are `BROKERAGE`, `STT`, `EXCHANGE_TXN`, `SEBI_FEE`,
+`STAMP_DUTY`, `GST`, `IPFT`, `DP`. Where the total holds brokerage alone, enter brokerage alone. Leave out a side whose total is empty or 0. `$TOKEN` is
+that login's own access token:
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data '{"buyCharges":{"BROKERAGE":<rupees>},"sellCharges":{"BROKERAGE":<rupees>},"reason":"Charges by code (W-644)"}' "$BASE/api/v1/me/portfolio/transactions/<source_sell_transaction_id>/charges-by-code"
+```
+
+**After.** The list no longer has the sale, and no cost, profit or holding has changed. A tax draft of that year is marked to be computed again.
+**A second run is safe:** it replaces the entry with the same one. A refused call changes nothing. **Way back:** enter the sale again with the right
+amounts, or the backup.
+
+### 1.83 W-642 (D-1618) — three funds' holdings shares for 2024-25 · owner · **every database · once**
+
+As §1.5, with `~/wealthlens-runs/fund-shares-2024-2025.json` as the file (Nippon Midcap 150, Mirae Midcap 150 ETF, Navi Nifty Bank; the figures and where they
+come from are in `sources/2026-12-25-fund-shares-2024-25.md`). `created` is 3 on the first run, and 0 with 3 `skipped` on a second. Its way back is §1.5's.
 
 V72 ran on dev, staging and prod with `m1.40` (PR #136, merge `cea53a62`) on 2026-12-21 via `deploy-m1.40.sh`, and §1.67 (W-600,
 D-1507) read no `portfolio.instrument_business_trusts` before and the table, empty, after on all three, and was removed (run log; its text is in
@@ -635,6 +670,9 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-25 | dev | start `m1.81` (517b476f; PR #173: W-637, W-640, W-638, W-609; no migration), `deploy-m1.81.sh` | session A, on the owner's word | dump `dev-pre-m1.81.dump` 1552612 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; every equity code has a kind; `PHARMABEES` and `SMALL250` have no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.79), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-25 | staging | start `m1.81` (517b476f; PR #173: W-637, W-640, W-638, W-609; no migration), `deploy-m1.81.sh` | session A, on the owner's word | dump `staging-pre-m1.81.dump` 874570 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; 5 test codes have no kind; `SMALL250` has no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.79), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-25 | prod | start `m1.81` (517b476f; PR #173: W-637, W-640, W-638, W-609; no migration), `deploy-m1.81.sh` | session A, on the owner's word | dump `prod-pre-m1.81.dump` 879650 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; one test code has no kind; `SMALL250` has no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.79), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.81 now on every database |
+| 2026-12-25 | dev | start `m1.83` (46815836; PR #178: W-641, W-639, W-078j7d; no migration), `deploy-m1.83.sh` | session B, on the owner's word | dump `dev-pre-m1.83.dump` 1553333 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; every equity code has a kind; `PHARMABEES` and `SMALL250` have no holdings figures; 4 days bought and sold recorded as deliveries, for the owner (§1.81); 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.81), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-25 | staging | start `m1.83` (46815836; PR #178: W-641, W-639, W-078j7d; no migration), `deploy-m1.83.sh` | session B, on the owner's word | dump `staging-pre-m1.83.dump` 875842 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; 5 test codes have no kind; `SMALL250` has no holdings figures; 7 such days, all with old-flow trades, which §1.81 refuses; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.81), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-25 | prod | start `m1.83` (46815836; PR #178: W-641, W-639, W-078j7d; no migration), `deploy-m1.83.sh` | session B, on the owner's word | dump `prod-pre-m1.83.dump` 880850 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; one test code has no kind; `SMALL250` has no holdings figures; 8 such days, all with old-flow trades, which §1.81 refuses; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.81), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.83 now on every database |
 | 2026-12-25 | dev | §1.5 (W-652), `register-w652-fund-shares.sh`, started on `m1.83`'s jar | session A, on the owner's word | dump `dev-pre-w652.dump` 1554046 B; v80; 2025-26 holdings shares of six funds registered, then 0; stored as in the file; 23 → 29 on file, the others unchanged; lots, trades, movements, sales and recorded charges unchanged — OK |
 | 2026-12-25 | staging | §1.5 (W-652), `register-w652-fund-shares.sh`, started on `m1.83`'s jar | session A, on the owner's word | dump `staging-pre-w652.dump` 877110 B; v80; 2025-26 holdings shares of six funds registered, then 0; stored as in the file; 27 → 33 on file, the others unchanged; lots, trades, movements, sales and recorded charges unchanged — OK |
 | 2026-12-25 | prod | §1.5 (W-652), `register-w652-fund-shares.sh`, started on `m1.83`'s jar | session A, on the owner's word | dump `prod-pre-w652.dump` 882042 B; v80; 2025-26 holdings shares of six funds registered, then 0; stored as in the file; 27 → 33 on file, the others unchanged; lots, trades, movements, sales and recorded charges unchanged — OK |

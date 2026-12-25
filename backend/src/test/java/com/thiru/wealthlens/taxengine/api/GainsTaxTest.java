@@ -31,6 +31,8 @@ class GainsTaxTest {
     private static final LocalDate BEFORE = LocalDate.of(2024, 7, 22);
     private static final LocalDate FROM = LocalDate.of(2024, 7, 23);
     private static final LocalDate LONG_AGO = LocalDate.of(2021, 1, 4);
+    private static final LocalDate IN_2012 = LocalDate.of(2012, 6, 1);
+    private static final Map<String, Long> LISTED_BOND = Map.of("capitalgains.bond.listed", 1L, "capitalgains.bond.marketlinked", 0L);
     private static final LocalDate RECENTLY = LocalDate.of(2024, 4, 3);
 
     private static final TaxCalculator CALCULATOR = new TaxCalculator(new TaxLaw(
@@ -44,7 +46,12 @@ class GainsTaxTest {
     /** A sale at a cost of ₹10,00,000, so a loss leaves a consideration above nil. */
     private static CapitalGainsInput.Bucket sale(String asset, String stt, LocalDate bought, LocalDate sold, long gain,
             Map<String, Long> counts) {
-        CapitalGainsInput.SideVenue venue = new CapitalGainsInput.SideVenue(Optional.of("NSE"), Optional.of("DELIVERY"));
+        return saleOn(Optional.of("NSE"), asset, stt, bought, sold, gain, counts);
+    }
+
+    private static CapitalGainsInput.Bucket saleOn(Optional<String> exchange, String asset, String stt, LocalDate bought, LocalDate sold,
+            long gain, Map<String, Long> counts) {
+        CapitalGainsInput.SideVenue venue = new CapitalGainsInput.SideVenue(exchange, Optional.of("DELIVERY"));
         CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts(asset, stt, stt, "PURCHASE", Optional.empty(),
                 bought, sold, venue, venue, counts, Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.ofExact(BigDecimal.valueOf(1_000_000 + gain)), Money.of("1000000"), List.of(), facts,
@@ -116,13 +123,48 @@ class GainsTaxTest {
 
     @Test
     void gainsTax_whenTheActLimitsASalesTaxBySecondCalculation_saysSoAndShowsNoTax() {
-        // When — a share sold without STT before the day: 20% of the indexed gain, but no more than 10% of the gain before indexing
-        GainsTax tax = tax(sale("EQUITY", "NOT_PAID", LONG_AGO, BEFORE, 900_000, Map.of()), share(RECENTLY, FROM, 10_000));
+        // When — a gold bond sold before the day with no exchange recorded, so whether the 10% limit for listed securities reached it is unknown
+        GainsTax tax = tax(saleOn(Optional.empty(), "GOLD_BOND", "NOT_PAID", LONG_AGO, BEFORE, 900_000, Map.of()),
+                share(RECENTLY, FROM, 10_000));
 
         // Then
         assertThat(tax.tax()).isEmpty();
         assertThat(tax.lines()).isEmpty();
         assertThat(tax.notWorkedOut().orElseThrow()).contains("The sale on 2024-07-22").contains("not worked out");
+    }
+
+    /** Bought in 2012-13 (index 200) for 10,00,000 and sold in 2024-25 (index 363): the indexed cost is 18,15,000. */
+    @ParameterizedTest(name = "{0} gain {1}: {2}")
+    @CsvSource({
+        // 19,15,000 less 18,15,000 is 1,00,000 at 20%, below 10% of 9,15,000
+        "EQUITY, 915000, 20000",
+        // 28,15,000 less 18,15,000 is 10,00,000, 2,00,000 at 20%, above 10% of 18,15,000
+        "EQUITY, 1815000, 181500",
+        "GOLD_BOND, 1815000, 181500"
+    })
+    void gainsTax_whenAListedShareOutsideSection112AIsSoldBeforeTheDay_takesTheLesserTax(String asset, long gain, String expected) {
+        // When / Then
+        assertThat(tax(sale(asset, "NOT_PAID", IN_2012, BEFORE, gain, Map.of())).tax()).contains(Money.of(expected));
+    }
+
+    @Test
+    void gainsTax_whenIndexationLeavesALoss_setsTheLossOff() {
+        // When — 15,00,000 less 18,15,000 is a loss of 3,15,000, against 4,15,000 made from the day
+        GainsTax tax = tax(sale("EQUITY", "NOT_PAID", IN_2012, BEFORE, 500_000, Map.of()),
+                sale("EQUITY", "NOT_PAID", LONG_AGO, FROM, 415_000, Map.of()));
+
+        // Then — 1,00,000 at 12.5%
+        assertThat(tax.tax()).contains(Money.of("12500"));
+    }
+
+    @Test
+    void gainsTax_whenALossMeetsGainsAtTwentyAndTenPercent_takesTheTwentyFirst() {
+        // When — 1,00,000 at 20% (indexed), 1,00,000 of a listed bond at 10%, and a loss of 1,00,000
+        GainsTax tax = tax(sale("EQUITY", "NOT_PAID", IN_2012, BEFORE, 915_000, Map.of()), sale("BOND", "NOT_PAID", LONG_AGO, BEFORE,
+                100_000, LISTED_BOND), sale("BOND", "NOT_PAID", LONG_AGO, FROM, -100_000, LISTED_BOND));
+
+        // Then — the bond's 1,00,000 at 10% is left
+        assertThat(tax.tax()).contains(Money.of("10000"));
     }
 
     @Test

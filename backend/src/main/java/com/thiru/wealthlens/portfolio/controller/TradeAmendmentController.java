@@ -1,9 +1,11 @@
 package com.thiru.wealthlens.portfolio.controller;
 
+import com.thiru.wealthlens.portfolio.dto.ChargesByCodeRequest;
 import com.thiru.wealthlens.portfolio.dto.SameDaySetOffRequest;
 import com.thiru.wealthlens.portfolio.dto.SameDaySetOffResponse;
 import com.thiru.wealthlens.portfolio.dto.TradeAmendmentRequest;
 import com.thiru.wealthlens.portfolio.dto.TradeAmendmentResponse;
+import com.thiru.wealthlens.portfolio.service.ChargesByCodeEntry;
 import com.thiru.wealthlens.portfolio.service.RecordedDaySetOff;
 import com.thiru.wealthlens.portfolio.service.TradeAmendmentService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -29,11 +31,17 @@ public class TradeAmendmentController {
 
     private final TradeAmendmentService tradeAmendmentService;
     private final RecordedDaySetOff recordedDaySetOff;
+    private final ChargesByCodeEntry chargesByCodeEntry;
 
     @PostMapping("/{id}/amendments")
     public TradeAmendmentResponse amend(@CallerEmail String email, @PathVariable String id,
                                         @Valid @RequestBody TradeAmendmentRequest request) {
         return tradeAmendmentService.amend(UserMail.from(email), id, request);
+    }
+
+    @PostMapping("/{id}/charges-by-code")
+    public TradeAmendmentResponse enterCharges(@CallerEmail String email, @PathVariable String id, @Valid @RequestBody ChargesByCodeRequest request) {
+        return chargesByCodeEntry.enter(UserMail.from(email), id, request);
     }
 
     @PostMapping("/same-day-set-offs")

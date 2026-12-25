@@ -1,11 +1,13 @@
 package com.thiru.wealthlens.integration;
 
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.portfolio.dto.analytics.MarketPriceEntry;
+import com.thiru.wealthlens.portfolio.dto.analytics.TradeActivityResponse;
 import com.thiru.wealthlens.portfolio.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -181,6 +183,28 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
     // ============================================================
     // portfolio-summary
     // ============================================================
+
+    @Test
+    void tradeActivity_whenDatesCoverOnlyTheSale_countsTheSaleAndItsProfit() {
+        // Given -- a buy on 2023-01-01, its sale on 2024-06-01 for a net profit of 1480 - 1015
+        seedData_BuyAndSell();
+        var headers = new HttpHeaders();
+        headers.setBearerAuth(generateToken(TEST_EMAIL));
+
+        // When
+        var response = createRestTemplate().exchange(URI.create(baseUrl()
+                + "/api/v1/me/portfolio/analytics/trade-activity?from=2024-04-01&to=2025-03-31"), HttpMethod.GET, new HttpEntity<>(headers),
+                TradeActivityResponse.class);
+
+        // Then
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        TradeActivityResponse activity = response.getBody();
+        assertNotNull(activity);
+        assertEquals(0, activity.buys());
+        assertEquals(1, activity.sells());
+        assertEquals("2024-06", activity.byMonth().getFirst().name());
+        assertMoney(465, activity.profitByStock().getFirst().profitRupees());
+    }
 
     @Test
     void portfolioSummary_withData_returnsCorrectSummary() {

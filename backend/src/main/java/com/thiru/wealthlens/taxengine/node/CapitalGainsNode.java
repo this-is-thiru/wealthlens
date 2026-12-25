@@ -248,7 +248,7 @@ public final class CapitalGainsNode implements ComputationNode {
             Optional<RuleId> leftOutBy = CapitalGainsScope.leftOutBy(ctx, bucket, gain.gain(), lines);
             outcomeBuckets.add(bucket);
             if (leftOutBy.isPresent()) {
-                outcomes.add(outcome(ctx, bucket, gain, Optional.empty(), leftOutBy));
+                outcomes.add(outcome(ctx, bucket, gain, Optional.empty(), leftOutBy, Optional.empty()));
             } else {
                 BucketOutcome.TermDecision decision = CapitalGainsTerm.of(ctx, bucket, gain.gain(), lines);
                 requireBoundedDateDecided(ctx, bucket.facts(), decision);
@@ -258,7 +258,8 @@ public final class CapitalGainsNode implements ComputationNode {
                         () -> partOf(ctx, bucket, gain.gain(), term,
                                 CapitalGainsStt.of(ctx, bucket, gain.gain(), term, new ArrayList<>())), gain, lines);
                 CapitalGainsCharges.Gain indexed = indexed(ctx, bucket, term, adjusted, lines);
-                outcomes.add(outcome(ctx, bucket, indexed, Optional.of(decision), Optional.empty()));
+                outcomes.add(outcome(ctx, bucket, indexed, Optional.of(decision), Optional.empty(),
+                        indexed == adjusted ? Optional.empty() : Optional.of(adjusted.gain())));
                 taken.add(new ReinvestmentExemption.BucketGain(bucket, indexed, term));
                 noticesOf(ctx, bucket).ifPresent(notices ->
                         annotations.add(new TraceAnnotation(lines.getLast().sequence(), notices)));
@@ -315,13 +316,14 @@ public final class CapitalGainsNode implements ComputationNode {
 
     /** A bucket's outcome before its part is known; {@link #withParts} adds it (W-093a, D-658). */
     private static BucketOutcome outcome(NodeContext ctx, CapitalGainsInput.Bucket bucket, CapitalGainsCharges.Gain gain,
-            Optional<BucketOutcome.TermDecision> term, Optional<RuleId> leftOutBy) {
+            Optional<BucketOutcome.TermDecision> term, Optional<RuleId> leftOutBy, Optional<Money> gainBeforeIndexing) {
         return new BucketOutcome(bucket.facts(), gain.gain(), CapitalGainsCharges.outcomesOf(ctx, bucket), term, leftOutBy,
                 gain.fullValue(),
                 gain.costOfAcquisition(),
                 CapitalGainsImprovement.costOf(gain.improvements()),
                 CapitalGainsCharges.chargesUnder(ctx, bucket, ChargeDeductionLimb.TRANSFER_EXPENDITURE), Optional.empty(),
-                new BucketOutcome.SaleValue(bucket.consideration(), gain.value().stampDutyValue()), Money.ZERO, Optional.empty());
+                new BucketOutcome.SaleValue(bucket.consideration(), gain.value().stampDutyValue()), Money.ZERO, Optional.empty(),
+                gainBeforeIndexing);
     }
 
     /** Where a taken bucket's gain went, how much of it a reinvestment exempted, and the working of the cap on its tax. */
@@ -344,7 +346,8 @@ public final class CapitalGainsNode implements ComputationNode {
             placed.add(new BucketOutcome(outcome.facts(), outcome.gain(), outcome.charges(), outcome.term(),
                     outcome.leftOutBy(), outcome.consideration(), outcome.costOfAcquisition(), outcome.costOfImprovement(),
                     outcome.transferExpenditure(), place.map(Placed::part), outcome.saleValue(),
-                    place.map(Placed::exemption).orElse(Money.ZERO), place.flatMap(Placed::indexed)));
+                    place.map(Placed::exemption).orElse(Money.ZERO), place.flatMap(Placed::indexed),
+                    outcome.gainBeforeIndexing()));
         }
         return placed;
     }

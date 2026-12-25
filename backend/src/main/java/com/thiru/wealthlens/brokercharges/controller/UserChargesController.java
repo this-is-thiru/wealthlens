@@ -2,9 +2,11 @@ package com.thiru.wealthlens.brokercharges.controller;
 
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeBreakdownResponse;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeReconciliationResponse;
+import com.thiru.wealthlens.brokercharges.dto.response.ChargeTotalsResponse;
 import com.thiru.wealthlens.brokercharges.dto.response.UserChargeResponse;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.ChargeReconciliationService;
+import com.thiru.wealthlens.brokercharges.service.ChargeTotalsService;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
@@ -35,6 +37,7 @@ public class UserChargesController {
 
     private final UserChargeService userChargeService;
     private final ChargeReconciliationService chargeReconciliationService;
+    private final ChargeTotalsService chargeTotalsService;
     private final AccountHolders accountHolders;
 
     /**
@@ -53,6 +56,16 @@ public class UserChargesController {
         Page<UserChargeEntity> charges = userChargeService.findHistory(email, from, to, assetType, pageable);
         Map<String, String> names = accountHolders.names(charges.map(UserChargeEntity::getAccountHolderId).getContent());
         return new PagedModel<>(charges.map(charge -> UserChargeResponse.from(charge, names)));
+    }
+
+    /** What the history adds up to over the same filters, so its table can be read a page at a time (W-648). */
+    @GetMapping("/totals")
+    public ChargeTotalsResponse totals(
+            @CallerEmail String email,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate to,
+            @RequestParam(required = false) AssetType assetType) {
+        return chargeTotalsService.totals(email, from, to, assetType);
     }
 
     /** The contract note for one trade, line by line. */
