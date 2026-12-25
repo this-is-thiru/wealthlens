@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +33,8 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
+import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.testsupport.LogCapture;
 import java.math.BigDecimal;
@@ -251,7 +254,7 @@ class ChargeEngineTest {
         // Given — W-382b (D-1090): brokerage 20 priced, the slab rule priced at nothing for want of a band
         givenSchedule(flatRule("BROKERAGE", 20.0, 10), rule("EXIT_LOAD", ChargeBasis.SLAB, 20));
         ChargeEngine engine = new ChargeEngine(scheduleResolver, instrumentResolver, registryWhereSlabIsNotPriced(),
-                new ChargeFormulaEvaluator());
+                new ChargeFormulaEvaluator(), nothingOnFile());
 
         // When
         ChargeComputation computation = engine.compute(buy());
@@ -1202,7 +1205,11 @@ class ChargeEngineTest {
     // ---------------------------------------------------------------- fixtures
 
     private ChargeEngine engine() {
-        return new ChargeEngine(scheduleResolver, instrumentResolver, stubRegistry(), new ChargeFormulaEvaluator());
+        return new ChargeEngine(scheduleResolver, instrumentResolver, stubRegistry(), new ChargeFormulaEvaluator(), nothingOnFile());
+    }
+
+    private static InstrumentAttributes nothingOnFile() {
+        return new InstrumentAttributes(mock(InstrumentService.class), mock(InstrumentFundSharesService.class));
     }
 
     private void givenSchedule(ChargeRule... rules) {

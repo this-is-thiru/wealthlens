@@ -67,6 +67,25 @@ class ExchangeTradedFundCapitalGainsTest {
         assertThat(head.parts()).containsEntry(new CapitalGainsPart(part), Money.of("500"));
     }
 
+    @ParameterizedTest(name = "TY {0}: bought {1}, sold {2}, STT on the sale {3} → {4}")
+    @CsvSource({
+        "2025, 2024-05-10, 2025-08-11, 0.0, LONG_TERM_LISTED_EQUITY",
+        "2025, 2025-05-05, 2025-08-11, , SHORT_TERM_LISTED_EQUITY",
+        "2026, 2024-05-10, 2026-08-10, , LONG_TERM_LISTED_EQUITY",
+        "2026, 2026-01-05, 2026-08-10, 0.0, SHORT_TERM_LISTED_EQUITY"
+    })
+    void compute_whenTheSalesSttIsNilOrHasNoLine_keepsTheListedPart(int year, LocalDate boughtOn, LocalDate soldOn, Double stt, String part) {
+        // Given — W-651: 0.001% of 3,500 rounds to nil, or the figures were not on file; a delivery sale at NSE is chargeable all the same
+        TradeOutcomeEntity sale = sale(boughtOn, soldOn, TradeSegment.DELIVERY);
+        sale.setSellChargeBreakup(stt == null ? Map.of("BROKERAGE", 0.0) : Map.of("BROKERAGE", 0.0, "STT", stt));
+
+        // When
+        CapitalGainsHead head = compute(year, Optional.of(SHARES_OF_COMPANIES), sale);
+
+        // Then
+        assertThat(head.parts()).containsEntry(new CapitalGainsPart(part), Money.of("500"));
+    }
+
     @ParameterizedTest(name = "TY {0}")
     @ValueSource(ints = {2025, 2026})
     void compute_whenTheFundHoldsSilver_isRefusedForWantOfARule(int year) {

@@ -46,7 +46,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "gift movement trace", "custody transfer source facts", "buyback outcome disposal action",
                 "security movement opening position", "lot cost evidence", "pending trade instrument kind", "covered periods", "instrument valuations", "previous owner acquisition", "instrument business trusts", "instrument valuation exchanges",
                 "instrument maturities", "instruments", "pending credits and buybacks",
-                "staged exchange code", "instrument facts", "instrument links");
+                "staged exchange code", "instrument facts", "instrument links",
+                "charge schedule instrument kind");
     }
 
     @Test

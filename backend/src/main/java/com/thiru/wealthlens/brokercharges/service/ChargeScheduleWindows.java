@@ -80,6 +80,7 @@ final class ChargeScheduleWindows {
                 Objects.toString(schedule.getAssetType(), ""),
                 Objects.toString(schedule.getSegment(), ""),
                 Objects.toString(schedule.getExchange(), ""),
-                Objects.toString(schedule.getPlanCode(), ""));
+                Objects.toString(schedule.getPlanCode(), ""),
+                Objects.toString(schedule.getInstrumentKind(), ""));
     }
 }

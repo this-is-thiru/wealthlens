@@ -19,10 +19,14 @@ import com.thiru.wealthlens.brokercharges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.service.InstrumentService;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
@@ -32,6 +36,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -154,7 +159,20 @@ class ChargeGoldenFileTest {
                 new FormulaChargeCalculator(evaluator)));
 
         return new ChargeEngine(new ChargeScheduleResolver(scheduleRepository, Clock.systemUTC()),
-                instrumentResolver, registry, evaluator);
+                instrumentResolver, registry, evaluator, onFile(fixture));
+    }
+
+    /** What a fixture says is on file of its instrument: its kind, and a fund's holdings shares in basis points; nothing otherwise. */
+    private static InstrumentAttributes onFile(JsonNode fixture) {
+        InstrumentService instruments = mock(InstrumentService.class);
+        InstrumentFundSharesService fundShares = mock(InstrumentFundSharesService.class);
+        String kind = text(fixture.get("context"), "instrumentKind");
+        when(instruments.kindOf(any())).thenReturn(Optional.ofNullable(kind).map(InstrumentKind::valueOf));
+        JsonNode shares = fixture.get("fundShares");
+        when(fundShares.latestSharesFor(anyString(), any())).thenReturn(shares == null ? Optional.empty()
+                : Optional.of(new FundShares(shares.get("listedEquity").asInt(), 0, shares.get("fundUnits").asInt(),
+                        shares.get("fundEquity").asInt(), 0)));
+        return new InstrumentAttributes(instruments, fundShares);
     }
 
     /**

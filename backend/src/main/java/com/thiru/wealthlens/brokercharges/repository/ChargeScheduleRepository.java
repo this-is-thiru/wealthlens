@@ -32,12 +32,13 @@ public interface ChargeScheduleRepository extends JpaRepository<ChargeScheduleEn
             + " AND ((:segment IS NULL AND s.segment IS NULL) OR CAST(s.segment AS string) = :segment)"
             + " AND ((:exchange IS NULL AND s.exchange IS NULL) OR s.exchange = :exchange)"
             + " AND ((:planCode IS NULL AND s.planCode IS NULL) OR s.planCode = :planCode)"
+            + " AND ((:instrumentKind IS NULL AND s.instrumentKind IS NULL) OR CAST(s.instrumentKind AS string) = :instrumentKind)"
             + " AND (s.status IS NULL OR s.status <> com.thiru.wealthlens.shared.dto.enums.EntityStatus.INACTIVE)"
             + " AND s.endDate IS NULL")
     Optional<ChargeScheduleEntity> findOpenScheduleForScope(
             @Param("brokerName") BrokerName brokerName, @Param("assetType") String assetType,
             @Param("segment") String segment, @Param("exchange") String exchange,
-            @Param("planCode") String planCode);
+            @Param("planCode") String planCode, @Param("instrumentKind") String instrumentKind);
 
     /** Newest card first; cards sharing a start date by code, so the order is the same on any store (W-411). */
     List<ChargeScheduleEntity> findByBrokerNameOrderByStartDateDescScheduleCodeAsc(BrokerName brokerName);

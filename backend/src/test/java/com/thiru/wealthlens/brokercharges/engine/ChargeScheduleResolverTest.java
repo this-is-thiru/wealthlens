@@ -13,6 +13,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeBasis;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.entity.ChargeRule;
@@ -20,6 +21,7 @@ import com.thiru.wealthlens.brokercharges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.testsupport.LogCapture;
@@ -28,6 +30,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -101,7 +104,7 @@ class ChargeScheduleResolverTest {
 
     @Test
     void resolve_prefersACardNamingTheSegmentOverOneNamingOnlyTheAssetType() {
-        // Given — segment scores 2, asset type 1
+        // Given — segment scores 4, asset type 2
         givenCandidates(
                 card("EQUITY", AssetType.EQUITY, null, null, null, TRADE_DATE),
                 card("DELIVERY", null, TradeSegment.DELIVERY, null, null, TRADE_DATE));
@@ -112,7 +115,7 @@ class ChargeScheduleResolverTest {
 
     @Test
     void resolve_ranksExchangeAboveSegmentAndAssetTypeTogether() {
-        // Given — exchange scores 4, which beats segment plus asset type at 3. NSE and BSE levy
+        // Given — exchange scores 8, which beats segment plus asset type at 6. NSE and BSE levy
         // different transaction charges, so naming the exchange is the more specific statement.
         givenCandidates(
                 card("SEGMENT_AND_TYPE", AssetType.EQUITY, TradeSegment.DELIVERY, null, null, TRADE_DATE),
@@ -124,7 +127,7 @@ class ChargeScheduleResolverTest {
 
     @Test
     void resolve_ranksPlanCodeAboveEveryOtherDimensionCombined() {
-        // Given — a negotiated rate for one user beats the most specific published card. 8 > 4+2+1.
+        // Given — a negotiated rate for one user beats the most specific published card. 16 > 8+4+2+1.
         givenCandidates(
                 card("PUBLISHED", AssetType.EQUITY, TradeSegment.DELIVERY, "NSE", null, TRADE_DATE),
                 card("NEGOTIATED", null, null, null, "PLAN_A", TRADE_DATE));
@@ -372,6 +375,67 @@ class ChargeScheduleResolverTest {
 
         // When / Then -- reported as a missing statutory card, not as the law charging nothing
         assertThat(resolver.resolveStatutory(trade())).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- the kind of instrument (W-651)
+
+    @Test
+    void resolveStatutory_whenACardNamesTheKindTraded_prefersItToTheSameCardWithout() {
+        // Given
+        givenStatutoryCandidates(statutoryCard("SHARE", AssetType.EQUITY, TradeSegment.DELIVERY, TRADE_DATE), etfCard("ETF"));
+
+        // When / Then
+        assertThat(codeOf(resolver.resolveStatutory(tradeOf(InstrumentKind.EXCHANGE_TRADED_FUND)))).isEqualTo("ETF");
+    }
+
+    @Test
+    void resolveStatutory_whenTheKindIsAnotherOrNotOnFile_neverChoosesTheCardNamingOne() {
+        // Given — the kind's card alone, so nothing else could win over it
+        givenStatutoryCandidates(etfCard("ETF"));
+
+        // When / Then
+        assertThat(resolver.resolveStatutory(tradeOf(InstrumentKind.COMPANY_SHARE))).isEmpty();
+        assertThat(resolver.resolveStatutory(trade())).isEmpty();
+    }
+
+    @Test
+    void resolve_whenAPlanOrAnExchangeIsNamed_outranksTheKind() {
+        // Given — 8 for the exchange beats 4+2+1; 16 for the plan beats them all
+        ChargeScheduleEntity ofTheKind = etfCard("ETF");
+        ofTheKind.setBrokerName(BrokerName.ZERODHA);
+        ChargeScheduleEntity onTheExchange = card("EXCHANGE", null, null, "NSE", null, TRADE_DATE);
+        ChargeScheduleEntity onThePlan = card("PLAN", null, null, null, "PLAN_A", TRADE_DATE);
+        givenCandidates(ofTheKind, onTheExchange, onThePlan);
+        Map<String, Object> etf = Map.of(ChargeContext.INSTRUMENT_KIND, InstrumentKind.EXCHANGE_TRADED_FUND);
+
+        // When / Then
+        assertThat(codeOf(resolver.resolve(tradeOf(InstrumentKind.EXCHANGE_TRADED_FUND)))).isEqualTo("EXCHANGE");
+        assertThat(codeOf(resolver.resolve(tradeInScope(AssetType.EQUITY, TradeSegment.DELIVERY, "NSE", "PLAN_A").withAttributes(etf))))
+                .isEqualTo("PLAN");
+    }
+
+    @Test
+    void resolveStatutory_keepsKindsApartInTheCache() {
+        // Given — a share and a fund's unit of one scope and date
+        givenStatutoryCandidates(statutoryCard("SHARE", AssetType.EQUITY, TradeSegment.DELIVERY, TRADE_DATE), etfCard("ETF"));
+
+        // When
+        String share = codeOf(resolver.resolveStatutory(tradeOf(InstrumentKind.COMPANY_SHARE)));
+        String fund = codeOf(resolver.resolveStatutory(tradeOf(InstrumentKind.EXCHANGE_TRADED_FUND)));
+
+        // Then
+        assertThat(share).isEqualTo("SHARE");
+        assertThat(fund).isEqualTo("ETF");
+    }
+
+    private static ChargeContext tradeOf(InstrumentKind kind) {
+        return trade().withAttributes(Map.of(ChargeContext.INSTRUMENT_KIND, kind));
+    }
+
+    private static ChargeScheduleEntity etfCard(String code) {
+        ChargeScheduleEntity schedule = statutoryCard(code, AssetType.EQUITY, TradeSegment.DELIVERY, TRADE_DATE);
+        schedule.setInstrumentKind(InstrumentKind.EXCHANGE_TRADED_FUND);
+        return schedule;
     }
 
     private static ChargeScheduleEntity withRulesFor(ChargeScheduleEntity schedule, ChargeEvent event) {

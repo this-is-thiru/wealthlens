@@ -1,0 +1,94 @@
+{
+  "scheduleCode": "STATUTORY_ETF_DELIVERY_2023_01",
+  "brokerName": null,
+  "assetType": "EQUITY",
+  "segment": "DELIVERY",
+  "exchange": null,
+  "planCode": null,
+  "instrumentKind": "EXCHANGE_TRADED_FUND",
+  "startDate": "2023-01-01",
+  "endDate": "2023-03-31",
+  "status": "ACTIVE",
+  "requiresInstrumentProfile": false,
+  "sourceUrl": "https://egazette.gov.in/WriteReadData/2019/198304.pdf",
+  "verifiedOn": "2026-12-25",
+  "rules": [
+    {
+      "code": "STT",
+      "displayName": "Securities Transaction Tax",
+      "category": "STATUTORY",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "SELL",
+      "events": [
+        "SELL"
+      ],
+      "eligibility": "#listedEquityBasisPoints >= 6500 || (#exchangeTradedFundUnitsBasisPoints >= 9000 && #exchangeTradedFundEquityBasisPoints >= 9000)",
+      "rate": 0.001,
+      "rounding": "HALF_UP_0",
+      "taxable": false,
+      "active": true,
+      "order": 20,
+      "notes": "0.001% on the sale of an equity-oriented fund's unit, and nothing on its purchase, since 1-6-2013. Statutory; never part of a GST base. Law: Finance (No. 2) Act, 2004 s.98 Table Sl. 2A (sale on a recognised stock exchange, settled by delivery): 0.001 per cent, inserted by Finance Act, 2013 s.135, which took the fund's unit out of Sl. 1 and Sl. 2. Read 2026-12-25; docs/taxplanning-build/sources/2026-10-28-statutory-charge-rates.md row 3, docs/taxplanning-build/sources/2026-12-25-exchange-traded-fund-charges.md. Equity-oriented is s.97(5)'s meaning, 1961 s.112A Explanation (a): at least 65% in listed shares, or at least 90% in one other exchange-traded fund that holds at least 90% in them. A fund of any other kind is not in the Table and bears none; without its holdings shares the rule is recorded as not priced."
+    },
+    {
+      "code": "SEBI_FEE",
+      "displayName": "SEBI turnover fees",
+      "category": "REGULATORY",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.0001,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 40,
+      "notes": "SEBI turnover fee, Rs 10 per crore of traded value. Law: SEBI (Stock Brokers) Regulations, 2026 fee schedule; before 7-1-2026 the 1992 Regulations, Schedule V Part B cl. 3(1) (from 1-4-2019): 0.00010 per cent of turnover, Rs 10 per crore. Read 2026-10-28; docs/taxplanning-build/sources/2026-10-28-statutory-charge-rates.md row 7. In force before 2023-01-01 and unchanged since, by the same row."
+    },
+    {
+      "code": "STAMP_DUTY",
+      "displayName": "Stamp duty",
+      "category": "STATUTORY",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BUY",
+      "events": [
+        "BUY"
+      ],
+      "rate": 0.015,
+      "rounding": "HALF_UP_0",
+      "taxable": false,
+      "active": true,
+      "order": 60,
+      "notes": "0.015%, or Rs 1500 per crore, on the buy side only. Statutory; never part of a GST base. Law: Indian Stamp Act, 1899, Schedule I Article 56A(b), transfer on delivery basis: 0.015% (Finance Act 2019, in force 1-7-2020). Read 2026-10-28; docs/taxplanning-build/sources/2026-10-28-statutory-charge-rates.md row 4. In force before 2023-01-01 and unchanged since, by the same row. A fund's unit is a security other than a debenture: docs/taxplanning-build/sources/2026-12-25-exchange-traded-fund-charges.md row 1."
+    },
+    {
+      "code": "GST",
+      "displayName": "Goods and Services Tax",
+      "category": "TAX",
+      "basis": "DERIVED",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 18.0,
+      "baseCodes": [
+        "BROKERAGE",
+        "EXCHANGE_TXN",
+        "SEBI_FEE",
+        "IPFT",
+        "DP"
+      ],
+      "rounding": "HALF_UP_2",
+      "taxable": false,
+      "active": true,
+      "order": 100,
+      "notes": "18% on the taxable services. The base is listed explicitly; securities transaction tax and stamp duty are absent by design (D1). Law: CGST 9% + SGST 9%, or IGST 18%: heading 9971, financial and related services not elsewhere listed (Notification 11/2017-Central Tax (Rate) Sl. 15; 8/2017-Integrated Tax (Rate)). Read 2026-10-28; docs/taxplanning-build/sources/2026-10-28-statutory-charge-rates.md row 8. In force before 2023-01-01 and unchanged since, by the same row."
+    }
+  ]
+}

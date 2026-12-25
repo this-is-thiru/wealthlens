@@ -1,0 +1,11 @@
+{
+  "name": "zerodha-share-delivery-sell-30k",
+  "describes": "W-651: a share of the amount of the fund's sale keeps its tax: 0.1% of 30,000 is ₹30.",
+  "context": { "brokerName": "ZERODHA", "assetType": "EQUITY", "segment": "DELIVERY", "exchange": "NSE",
+               "event": "SELL", "price": 300, "quantity": 100, "transactionDate": "2025-06-02" },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "STT": 30.00, "EXCHANGE_TXN": 0.89, "SEBI_FEE": 0.03, "IPFT": 0.03, "DP": 13.00, "GST": 2.51 },
+    "total": 46.46,
+    "resolution": "RESOLVED"
+  }
+}

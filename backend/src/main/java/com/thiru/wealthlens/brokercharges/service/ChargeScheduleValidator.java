@@ -3,12 +3,14 @@ package com.thiru.wealthlens.brokercharges.service;
 import com.thiru.wealthlens.brokercharges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeBasis;
 import com.thiru.wealthlens.brokercharges.engine.ChargeFormulaEvaluator;
+import com.thiru.wealthlens.brokercharges.engine.InstrumentAttributes;
 import com.thiru.wealthlens.brokercharges.entity.ChargeCatalogueEntity;
 import com.thiru.wealthlens.brokercharges.entity.ChargeInstrumentEntity;
 import com.thiru.wealthlens.brokercharges.entity.ChargeRule;
 import com.thiru.wealthlens.brokercharges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.brokercharges.entity.ChargeSlab;
 import com.thiru.wealthlens.brokercharges.repository.ChargeCatalogueRepository;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
@@ -52,7 +54,7 @@ public class ChargeScheduleValidator {
 
     /**
      * Everything an expression may name: what {@code ChargeFormulaEvaluator} publishes, every
-     * {@link AmountBasis} by lower-cased name, the instrument attributes the engine merges in, the
+     * {@link AmountBasis} by lower-cased name, the instrument attributes the engine merges in, a fund's holdings shares, the
      * holding period it publishes per lot, and the account facts {@code AmcChargeService} publishes.
      */
     private static final Set<String> VOCABULARY = vocabulary();
@@ -70,6 +72,7 @@ public class ChargeScheduleValidator {
         if (statutory) {
             validateStatutoryScope(schedule, errors);
         }
+        validateInstrumentKind(schedule, errors);
 
         if (!errors.isEmpty()) {
             throw new BadRequestException("Charge schedule " + schedule.getScheduleCode()
@@ -110,6 +113,15 @@ public class ChargeScheduleValidator {
         if (schedule.isRequiresInstrumentProfile()) {
             errors.add("it names no broker, so it is a statutory card, and a statutory card cannot require an"
                     + " instrument profile");
+        }
+    }
+
+    /** A kind trades under one asset type, so a card naming it with another would never be chosen, and nothing would say so. */
+    private static void validateInstrumentKind(ChargeScheduleEntity schedule, List<String> errors) {
+        InstrumentKind kind = schedule.getInstrumentKind();
+        if (kind != null && schedule.getAssetType() != kind.assetType()) {
+            errors.add("it names the kind " + kind + ", which trades as " + kind.assetType() + ", but its asset type is "
+                    + schedule.getAssetType());
         }
     }
 
@@ -370,6 +382,7 @@ public class ChargeScheduleValidator {
         Arrays.stream(AmountBasis.values())
                 .map(basis -> basis.name().toLowerCase())
                 .forEach(names::add);
+        names.addAll(InstrumentAttributes.FUND_SHARES);
         return Set.copyOf(names);
     }
 }

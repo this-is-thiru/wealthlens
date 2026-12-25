@@ -5,10 +5,12 @@ import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Everything the engine needs to price one chargeable event.
@@ -55,12 +57,26 @@ public record ChargeContext(
         List<LotSlice> lots,
         Map<String, Object> attributes) {
 
+    /** The attribute holding the {@link InstrumentKind} on file, written by the engine alone ({@code InstrumentAttributes}). */
+    public static final String INSTRUMENT_KIND = "instrumentKind";
+
     /** The amount a rule's basis names, or zero when the context does not carry it. */
     public double amount(AmountBasis basis) {
         if (baseAmounts == null || basis == null) {
             return 0.0;
         }
         return baseAmounts.getOrDefault(basis, 0.0);
+    }
+
+    /** What the instrument is, more finely than its asset type; empty when its kind is not on file. */
+    public Optional<InstrumentKind> instrumentKind() {
+        return attributes == null ? Optional.empty() : Optional.ofNullable((InstrumentKind) attributes.get(INSTRUMENT_KIND));
+    }
+
+    /** The same event carrying {@code replacement} as its attributes. */
+    public ChargeContext withAttributes(Map<String, Object> replacement) {
+        return new ChargeContext(email, transactionId, orderId, stockCode, accountHolderId, brokerName, assetType, segment, exchange,
+                planCode, event, transactionDate, corporateActionType, quantity, price, lotSize, baseAmounts, lots, replacement);
     }
 
     /** Whether this event arose from a corporate action rather than an ordinary trade. */

@@ -1,0 +1,12 @@
+{
+  "name": "zerodha-etf-intraday-sell-100k",
+  "describes": "W-651: an equity-oriented fund's unit sold intraday bears a share's 0.025%, ₹25 (Table Sl. 3 names both).",
+  "context": { "brokerName": "ZERODHA", "assetType": "EQUITY", "instrumentKind": "EXCHANGE_TRADED_FUND", "segment": "INTRADAY", "exchange": "NSE",
+               "event": "SELL", "price": 1000, "quantity": 100, "transactionDate": "2025-06-02" },
+  "fundShares": { "listedEquity": 9990, "fundUnits": 0, "fundEquity": 0 },
+  "expected": {
+    "lines": { "BROKERAGE": 20.00, "STT": 25.00, "EXCHANGE_TXN": 2.97, "SEBI_FEE": 0.10, "IPFT": 0.10, "GST": 4.17 },
+    "total": 52.34,
+    "resolution": "RESOLVED"
+  }
+}
