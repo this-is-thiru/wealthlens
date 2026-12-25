@@ -162,7 +162,7 @@ class ClaimCatalogueTest {
         assertThatCode(() -> ClaimCatalogue.of(bare).verify(bare)).doesNotThrowAnyException();
     }
 
-    /** W-117d's hand: every one of the timeline's rules is placed once — 38 catalogued, 38 not yet, 172 not a claim (W-117e moved three; W-636 added the five of TY 2024-25; W-258 added the four agricultural-rate rows; W-088g6 added CG-FULL-VALUE-STAMPDUTY). */
+    /** W-117d's hand: every one of the timeline's rules is placed once — 38 catalogued, 38 not yet, 172 not a claim (W-117e moved three; W-640 added CG-INDEXED-COST-LONG-TERM; W-636 added the five of TY 2024-25; W-638 and W-609 one each; W-258 added the four agricultural-rate rows; W-088g6 added CG-FULL-VALUE-STAMPDUTY). */
     @Test
     void of_whenTheShippedCatalogueIsRead_placesEveryRuleOnce() {
         // When
@@ -170,8 +170,8 @@ class ClaimCatalogueTest {
 
         // Then
         assertThat(catalogue.notYetCatalogued()).hasSize(38);
-        assertThat(catalogue.notAClaim()).hasSize(215);
-        assertThat(SHIPPED.rules()).hasSize(296);
+        assertThat(catalogue.notAClaim()).hasSize(218);
+        assertThat(SHIPPED.rules()).hasSize(299);
     }
 
     private static ObjectNode step(JsonNode entries, int entry, int index) {

@@ -913,7 +913,7 @@ class PackJsonTest {
                                     "content/explanations.json", resource("content/explanations.json"),
                                     "content/claim-catalogue.json", resource("content/claim-catalogue.json")));
 
-            assertThat(pack.rules()).hasSize(282);
+            assertThat(pack.rules()).hasSize(283);
             // r.164(2), (4) and (7)'s forms, in force for TY 2026-27 (W-090c2, W-090c3)
             assertThat(pack.itrForms()).containsOnlyKeys(
                     new ItrFormCode("ITR-1"),
@@ -1058,7 +1058,7 @@ class PackJsonTest {
         @Test
         void theShippedPackStillParses() {
             // So a mutation test that passed because everything fails would be caught
-            assertThat(RuleJson.rules(json(realRates()), "law/rates.json")).hasSize(282);
+            assertThat(RuleJson.rules(json(realRates()), "law/rates.json")).hasSize(283);
         }
 
         @Test

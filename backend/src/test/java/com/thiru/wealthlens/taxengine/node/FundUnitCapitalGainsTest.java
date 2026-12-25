@@ -190,18 +190,35 @@ class FundUnitCapitalGainsTest {
                 .hasMessageContaining("no row of RS-CG-PART");
     }
 
-    @ParameterizedTest(name = "TY {0}")
-    @ValueSource(ints = {2025, 2026})
-    void evaluate_whenAUnitOfAnyOtherFundIsSoldOnAnExchange_isRefused(int year) {
-        // Given — a unit listed on a recognised stock exchange is short-term for twelve months (s.2(42A) first proviso;
-        // s.2(101)(b)(i)), which the other-unit row's twenty-four months does not say
-        CapitalGainsInput.Bucket bucket = unit(shares(4000, 3000, 0, 0, 0), (year - 1) + "-06-01", year + "-06-02", NOT_PAID,
-                new SideVenue(Optional.of("NSE"), Optional.empty()));
+    @ParameterizedTest(name = "TY {0}: {1}, {2} → {3} on {4} → {5} by {6}")
+    @CsvSource({
+        // a security listed on a recognised stock exchange: twelve months, long-term from the day after (s.2(42A) first proviso;
+        // s.2(101)(b)(i)); off the exchange twenty-four; a debt fund's unit bought from 1-4-2023 is short-term either way
+        "2025, 0/0/0/0/0, Y-1-06-01, Y-06-01, NSE, SHORT_TERM_SLAB, CG-TERM-UNIT-OTHER-LISTED",
+        "2025, 0/0/0/0/0, Y-1-06-01, Y-06-02, NSE, LONG_TERM_OTHER, CG-TERM-UNIT-OTHER-LISTED",
+        "2025, 4000/3000/0/0/0, Y-1-06-01, Y-06-02, BSE, LONG_TERM_OTHER, CG-TERM-UNIT-OTHER-LISTED",
+        "2025, 0/0/0/0/0, Y-1-06-01, Y-06-02, BMF, SHORT_TERM_SLAB, CG-TERM-UNIT-OTHER",
+        "2025, 0/6501/0/0/0, 2023-03-31, Y-06-02, NSE, LONG_TERM_OTHER, CG-TERM-UNIT-OTHER-LISTED",
+        "2025, 0/6501/0/0/0, 2023-04-01, Y-06-02, NSE, SHORT_TERM_SLAB, CG-TERM-UNIT-SPECIFIED",
+        "2026, 0/0/0/0/0, Y-1-06-01, Y-06-01, NSE, SHORT_TERM_SLAB, CG-TERM-UNIT-OTHER-LISTED",
+        "2026, 0/0/0/0/0, Y-1-06-01, Y-06-02, NSE, LONG_TERM_OTHER, CG-TERM-UNIT-OTHER-LISTED",
+        "2026, 4000/3000/0/0/0, Y-1-06-01, Y-06-02, BSE, LONG_TERM_OTHER, CG-TERM-UNIT-OTHER-LISTED",
+        "2026, 0/0/0/0/0, Y-1-06-01, Y-06-02, BMF, SHORT_TERM_SLAB, CG-TERM-UNIT-OTHER",
+        "2026, 0/6501/0/0/0, 2023-03-31, Y-06-02, NSE, LONG_TERM_OTHER, CG-TERM-UNIT-OTHER-LISTED",
+        "2026, 0/6501/0/0/0, 2023-04-01, Y-06-02, NSE, SHORT_TERM_SLAB, CG-TERM-UNIT-SPECIFIED"
+    })
+    void evaluate_whenAUnitOfAnyOtherFundIsSoldOnAnExchange_takesTwelveMonths(int year, String fundShares, String acquiredOn,
+            String transferredOn, String exchange, String part, String termRow) {
+        // Given
+        CapitalGainsInput.Bucket bucket = unit(shares(fundShares), dated(acquiredOn, year), dated(transferredOn, year), NOT_PAID,
+                new SideVenue(Optional.of(exchange), Optional.empty()));
 
-        // When / Then
-        assertThatThrownBy(() -> result(year, bucket))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("no row of RS-CG-TERM");
+        // When
+        NodeResult result = result(year, bucket);
+
+        // Then
+        assertThat(((CapitalGainsHead) result.value()).part(new CapitalGainsPart(part))).isEqualTo(Money.of("1000"));
+        assertThat(result.trace()).extracting(line -> line.rule().value()).contains(termRow);
     }
 
     @ParameterizedTest(name = "TY {0}")

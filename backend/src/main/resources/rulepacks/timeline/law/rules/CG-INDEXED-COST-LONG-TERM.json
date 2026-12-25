@@ -1,0 +1,99 @@
+{
+  "ruleId": "CG-INDEXED-COST-LONG-TERM",
+  "ruleSet": "RS-CG-INDEXED-GAIN",
+  "_note": "A long-term gain on a transfer before 23-7-2024 is measured with the indexed cost of acquisition and of improvement (1961 s.48 second proviso; W-640, D-1612). The conditions are its exceptions: a share, an equity-oriented fund's unit or a business trust's unit referred to in s.112A (third proviso) is the part LONG_TERM_LISTED_EQUITY, which RS-CG-PART names; a bond or debenture (fourth proviso), a sovereign gold bond being excepted from that and stored as an asset kind of its own; and a non-resident's shares in an Indian company, which the first proviso computes in the currency they were bought in. A capital indexed bond of the Government is excepted from the fourth proviso too, but is stored as any other bond, so it is measured without the index. Years 2023-24 and 2024-25 only: the Finance (No. 2) Act, 2024 s.20 ends the proviso for transfers from 23-7-2024, and no later year holds an earlier transfer.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2023-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.48",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "presence": "ABSENT_IN_THIS_ACT"
+      },
+      "definition": {
+        "type": "IndexedCost",
+        "floorYear": "2001-02"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.term",
+          "code": "LONG_TERM"
+        },
+        {
+          "type": "ItemDateBefore",
+          "fact": "capitalgains.transferred.on",
+          "date": "2024-07-23"
+        },
+        {
+          "type": "Not",
+          "condition": {
+            "type": "ItemFactIs",
+            "fact": "capitalgains.part",
+            "code": "LONG_TERM_LISTED_EQUITY"
+          }
+        },
+        {
+          "type": "Not",
+          "condition": {
+            "type": "ItemFactIs",
+            "fact": "capitalgains.asset",
+            "code": "BOND"
+          }
+        },
+        {
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "IsResident"
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "ItemFactIs",
+                "fact": "capitalgains.asset",
+                "code": "EQUITY"
+              }
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 1992 (18 of 1992), s.24 - Income-tax Act, 1961 s.48 substituted, its second proviso with it, w.e.f. 1-4-1993, as footnoted in the thc.nic.in consolidation, p.272",
+        "gazetteRef": "Act 18 of 1992 (assent 14-5-1992); the Gazette issue not read (docs/taxplanning-build/sources/2026-10-27-capital-gains-computation.md)",
+        "notifiedOn": "1992-05-14",
+        "effectiveFrom": "1993-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in, s.48's second, third and fourth provisos, p.272, and its Explanation (iii) and (iv), p.273; Finance (No. 2) Act, 2024 s.20 (Gazette CG-DL-E-16082024-256436, p.23) limits the second proviso to a transfer before 23-7-2024 (docs/taxplanning-build/sources/2026-12-24-capital-gains-ty-2023-24.md)",
+        "accessedOn": "2026-12-25",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+    "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in, s.48's second, third and fourth provisos, p.272, and its Explanation (iii) and (iv), p.273; Finance (No. 2) Act, 2024 s.20 (Gazette CG-DL-E-16082024-256436, p.23) limits the second proviso to a transfer before 23-7-2024 (docs/taxplanning-build/sources/2026-12-24-capital-gains-ty-2023-24.md)",
+    "accessedOn": "2026-12-25",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

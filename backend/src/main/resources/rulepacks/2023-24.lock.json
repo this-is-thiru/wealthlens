@@ -1,0 +1,98 @@
+{
+  "_note": "The compiled 2023-24 pack's identity, held for capital gains only (W-637, D-1611): what RulePackCompiler.compileGainsOnly must produce from timeline/ for TY 2023-24 (the Income-tax Act, 1961; AY 2024-25). Update only after review, with a version bump, as the other locks.",
+  "taxYear": "2023-24",
+  "layers": {
+    "law": {
+      "version": "2023-24.law.3",
+      "checksum": "sha256:765c07b7908adac223ec9b91b4417eb2d185f74f95f4de3e776a7ddc230033a0"
+    },
+    "exec": {
+      "version": "2023-24.exec.1",
+      "checksum": "sha256:9a98d1a0cedaa9f617e59345d4e69482ae86711d849d17299884b729cf4e6cc0"
+    },
+    "forms": {
+      "version": "2023-24.forms.1",
+      "checksum": "sha256:2feac77c6b5768c2b181499d2c2fcb2633a7917b7ff7536545f8cc42a86afc5e"
+    },
+    "content": {
+      "version": "2023-24.content.3",
+      "checksum": "sha256:84ffb5cafa02c3cad82707b89f6f22b884f74d75485987332688295026cfc519"
+    }
+  },
+  "rules": {
+    "CG-BUYBACK-EXEMPT": "sha256:c22a192be758c95632f5a8fde14354e2738c9fa33cea6999606b9b42e9d922a2",
+    "CG-CHARGE-COST": "sha256:5637d8cb797e97686a0d3a4e405041254ee5c677d9ff6f01134524a867d0cd21",
+    "CG-CHARGE-MISC": "sha256:e7592948f1aec26a1c9dddc47708506d1cd21cedb6d72ab43a10d5865a170e74",
+    "CG-CHARGE-STT": "sha256:925166d3d02656dd0e1e88f6a57a32d8a024985269d659a803990a6da4b1479e",
+    "CG-CHARGE-TRANSFER": "sha256:cc34d45391dfd15092c1ee148dc68555f00450458cb3b075e8f6af622374f139",
+    "CG-CHARGEBACK-RESIDENTIAL-HOUSE": "sha256:37a44d727036d0ef383fc6efabc81ad206a98d702f4d226cf6724c0777bb11a0",
+    "CG-COST-FAIR-MARKET-VALUE": "sha256:b9cbfe45d276e8135536da4350403f723d8418822d35ccb2a445ce53f59b96b8",
+    "CG-COST-GRANDFATHER": "sha256:e9ed055edefdea897d8e146f2ab19dc435db49efc929d391e792484c06ac0284",
+    "CG-COST-IMPROVEMENT": "sha256:902a1980773443a3060cd9c97d21832abf9617111eda63f313b1ec13cc5a5a22",
+    "CG-COST-LIQUIDATION-VALUE": "sha256:d05dbcc3d6d6aa1cc08eda0737435d8fde0a5f57adfc51539002ad65ef4e903a",
+    "CG-COST-PREVIOUS-OWNER": "sha256:d2727f026c4b73cc452d1f06433932cc0d953a5023920ec974e78f47435493a2",
+    "CG-COST-PREVIOUS-OWNER-VALUE": "sha256:6ac75de920dda85fb4b72e6ea2fe38c6fb36bbe14c5980f6e52a1d96982d552e",
+    "CG-COST-TAXED-ON-RECEIPT": "sha256:6437f43cb3e82ee338bc96ea35d04ec350ae856c49c387b1521f1850cffee8f1",
+    "CG-DEPOSIT": "sha256:2f6151e0dcf111a638fc7939daf013bf98403c34194c50ff77d57a3abe084192",
+    "CG-DERIVATIVE": "sha256:2ad1b1fae0f051ff4b80194f5ac1c062e5d6bbd90c6c75837f76028d8c7ad922",
+    "CG-EXEMPT-RESIDENTIAL-HOUSE": "sha256:530c5f79d90402116b80b44d98479ff2e041fe85b7861bbd39caf1868f35cafa",
+    "CG-FULL-VALUE-STAMPDUTY": "sha256:b6b72d3d6c7ef6bbd23bd22467a669e3c194902857be7ba824f225eb860ab703",
+    "CG-GIFT-ESOP": "sha256:06c8ce8c40f17fa4bffa753996fff4c2e4a374ae71f13bcb06809b2b08613f2d",
+    "CG-GOLD-BOND-REDEMPTION": "sha256:fa64bbf69c9ec8f3300a33591eccef11dfcb65d7d53a837bd659bda6871ae8b8",
+    "CG-INDEXED-COST-LONG-TERM": "sha256:1fe541377b4c4993872954916703600c38edd6bd94d5829658dbb13cade9318d",
+    "CG-PART-LONG-LISTED": "sha256:728fbea456f412b6e1a5c4057075c18f99c49609820837a5e16ee772d5a83807",
+    "CG-PART-LONG-NOTIFIED": "sha256:eff10386b006fa966d7c9cc1c0cdea6e04582f9ed11b6b9a20ac107a369131d8",
+    "CG-PART-LONG-OTHER": "sha256:c89d82e784eabc8d1dedaa42ef5be59badc4e12f7104e019aa565e7bddb8f458",
+    "CG-PART-LONG-OTHER-LAND-BUILDING": "sha256:bbbd89eca09ffd4181195ca7767e8e1c97d4f34cb5ab0edc54fb350c6323627e",
+    "CG-PART-SHORT-LISTED": "sha256:63b082555fee0e741bbd70e27c2130474bcd2a7e29ba0799cac9a3ad02e73908",
+    "CG-PART-SHORT-SLAB": "sha256:7ad619a6844f0201f05bfacd4b9269d8e94c80e8c33f58116bc8701cad82d667",
+    "CG-PART-SHORT-SLAB-LAND-BUILDING": "sha256:15fab0f8549980f09321016c4009b02448fe288c8d0fae221dd3c3fe06c09b39",
+    "CG-PARTS": "sha256:af7dcaade12f16c3da02370ff194290904839efab8179cbc206332229ec008ce",
+    "CG-SPECULATIVE": "sha256:611305265e4f48434bbaa0d26ec249664c90d43bff4ff772fa8ce196f42c1142",
+    "CG-TERM-BOND-LISTED": "sha256:c0364850442a1de54192667b455db1178aca7b57562835dfef95bc450d27388b",
+    "CG-TERM-BOND-MARKET-LINKED": "sha256:696d3d033d403b58929913a124119737f98c00976a030f75063a2d33031c641f",
+    "CG-TERM-BOND-UNLISTED-EARLIER": "sha256:e3015081e7804594ccb0c6ffebe9b25749bfa24a148270978ed9985bff1b7982",
+    "CG-TERM-GOLD-BOND-EARLIER": "sha256:331b044b02646d2b5af09391976f092a32b8ea52d7cdee457ea7cded5f3270c6",
+    "CG-TERM-GOLD-BOND-LISTED": "sha256:ff2bd0eff8c85e31051c61e7f0005cf5a035de1d82e60796d052effc27594a17",
+    "CG-TERM-LAND-BUILDING": "sha256:580ca5fd0dd81c4c020593628b6ef0daeeab311f0f340dfae01071f37a35a3a1",
+    "CG-TERM-LISTED-SECURITY": "sha256:f62c199b82fe1c8976025103b9d874dc11c04c3092316165a23d71e19bb230aa",
+    "CG-TERM-TRUST-UNIT-EARLIER": "sha256:3e22d10bb253ada520c57ba6d560b58b14ad1fe5f99760d1385e10b02039ca10",
+    "CG-TERM-UNIT-EQUITY-ORIENTED": "sha256:ed732b43af771c395eaac24fe6fb1e62209ff29bfd9f5791c29fdd5eb39942bb",
+    "CG-TERM-UNIT-OTHER-EARLIER": "sha256:457e95b30d413aebb29ee6792daf2a4032bb26d6813cec9a2c353575d8271749",
+    "CG-TERM-UNIT-SPECIFIED": "sha256:06ea995eac4db58bc077f984d579f6b6b36ca0c5ea2168eaff0e388c5357a224",
+    "RATE-CG-COST-INFLATION-INDEX": "sha256:c8879fff013ccb6bed51a0dd283bdd56022ffb7429c0e5fd7a8bfdc48e963c88",
+    "SETOFF-CARRIED-CAPITAL-GAINS": "sha256:9377bc7295d7e46813030064df0bd9866fc0567b2a57c8e4749ff4d0c98a6a59",
+    "SETOFF-WITHIN-CAPITAL-GAINS": "sha256:a2cf11c472a53ad117a1014daab754b6dd473563cad945232b5f59b6b5ba3d6a",
+    "STT-PURCHASE-DELIVERY": "sha256:4656baa624801cd85ab3d4cbe2dbb170d04bbe48a309f330942ac7ecdfa49d74",
+    "STT-SALE-DELIVERY": "sha256:d72c46cdec452f8678b66d9da082b095702180d785a55652929a25ce1a548cdb",
+    "STT-SALE-NONDELIVERY": "sha256:1dcb0f023d597c335d70950d099c989cc02616444ed09c8dbd4c237070e55836"
+  },
+  "instruments": {
+    "act": {
+      "citation": "Income-tax Act, 1961 (43 of 1961)",
+      "assentedOn": "1961-09-13",
+      "inForceFrom": "1962-04-01",
+      "gazetteRef": "the 1961 Gazette of India issue not found — egazette, India Code, the Goa Official Gazette 1987–2014 and the owner's ChatGPT share t_6ad20d9ccc688191a3d9b332798e0c0a searched (W-078j6b)",
+      "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+      "verificationLevel": "SOURCE_CHECKED",
+      "note": "assent \"[13th September, 1961.]\" (p.30) and commencement s.1(3) read in the thc.nic.in copy, current to Act 7 of 2019; the Gazette of India reference was not read"
+    },
+    "financeAct": {
+      "citation": "Finance Act, 2023 (8 of 2023)",
+      "assentedOn": "2023-03-31",
+      "inForceFrom": "2023-04-01",
+      "gazetteRef": "CG-DL-E-31032023-244830",
+      "sourceUrl": "https://egazette.gov.in/WriteReadData/2023/244830.pdf",
+      "verificationLevel": "SOURCE_CHECKED",
+      "note": "the Act that made a debt-type fund's unit bought from 1-4-2023 short-term (s.24, p.27) and capped the new house at ten crore rupees (s.30, p.28), both for AY 2024-25 on (docs/taxplanning-build/sources/2026-10-10-act-chain-2019-2026.md A6)"
+    },
+    "rules": {
+      "citation": "Income-tax Rules, 1962",
+      "inForceFrom": "1962-04-01",
+      "gazetteRef": "S.O. 969(E), 26-3-1962, Gazette of India Extraordinary Part II s.3(ii)",
+      "sourceUrl": "https://egazette.gov.in/WriteReadData/2021/225670.pdf",
+      "verificationLevel": "SOURCE_CHECKED",
+      "note": "citation, number, date and Gazette part read in the Gazette's own recitals: \"The principle rules were published in the Gazette of India, Extraordinary, Part II, Section 3, sub-section (ii) vide notification number. S.O. 969 dated the 26th March, 1962\" (G.S.R. 155(E), egazette 2021/225670 p.3; also G.S.R. 615(E) 2023/248178, G.S.R. 664(E) 2020/222660 p.2); r.1(2) \"They shall come into force on the 1st day of April, 1962\" read in the Income Tax Department's consolidated rule 1 (D-173 C5a); the 1962 Gazette facsimile is not on egazette and is unread (docs/taxplanning-build/sources/2026-10-11-rules-2a-to-26c.md G1–G2)"
+    }
+  }
+}

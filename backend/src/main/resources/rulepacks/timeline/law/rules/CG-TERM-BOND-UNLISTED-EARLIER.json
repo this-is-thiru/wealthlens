@@ -1,14 +1,14 @@
 {
   "ruleId": "CG-TERM-BOND-UNLISTED-EARLIER",
   "ruleSet": "RS-CG-TERM",
-  "_note": "An unlisted bond or debenture, not market-linked, sold before 23-7-2024 is short-term if held for not more than thirty-six months: s.50AA reached one only when transferred, redeemed or matured on or after that day. TY 2024-25 only: the Finance (No. 2) Act, 2024 s.3(b) put twenty-four months from 23-7-2024, and no later year holds an earlier transfer (W-636, D-1610).",
+  "_note": "An unlisted bond or debenture, not market-linked, sold before 23-7-2024 is short-term if held for not more than thirty-six months: s.50AA reached one only when transferred, redeemed or matured on or after that day. TY 2023-24 and 2024-25 only (W-637, D-1611): the Finance (No. 2) Act, 2024 s.3(b) put twenty-four months from 23-7-2024, and no later year holds an earlier transfer (W-636, D-1610).",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {

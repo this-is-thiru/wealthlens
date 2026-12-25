@@ -1,0 +1,78 @@
+{
+  "ruleId": "CG-GIFT-ESOP",
+  "ruleSet": "RS-CG-GIFT-TRANSFER",
+  "_note": "A gift of shares, debentures or warrants allotted by a company to its employees under its Employees' Stock Option Plan or Scheme is a transfer: 1961 s.47(iii)'s proviso takes it out of the gift exemption. Inserted by the Finance Act, 2000 s.21(a) w.e.f. 1-4-2001; its words for the plan substituted by the Finance Act, 2001 s.29(a) (docs/taxplanning-build/sources/2026-12-25-esop-gift-proviso.md). Finance (No. 2) Act, 2024 s.19 (Gazette 2024/256436, p.23) substitutes s.47(iii) from 1-4-2025 with no such proviso, so TY 2024-25 is the last year with this row, one version with TY 2023-24 (D-1515 R1a). Conditions only: the node refuses a gift a row reaches, since s.48's proviso (the market value on the day of the gift) is not computed (W-609, D-1614). An ESOP lot is read from its recorded acquisition mode; whether the plan followed the Central Government's guidelines is not recorded, so every such lot is taken to.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2023-04-01",
+        "to": "2025-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.47(iii)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "presence": "ABSENT_IN_THIS_ACT"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "AnyOf",
+              "any": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "EQUITY"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "BOND"
+                }
+              ]
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.acquisition",
+              "code": "ESOP"
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2000 (10 of 2000), s.21(a) — Income-tax Act, 1961 s.47(iii): proviso inserted w.e.f. 1-4-2001; its words for the plan substituted by the Finance Act, 2001 (14 of 2001), s.29(a)",
+        "gazetteRef": "Gazette of India, Extraordinary, Part II, Section 1, 12-5-2000 — as stated in its reprint, Official Gazette, Government of Goa, Series I No. 46, 13-2-2003",
+        "notifiedOn": "2000-05-12",
+        "effectiveFrom": "2001-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://goaprintingpress.gov.in/downloads/0203/0203-46-SI-OG.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://goaprintingpress.gov.in/downloads/0203/0203-46-SI-OG.pdf",
+        "sourceDescription": "Finance Act, 2000 s.21(a), Goa reprint PDF p.15; Finance Act, 2001 s.29(a), Goa Series I No. 8, 26-5-2005, PDF p.14; Income-tax Act, 1961 s.47(iii), thc.nic.in copy p.264 (docs/taxplanning-build/sources/2026-12-25-esop-gift-proviso.md)",
+        "accessedOn": "2026-12-25",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://goaprintingpress.gov.in/downloads/0203/0203-46-SI-OG.pdf",
+    "sourceDescription": "Finance Act, 2000 s.21(a), Goa reprint PDF p.15",
+    "accessedOn": "2026-12-25",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

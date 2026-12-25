@@ -8,7 +8,7 @@
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {
@@ -60,7 +60,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://egazette.gov.in/WriteReadData/2023/244830.pdf",
-        "sourceDescription": "Gazette CG-DL-E-31032023-244830, Finance Act, 2023 s.24, p.27; Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 s.21, p.23 (clause (b) of the Explanation substituted, clause (i) unchanged); no later amendment (docs/taxplanning-build/sources/2026-11-29-bonds-and-debentures.md B2, B3); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "sourceDescription": "Gazette CG-DL-E-31032023-244830, Finance Act, 2023 s.24, p.27; Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 s.21, p.23 (clause (b) of the Explanation substituted, clause (i) unchanged); no later amendment (docs/taxplanning-build/sources/2026-11-29-bonds-and-debentures.md B2, B3); TY 2023-24 and 2024-25 (W-636, W-637): in force for AY 2024-25 and AY 2025-26, unchanged in both",
         "accessedOn": "2026-11-29",
         "verificationLevel": "SOURCE_CHECKED"
       }

@@ -8,7 +8,7 @@
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {
@@ -47,7 +47,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
-        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.55(2)(b)(iii), p.302, and s.46(1), (2), p.264; s.55(2)(iii) as enacted in the same words, Acts of the Parliament of India, 1961, p.319; amendments to s.55 after the thc copy touch none of (2)(b)(iii), and none of the amending Acts read amends s.46 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 36 – 41); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.55(2)(b)(iii), p.302, and s.46(1), (2), p.264; s.55(2)(iii) as enacted in the same words, Acts of the Parliament of India, 1961, p.319; amendments to s.55 after the thc copy touch none of (2)(b)(iii), and none of the amending Acts read amends s.46 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 36 – 41); TY 2023-24 and 2024-25 (W-636, W-637): in force for AY 2024-25 and AY 2025-26, unchanged in both",
         "accessedOn": "2026-12-04",
         "verificationLevel": "SOURCE_CHECKED"
       }

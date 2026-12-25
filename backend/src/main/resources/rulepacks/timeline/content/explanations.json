@@ -976,6 +976,10 @@
       "what": "Of the {in} gain an earlier year left untaxed for a new house, {out} is taxed this year as a long-term gain."
     },
     {
+      "rule": "CG-GIFT-ESOP",
+      "what": "The law of the year taxes a gift of shares received under an employee stock option plan as a transfer."
+    },
+    {
       "rule": "CG-GOLD-BOND-REDEMPTION",
       "what": "This gain of {in} is left out of capital gains: the law does not treat the redemption of this sovereign gold bond as a transfer."
     },
@@ -1016,6 +1020,10 @@
       "what": "With its cost indexed for inflation, the {in} gain is {out}."
     },
     {
+      "rule": "CG-INDEXED-COST-LONG-TERM",
+      "what": "Sold before the index was withdrawn, so its cost is raised for inflation: the {in} gain becomes {out}."
+    },
+    {
       "rule": "CG-TERM-BOND-LISTED",
       "what": "This line decides whether the {in} gain on a listed bond or debenture is short-term or long-term, from how long it was held."
     },
@@ -1046,6 +1054,10 @@
     {
       "rule": "CG-TERM-UNIT-EQUITY-ORIENTED",
       "what": "This line decides whether the {in} gain on units of an equity-oriented fund is short-term or long-term, from how long they were held."
+    },
+    {
+      "rule": "CG-TERM-UNIT-OTHER-LISTED",
+      "what": "This line decides whether the {in} gain on units of a fund that is not equity-oriented, sold on a stock exchange, is short-term or long-term, from how long they were held."
     },
     {
       "rule": "CG-TERM-UNIT-OTHER",

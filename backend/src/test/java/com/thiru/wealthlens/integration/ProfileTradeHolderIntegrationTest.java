@@ -103,6 +103,23 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void capitalGains_whenTheYearIsTheFirstWithSales_showsTheGainAndItsTerm() {
+        // Given — TY 2023-24 (W-637): held 1-6-2022 to 10-7-2023, thirteen months, more than a listed share's twelve
+        String self = idOf(profile("Self", "ABCDE1234F", quoted(ownHolderId(OWNER))));
+        sale("t-2023", null, LocalDate.of(2022, 6, 1), LocalDate.of(2023, 7, 10));
+
+        // When
+        ResponseEntity<String> view = call(HttpMethod.GET, "/profiles/" + self + "/capital-gains/2023", null);
+
+        // Then
+        assertThat(view.getStatusCode()).as(view.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode realised = JsonMapper.builder().build().readTree(view.getBody()).at("/realised");
+        assertThat(realised).hasSize(1);
+        assertThat(realised.at("/0/gain/amountInRupees").decimalValue()).isEqualByComparingTo("50000");
+        assertThat(realised.at("/0/term").asString()).isEqualTo("LONG_TERM");
+    }
+
+    @Test
     void capitalGains_whenTheYearIsHeldForGainsOnly_showsTheGainAndItsTerm() {
         // Given — TY 2024-25 (W-636): held 1-6-2023 to 10-7-2024, thirteen months, more than a listed share's twelve
         String self = idOf(profile("Self", "ABCDE1234F", quoted(ownHolderId(OWNER))));

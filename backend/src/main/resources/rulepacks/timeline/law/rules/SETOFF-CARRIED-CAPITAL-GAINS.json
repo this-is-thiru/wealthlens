@@ -8,7 +8,7 @@
     {
       "validity": {
         "type": "Between",
-        "from": "2024-04-01",
+        "from": "2023-04-01",
         "to": "2025-03-31"
       },
       "regimes": {
@@ -44,7 +44,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
-        "sourceDescription": "Income-tax Act, 1961 s.74(1), (2) p.325 and s.80 p.327, thc.nic.in copy (current to Act 7 of 2019); the Finance Act, 2002 s.29 (Goa reprint, Series I No. 36, 4-12-2003, PDF p.17); no amendment of s.74 or s.80 in the Acts of 2019–2026 (their egazette texts searched); TY 2024-25 (W-636): in force from before 1-4-2024 and unchanged in the year",
+        "sourceDescription": "Income-tax Act, 1961 s.74(1), (2) p.325 and s.80 p.327, thc.nic.in copy (current to Act 7 of 2019); the Finance Act, 2002 s.29 (Goa reprint, Series I No. 36, 4-12-2003, PDF p.17); no amendment of s.74 or s.80 in the Acts of 2019–2026 (their egazette texts searched); TY 2023-24 and 2024-25 (W-636, W-637): in force for AY 2024-25 and AY 2025-26, unchanged in both",
         "accessedOn": "2026-10-18",
         "verificationLevel": "SOURCE_CHECKED"
       }

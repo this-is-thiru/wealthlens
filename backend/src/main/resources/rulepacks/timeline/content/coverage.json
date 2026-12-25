@@ -646,7 +646,7 @@
     {"act": "INCOME_TAX_ACT_1961", "section": "46A", "classification": "MODELLED", "rules": ["CG-BUYBACK-NIL"], "manager": "CapitalGainsFullValue"},
     {"act": "INCOME_TAX_ACT_1961", "section": "47", "classification": "DEFERRED", "tier": "BUILT_SECOND", "assesseeTypes": ["INDIVIDUAL"]},
     {"act": "INCOME_TAX_ACT_1961", "section": "47A", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
-    {"act": "INCOME_TAX_ACT_1961", "section": "48", "classification": "MODELLED", "rules": ["CG-CHARGE-COST", "CG-CHARGE-TRANSFER", "CG-CHARGE-STT", "CG-CHARGE-MISC", "RATE-COST-INFLATION-INDEX", "RATE-CG-COST-INFLATION-INDEX"], "manager": "ChargeDeduction"},
+    {"act": "INCOME_TAX_ACT_1961", "section": "48", "classification": "MODELLED", "rules": ["CG-CHARGE-COST", "CG-CHARGE-TRANSFER", "CG-CHARGE-STT", "CG-CHARGE-MISC", "RATE-COST-INFLATION-INDEX", "RATE-CG-COST-INFLATION-INDEX", "CG-INDEXED-COST-LONG-TERM"], "manager": "ChargeDeduction"},
     {"act": "INCOME_TAX_ACT_1961", "section": "49", "classification": "MODELLED", "rules": ["CG-COST-PREVIOUS-OWNER", "CG-COST-TAXED-ON-RECEIPT"], "manager": "CapitalGainsPreviousOwner"},
     {"act": "INCOME_TAX_ACT_1961", "section": "50", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
     {"act": "INCOME_TAX_ACT_1961", "section": "50A", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
