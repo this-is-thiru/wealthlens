@@ -566,7 +566,7 @@
                                 <param>com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorderTest</param>
                                 <param>com.thiru.wealthlens.portfolio.service.TransactionServiceIdempotencyTest</param>
                                 <param>com.thiru.wealthlens.portfolio.service.TransactionServiceChargesTest</param>
-                                <param>com.thiru.wealthlens.service.TransactionServiceTest</param>
+                                <param>com.thiru.wealthlens.portfolio.service.TransactionServiceTest</param>
                             </targetTests>
                             <excludedGroups>
                                 <excludedGroup>integration</excludedGroup>
