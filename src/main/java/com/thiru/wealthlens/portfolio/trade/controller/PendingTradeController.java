@@ -1,9 +1,11 @@
 package com.thiru.wealthlens.portfolio.trade.controller;
 
+import com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeReleaseResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResponse;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease;
 import com.thiru.wealthlens.portfolio.trade.service.PendingTradeService;
@@ -11,6 +13,7 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
@@ -32,12 +35,19 @@ public class PendingTradeController {
     private final PendingTradeService pendingTradeService;
     private final PendingTradeRelease pendingTradeRelease;
 
+    /** @param reasonCode the reasons to keep, every one when none is named (W-712) */
     @GetMapping
     public PagedModel<PendingTradeResponse> list(
             @CallerEmail String email,
             @RequestParam(required = false) PendingTradeStatus status,
+            @RequestParam(defaultValue = "") List<PendingReasonCode> reasonCode,
             Pageable pageable) {
-        return new PagedModel<>(pendingTradeService.list(UserMail.from(email), status, pageable));
+        return new PagedModel<>(pendingTradeService.list(UserMail.from(email), status, reasonCode, pageable));
+    }
+
+    @GetMapping("/counts")
+    public List<PendingReasonCount> counts(@CallerEmail String email) {
+        return pendingTradeService.countsByReason(UserMail.from(email));
     }
 
     @PostMapping("/{id}/resolution")

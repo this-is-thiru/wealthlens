@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.holding.controller;
 
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryResponse;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
@@ -9,6 +10,7 @@ import com.thiru.wealthlens.shared.web.MeApi;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
@@ -28,11 +30,12 @@ public class HoldingEntriesController {
 
     private final HoldingLedger holdingLedger;
 
-    /** Every entry, or with {@code ids} those entries alone (W-668). */
+    /** Every entry, or with {@code ids} those entries alone (W-668), narrowed by the filter's parameters (W-713). */
     @GetMapping
-    public PagedModel<HoldingEntryResponse> entries(@CallerEmail String email, @RequestParam Optional<List<String>> ids, Pageable pageable) {
-        Page<HoldingEntry> entries = ids.map(named -> holdingLedger.newestFirst(email, named, pageable))
-                .orElseGet(() -> holdingLedger.newestFirst(email, pageable));
+    public PagedModel<HoldingEntryResponse> entries(@CallerEmail String email, @RequestParam Optional<List<String>> ids,
+            @ParameterObject HoldingEntryFilter filter, Pageable pageable) {
+        Page<HoldingEntry> entries = ids.map(named -> holdingLedger.newestFirst(email, named, filter.matching(), pageable))
+                .orElseGet(() -> holdingLedger.newestFirst(email, filter.matching(), pageable));
         return new PagedModel<>(entries.map(HoldingEntryResponse::from));
     }
 

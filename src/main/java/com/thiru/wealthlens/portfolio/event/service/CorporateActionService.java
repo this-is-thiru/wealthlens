@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.event.service;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionFilter;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.HoldingOutcome;
@@ -66,6 +67,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -209,8 +211,11 @@ public class CorporateActionService {
         return "Priority has been updated for the action: " + id + " stock: " + entity.getStockCode() + " from: " + existingPriority + " to: " + priority;
     }
 
-    public Page<CorporateActionEntity> getCorporateActions(List<String> ids, Pageable pageable) {
-        return corporateActionRepository.findByIdIn(ids, latestRecordFirst(pageable));
+    /** The recorded actions the filter keeps, of every stock or of those {@code ids} alone. */
+    public Page<CorporateActionEntity> getCorporateActions(Optional<List<String>> ids, CorporateActionFilter filter, Pageable pageable) {
+        Specification<CorporateActionEntity> matching = filter.matching();
+        return corporateActionRepository.findAll(
+                ids.map(named -> matching.and((action, _, _) -> action.get("id").in(named))).orElse(matching), latestRecordFirst(pageable));
     }
 
     /** Removes an action recorded by mistake; refused once holdings, trades or the ISINs on file rest on it (W-656). */
@@ -228,10 +233,6 @@ public class CorporateActionService {
                     + ", so it cannot be deleted");
         }
         corporateActionRepository.delete(action);
-    }
-
-    public Page<CorporateActionEntity> getAllCorporateActions(Pageable pageable) {
-        return corporateActionRepository.findAll(latestRecordFirst(pageable));
     }
 
     /** Corporate actions have no stored order, so a page reads the latest record date first, the id breaking a tie (D-861 C3a). */

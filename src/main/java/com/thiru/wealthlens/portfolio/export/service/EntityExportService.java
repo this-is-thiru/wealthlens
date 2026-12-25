@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.export.service;
 
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryResponse;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
@@ -67,9 +68,15 @@ public class EntityExportService {
         };
     }
 
+    /** The entries the filter keeps, oldest first, in every column (W-713). */
+    public FileStream holdingEntries(UserMail userMail, HoldingEntryFilter filter) {
+        return stream("holding-entries-", PortfolioExcelExporter.holdingEntries(holdingLedger.entriesOf(userMail.getEmail()).stream()
+                .filter(filter.matching()).map(HoldingEntryResponse::from).toList(), List.of()));
+    }
+
     private ByteArrayInputStream holdingEntries(UserMail userMail, EntityExportRequest exportRequest) {
         if (exportRequest.getQueryFilters() != null && !exportRequest.getQueryFilters().isEmpty()) {
-            throw new BadRequestException("holding-entries is exported whole: it takes no queryFilters");
+            throw new BadRequestException("holding-entries is exported whole: it takes no queryFilters; for some of them, use GET /api/v1/me/portfolio/holding-entries/download");
         }
         return PortfolioExcelExporter.holdingEntries(
                 holdingLedger.entriesOf(userMail.getEmail()).stream().map(HoldingEntryResponse::from).toList(),

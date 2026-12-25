@@ -9,7 +9,9 @@ import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,7 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
 
     private static final String EMAIL = "perform-answer@example.com";
     private static final String PERFORM = "/api/v1/me/corporate-actions/perform";
+    private static final String ACTIONS = "/api/v1/me/corporate-actions";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @BeforeEach
@@ -92,6 +95,59 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
         assertThat(action.get("outcome").asString()).isEqualTo("ALREADY_PERFORMED");
         assertThat(action.get("reason").asString()).contains("already performed");
         assertThat(action.get("holdings").size()).isZero();
+    }
+
+    @Test
+    void held_whenASplitIsPerformed_movesItFromStillToApplyToApplied() {
+        // Given: Infosys held before its split; Reliance split too, but never held
+        trade("INFY", "BUY", 10, 1000, "2024-01-01");
+        String splitId = split("INFY", LocalDate.of(2024, 2, 1)).getId();
+        split("RELIANCE", LocalDate.of(2024, 2, 1));
+
+        // When
+        JsonNode before = get("/api/v1/me/corporate-actions/held?applied=false").get("content");
+        perform("JANUARY", 2024);
+        JsonNode stillToApply = get("/api/v1/me/corporate-actions/held?applied=false").get("content");
+        JsonNode applied = get("/api/v1/me/corporate-actions/held?applied=true").get("content");
+
+        // Then
+        assertThat(before.size()).as(before::toString).isEqualTo(1);
+        assertThat(before.get(0).get("action").get("id").asString()).isEqualTo(splitId);
+        assertThat(before.get(0).get("brokerName").asString()).isEqualTo("ZERODHA");
+        assertThat(before.get(0).hasNonNull("appliedAt")).isFalse();
+        assertThat(stillToApply.size()).as(stillToApply::toString).isZero();
+        assertThat(applied.size()).as(applied::toString).isEqualTo(1);
+        assertThat(applied.get(0).get("action").get("id").asString()).isEqualTo(splitId);
+        assertThat(applied.get(0).get("appliedAt").asString()).endsWith("Z");
+    }
+
+    @Test
+    void corporateActions_whenSearched_answersThoseMatchingEveryPartAlone() {
+        // Given
+        String inFebruary = split("INFY", LocalDate.of(2024, 2, 1)).getId();
+        String inMarch = split("INFY", LocalDate.of(2024, 3, 1)).getId();
+        split("RELIANCE", LocalDate.of(2024, 2, 1));
+
+        // When / Then
+        assertThat(idsOf("search=inf")).containsExactly(inMarch, inFebruary);
+        assertThat(idsOf("search=inf&from=2024-01-15&to=2024-02-01")).containsExactly(inFebruary);
+        assertThat(idsOf("search=inf%20reliance")).isEmpty();
+        assertThat(idsOf("type=BONUS")).isEmpty();
+        assertThat(idsOf("type=STOCK_SPLIT")).hasSize(3);
+        assertThat(idsOf("type=STOCK_SPLIT&ids=" + inFebruary)).containsExactly(inFebruary);
+        assertThat(call(HttpMethod.GET, ACTIONS + "?from=2024-01-15", "USER", null).getStatusCode().value()).isEqualTo(400);
+    }
+
+    private List<String> idsOf(String query) {
+        List<String> ids = new ArrayList<>();
+        get(ACTIONS + "?" + query).get("content").forEach(action -> ids.add(action.get("id").asString()));
+        return ids;
+    }
+
+    private JsonNode get(String path) {
+        ResponseEntity<String> answered = call(HttpMethod.GET, path, "USER", null);
+        assertThat(answered.getStatusCode().value()).as(answered.getBody()).isEqualTo(200);
+        return JSON.readTree(answered.getBody());
     }
 
     private CorporateActionEntity split(String stockCode, LocalDate recordDate) {

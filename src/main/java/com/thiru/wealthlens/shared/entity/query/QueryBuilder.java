@@ -28,6 +28,11 @@ public final class QueryBuilder {
         return Specification.allOf(Stream.concat(Stream.of(owned), asked).toList());
     }
 
+    /** For a table whose rows belong to nobody, such as the corporate actions (W-711); one with an owner is searched by {@link #build}. */
+    public static <T> Specification<T> buildForSharedRows(Map<String, SearchableField> fields, List<QueryFilter> queryFilters) {
+        return Specification.allOf(queryFilters.stream().map(filter -> QueryBuilder.<T>toSpecification(fields, filter)).toList());
+    }
+
     private static <T> Specification<T> toSpecification(Map<String, SearchableField> fields, QueryFilter filter) {
         if (filter.getLogicalOperation() == LogicalOperation.OR || filter.getExpressionLogicalOperation() == LogicalOperation.OR) {
             throw new BadRequestException("Filters are joined by AND; put the ones of which any may hold in a group: {\"anyOf\": [...]}");

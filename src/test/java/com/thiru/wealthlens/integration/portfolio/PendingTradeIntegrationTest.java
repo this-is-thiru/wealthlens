@@ -78,6 +78,35 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void list_whenReasonsAreAsked_answersThoseAloneAndTheCountsNameEach() {
+        // Given: two sales short of shares, one resembling a trade, and one short sale already answered
+        savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:c1", TransactionType.SELL, 1, 10.0, LocalDate.of(2025, 5, 1));
+        savePending("TCS", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:c2", TransactionType.SELL, 1, 10.0, LocalDate.of(2025, 5, 2));
+        savePending("INFY", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:c3", TransactionType.BUY, 1, 10.0, LocalDate.of(2025, 5, 3));
+        PendingTradeEntity answered = savePending("TCS", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:c4", TransactionType.SELL, 1, 10.0,
+                LocalDate.of(2025, 5, 4));
+        answered.setStatus(PendingTradeStatus.NOT_A_TRADE);
+        pendingTradeRepository.save(answered);
+
+        // When / Then
+        client.get().uri("/api/v1/me/portfolio/pending-trades?reasonCode=EXCEEDS_HOLDING").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200).expectBody()
+                .jsonPath("$.page.totalElements").isEqualTo(2)
+                .jsonPath("$.content[0].stockCode").isEqualTo("INFY")
+                .jsonPath("$.content[1].stockCode").isEqualTo("TCS");
+        client.get().uri("/api/v1/me/portfolio/pending-trades?reasonCode=EXCEEDS_HOLDING,RESEMBLES_RECORDED")
+                .header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.page.totalElements").isEqualTo(3);
+        client.get().uri("/api/v1/me/portfolio/pending-trades/counts").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200).expectBody()
+                .jsonPath("$.length()").isEqualTo(2)
+                .jsonPath("$[?(@.reasonCode == 'EXCEEDS_HOLDING')].count").isEqualTo(2)
+                .jsonPath("$[?(@.reasonCode == 'RESEMBLES_RECORDED')].count").isEqualTo(1);
+        client.get().uri("/api/v1/me/portfolio/pending-trades/counts").header("Authorization", "Bearer " + generateToken("other@example.com"))
+                .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.length()").isEqualTo(0);
+    }
+
+    @Test
     void release_whenAnImportedSaleIsStillShort_updatesTheNumbersAndLeavesItPending() {
         // Given — a 4-share sale with no holding, and stale quantities on its held row
         PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",

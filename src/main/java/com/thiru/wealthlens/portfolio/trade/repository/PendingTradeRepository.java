@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.repository;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
@@ -20,6 +21,10 @@ import org.springframework.data.repository.query.Param;
 public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity, String> {
 
     long countByEmailAndStatusAndReasonCodeIn(String email, PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes);
+
+    @Query("SELECT new com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount(p.reasonCode, COUNT(p)) FROM PendingTradeEntity p"
+            + " WHERE p.email = :email AND p.status = :status GROUP BY p.reasonCode ORDER BY p.reasonCode")
+    List<PendingReasonCount> countByReason(@Param("email") String email, @Param("status") PendingTradeStatus status);
 
     boolean existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeIn(
             String email, String stockCode, BrokerName brokerName, String accountHolderId,

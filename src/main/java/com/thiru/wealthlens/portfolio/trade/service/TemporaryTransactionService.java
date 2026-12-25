@@ -54,7 +54,7 @@ public class TemporaryTransactionService {
     }
 
     /** The date an action is due by: its ex-date, or its record date when it has none (W-556; V49's COALESCE). */
-    private static LocalDate boundaryOf(CorporateActionEntity action) {
+    public static LocalDate boundaryOf(CorporateActionEntity action) {
         return action.getExDate() != null ? action.getExDate() : action.getRecordDate();
     }
 
