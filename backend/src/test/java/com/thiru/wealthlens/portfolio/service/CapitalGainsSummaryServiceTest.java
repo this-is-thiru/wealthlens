@@ -308,6 +308,23 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
+    void summaryFor_whenAnExchangeTradedFundsBreakdownsHaveNoSttLine_recordsBothSidesAsUnknown() {
+        // Given — W-651: its purchase bears no tax, and its sale has no line where its holdings shares were not on file
+        TradeOutcomeEntity unit = row("F", AssetType.EQUITY, 120, 100, 1);
+        unit.setBuyChargeBreakup(Map.of("BROKERAGE", 0.0));
+        unit.setSellChargeBreakup(Map.of("BROKERAGE", 0.0));
+        when(instrumentService.kindsOf(Set.of("STOCK-F"))).thenReturn(Map.of("STOCK-F", InstrumentKind.EXCHANGE_TRADED_FUND));
+        when(instrumentFundSharesService.sharesFor(anyString(), any())).thenReturn(Optional.of(new FundShares(9_990, 10, 0, 0, 0)));
+
+        // When
+        CapitalGainsBucket only = summaryOf(List.of(unit)).buckets().getFirst();
+
+        // Then
+        assertThat(only.sttOnAcquisition()).isEqualTo(SttEvidence.UNKNOWN);
+        assertThat(only.sttOnTransfer()).isEqualTo(SttEvidence.UNKNOWN);
+    }
+
+    @Test
     void summaryFor_whenOnlyTheBuyHasNoBreakdown_recordsEachSideAsItStands() {
         // Given — the buy predates the charge engine; the sale's breakdown levied STT
         TradeOutcomeEntity row = soldWithStt(row("W", AssetType.EQUITY, 120, 100, 1));

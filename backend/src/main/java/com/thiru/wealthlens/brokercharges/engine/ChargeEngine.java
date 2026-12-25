@@ -66,6 +66,7 @@ public class ChargeEngine {
     private final ChargeInstrumentResolver instrumentResolver;
     private final ChargeCalculatorRegistry calculatorRegistry;
     private final ChargeFormulaEvaluator formulaEvaluator;
+    private final InstrumentAttributes instrumentAttributes;
 
     /**
      * What this event costs, line by line.
@@ -73,10 +74,11 @@ public class ChargeEngine {
      * @throws BadRequestException if a rule cannot be priced unambiguously — a rate card defect is
      *                             surfaced rather than absorbed into a zero
      */
-    public ChargeComputation compute(ChargeContext context) {
-        if (context == null) {
+    public ChargeComputation compute(ChargeContext trade) {
+        if (trade == null) {
             throw new IllegalArgumentException("Charge context must not be null");
         }
+        ChargeContext context = instrumentAttributes.describe(trade);
 
         ChargeScheduleEntity schedule = scheduleResolver.resolve(context).orElse(null);
         if (schedule == null) {
@@ -156,12 +158,7 @@ public class ChargeEngine {
         putIfPresent(attributes, "planType", name(instrument.getPlanType()));
         putIfPresent(attributes, "amc", instrument.getAmc());
 
-        return new ChargeContext(
-                context.email(), context.transactionId(), context.orderId(), context.stockCode(),
-                context.accountHolderId(), context.brokerName(), context.assetType(), context.segment(),
-                context.exchange(), context.planCode(), context.event(), context.transactionDate(),
-                context.corporateActionType(), context.quantity(), context.price(), context.lotSize(),
-                context.baseAmounts(), context.lots(), attributes);
+        return context.withAttributes(attributes);
     }
 
     private static void putIfPresent(Map<String, Object> attributes, String name, Object value) {
@@ -371,6 +368,10 @@ public class ChargeEngine {
 
     private void evaluateOnce(SourcedRule sourced, ChargeContext context, ChargeAccumulator accumulator) {
         ChargeRule rule = sourced.rule();
+        if (lacksFundShares(rule, context)) {
+            accumulator.notPriced(rule.getCode());
+            return;
+        }
         if (!formulaEvaluator.matches(rule.getEligibility(), context, accumulator)) {
             return;
         }
@@ -380,6 +381,12 @@ public class ChargeEngine {
         BigDecimal amount = ChargeRounding.apply(applyModifiers(rule, raw), rule.getRounding());
 
         accumulator.add(lineOf(sourced, base, amount));
+    }
+
+    /** Whether the rule turns on a fund's holdings shares that are not registered: a gap to report, never a charge of nothing (W-651). */
+    private boolean lacksFundShares(ChargeRule rule, ChargeContext context) {
+        return formulaEvaluator.referencedVariables(rule.getEligibility()).stream()
+                .anyMatch(name -> InstrumentAttributes.FUND_SHARES.contains(name) && !context.attributes().containsKey(name));
     }
 
     /**

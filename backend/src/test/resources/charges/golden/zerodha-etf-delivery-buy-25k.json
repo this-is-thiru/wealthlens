@@ -1,0 +1,12 @@
+{
+  "name": "zerodha-etf-delivery-buy-25k",
+  "describes": "W-651: 100 units of an exchange-traded fund at ₹250. The law taxes no purchase of a fund's unit (a share bears ₹25). Exchange 0.7425 → 0.74, SEBI and IPFT 0.025 → 0.03 each, stamp duty 3.75 → 4, GST 18% of 0.80 = 0.144 → 0.14.",
+  "context": { "brokerName": "ZERODHA", "assetType": "EQUITY", "instrumentKind": "EXCHANGE_TRADED_FUND", "segment": "DELIVERY", "exchange": "NSE",
+               "event": "BUY", "price": 250, "quantity": 100, "transactionDate": "2025-06-02" },
+  "fundShares": { "listedEquity": 9990, "fundUnits": 0, "fundEquity": 0 },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXCHANGE_TXN": 0.74, "SEBI_FEE": 0.03, "IPFT": 0.03, "STAMP_DUTY": 4.00, "GST": 0.14 },
+    "total": 4.94,
+    "resolution": "RESOLVED"
+  }
+}

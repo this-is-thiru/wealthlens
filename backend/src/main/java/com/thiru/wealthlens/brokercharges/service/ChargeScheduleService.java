@@ -129,7 +129,8 @@ public class ChargeScheduleService {
                 name(schedule.getAssetType()),
                 name(schedule.getSegment()),
                 schedule.getExchange(),
-                schedule.getPlanCode());
+                schedule.getPlanCode(),
+                name(schedule.getInstrumentKind()));
 
         if (found.isEmpty()) {
             return;

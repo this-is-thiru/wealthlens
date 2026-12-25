@@ -106,6 +106,12 @@ public class InstrumentService {
         return instrumentRepository.findById(stockCode).flatMap(InstrumentEntity::bondFacts);
     }
 
+    /** What the instrument is; empty when its kind is not on file. Read by id, so a trade that has just checked its type reads nothing again. */
+    @Transactional(readOnly = true)
+    public Optional<InstrumentKind> kindOf(String stockCode) {
+        return instrumentRepository.findById(stockCode).map(InstrumentEntity::getKind);
+    }
+
     /** What each instrument is, by stock code; one whose kind is not on file is left out. */
     @Transactional(readOnly = true)
     public Map<String, InstrumentKind> kindsOf(Collection<String> stockCodes) {

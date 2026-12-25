@@ -1,0 +1,11 @@
+{
+  "name": "zerodha-etf-delivery-sell-100k-without-figures",
+  "describes": "W-651: no holdings figures on file, so whether the sale is taxed is unknown. The rest is priced and the gap is recorded, never a silent nil.",
+  "context": { "brokerName": "ZERODHA", "assetType": "EQUITY", "instrumentKind": "EXCHANGE_TRADED_FUND", "segment": "DELIVERY", "exchange": "NSE",
+               "event": "SELL", "price": 1000, "quantity": 100, "transactionDate": "2025-06-02" },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXCHANGE_TXN": 2.97, "SEBI_FEE": 0.10, "IPFT": 0.10, "DP": 13.00, "GST": 2.91 },
+    "total": 19.08,
+    "resolution": "RULE_NOT_PRICED"
+  }
+}

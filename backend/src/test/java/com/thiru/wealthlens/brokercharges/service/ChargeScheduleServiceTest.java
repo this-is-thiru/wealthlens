@@ -20,6 +20,7 @@ import com.thiru.wealthlens.brokercharges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -212,6 +213,7 @@ class ChargeScheduleServiceTest {
         schedule.setSegment(TradeSegment.INTRADAY);
         schedule.setExchange("NSE");
         schedule.setPlanCode("PLAN_A");
+        schedule.setInstrumentKind(InstrumentKind.EXCHANGE_TRADED_FUND);
         givenNoIncumbent();
         when(chargeScheduleRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
@@ -220,7 +222,7 @@ class ChargeScheduleServiceTest {
 
         // Then
         verify(chargeScheduleRepository).findOpenScheduleForScope(
-                BrokerName.ZERODHA, "EQUITY", "INTRADAY", "NSE", "PLAN_A");
+                BrokerName.ZERODHA, "EQUITY", "INTRADAY", "NSE", "PLAN_A", "EXCHANGE_TRADED_FUND");
     }
 
     @Test
@@ -237,7 +239,7 @@ class ChargeScheduleServiceTest {
 
         // Then
         verify(chargeScheduleRepository).findOpenScheduleForScope(
-                BrokerName.ZERODHA, null, null, null, null);
+                BrokerName.ZERODHA, null, null, null, null, null);
     }
 
     // ---------------------------------------------------------------- read and close
@@ -345,12 +347,12 @@ class ChargeScheduleServiceTest {
     // ---------------------------------------------------------------- fixtures
 
     private void givenNoIncumbent() {
-        when(chargeScheduleRepository.findOpenScheduleForScope(any(), any(), any(), any(), any()))
+        when(chargeScheduleRepository.findOpenScheduleForScope(any(), any(), any(), any(), any(), any()))
                 .thenReturn(Optional.empty());
     }
 
     private void givenIncumbent(ChargeScheduleEntity incumbent) {
-        when(chargeScheduleRepository.findOpenScheduleForScope(any(), any(), any(), any(), any()))
+        when(chargeScheduleRepository.findOpenScheduleForScope(any(), any(), any(), any(), any(), any()))
                 .thenReturn(Optional.of(incumbent));
     }
 

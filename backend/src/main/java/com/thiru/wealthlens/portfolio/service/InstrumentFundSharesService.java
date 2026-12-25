@@ -71,6 +71,13 @@ public class InstrumentFundSharesService {
                 .map(InstrumentFundSharesEntity::shares);
     }
 
+    /** The fund's shares for {@code year}, or for the latest year before it; empty when none of them is registered. */
+    @Transactional(readOnly = true)
+    public Optional<FundShares> latestSharesFor(String stockCode, FinancialYear year) {
+        return instrumentFundSharesRepository.findFirstByStockCodeAndTaxYearLessThanEqualOrderByTaxYearDesc(stockCode, year.label())
+                .map(InstrumentFundSharesEntity::shares);
+    }
+
     /** Every fund's shares, by fund then year. */
     @Transactional(readOnly = true)
     public Page<InstrumentFundSharesResponse> funds(Pageable pageable) {

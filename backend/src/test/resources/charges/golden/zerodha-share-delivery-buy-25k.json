@@ -1,0 +1,11 @@
+{
+  "name": "zerodha-share-delivery-buy-25k",
+  "describes": "W-651: a share of the amount of the fund's purchase keeps its tax: 0.1% of 25,000 is ₹25.",
+  "context": { "brokerName": "ZERODHA", "assetType": "EQUITY", "segment": "DELIVERY", "exchange": "NSE",
+               "event": "BUY", "price": 250, "quantity": 100, "transactionDate": "2025-06-02" },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "STT": 25.00, "EXCHANGE_TXN": 0.74, "SEBI_FEE": 0.03, "IPFT": 0.03, "STAMP_DUTY": 4.00, "GST": 0.14 },
+    "total": 29.94,
+    "resolution": "RESOLVED"
+  }
+}

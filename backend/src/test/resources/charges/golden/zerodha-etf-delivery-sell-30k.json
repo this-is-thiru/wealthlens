@@ -1,0 +1,12 @@
+{
+  "name": "zerodha-etf-delivery-sell-30k",
+  "describes": "W-651: the same units sold at ₹300. 0.001% of 30,000 is 0.30, ₹0 to the rupee, and the line is kept (a share bears ₹30). Exchange 0.891 → 0.89, SEBI and IPFT 0.03 each, DP 13, GST 18% of 13.95 = 2.511 → 2.51.",
+  "context": { "brokerName": "ZERODHA", "assetType": "EQUITY", "instrumentKind": "EXCHANGE_TRADED_FUND", "segment": "DELIVERY", "exchange": "NSE",
+               "event": "SELL", "price": 300, "quantity": 100, "transactionDate": "2025-06-02" },
+  "fundShares": { "listedEquity": 9990, "fundUnits": 0, "fundEquity": 0 },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "STT": 0.00, "EXCHANGE_TXN": 0.89, "SEBI_FEE": 0.03, "IPFT": 0.03, "DP": 13.00, "GST": 2.51 },
+    "total": 16.46,
+    "resolution": "RESOLVED"
+  }
+}

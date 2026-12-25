@@ -20,6 +20,7 @@ import com.thiru.wealthlens.brokercharges.entity.ChargeSlab;
 import com.thiru.wealthlens.brokercharges.repository.ChargeCatalogueRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
@@ -284,6 +285,18 @@ class ChargeScheduleValidatorTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("statutory")
                 .hasMessageContaining("instrument profile");
+    }
+
+    @Test
+    void validate_whenACardNamesAKindThatTradesUnderAnotherAssetType_isRejected() {
+        // Given — an exchange-traded fund trades as EQUITY, so this card would never be chosen (W-651)
+        ChargeScheduleEntity statutory = statutory(flat("STT", 100.0, 20));
+        statutory.setAssetType(AssetType.MUTUAL_FUND);
+        statutory.setInstrumentKind(InstrumentKind.EXCHANGE_TRADED_FUND);
+
+        assertThatThrownBy(() -> validator.validate(statutory))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("EXCHANGE_TRADED_FUND, which trades as EQUITY, but its asset type is MUTUAL_FUND");
     }
 
     @Test
