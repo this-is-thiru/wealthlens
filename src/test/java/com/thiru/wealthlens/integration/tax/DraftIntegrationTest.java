@@ -662,10 +662,10 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // blank draft); O4: the save's answer (W-480), the GET and the revision read recorded
         assertThat(atOne).contains("175000");
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        assertThat(jdbc.queryForObject("SELECT inputs_json FROM taxplanning.tax_filing_drafts", String.class)).contains("175000", "BASIC")
+        assertThat(jdbc.queryForObject("SELECT inputs_json FROM tax.tax_filing_drafts", String.class)).contains("175000", "BASIC")
                 .doesNotContain("k1:");
-        assertThat(jdbc.queryForMap("SELECT * FROM taxplanning.tax_draft_revisions WHERE revision_number = 1").toString()).contains("175000", "BASIC");
-        jdbc.queryForList("SELECT * FROM taxplanning.tax_draft_revisions").forEach(stored -> assertThat(stored.toString()).doesNotContain("k1:"));
+        assertThat(jdbc.queryForMap("SELECT * FROM tax.tax_draft_revisions WHERE revision_number = 1").toString()).contains("175000", "BASIC");
+        jdbc.queryForList("SELECT * FROM tax.tax_draft_revisions").forEach(stored -> assertThat(stored.toString()).doesNotContain("k1:"));
         assertThat(accessRecords.findAll())
                 .extracting(AccessRecord::getSubject, AccessRecord::getSubjectId)
                 .containsExactlyInAnyOrder(tuple(ReadSubject.DRAFT, draftId), tuple(ReadSubject.DRAFT, draftId),

@@ -21,12 +21,12 @@ import lombok.Setter;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
- * One typed leg of a corporate action ({@code corporate.corporate_action_legs}, W-540c2, V50).
+ * One typed leg of a corporate action ({@code portfolio.corporate_action_legs}, W-540c2, V50).
  */
 @Data
 @NoArgsConstructor
 @Entity
-@Table(schema = "corporate", name = "corporate_action_legs")
+@Table(schema = "portfolio", name = "corporate_action_legs")
 @EntityListeners(AuditingEntityListener.class)
 public class CorporateActionLegEntity {
 

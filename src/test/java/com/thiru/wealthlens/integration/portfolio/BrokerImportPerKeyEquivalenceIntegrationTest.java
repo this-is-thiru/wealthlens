@@ -240,10 +240,10 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
         return jdbc.queryForList("""
                 SELECT ((to_jsonb(c) - string_to_array(?, ',')) || jsonb_build_object(
                     'lines', COALESCE((SELECT jsonb_agg(to_jsonb(line) - 'user_charge_id' ORDER BY line.line_order)
-                                       FROM brokercharges.user_charge_lines line WHERE line.user_charge_id = c.id), '[]'::jsonb),
+                                       FROM portfolio.user_charge_lines line WHERE line.user_charge_id = c.id), '[]'::jsonb),
                     'amountByCode', COALESCE((SELECT jsonb_object_agg(amount.charge_code, amount.amount)
-                                              FROM brokercharges.user_charge_amounts amount WHERE amount.user_charge_id = c.id), '{}'::jsonb)
-                ))::text FROM brokercharges.user_charges c WHERE c.email = ?
+                                              FROM portfolio.user_charge_amounts amount WHERE amount.user_charge_id = c.id), '{}'::jsonb)
+                ))::text FROM portfolio.user_charges c WHERE c.email = ?
                 """, String.class, AUDIT + ",transaction_id,computed_on", email).stream()
                 .map(BrokerImportPerKeyEquivalenceIntegrationTest::normalize).toList();
     }

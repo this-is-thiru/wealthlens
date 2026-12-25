@@ -162,13 +162,13 @@ class CorporateActionFactsAndLegsIntegrationTest extends AbstractIntegrationTest
     void v50Backfill_whenRunTwice_migratesExistingActionsIdempotently() throws IOException {
         // Given — raw SQL corporate actions inserted without legs (simulating pre-V50 rows)
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        jdbc.update("INSERT INTO corporate.corporate_action (id, stock_code, stock_name, type, asset_type, record_date, ex_date, ratio, priority)"
+        jdbc.update("INSERT INTO portfolio.corporate_action (id, stock_code, stock_name, type, asset_type, record_date, ex_date, ratio, priority)"
                 + " VALUES ('ca-split', 'OLDCO', 'Old Co', 'STOCK_SPLIT', 'EQUITY', DATE '2024-06-01', DATE '2024-06-01', '5:1', 1)");
-        jdbc.update("INSERT INTO corporate.corporate_action (id, stock_code, stock_name, type, asset_type, record_date, ex_date,"
+        jdbc.update("INSERT INTO portfolio.corporate_action (id, stock_code, stock_name, type, asset_type, record_date, ex_date,"
                 + " demerger_ratio, demerger_price_ratio, main_stock_code, main_stock_name, priority)"
                 + " VALUES ('ca-demerge', 'PARCO', 'Parent Co', 'DEMERGER', 'EQUITY', DATE '2025-01-06', DATE '2025-01-06',"
                 + " '1:10', '86.49:13.51', 'PARCO', 'Parent Co', 1)");
-        jdbc.update("INSERT INTO corporate.corporate_action_demerger_stocks (corporate_action_id, stock_code, stock_name, isin)"
+        jdbc.update("INSERT INTO portfolio.corporate_action_demerger_stocks (corporate_action_id, stock_code, stock_name, isin)"
                 + " VALUES ('ca-demerge', 'CHILDCO', 'Child Co', 'INE000D01011')");
         String backfillSql = backfillSqlOfV50();
 
@@ -197,7 +197,7 @@ class CorporateActionFactsAndLegsIntegrationTest extends AbstractIntegrationTest
 
     private static String backfillSqlOfV50() throws IOException {
         String full = new ClassPathResource("db/migration/corporate/V50__corporate_action_facts_and_legs.sql")
-                .getContentAsString(StandardCharsets.UTF_8);
+                .getContentAsString(StandardCharsets.UTF_8).replace("corporate.", "portfolio."); // the schema V81 moved it to
         int start = full.indexOf("-- BACKFILL_START");
         assertThat(start).isPositive();
         return full.substring(start);

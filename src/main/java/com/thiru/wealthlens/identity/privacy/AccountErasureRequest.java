@@ -26,7 +26,7 @@ import org.springframework.modulith.NamedInterface;
 @Data
 @NoArgsConstructor
 @Entity
-@Table(schema = "shared", name = "privacy_erasure_requests")
+@Table(schema = "identity", name = "privacy_erasure_requests")
 @EntityListeners(AuditingEntityListener.class)
 @NamedInterface(name = "erasure", propagate = false)
 public class AccountErasureRequest {

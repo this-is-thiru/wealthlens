@@ -16,7 +16,7 @@ performed rebuilds its holding to take it, or is refused naming it (`portfolio`)
 
 ## 2. Boundaries
 
-- A package of the `portfolio` module; it was the module `corporate` until W-677 (D-1652). Its tables stay in the schema `corporate`.
+- A package of the `portfolio` module; it was the module `corporate` until W-677 (D-1652). Its tables are in the schema `portfolio` (W-694).
 - It reads and writes `portfolio`'s lots and transactions through `PortfolioService`, `TransactionService` and
   `TemporaryTransactionService` (`service/CorporateActionService.java:17` – `:19`, `:50` – `:52`).
 - The rest of `portfolio` reads `CorporateActionType.FILTERABLE_CORPORATE_ACTIONS` to hold trades.

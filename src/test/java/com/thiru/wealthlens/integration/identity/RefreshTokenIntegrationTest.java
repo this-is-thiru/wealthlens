@@ -82,7 +82,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
     }
 
     private List<Map<String, Object>> storedRefreshTokens() {
-        return new JdbcTemplate(postgresDataSource).queryForList("SELECT * FROM auth.refresh_tokens ORDER BY issued_at ASC");
+        return new JdbcTemplate(postgresDataSource).queryForList("SELECT * FROM identity.refresh_tokens ORDER BY issued_at ASC");
     }
 
     @Test
@@ -172,7 +172,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
         registered("USER");
         String first = field(login(), "refresh_token");
         assertThat(storedRefreshTokens()).hasSize(1);
-        new JdbcTemplate(postgresDataSource).update("UPDATE auth.refresh_tokens SET expires_at = ?",
+        new JdbcTemplate(postgresDataSource).update("UPDATE identity.refresh_tokens SET expires_at = ?",
                 Timestamp.from(Instant.now().minusSeconds(1)));
 
         // When / Then

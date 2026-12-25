@@ -7,10 +7,9 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Table;
-import java.util.Map;
 
 /**
- * A table lives in the schema named after the module that owns it (W-399, D-1190 C2a, C3a). The connection's schema is
+ * A table lives in the schema named after the module that owns it (W-399, D-1190 C2a, C3a; W-694). The connection's schema is
  * {@code wealthlens}, which holds only Flyway's history, so a table whose annotation names no schema or another module's is not
  * found by Hibernate's validation at start; this names the mistake at build time instead, and keeps a module from mapping a
  * table that lives in another module's schema.
@@ -18,10 +17,6 @@ import java.util.Map;
 final class ModuleSchemas {
 
     private static final String ROOT = "com.thiru.wealthlens.";
-
-    /** Modules that became folders of another (W-677, W-679, W-690) and kept their schemas, so that no table moved. */
-    private static final Map<String, String> SCHEMAS_KEPT = Map.of("portfolio.event", "corporate", "portfolio.charges", "brokercharges",
-            "identity.auth", "auth", "identity.privacy", "shared", "tax.planning", "taxplanning");
 
     private ModuleSchemas() {
     }
@@ -52,9 +47,6 @@ final class ModuleSchemas {
     }
 
     private static String moduleOf(JavaClass type) {
-        String rest = type.getPackageName().substring(ROOT.length());
-        String[] segments = rest.split("\\.");
-        String folder = segments.length > 1 ? segments[0] + "." + segments[1] : "";
-        return SCHEMAS_KEPT.getOrDefault(folder, segments[0]);
+        return type.getPackageName().substring(ROOT.length()).split("\\.")[0];
     }
 }

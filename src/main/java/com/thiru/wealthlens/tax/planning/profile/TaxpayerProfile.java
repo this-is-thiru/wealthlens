@@ -31,7 +31,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * ({@code DR 14} O1.2).
  */
 @Entity
-@Table(schema = "taxplanning", name = "tax_profiles")
+@Table(schema = "tax", name = "tax_profiles")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor

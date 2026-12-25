@@ -288,7 +288,7 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
     private long storedUnder(String profileId) {
         String draftId = "draft-of-" + profileId;
         long accessRecordCount = new JdbcTemplate(postgresDataSource).queryForObject(
-                "SELECT COUNT(*) FROM taxplanning.tax_access_log WHERE subject_id IN (?, ?, ?)", Long.class, profileId, draftId,
+                "SELECT COUNT(*) FROM tax.tax_access_log WHERE subject_id IN (?, ?, ?)", Long.class, profileId, draftId,
                 "receipt-of-" + profileId);
         return familyMembers.findByProfileIdOrderByAuditMetadataCreatedAtAscIdAsc(profileId).size() + employers.findByProfileId(profileId).size()
                 + landlords.findByProfileId(profileId).size() + lenders.findByProfileId(profileId).size()
@@ -401,7 +401,7 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
         draft.setStatus(DraftStatus.DRAFT);
         draft.setInputsJson("{}");
         filingDrafts.save(draft);
-        new JdbcTemplate(postgresDataSource).update("UPDATE taxplanning.tax_filing_drafts SET updated_at = ? WHERE id = ?",
+        new JdbcTemplate(postgresDataSource).update("UPDATE tax.tax_filing_drafts SET updated_at = ? WHERE id = ?",
                 LocalDateTime.parse("2025-01-01T00:00:00"), "untouched");
         erase(held);
 

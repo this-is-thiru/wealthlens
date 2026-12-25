@@ -105,7 +105,7 @@ class AppliedCorporateActionIntegrationTest extends AbstractChargeAuditIntegrati
         CorporateActionEntity before = saveSplit("BACKCO", LocalDate.of(2024, 6, 15), "2:1");
         CorporateActionEntity after = saveSplit("BACKCO", LocalDate.of(2024, 9, 1), "2:1");
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        jdbc.update("INSERT INTO corporate.lastly_performed_corporate_action (id, email, stock_code, asset_type, action_type,"
+        jdbc.update("INSERT INTO portfolio.lastly_performed_corporate_action (id, email, stock_code, asset_type, action_type,"
                 + " action_date, broker_name) VALUES ('lpca-1', ?, 'BACKCO', 'EQUITY', 'STOCK_SPLIT', DATE '2024-06-15', 'ZERODHA')",
                 USER);
 
@@ -141,8 +141,8 @@ class AppliedCorporateActionIntegrationTest extends AbstractChargeAuditIntegrati
 
     private static String backfillSqlOfV49() throws IOException {
         String full = new ClassPathResource("db/migration/corporate/V49__applied_corporate_actions.sql")
-                .getContentAsString(StandardCharsets.UTF_8);
-        int start = full.indexOf("INSERT INTO corporate.applied_corporate_actions");
+                .getContentAsString(StandardCharsets.UTF_8).replace("corporate.", "portfolio."); // the schema V81 moved it to
+        int start = full.indexOf("INSERT INTO portfolio.applied_corporate_actions");
         assertThat(start).isGreaterThan(0);
         return full.substring(start);
     }

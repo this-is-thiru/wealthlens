@@ -432,7 +432,7 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
     }
 
     private int ledgerRows(String action) {
-        return jdbc().queryForObject("SELECT count(*) FROM corporate.applied_corporate_actions WHERE corporate_action_id = ?"
+        return jdbc().queryForObject("SELECT count(*) FROM portfolio.applied_corporate_actions WHERE corporate_action_id = ?"
                 + " AND account_holder_id = ?", Integer.class, action, holderId(USER, HOLDER));
     }
 

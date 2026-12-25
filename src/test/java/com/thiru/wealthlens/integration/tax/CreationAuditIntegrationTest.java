@@ -134,7 +134,7 @@ class CreationAuditIntegrationTest extends AbstractIntegrationTest {
         // Given — as every landlord stored before W-329b is: no creation fields
         String landlordId = landlordRepository.findAll().getFirst().getId();
         new JdbcTemplate(postgresDataSource)
-                .update("UPDATE taxplanning.tax_landlords SET created_at = NULL, created_by = NULL WHERE id = ?", landlordId);
+                .update("UPDATE tax.tax_landlords SET created_at = NULL, created_by = NULL WHERE id = ?", landlordId);
 
         // When
         created(HttpMethod.PUT, "/profiles/" + profileId + "/landlords/" + landlordId, """
