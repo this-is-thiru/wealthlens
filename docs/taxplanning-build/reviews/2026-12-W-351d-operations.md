@@ -1,7 +1,7 @@
 # W-351d — the operations review: findings
 
-Pass d of W-351 (`plans/W-351d.md`, approved C1a, C2a): the deploy runbook's §0, §1 (its three remaining entries), §2 and
-§3, and `~/wealthlens-runs/deploy-m1.22.sh`, read against `plans/W-351.md`'s nine defect classes. Read 2026-12-05.
+Pass d of W-351 (`plans/W-351d.md` (tag docs-history-m6), approved C1a, C2a): the deploy runbook's §0, §1 (its three remaining entries), §2 and
+§3, and `~/wealthlens-runs/deploy-m1.22.sh`, read against `plans/W-351.md` (tag docs-history-m6)'s nine defect classes. Read 2026-12-05.
 
 **How the statements were run.**
 - The database was a throwaway `postgres:18` container: the image the runbook's `PSQL` uses (`post-deployment-runbook.md:61`).

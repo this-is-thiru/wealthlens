@@ -39,7 +39,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
- * Expected figures worked by hand in plans/W-540d1.md (Numbers): each row's buy value is price × quantity plus its share of the
+ * Expected figures worked by hand in plans/W-540d1.md (tag docs-history-m6) (Numbers): each row's buy value is price × quantity plus its share of the
  * buy charge; its sell value is price × quantity less its share of the sell charge.
  */
 class HoldingReplayTest {
@@ -296,7 +296,7 @@ class HoldingReplayTest {
 
     @Test
     void replay_whenASplitWasPerformedBeforeTheSale_sellsTheSplitShares() {
-        // Given: plans/W-540d1b.md Numbers, row 1 (W-540.md §B5 "Late split", performed in time)
+        // Given: plans/W-540d1b.md (tag docs-history-m6) Numbers, row 1 (W-540.md §B5 "Late split", performed in time)
         TransactionEntity buy = trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY);
         TransactionEntity sale = trade("sell-1", TransactionType.SELL, 6, 520, MAR_1, TradeSegment.DELIVERY);
         ReplayedAction split = new ReplayedAction(action("split-1", CorporateActionType.STOCK_SPLIT, "2:1", null), List.of());
@@ -319,7 +319,7 @@ class HoldingReplayTest {
 
     @Test
     void replay_whenABonusWasAllotted_countsWholeSharesAndSellsTheBonusLotLast() {
-        // Given: plans/W-540d1b.md Numbers, row 2: (7 + 4) whole shares × 1 / 2 = 5 bonus shares, allotted 3 Feb
+        // Given: plans/W-540d1b.md (tag docs-history-m6) Numbers, row 2: (7 + 4) whole shares × 1 / 2 = 5 bonus shares, allotted 3 Feb
         TransactionEntity first = trade("buy-a", TransactionType.BUY, 7, 300, JAN_1, TradeSegment.DELIVERY);
         TransactionEntity second = trade("buy-b", TransactionType.BUY, 4.5, 300, JAN_15, TradeSegment.DELIVERY);
         CorporateActionEntity bonus = action("bonus-1", CorporateActionType.BONUS, "1:2", FEB_3);
@@ -347,7 +347,7 @@ class HoldingReplayTest {
 
     @Test
     void replay_whenABuyFallsBetweenTheRecordDateAndTheAllotment_sellsItBeforeTheBonusLot() {
-        // Given: plans/W-540d1b.md Numbers, row 3: the bonus lot is made on 1 Feb but dated 3 Feb, after the 2 Feb buy
+        // Given: plans/W-540d1b.md (tag docs-history-m6) Numbers, row 3: the bonus lot is made on 1 Feb but dated 3 Feb, after the 2 Feb buy
         TransactionEntity held = trade("buy-a", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY);
         TransactionEntity between = trade("buy-b", TransactionType.BUY, 2, 150, FEB_2, TradeSegment.DELIVERY);
         CorporateActionEntity bonus = action("bonus-1", CorporateActionType.BONUS, "1:1", FEB_3);
@@ -410,7 +410,7 @@ class HoldingReplayTest {
 
     @Test
     void replay_whenADemergerWasPerformed_replaysTheParentMainAndChildHoldingsTogether() {
-        // Given: plans/W-540d1b.md (W-540d1b2) Numbers; PAR becomes MAIN, CHD allotted 5 Feb
+        // Given: plans/W-540d1b.md (tag docs-history-m6) (W-540d1b2) Numbers; PAR becomes MAIN, CHD allotted 5 Feb
         TransactionEntity buyA = stock(trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
         TransactionEntity buyB = stock(trade("buy-b", TransactionType.BUY, 5, 1200, JAN_15, TradeSegment.DELIVERY), "PAR");
         TransactionEntity early = stock(trade("sell-par", TransactionType.SELL, 4, 1100, LocalDate.of(2024, 1, 20),

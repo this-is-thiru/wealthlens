@@ -1,7 +1,7 @@
 # W-351a — the portfolio review: findings
 
-Pass a of W-351 (`plans/W-351.md`, `plans/W-351a.md`; D-1250). Each finding gives the class it belongs to
-(`plans/W-351.md`'s nine), the lines read, an input with the wrong output it gives, a severity and the row placed.
+Pass a of W-351 (`plans/W-351.md` (tag docs-history-m6), `plans/W-351a.md` (tag docs-history-m6); D-1250). Each finding gives the class it belongs to
+(`plans/W-351.md` (tag docs-history-m6)'s nine), the lines read, an input with the wrong output it gives, a severity and the row placed.
 "By reading" means the failure follows from the cited lines and the failing test is the first step of its fix item;
 no code was changed or run in this pass.
 
@@ -270,7 +270,7 @@ it, which is A-13.
 
 ## Close — W-351a (2026-12-05)
 
-- **Read:** all four slices of `plans/W-351a.md`.
+- **Read:** all four slices of `plans/W-351a.md` (tag docs-history-m6).
 - **Found and placed:** 19 findings, A-1 – A-19, as 13 rows:
   - Phase 1, in this order: W-466, W-467, W-468, W-469, W-472, W-473, W-474, W-475, W-476, W-477, W-478;
   - Phase 4: W-470 and W-471 (A-6, A-9, A-16, A-19).

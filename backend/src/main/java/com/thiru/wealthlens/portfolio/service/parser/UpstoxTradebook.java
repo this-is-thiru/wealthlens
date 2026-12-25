@@ -25,7 +25,7 @@ import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DateUtil;
 
 /**
- * Reads Upstox's trade statements in the three layouts of the owner's samples (W-440c2, W-440c3; D-1059, D-1060; {@code plans/W-440.md}
+ * Reads Upstox's trade statements in the three layouts of the owner's samples (W-440c2, W-440c3; D-1059, D-1060; {@code plans/W-440.md (tag docs-history-m6)}
  * §3): C, equity (2022-23); A, funds with units to 3 decimals (2023-24); B, funds with units and NAV to 2 decimals (2025-26). Each
  * by the sheet, header and row rules of {@link TradebookSheet}, and each cell as its sample writes it. Upstox names no order, so a
  * trade carries none; its instrument is its scrip code, registered for UPSTOX (W-440b). Every sample lists the newest day first, and

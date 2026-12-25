@@ -1,0 +1,351 @@
+package com.thiru.wealthlens.integration.portfolio;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
+import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
+import com.thiru.wealthlens.corporate.service.CorporateActionService;
+import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * An administrator corrects or deletes a recorded corporate action (W-655, W-656): freely while nothing rests on it, and never so that a
+ * holding, a trade or an ISIN on file is left resting on a fact that changed.
+ */
+class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
+
+    private static final String ADMIN = "ca-correct-admin@example.com";
+    private static final String USER = "ca-correct-user@example.com";
+    private static final String ROUTE = "/api/v1/admin/corporate-actions";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @Autowired
+    private CorporateActionService corporateActionService;
+
+    @Autowired
+    private CorporateActionLegRepository corporateActionLegRepository;
+
+    @Autowired
+    private InstrumentAliasService instrumentAliasService;
+
+    @Test
+    void correctCorporateAction_whenNothingRestsOnIt_replacesItsFactsAndLegs() {
+        // Given
+        String id = recorded(bonus("ACME", "1:1", "2024-06-03"));
+
+        // When
+        Map<String, Object> correction = bonus("ACME", "2:1", "2024-06-05");
+        correction.put("allotmentDate", "2024-06-07");
+        HttpResponse<String> corrected = send("PUT", ROUTE + "/" + id, correction);
+
+        // Then
+        assertThat(corrected.statusCode()).as(corrected.body()).isEqualTo(200);
+        CorporateActionEntity stored = corporateActionRepository.findById(id).orElseThrow();
+        assertThat(stored.getRatio()).isEqualTo("2:1");
+        assertThat(stored.getRecordDate()).isEqualTo(LocalDate.of(2024, 6, 5));
+        assertThat(stored.getAuditMetadata().getCreatedAt()).isNotNull();
+        assertThat(corporateActionLegRepository.findByCorporateActionIdOrderByLegIndexAsc(id)).singleElement()
+                .satisfies(leg -> {
+                    assertThat(leg.getRatio()).isEqualTo("2:1");
+                    assertThat(leg.getCreditedOn()).isEqualTo(LocalDate.of(2024, 6, 7));
+                });
+        assertThat(corporateActionRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void correctCorporateAction_whenDemergerChanges_replacesTheStocksItAllots() {
+        // Given
+        String id = recorded(demerger("80:20", "CHILD"));
+
+        // When
+        HttpResponse<String> corrected = send("PUT", ROUTE + "/" + id, demerger("75.5:24.5", "NEWCHILD"));
+
+        // Then
+        assertThat(corrected.statusCode()).as(corrected.body()).isEqualTo(200);
+        CorporateActionEntity stored = corporateActionRepository.findById(id).orElseThrow();
+        assertThat(stored.getDemergerDetail().getDemergerPriceRatio()).isEqualTo("75.5:24.5");
+        assertThat(stored.getDemergerDetail().getDemergerStocks()).singleElement()
+                .satisfies(stock -> assertThat(stock.getStockCode()).isEqualTo("NEWCHILD"));
+        assertThat(corporateActionLegRepository.findByCorporateActionIdOrderByLegIndexAsc(id))
+                .extracting(CorporateActionLegEntity::getTargetStockCode).containsExactly("PARENT", "NEWCHILD");
+    }
+
+    @Test
+    void correctCorporateAction_whenStockTypeOrACheckOfAddingFails_refusesAndChangesNothing() {
+        // Given
+        String id = recorded(bonus("ACME", "1:1", "2024-06-03"));
+        recorded(bonus("ACME", "1:2", "2024-09-02"));
+        Map<String, Object> split = bonus("ACME", "2:1", "2024-06-03");
+        split.put("type", "STOCK_SPLIT");
+
+        // When / Then
+        assertRefused(send("PUT", ROUTE + "/" + id, bonus("OTHER", "1:1", "2024-06-03")), "keeps its stock and type");
+        assertRefused(send("PUT", ROUTE + "/" + id, split), "keeps its stock and type");
+        assertRefused(send("PUT", ROUTE + "/" + id, bonus("ACME", "1.5:1", "2024-06-03")), "A bonus ratio");
+        assertRefused(send("PUT", ROUTE + "/" + id, bonus("ACME", "1:1", "2024-09-02")), "already present");
+        assertRefused(send("PUT", ROUTE + "/not-there", bonus("ACME", "1:1", "2024-06-03")), "No corporate action found");
+        assertThat(corporateActionRepository.findById(id).orElseThrow().getRecordDate()).isEqualTo(LocalDate.of(2024, 6, 3));
+    }
+
+    @Test
+    void correctCorporateAction_whenPerformed_changesTheDescriptionAndRefusesTheRatio() {
+        // Given
+        String id = performedSplit();
+        ObjectNode asAnswered = answered(id);
+        asAnswered.put("description", "Split of each share into two");
+        asAnswered.put("stockName", "Acme Limited");
+        asAnswered.put("announcementDate", "2024-04-20");
+        Map<String, Object> otherRatio = split("ACME");
+        otherRatio.put("ratio", "5:1");
+
+        // When
+        HttpResponse<String> described = send("PUT", ROUTE + "/" + id, asAnswered);
+        HttpResponse<String> refused = send("PUT", ROUTE + "/" + id, otherRatio);
+
+        // Then
+        assertThat(described.statusCode()).as(described.body()).isEqualTo(200);
+        assertRefused(refused, "this changes ratio, legs");
+        CorporateActionEntity stored = corporateActionRepository.findById(id).orElseThrow();
+        assertThat(stored.getDescription()).isEqualTo("Split of each share into two");
+        assertThat(stored.getStockName()).isEqualTo("Acme Limited");
+        assertThat(stored.getAnnouncementDate()).isEqualTo(LocalDate.of(2024, 4, 20));
+        assertThat(stored.getRatio()).isEqualTo("2:1");
+    }
+
+    @Test
+    void correctCorporateAction_whenItPutAnIsinOnFile_keepsThatIsinAndDay() {
+        // Given
+        registerIsin("ACME", "INE000A01011");
+        Map<String, Object> split = split("ACME");
+        split.put("toIsin", "INE000A01029");
+        String id = recorded(split);
+        Map<String, Object> laterDay = new HashMap<>(split);
+        laterDay.put("exDate", "2024-06-10");
+        Map<String, Object> described = new HashMap<>(split);
+        described.put("description", "Split");
+
+        // When / Then
+        assertRefused(send("PUT", ROUTE + "/" + id, laterDay), "INE000A01029 for ACME from 2024-06-03");
+        assertThat(send("PUT", ROUTE + "/" + id, described).statusCode()).isEqualTo(200);
+        assertThat(instrumentAliasService.isinOn("ACME", LocalDate.of(2024, 6, 3))).contains("INE000A01029");
+    }
+
+    @Test
+    void correctCorporateAction_whenItAddsTheNewIsin_putsItOnFile() {
+        // Given
+        registerIsin("ACME", "INE000A01011");
+        String id = recorded(split("ACME"));
+        Map<String, Object> withIsin = split("ACME");
+        withIsin.put("toIsin", "INE000A01029");
+
+        // When
+        HttpResponse<String> corrected = send("PUT", ROUTE + "/" + id, withIsin);
+
+        // Then
+        assertThat(corrected.statusCode()).as(corrected.body()).isEqualTo(200);
+        assertThat(instrumentAliasService.isinOn("ACME", LocalDate.of(2024, 6, 2))).contains("INE000A01011");
+        assertThat(instrumentAliasService.isinOn("ACME", LocalDate.of(2024, 6, 3))).contains("INE000A01029");
+    }
+
+    @Test
+    void deleteCorporateActions_whenPerformed_refusesAndKeepsIt() {
+        // Given
+        String id = performedSplit();
+
+        // When / Then
+        assertRefused(send("DELETE", ROUTE + "/" + id, null), "cannot be deleted");
+        assertThat(corporateActionRepository.existsById(id)).isTrue();
+    }
+
+    @Test
+    void deleteCorporateActions_whenARenameWasPerformed_refusesWithAndWithoutHolders() {
+        // Given — one rename moved a trade, the other only its code
+        registerIsins("HELDOLD");
+        buy("HELDOLD");
+        putOnFile("BAREOLD", AssetType.EQUITY);
+        String held = recorded(rename("HELDOLD", "HELDNEW"));
+        String bare = recorded(rename("BAREOLD", "BARENEW"));
+        assertThat(send("PUT", ROUTE + "/" + held + "/perform", null).statusCode()).isEqualTo(200);
+        assertThat(send("PUT", ROUTE + "/" + bare + "/perform", null).statusCode()).isEqualTo(200);
+
+        // When / Then
+        assertRefused(send("DELETE", ROUTE + "/" + held, null), "cannot be deleted");
+        assertRefused(send("DELETE", ROUTE + "/" + bare, null), "cannot be deleted");
+    }
+
+    @Test
+    void deleteCorporateActions_whenOnlyALotCarriesItsCopy_refuses() {
+        // Given — a lot recorded before trades were, so no trade carries the copy
+        String id = recorded(bonus("ACME", "1:1", "2024-06-03"));
+        AssetEntity lot = new AssetEntity();
+        lot.setEmail(USER);
+        lot.setAccountHolderId(ownHolderId(USER));
+        lot.setStockCode("ACME");
+        lot.setStockName("Acme Ltd");
+        lot.setAssetType(AssetType.EQUITY);
+        lot.setBrokerName(BrokerName.ZERODHA);
+        lot.setTransactionType(TransactionType.BUY);
+        lot.setQuantity(10.0);
+        lot.setPrice(100.0);
+        lot.setTransactionDate(LocalDate.of(2024, 1, 10));
+        lot.getCorporateActions().add(corporateActionRepository.findById(id).orElseThrow());
+        saveAsset(lot);
+
+        // When / Then
+        assertRefused(send("DELETE", ROUTE + "/" + id, null), "cannot be deleted");
+    }
+
+    @Test
+    void deleteCorporateActions_whenItPutAnIsinOnFileOrIsUnknown_refuses() {
+        // Given
+        registerIsin("ACME", "INE000A01011");
+        Map<String, Object> split = split("ACME");
+        split.put("toIsin", "INE000A01029");
+        String id = recorded(split);
+
+        // When / Then
+        assertRefused(send("DELETE", ROUTE + "/" + id, null), "INE000A01029 for ACME from 2024-06-03");
+        assertRefused(send("DELETE", ROUTE + "/not-there", null), "No corporate action found");
+    }
+
+    @Test
+    void deleteCorporateActions_whenNothingRestsOnIt_removesItWithItsLegsAndStocks() {
+        // Given
+        String id = recorded(demerger("80:20", "CHILD"));
+        String rename = recorded(rename("BAREOLD", "BARENEW"));
+
+        // When / Then
+        assertThat(send("DELETE", ROUTE + "/" + id, null).statusCode()).isEqualTo(200);
+        assertThat(send("DELETE", ROUTE + "/" + rename, null).statusCode()).isEqualTo(200);
+        assertThat(corporateActionRepository.count()).isZero();
+        assertThat(corporateActionLegRepository.count()).isZero();
+    }
+
+    private String performedSplit() {
+        registerIsins("ACME");
+        buy("ACME");
+        String id = recorded(split("ACME"));
+        corporateActionService.performPendingCorporateActions(USER, new CorporateActionPerformDto("APRIL", 2024, BrokerName.ZERODHA), false);
+        assertThat(portfolioRepository.findByEmail(USER)).singleElement().extracting(AssetEntity::getQuantity).isEqualTo(20.0);
+        return id;
+    }
+
+    /** Records the action through the route and answers its id. */
+    private String recorded(Map<String, Object> body) {
+        HttpResponse<String> added = send("POST", ROUTE, body);
+        assertThat(added.statusCode()).as(added.body()).isEqualTo(200);
+        return corporateActionRepository.findByStockCodeAndRecordDateAndOrderByPriorityAsc(
+                        (String) body.get("stockCode"), LocalDate.parse((String) body.get("recordDate"))).stream()
+                .filter(action -> action.getType() == CorporateActionType.valueOf((String) body.get("type")))
+                .findFirst().orElseThrow().getId();
+    }
+
+    private ObjectNode answered(String id) {
+        HttpResponse<String> answer = send("GET", "/api/v1/me/corporate-actions/" + id, null);
+        assertThat(answer.statusCode()).as(answer.body()).isEqualTo(200);
+        return (ObjectNode) JSON.readTree(answer.body());
+    }
+
+    private static void assertRefused(HttpResponse<String> response, String reason) {
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(400);
+        assertThat(JSON.readTree(response.body()).get("detail").asString()).contains(reason);
+    }
+
+    private static Map<String, Object> bonus(String stockCode, String ratio, String recordDate) {
+        Map<String, Object> body = action(stockCode, "BONUS", recordDate);
+        body.put("ratio", ratio);
+        return body;
+    }
+
+    private static Map<String, Object> split(String stockCode) {
+        Map<String, Object> body = action(stockCode, "STOCK_SPLIT", "2024-06-03");
+        body.put("ratio", "2:1");
+        return body;
+    }
+
+    private static Map<String, Object> rename(String stockCode, String toStockCode) {
+        Map<String, Object> body = action(stockCode, "NAME_OR_SYMBOL_CHANGE", "2024-06-03");
+        body.put("toStockCode", toStockCode);
+        body.put("toStockName", toStockCode);
+        return body;
+    }
+
+    private static Map<String, Object> demerger(String priceRatio, String allotted) {
+        Map<String, Object> body = action("PARENT", "DEMERGER", "2024-06-03");
+        body.put("demergerDetail", Map.of("demergerRatio", "1:1", "demergerPriceRatio", priceRatio, "mainStockCode", "PARENT",
+                "mainStockName", "Parent Ltd", "demergerStocks", List.of(Map.of("stockCode", allotted, "stockName", allotted))));
+        return body;
+    }
+
+    private static Map<String, Object> action(String stockCode, String type, String recordDate) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("stockCode", stockCode);
+        body.put("stockName", stockCode + " Ltd");
+        body.put("type", type);
+        body.put("assetType", "EQUITY");
+        body.put("recordDate", recordDate);
+        body.put("exDate", recordDate);
+        return body;
+    }
+
+    private void buy(String stockCode) {
+        Map<String, Object> trade = new HashMap<>();
+        trade.put("stockCode", stockCode);
+        trade.put("stockName", stockCode + " Ltd");
+        trade.put("exchangeName", "NSE");
+        trade.put("brokerName", "ZERODHA");
+        trade.put("accountHolderId", ownHolderId(USER));
+        trade.put("assetType", "EQUITY");
+        trade.put("transactionType", "BUY");
+        trade.put("quantity", 10);
+        trade.put("price", 100);
+        trade.put("transactionDate", "2024-01-10");
+        HttpResponse<String> bought = send("POST", "/api/v1/me/portfolio/transaction/v2", trade, generateToken(USER));
+        assertThat(bought.statusCode()).as(bought.body()).isEqualTo(200);
+    }
+
+    private void registerIsin(String stockCode, String isin) {
+        Map<String, Object> alias = new HashMap<>();
+        alias.put("kind", "ISIN");
+        alias.put("brokerName", null);
+        alias.put("value", isin);
+        alias.put("stockCode", stockCode);
+        putOnFile(List.of(alias));
+    }
+
+    private HttpResponse<String> send(String method, String path, Object body) {
+        return send(method, path, body, generateToken(ADMIN, "SUPER_USER"));
+    }
+
+    private static HttpResponse<String> send(String method, String path, Object body, String token) {
+        HttpRequest.BodyPublisher content = body == null ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl + path))
+                .header("Authorization", "Bearer " + token).header("Content-Type", "application/json").method(method, content).build();
+        try {
+            return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (IOException | InterruptedException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+}

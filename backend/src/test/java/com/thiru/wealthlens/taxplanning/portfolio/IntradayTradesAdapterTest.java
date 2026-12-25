@@ -23,7 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** What the portfolio's intraday days become in the engine's terms (W-621, D-1556); figures from {@code plans/W-621.md}. */
+/** What the portfolio's intraday days become in the engine's terms (W-621, D-1556); figures from {@code plans/W-621.md (tag docs-history-m6)}. */
 @ExtendWith(MockitoExtension.class)
 class IntradayTradesAdapterTest {
 

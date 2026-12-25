@@ -1,0 +1,85 @@
+package com.thiru.wealthlens.integration.platform;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.entity.query.FilterOperation;
+import com.thiru.wealthlens.shared.entity.query.QueryBuilder;
+import com.thiru.wealthlens.shared.entity.query.QueryFilter;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Identifiers stored encrypted and still found by every query shape the code uses (W-253, D-485 C1a; re-based to
+ * JPA in W-337e, D-949): a derived method, an {@code @Query} string and a {@link QueryBuilder} {@code Specification}
+ * against the entity, each naming the property by its Java name.
+ */
+class SearchableIdentifierIntegrationTest extends AbstractIntegrationTest {
+
+    private static final String USER = "holder@example.com";
+    private static final String HOLDER = "Lakshmi Devi";
+    private static final LocalDate BOUGHT = LocalDate.of(2026, 4, 2);
+
+    @Autowired
+    private PortfolioRepository portfolioRepository;
+
+    @BeforeEach
+    void storeOneAsset() {
+        AssetEntity asset = new AssetEntity();
+        asset.setEmail(USER);
+        asset.setAccountHolderId(holderId(USER, HOLDER));
+        asset.setStockCode("INFY");
+        asset.setBrokerName(BrokerName.ZERODHA);
+        asset.setTransactionDate(BOUGHT);
+        portfolioRepository.save(onFile(asset));
+    }
+
+    @Test
+    void save_whenAnAssetIsStored_holdsItsIdentifiersPlain() {
+        // When
+        Map<String, Object> stored = new JdbcTemplate(postgresDataSource)
+                .queryForMap("SELECT email, account_holder_id FROM portfolio.assets LIMIT 1");
+
+        // Then — plain since W-428a (D-1036)
+        assertThat(stored.get("email")).isEqualTo(USER);
+        assertThat(stored.get("account_holder_id")).isEqualTo(holderId(USER, HOLDER));
+    }
+
+    @Test
+    void findByEmail_whenStored_findsTheAssetAndReadsItsIdentifiersBack() {
+        // When / Then
+        assertThat(portfolioRepository.findByEmail(USER)).singleElement()
+                .satisfies(asset -> assertThat(asset.getAccountHolderId()).isEqualTo(holderId(USER, HOLDER)));
+    }
+
+    @Test
+    void findEligibleHoldingsForSell_whenTheQueryStringNamesTheJavaName_findsTheAsset() {
+        // When / Then
+        assertThat(portfolioRepository.findEligibleHoldingsForSell(USER, "INFY", BrokerName.ZERODHA, holderId(USER, HOLDER), TradeSegment.DELIVERY,
+                BOUGHT)).hasSize(1);
+    }
+
+    @Test
+    void find_whenAnAdHocSpecificationNamesTheJavaField_findsTheAsset() {
+        // Given — the admin search path's QueryFilter shape: account_holder_id, remapped to its Java name (accountHolderId)
+        List<QueryFilter> filters = new ArrayList<>(List.of(
+                QueryFilter.builder().filterKey("account_holder_id").operation(FilterOperation.EQUALS)
+                        .value(holderId(USER, HOLDER)).isDateField(false).build()));
+        Specification<AssetEntity> specification = QueryBuilder.build(UserMail.from(USER), AssetEntity.SEARCHABLE_FIELDS, filters);
+
+        // When / Then
+        assertThat(portfolioRepository.findAll(specification)).hasSize(1);
+    }
+}

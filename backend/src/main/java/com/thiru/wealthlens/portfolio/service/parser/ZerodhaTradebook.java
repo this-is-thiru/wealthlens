@@ -22,7 +22,7 @@ import org.apache.poi.ss.usermodel.CellType;
 
 /**
  * Reads a Zerodha tradebook, equity or mutual fund, exactly as the owner's sample exports write it (W-440c1, D-1058;
- * {@code plans/W-440.md} §3): the sheet, header and row rules of {@link TradebookSheet}, and each cell as below. A blank-ISIN row
+ * {@code plans/W-440.md (tag docs-history-m6)} §3): the sheet, header and row rules of {@link TradebookSheet}, and each cell as below. A blank-ISIN row
  * whose Trade ID and Order ID are both {@code IPO} is an IPO credit, not a trade (W-540l2); one whose ids are both {@code BUYBACK}
  * is a sale to the company, on no exchange (W-540q8). Strict until the owner eases it (D-1057 C3a).
  */

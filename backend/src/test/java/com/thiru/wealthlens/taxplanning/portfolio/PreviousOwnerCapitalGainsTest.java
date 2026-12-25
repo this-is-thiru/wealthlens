@@ -73,7 +73,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * indexation runs from the previous owner's first year (D-1216 C4a), while whether land was acquired before 23-7-2024 is
  * the seller's own date (C5a).
  *
- * <p>Every figure is worked by hand in {@code plans/W-226.md} and {@code docs/modules/taxplanning.md} §11 (W-226), from
+ * <p>Every figure is worked by hand in {@code plans/W-226.md (tag docs-history-m6)} and {@code docs/modules/taxplanning.md} §11 (W-226), from
  * the shipped Cost Inflation Index: 2001-02 100, 2003-04 109, 2010-11 167, 2019-20 289, 2025-26 376, 2026-27 384. The
  * plot was bought by the seller's father on 1-7-2003 for 40,00,000, unless a case says otherwise.
  */

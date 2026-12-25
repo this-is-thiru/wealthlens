@@ -29,14 +29,14 @@ import org.junit.jupiter.api.Test;
 /**
  * Relief for salary received in arrears, and for a gratuity, compensation or commuted pension received in one sum, run end
  * to end (2025 s.157(1)(a); Rules 2026 r.73(1) Table Sl. 1; W-089a). Every
- * figure is worked by hand in {@code plans/W-089a.md} §4 from the TY 2026-27 new-regime slabs (nil to 4,00,000, then 5, 10,
+ * figure is worked by hand in {@code plans/W-089a.md (tag docs-history-m6)} §4 from the TY 2026-27 new-regime slabs (nil to 4,00,000, then 5, 10,
  * 15, 20 per cent by 4,00,000), the 75,000 standard deduction and the 4 per cent cess, never taken from a run.
  *
  * <p>Basic pay of 20,00,000 holds 2,00,000 of arrears for TY 2024-25: total income 19,25,000. C = 1,85,000 + cess 7,400 =
  * 1,92,400; D at 17,25,000 = 1,45,000 + cess 5,800 = 1,50,800; A = 41,600. Form No. 39 gives that year's tax as 1,00,000
  * without the arrears and 1,30,000 with them: B = 30,000, so the relief is 11,600 and the net payable 1,80,800.
  *
- * <p>The receipts (Table Sl. 2 – 5; W-089a1) are worked in {@code plans/W-089a1.md} §4: basic pay of 31,00,000 gives a total
+ * <p>The receipts (Table Sl. 2 – 5; W-089a1) are worked in {@code plans/W-089a1.md (tag docs-history-m6)} §4: basic pay of 31,00,000 gives a total
  * income of 30,25,000 and tax of 4,87,500 (nil, 20,000, 40,000, 60,000, 80,000, 1,00,000, then 30 per cent of 6,25,000)
  * plus cess 19,500 = 5,07,000, so R1 = 5,07,000 / 30,25,000 = 0.167603305785. Each earlier year is entered as total income
  * 20,00,000; at one-third of 9,00,000 the enhanced income is 23,00,000 and its tax entered as 3,00,000, so E = RAvg =

@@ -71,7 +71,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * measure, the tax and the notices (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i) and its proviso; W-088g8): entered for the
  * base date, it replaces the price and the purchase's stamp duty and registration, capped at the stamp-duty value then.
  *
- * <p>Every figure is worked by hand in {@code docs/modules/taxplanning.md} §11 (W-088g8) and {@code plans/W-088g8.md}, from
+ * <p>Every figure is worked by hand in {@code docs/modules/taxplanning.md} §11 (W-088g8) and {@code plans/W-088g8.md (tag docs-history-m6)}, from
  * the shipped Cost Inflation Index: 2001-02 100, 2025-26 376, 2026-27 384. Every case is a plot bought 1-5-1998 for
  * 10,00,000 with 50,000 stamp duty and 20,000 registration, sold on 1 June for 90,00,000 at that stamp-duty value.
  */

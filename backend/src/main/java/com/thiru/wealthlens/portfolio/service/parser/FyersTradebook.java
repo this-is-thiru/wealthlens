@@ -27,7 +27,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reads a Fyers tradebook CSV exactly as the owner's 2025-26 sample writes it (W-440c4, D-1061; {@code plans/W-440.md} §3): UTF-8 text,
+ * Reads a Fyers tradebook CSV exactly as the owner's 2025-26 sample writes it (W-440c4, D-1061; {@code plans/W-440.md (tag docs-history-m6)} §3): UTF-8 text,
  * label lines (client name, id, PAN — never read), then the 11-column header, then one trade per line. The file names no exchange, so
  * the import names it for the whole file (D-1060 C7b), and no ISIN, so the instrument is its {@code Symbol code}, registered for
  * FYERS (W-440b). Strict until the owner eases it (D-1057 C3a).

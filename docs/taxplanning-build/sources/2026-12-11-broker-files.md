@@ -18,7 +18,7 @@ Downloads (with sha256) are in `/private/tmp/claude-501/s/824743326166/scratchpa
 | `TradebookSheet` (`…/TradebookSheet.java:23-137`) | Finds the header row anywhere | One sheet; nothing outside the header's columns | — | — |
 
 Tests: `backend/src/test/java/com/thiru/wealthlens/integration/BrokerImportIntegrationTest.java` builds synthetic workbooks and checks refusals: Zerodha Series `BE`, Segment `FO`, Auction true (:498-527); Fyers Product type `Intraday` and Segment `F&O` (:606-620). No fixture file exists under `backend/src/test/resources`.
-Plan: `docs/taxplanning-build/plans/W-440.md` §3 (lines 44-105) describes the owner's six sample files. Finding 5 (:81-83): *"Not in these samples: … an intraday or F&O row, an auction trade. A parser accepts only what a sample has shown."*
+Plan: `docs/taxplanning-build/plans/W-440.md` (tag docs-history-m6) §3 (lines 44-105) describes the owner's six sample files. Finding 5 (:81-83): *"Not in these samples: … an intraday or F&O row, an auction trade. A parser accepts only what a sample has shown."*
 
 **What it means for the app.** Today every non-market row (Fyers `-` product, `NDIR…` id, Zerodha Auction true, Series BE/RE) is kept out only because the whole file is refused (W-540 E1). Loosening any one check lets those rows in as trades.
 

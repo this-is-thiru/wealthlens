@@ -80,7 +80,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * acquisition charges are not deducted again (D-1218 C3a) — and a year without the provision costs them at nil with a
  * notice (C4a).
  *
- * <p>Every figure is worked by hand in {@code plans/W-453a.md} and {@code docs/modules/taxplanning.md} §11 (W-453a), from
+ * <p>Every figure is worked by hand in {@code plans/W-453a.md (tag docs-history-m6)} and {@code docs/modules/taxplanning.md} §11 (W-453a), from
  * the shipped Cost Inflation Index: 2001-02 100, 2003-04 109, 2025-26 376, 2026-27 384. The father acquired the plot on
  * 1-7-2003 at an unknown cost, worth 35,00,000 that day, unless a case says otherwise.
  */

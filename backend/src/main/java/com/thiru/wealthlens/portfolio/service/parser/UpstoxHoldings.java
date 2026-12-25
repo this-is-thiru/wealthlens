@@ -26,7 +26,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
- * Reads an Upstox holdings statement exactly as the owner's 2026-12-02 sample writes it (W-355c, D-1181; {@code plans/W-355.md} §4):
+ * Reads an Upstox holdings statement exactly as the owner's 2026-12-02 sample writes it (W-355c, D-1181; {@code plans/W-355.md (tag docs-history-m6)} §4):
  * one sheet {@code HOLDING}; the broker's name in A1; label rows (UCC, name, PAN, demat id — never read) and {@code Report Date Till};
  * the 11-column header from column A, one holding per row, and the broker's transition notice below. The statement gives no average,
  * and writes fund units cut to two decimals (C5a). Only what the sample shows is accepted: {@code Current Qty} the sum of its five parts,

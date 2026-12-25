@@ -31,7 +31,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * Schedule CG's two sections for a long-term gain charged under s.112(1), TY 2025-26: listed securities other than units, and
  * everything else (W-632; Gazette 2026/271436 pp.45 – 47, 102 – 103). Every figure is worked by hand in
- * {@code docs/taxplanning-build/plans/W-632.md}: a salary of 20,00,000 after the standard deduction, each asset sold on
+ * {@code docs/taxplanning-build/plans/W-632.md (tag docs-history-m6)}: a salary of 20,00,000 after the standard deduction, each asset sold on
  * 1 November 2025.
  */
 class ListedSecurityBoxesTest {

@@ -17,10 +17,10 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * The W-264b audit's scenarios run against the <b>shipped</b> rate cards, seeded the way a deployment is seeded
- * ({@code POST /api/v1/admin/charges/seed}), where {@link ChargesIntegrationTest} writes its own cards. Expected amounts are
+ * ({@code POST /api/v1/admin/charges/seed}), where {@code ChargesIntegrationTest} writes its own cards. Expected amounts are
  * worked by hand from the card files (D-611); this class holds the audit's requests.
  */
-abstract class AbstractChargeAuditIntegrationTest extends AbstractIntegrationTest {
+public abstract class AbstractChargeAuditIntegrationTest extends AbstractIntegrationTest {
 
     protected static final String EMAIL = "charge-audit@example.com";
 

@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Expected figures worked by hand in plans/W-540d1b.md (both Numbers tables), from the lines moved out of {@code CorporateActionService}. */
+/** Expected figures worked by hand in plans/W-540d1b.md (tag docs-history-m6) (both Numbers tables), from the lines moved out of {@code CorporateActionService}. */
 class CorporateActionEffectsTest {
 
     private static final LocalDate ALLOTTED = LocalDate.of(2024, 2, 3);
@@ -79,7 +79,7 @@ class CorporateActionEffectsTest {
 
     @Test
     void demerge_whenTwoLotsOfOneHolder_allotsWholeSharesAndReprices() {
-        // Given: plans/W-540d1b.md (W-540d1b2) Numbers: 6 at ₹1,000 and 5 at ₹1,200; 1 new for every 2 held, cost 80:20
+        // Given: plans/W-540d1b.md (tag docs-history-m6) (W-540d1b2) Numbers: 6 at ₹1,000 and 5 at ₹1,200; 1 new for every 2 held, cost 80:20
         AssetEntity first = lot(6, 1000, 0);
         first.setId("lot-a");
         AssetEntity second = lot(5, 1200, 0);

@@ -1,6 +1,6 @@
 # WealthLens docs — index
 
-Start here. Every kept doc is listed with what it is for. Anything removed is in a git tag: **`docs-history-m1`** (W-357a), **`docs-history-m2`** (the old deploy runbook, W-430), **`docs-history-m3`** (finished plans, reviews and work-item rows, W-432), **`docs-history-m4`** (the old README, `taxplanning-context/`, the design `PROGRESS.md`, W-434) or **`docs-history-m5`** (the status board, work items, parked register and runbook extras, W-435):
+Start here. Every kept doc is listed with what it is for. Anything removed is in a git tag: **`docs-history-m1`** (W-357a), **`docs-history-m2`** (the old deploy runbook, W-430), **`docs-history-m3`** (finished plans, reviews and work-item rows, W-432), **`docs-history-m4`** (the old README, `taxplanning-context/`, the design `PROGRESS.md`, W-434), **`docs-history-m5`** (the status board, work items, parked register and runbook extras, W-435) or **`docs-history-m6`** (plans finished since, and the hand-off files, W-675):
 `git show docs-history-m1:<path>` prints a removed file, `git ls-tree -r --name-only docs-history-m1 docs/` lists them.
 
 ## Working on the build (`docs/taxplanning-build/`)
@@ -32,8 +32,8 @@ One current doc per module, written from the code and citing it (W-357b, D-901; 
 
 | Module | Doc |
 |---|---|
-| `finance` — loan and SIP calculators | [`modules/finance.md`](modules/finance.md) |
-| `helper` — the upload template and file answers | [`modules/helper.md`](modules/helper.md) |
+| `portfolio.calculator` — loan, SIP and chit calculators | [`modules/calculator.md`](modules/calculator.md) |
+| `portfolio.template` — the upload template | [`modules/template.md`](modules/template.md) |
 | `auth` — accounts, sign-in, tokens | [`modules/auth.md`](modules/auth.md) |
 | `corporate` — corporate actions, recorded then applied per user and broker | [`modules/corporate.md`](modules/corporate.md) |
 | `brokercharges` — rate cards, the charge engine, what each trade cost | [`modules/brokercharges.md`](modules/brokercharges.md) |

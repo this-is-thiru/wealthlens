@@ -92,7 +92,7 @@ class LotChargeAllocatorTest {
 
     @Test
     void splitForDemerger_whenEarlierSalesTookPartOfACode_givesTheChildItsShareOfWhatIsLeft() {
-        // Given: plans/W-540d1b.md (W-540d1b2) Numbers, lot A: BROKERAGE ₹10.00 paid, ₹4.00 taken by earlier sales, 20% to the child
+        // Given: plans/W-540d1b.md (tag docs-history-m6) (W-540d1b2) Numbers, lot A: BROKERAGE ₹10.00 paid, ₹4.00 taken by earlier sales, 20% to the child
         AssetEntity parent = lot(6.0, 10.0, 0.0);
         parent.setId("lot-a");
         AssetEntity child = lot(3.0, 0.0, 0.0);

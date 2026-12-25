@@ -24,7 +24,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reads a Fyers holdings statement CSV exactly as the owner's 2026-12-02 sample writes it (W-355a, D-1181; {@code plans/W-355.md}
+ * Reads a Fyers holdings statement CSV exactly as the owner's 2026-12-02 sample writes it (W-355a, D-1181; {@code plans/W-355.md (tag docs-history-m6)}
  * §4): UTF-8 text, label lines (client name, id, PAN — never read), the statement's date, a summary, then the 9-column header and
  * one holding per line. Only what the sample shows is accepted (NSE equity, whole shares); anything else refuses the file, naming
  * the line, column and value.

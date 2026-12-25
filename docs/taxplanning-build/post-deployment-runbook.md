@@ -173,6 +173,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | W-672, W-673, W-674 | A, `m1.90` | none | Nothing: tests, the build, and how three classes check for blank text |
 | W-666, W-667 | B, `m1.75` | none | §1.84: seed four fund profiles, then one call that takes false gaps off |
 | W-668, W-669 | B, `m1.75` | none | Nothing |
+| W-675 | A, `m1.91`, after m1.88 | none | Nothing: classes and tests moved, routes and tables unchanged |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

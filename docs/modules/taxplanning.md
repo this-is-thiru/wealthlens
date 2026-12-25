@@ -904,7 +904,7 @@ weeks would be short-term. **Notices.** B carries an ATTENTION notice on `CG-COS
 "turns on when you acquired it", 2025-01-10, not the previous owner's 2003-07-01. A previous owner entered on a row whose
 mode no version lists (read back as `PURCHASE`) is not taken, with a notice saying so; the row's own nil cost then stands
 (gain 1,60,00,000). The other reading of C4 (indexing from the seller's year, 2019-20) gives A 15,00,000 and C 10,25,000;
-of C5 (the previous owner's date), B 4,40,366.97 (`plans/W-226.md`).
+of C5 (the previous owner's date), B 4,40,366.97 (`plans/W-226.md` (tag docs-history-m6)).
 
 ### W-453a — a previous owner whose cost cannot be ascertained
 

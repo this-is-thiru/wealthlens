@@ -1,6 +1,6 @@
 # W-540 research 02 — Tender-type corporate events in India and how they settle
 
-Researched 2026-12-11 for the W-540 design plan (\`docs/taxplanning-build/plans/W-540.md\`). Read-only on the repo.
+Researched 2026-12-11 for the W-540 design plan (\`docs/taxplanning-build/plans/W-540.md (tag docs-history-m6)\`). Read-only on the repo.
 Every quote below was read in this session from the file named, downloaded to the scratchpad
 (\`/private/tmp/claude-501/s/824743326166/scratchpad/w540-research/dl02\`, \`dl02s\`, \`eg02\`; \`dl/256436.pdf\`).
 Text was extracted with pypdf; spacing glitches from extraction ("buy -back", "sh are") are fixed only where

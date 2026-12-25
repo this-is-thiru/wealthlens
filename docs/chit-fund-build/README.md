@@ -35,7 +35,7 @@ P0 can ship as a usable standalone calculation API once the foundation, irregula
 | Money and dates | Existing loan and SIP endpoint conventions differ. Define exact rupee/paise ledger arithmetic using `BigDecimal`, rate fractions on the new API, `LocalDate`, explicit rounding, calendar conventions and actual days over 365. The tax module’s money type belongs to that module. |
 | Contracts and tests | Use existing bean validation, `ProblemDetail`, public routing and springdoc conventions. Extend finance tests, the contract checks, architecture/Modulith checks and API collection conventions when the item authorises those paths. Full tiers run on CI. |
 
-Code and workflow references are in the [root POM](../../pom.xml), [finance module boundary](../../backend/src/main/java/com/thiru/wealthlens/finance/package-info.java), [finance module guide](../modules/finance.md), [legacy XIRR calculator](../../backend/src/main/java/com/thiru/wealthlens/shared/util/calculator/XirrCalculator.java), and [workspace rules](../../GEMINI.md).
+Code and workflow references are in the [root POM](../../pom.xml), [calculators](../../backend/src/main/java/com/thiru/wealthlens/portfolio/calculator/controller/FinancesController.java), [calculators guide](../modules/calculator.md), [legacy XIRR calculator](../../backend/src/main/java/com/thiru/wealthlens/shared/util/calculator/XirrCalculator.java), and [workspace rules](../../GEMINI.md).
 
 ## Common engine and contract
 
