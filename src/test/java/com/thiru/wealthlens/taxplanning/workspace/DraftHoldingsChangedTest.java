@@ -2,7 +2,7 @@ package com.thiru.wealthlens.taxplanning.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 

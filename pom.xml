@@ -372,11 +372,11 @@
                                 <rule>
                                     <element>CLASS</element>
                                     <includes>
-                                        <include>com.thiru.wealthlens.portfolio.service.PortfolioService</include>
-                                        <include>com.thiru.wealthlens.portfolio.service.PortfolioQueryService</include>
-                                        <include>com.thiru.wealthlens.portfolio.service.TransactionService</include>
-                                        <include>com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder</include>
-                                        <include>com.thiru.wealthlens.portfolio.service.TradeCollisionRetry</include>
+                                        <include>com.thiru.wealthlens.portfolio.trade.service.PortfolioService</include>
+                                        <include>com.thiru.wealthlens.portfolio.trade.service.PortfolioQueryService</include>
+                                        <include>com.thiru.wealthlens.portfolio.trade.service.TransactionService</include>
+                                        <include>com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeRecorder</include>
+                                        <include>com.thiru.wealthlens.portfolio.trade.service.TradeCollisionRetry</include>
                                     </includes>
                                     <limits>
                                         <limit>
@@ -659,17 +659,17 @@
                                 <param>com.thiru.wealthlens.portfolio.charges.service.*</param>
                                 <!-- Not taxplanning.engine: the legacy compute path, deleted by W-159; taxengine has its own
                                      profile above (W-288, D-574). -->
-                                <param>com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder*</param>
-                                <param>com.thiru.wealthlens.portfolio.service.TransactionService*</param>
+                                <param>com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeRecorder*</param>
+                                <param>com.thiru.wealthlens.portfolio.trade.service.TransactionService*</param>
                             </targetClasses>
                             <targetTests>
                                 <param>com.thiru.wealthlens.portfolio.charges.*</param>
                                 <param>com.thiru.wealthlens.taxplanning.*</param>
                                 <!-- The trade ledger's own unit tests by name, not the whole portfolio suite (W-287, D-572). -->
-                                <param>com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorderTest</param>
-                                <param>com.thiru.wealthlens.portfolio.service.TransactionServiceIdempotencyTest</param>
-                                <param>com.thiru.wealthlens.portfolio.service.TransactionServiceChargesTest</param>
-                                <param>com.thiru.wealthlens.portfolio.service.TransactionServiceTest</param>
+                                <param>com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeRecorderTest</param>
+                                <param>com.thiru.wealthlens.portfolio.trade.service.TransactionServiceIdempotencyTest</param>
+                                <param>com.thiru.wealthlens.portfolio.trade.service.TransactionServiceChargesTest</param>
+                                <param>com.thiru.wealthlens.portfolio.trade.service.TransactionServiceTest</param>
                             </targetTests>
                             <excludedGroups>
                                 <excludedGroup>integration</excludedGroup>

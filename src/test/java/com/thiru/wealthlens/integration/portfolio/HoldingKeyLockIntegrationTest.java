@@ -3,10 +3,10 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
-import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;

@@ -2,7 +2,7 @@ package com.thiru.wealthlens.portfolio.charges.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmcChargeFrequency;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import jakarta.persistence.CollectionTable;

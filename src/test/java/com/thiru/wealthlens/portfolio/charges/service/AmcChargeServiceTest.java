@@ -22,7 +22,7 @@ import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeLine;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeAccountRepository;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.privacy.HeldAccounts;
 import java.time.LocalDate;

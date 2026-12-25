@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.assemble;
 
-import com.thiru.wealthlens.portfolio.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.Assessee;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;

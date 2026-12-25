@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.testsupport.UploadForm;
 import java.time.LocalDate;
 import java.util.HashMap;

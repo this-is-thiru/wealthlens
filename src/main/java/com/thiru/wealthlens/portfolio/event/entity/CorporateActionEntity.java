@@ -1,8 +1,8 @@
 package com.thiru.wealthlens.portfolio.event.entity;
 
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.model.DemergerDetail;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;

@@ -1,15 +1,15 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
-import com.thiru.wealthlens.portfolio.dto.FundShares;
-import com.thiru.wealthlens.portfolio.dto.TradeHolder;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
-import com.thiru.wealthlens.portfolio.service.AccountHolders;
-import com.thiru.wealthlens.portfolio.service.HeldTradeService;
-import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
-import com.thiru.wealthlens.portfolio.service.InstrumentService;
+import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;

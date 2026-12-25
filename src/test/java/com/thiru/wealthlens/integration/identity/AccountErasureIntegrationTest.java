@@ -9,7 +9,7 @@ import com.thiru.wealthlens.auth.entity.RefreshToken;
 import com.thiru.wealthlens.auth.entity.UserDetail;
 import com.thiru.wealthlens.auth.repository.RefreshTokenRepository;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.privacy.AccountErasureReceipt;
 import com.thiru.wealthlens.shared.privacy.AccountErasureRequest;
 import com.thiru.wealthlens.shared.privacy.AccountErasureRequestRepository;

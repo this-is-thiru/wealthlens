@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.InstrumentValuation;
-import com.thiru.wealthlens.portfolio.dto.InstrumentValuation.Basis;
-import com.thiru.wealthlens.portfolio.service.InstrumentValuationService;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentValuation;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentValuation.Basis;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentValuationService;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.LocalDate;
 import java.util.List;

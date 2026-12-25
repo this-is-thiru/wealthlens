@@ -3,7 +3,7 @@ package com.thiru.wealthlens.portfolio.charges.service;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountRequest;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeAccountRepository;
-import com.thiru.wealthlens.portfolio.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import java.util.List;
 import java.util.Optional;

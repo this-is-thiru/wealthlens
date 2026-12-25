@@ -4,8 +4,8 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.InstrumentFundSharesRequest;
-import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentFundSharesRequest;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentFundSharesService;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;

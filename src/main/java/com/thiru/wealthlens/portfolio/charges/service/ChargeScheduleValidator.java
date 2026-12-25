@@ -11,7 +11,7 @@ import com.thiru.wealthlens.portfolio.charges.entity.ChargeRule;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeSlab;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeCatalogueRepository;
-import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;

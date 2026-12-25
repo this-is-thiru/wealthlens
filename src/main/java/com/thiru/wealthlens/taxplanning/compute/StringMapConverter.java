@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
-import com.thiru.wealthlens.portfolio.entity.JsonColumnConverter;
+import com.thiru.wealthlens.portfolio.trade.entity.JsonColumnConverter;
 import jakarta.persistence.Converter;
 import java.util.Map;
 import tools.jackson.core.type.TypeReference;

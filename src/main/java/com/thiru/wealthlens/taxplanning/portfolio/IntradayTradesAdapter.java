@@ -1,8 +1,8 @@
 package com.thiru.wealthlens.taxplanning.portfolio;
 
-import com.thiru.wealthlens.portfolio.dto.IntradayTradeDay;
-import com.thiru.wealthlens.portfolio.dto.TradeHolder;
-import com.thiru.wealthlens.portfolio.service.IntradayTradesService;
+import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.trade.service.IntradayTradesService;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Charge;

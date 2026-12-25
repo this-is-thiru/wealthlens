@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.taxplanning.profile;
 
-import com.thiru.wealthlens.portfolio.dto.AccountHolderMoved;
-import com.thiru.wealthlens.portfolio.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMoved;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
 import com.thiru.wealthlens.taxplanning.protection.TaxAccessLog;

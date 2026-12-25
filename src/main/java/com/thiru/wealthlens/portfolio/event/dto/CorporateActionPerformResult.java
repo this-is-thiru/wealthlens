@@ -1,10 +1,10 @@
 package com.thiru.wealthlens.portfolio.event.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutcome;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDate;
 import java.util.List;

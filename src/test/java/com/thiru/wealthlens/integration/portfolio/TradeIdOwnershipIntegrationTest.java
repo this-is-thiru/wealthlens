@@ -3,7 +3,7 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;

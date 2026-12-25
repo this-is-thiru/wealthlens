@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.portfolio.event.entity;
 
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;

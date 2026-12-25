@@ -3,12 +3,12 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
-import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
-import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
-import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
-import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeResolution;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
+import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;

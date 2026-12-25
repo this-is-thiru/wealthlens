@@ -3,12 +3,12 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.AssetResponse;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
-import com.thiru.wealthlens.portfolio.service.PortfolioQueryService;
+import com.thiru.wealthlens.portfolio.holding.dto.AssetResponse;
+import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.service.PortfolioQueryService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

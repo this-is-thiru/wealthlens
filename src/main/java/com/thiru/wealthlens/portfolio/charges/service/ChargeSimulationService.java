@@ -8,7 +8,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeSimulationRequest;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeBreakdownResponse;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
-import com.thiru.wealthlens.portfolio.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.math.BigDecimal;
 import java.util.EnumMap;

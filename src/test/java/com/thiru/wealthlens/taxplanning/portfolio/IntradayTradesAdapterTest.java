@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.portfolio.dto.IntradayTradeDay;
-import com.thiru.wealthlens.portfolio.dto.SideCharges;
-import com.thiru.wealthlens.portfolio.dto.TradeHolder;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.service.IntradayTradesService;
+import com.thiru.wealthlens.portfolio.profitloss.dto.SideCharges;
+import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.service.IntradayTradesService;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Charge;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.ChargeSide;
 import com.thiru.wealthlens.taxengine.input.IntradayTrade;

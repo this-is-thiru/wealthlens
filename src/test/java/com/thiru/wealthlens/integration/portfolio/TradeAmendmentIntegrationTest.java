@@ -4,9 +4,9 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.repository.TradeAmendmentRepository;
+import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.List;

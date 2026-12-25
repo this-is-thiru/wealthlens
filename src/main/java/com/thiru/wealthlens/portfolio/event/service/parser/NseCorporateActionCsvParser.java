@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.portfolio.event.service.parser;
 
-import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;

@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
-import com.thiru.wealthlens.portfolio.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.GainsTax;

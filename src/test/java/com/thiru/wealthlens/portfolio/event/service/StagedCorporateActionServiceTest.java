@@ -9,8 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
-import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionResponse;
@@ -25,8 +23,10 @@ import com.thiru.wealthlens.portfolio.event.service.HeldInstrumentsLookup.HeldIn
 import com.thiru.wealthlens.portfolio.event.service.parser.BseCorporateActionCsvParser;
 import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActionParser;
 import com.thiru.wealthlens.portfolio.event.service.parser.NseCorporateActionCsvParser;
-import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
-import com.thiru.wealthlens.portfolio.service.RegisteredAliases;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.instrument.service.RegisteredAliases;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;

@@ -4,13 +4,13 @@ import static com.thiru.wealthlens.integration.portfolio.OpeningBackfillIntegrat
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.BrokerImportStartRequest;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
-import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
-import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
-import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
-import com.thiru.wealthlens.portfolio.service.BrokerImportStartService;
+import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartRequest;
+import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
+import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.ByteArrayOutputStream;

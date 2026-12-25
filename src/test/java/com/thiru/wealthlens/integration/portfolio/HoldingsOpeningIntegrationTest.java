@@ -3,11 +3,11 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
-import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
-import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
-import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.OpeningSource;
+import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.importing.repository.BrokerImportStartRepository;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

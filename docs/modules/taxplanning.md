@@ -870,7 +870,7 @@ stands (gain 90,00,000 − 40,00,000 − 70,000 = 49,30,000) and an unattributed
 ### W-226 — a land sale received by gift, will or inheritance
 
 Cited by `taxplanning/portfolio/PreviousOwnerCapitalGainsTest.java`, `taxengine/rules/definition/PreviousOwnerModesTest.java`
-and `portfolio/service/PropertyReceivedSaleServiceTest.java`.
+and `portfolio/trade/service/PropertyReceivedSaleServiceTest.java`.
 
 #### Tests (figures by hand)
 
@@ -908,7 +908,7 @@ of C5 (the previous owner's date), B 4,40,366.97 (`plans/W-226.md` (tag docs-his
 
 ### W-453a — a previous owner whose cost cannot be ascertained
 
-Cited by `taxplanning/portfolio/UnknownCostCapitalGainsTest.java` and `portfolio/service/PropertyReceivedSaleServiceTest.java`.
+Cited by `taxplanning/portfolio/UnknownCostCapitalGainsTest.java` and `portfolio/trade/service/PropertyReceivedSaleServiceTest.java`.
 
 #### Tests (figures by hand)
 
@@ -939,7 +939,7 @@ owner who entered a cost — 7 errors in `PreviousOwnerCapitalGainsTest`; the se
 
 ### W-453b — a property whose value was taxed as its receiver's income
 
-Cited by `taxplanning/portfolio/TaxedOnReceiptCapitalGainsTest.java` and `portfolio/service/PropertyReceivedSaleServiceTest.java`.
+Cited by `taxplanning/portfolio/TaxedOnReceiptCapitalGainsTest.java` and `portfolio/trade/service/PropertyReceivedSaleServiceTest.java`.
 
 #### Tests (figures by hand)
 

@@ -1,8 +1,8 @@
 package com.thiru.wealthlens.portfolio.event.service;
 
-import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
-import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
-import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;

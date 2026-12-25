@@ -3,9 +3,9 @@ package com.thiru.wealthlens.portfolio.event.service;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
-import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
-import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
-import com.thiru.wealthlens.portfolio.service.InstrumentService;
+import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
+import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

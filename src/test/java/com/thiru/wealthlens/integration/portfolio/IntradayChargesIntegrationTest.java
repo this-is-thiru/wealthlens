@@ -7,12 +7,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
-import com.thiru.wealthlens.portfolio.dto.IntradayTradeDay;
-import com.thiru.wealthlens.portfolio.dto.TradeHolder;
-import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import com.thiru.wealthlens.portfolio.service.IntradayTradesService;
+import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.trade.service.IntradayTradesService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;

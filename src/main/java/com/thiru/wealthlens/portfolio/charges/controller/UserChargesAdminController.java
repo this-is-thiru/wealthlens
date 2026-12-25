@@ -6,7 +6,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.response.UserChargeResponse;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeReconciliationService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
-import com.thiru.wealthlens.portfolio.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import java.util.List;
 import java.util.Map;

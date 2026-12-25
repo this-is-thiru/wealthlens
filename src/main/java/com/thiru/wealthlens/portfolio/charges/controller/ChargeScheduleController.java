@@ -4,7 +4,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeCatalogueRespon
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeScheduleResponse;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeCatalogueService;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeScheduleService;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.web.MeApi;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
