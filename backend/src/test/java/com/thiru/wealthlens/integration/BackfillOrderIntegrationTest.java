@@ -3,7 +3,6 @@ package com.thiru.wealthlens.integration;
 import static com.thiru.wealthlens.integration.OpeningBackfillIntegrationTest.tradebook;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -18,7 +17,7 @@ import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.service.BrokerImportStartService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import io.restassured.http.ContentType;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -28,6 +27,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -290,12 +290,9 @@ class BackfillOrderIntegrationTest extends AbstractIntegrationTest {
 
     private void importZerodha(String email, String holder, List<String[]> rows) {
         byte[] csv = tradebook(rows.toArray(String[][]::new));
-        given().header("Authorization", "Bearer " + generateToken(email, "USER"))
-                .multiPart("file", "tradebook.csv", csv, "text/csv")
-                .queryParam("brokerName", "ZERODHA")
-                .queryParam("accountHolderId", holder)
-                .post(IMPORTS)
-                .then().statusCode(200);
+        client.post().uri(uri -> uri.path(IMPORTS).queryParam("brokerName", "ZERODHA").queryParam("accountHolderId", holder).build())
+                .header("Authorization", "Bearer " + generateToken(email, "USER")).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.csv", csv).parts()).exchange().expectStatus().isEqualTo(200);
     }
 
     private void tradeV2(String email, String holder, String side, double qty, double price,
@@ -313,11 +310,8 @@ class BackfillOrderIntegrationTest extends AbstractIntegrationTest {
         body.put("quantity", qty);
         body.put("brokerCharges", brokerCharges);
         body.put("transactionDate", date);
-        given().header("Authorization", "Bearer " + generateToken(email, "USER"))
-                .contentType(ContentType.JSON)
-                .body(body)
-                .post(TRADE_V2)
-                .then().statusCode(200);
+        client.post().uri(TRADE_V2).header("Authorization", "Bearer " + generateToken(email, "USER"))
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange().expectStatus().isEqualTo(200);
     }
 
     private static List<String[]> rows2021() {

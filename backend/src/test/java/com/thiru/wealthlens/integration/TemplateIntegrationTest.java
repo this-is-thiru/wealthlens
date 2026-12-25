@@ -2,7 +2,6 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.restassured.RestAssured;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -71,10 +70,9 @@ class TemplateIntegrationTest extends AbstractIntegrationTest {
         assertThat(download).isEqualTo(404);
     }
 
-    // RestAssured's bodiless GET fails inside its HTTP builder here, so the JDK client asks (as TimeZoneIntegrationTest does).
     private static HttpResponse<byte[]> get(String path) throws IOException, InterruptedException {
         return HttpClient.newHttpClient().send(HttpRequest.newBuilder(
-                URI.create(RestAssured.baseURI + ":" + RestAssured.port + path)).GET().build(),
+                URI.create(serverUrl + path)).GET().build(),
                 HttpResponse.BodyHandlers.ofByteArray());
     }
 

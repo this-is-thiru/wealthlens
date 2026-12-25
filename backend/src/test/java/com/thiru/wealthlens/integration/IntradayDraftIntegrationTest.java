@@ -1,12 +1,10 @@
 package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
 import com.thiru.wealthlens.taxplanning.workspace.FilingDraftRepository;
-import io.restassured.RestAssured;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Clock;
@@ -26,9 +24,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -223,8 +218,9 @@ class IntradayDraftIntegrationTest extends AbstractChargeAuditIntegrationTest {
         String entries = ENTRIES.replace("[{\"op\": \"add\"", "[" + revisedFrom("NO_SUCH_REGIME") + ", {\"op\": \"add\"");
 
         // When / Then
-        assertThatThrownBy(() -> draft(entries)).isInstanceOf(HttpClientErrorException.BadRequest.class)
-                .hasMessageContaining("offers no regime NO_SUCH_REGIME");
+        ResponseEntity<String> refused = enter(newDraft(), entries);
+        assertThat(refused.getStatusCode()).as(refused.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(json(refused).get("detail").asString()).contains("offers no regime NO_SUCH_REGIME");
     }
 
     private static String revisedFrom(String firstRegime) {
@@ -268,24 +264,37 @@ class IntradayDraftIntegrationTest extends AbstractChargeAuditIntegrationTest {
     }
 
     private String draft(String entries) {
-        send(HttpMethod.POST, "/profiles", """
-                {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "accountHolderId": "%s"}""".formatted(ownHolderId(EMAIL)));
-        send(HttpMethod.POST, "/profiles/" + profileId() + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}");
-        String draftId = filingDraftRepository.findAll().getFirst().getId();
-        send(HttpMethod.PATCH, "/drafts/" + draftId, entries);
+        String draftId = newDraft();
+        ResponseEntity<String> entered = enter(draftId, entries);
+        assertThat(entered.getStatusCode().is2xxSuccessful()).as(entered.getBody()).isTrue();
         return draftId;
     }
 
-    /** Sends a JSON text as it stands, naming the first revision; any refusal fails the test. */
-    private void send(HttpMethod method, String path, String body) {
+    private String newDraft() {
+        send("/profiles", """
+                {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
+                 "residentialStatus": "RESIDENT", "accountHolderId": "%s"}""".formatted(ownHolderId(EMAIL)));
+        send("/profiles/" + profileId() + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}");
+        return filingDraftRepository.findAll().getFirst().getId();
+    }
+
+    private ResponseEntity<String> enter(String draftId, String entries) {
+        HttpHeaders headers = jsonHeaders();
+        headers.set(HttpHeaders.IF_MATCH, "\"rev-0\"");
+        return exchange(URI.create(serverUrl + "/api/v1/me/tax/drafts/" + draftId), HttpMethod.PATCH, new HttpEntity<>(entries, headers),
+                String.class);
+    }
+
+    /** Posts a JSON text as it stands; any refusal fails the test. */
+    private void send(String path, String body) {
+        exchangeSuccessfully(URI.create(serverUrl + "/api/v1/me/tax" + path), HttpMethod.POST, new HttpEntity<>(body, jsonHeaders()),
+                String.class);
+    }
+
+    private HttpHeaders jsonHeaders() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(EMAIL));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        if (method == HttpMethod.PATCH) {
-            headers.set(HttpHeaders.IF_MATCH, "\"rev-0\"");
-        }
-        new RestTemplate(new JdkClientHttpRequestFactory()).exchange(URI.create("http://localhost:" + RestAssured.port
-                + "/api/v1/me/tax" + path), method, new HttpEntity<>(body, headers), String.class);
+        return headers;
     }
 }

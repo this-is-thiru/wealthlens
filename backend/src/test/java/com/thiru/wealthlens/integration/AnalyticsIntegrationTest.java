@@ -20,8 +20,6 @@ import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
-import io.restassured.RestAssured;
-import java.io.IOException;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.EnumMap;
@@ -34,27 +32,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
 
     private static final String TEST_EMAIL = "analytics-test@example.com";
 
     private String baseUrl() {
-        return "http://localhost:" + RestAssured.port;
-    }
-
-    private RestTemplate createRestTemplate() {
-        RestTemplate rt = new RestTemplate();
-        rt.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) throws IOException {
-                return false;
-            }
-        });
-        return rt;
+        return serverUrl;
     }
 
     @BeforeEach
@@ -192,7 +176,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(generateToken(TEST_EMAIL));
 
         // When
-        var response = createRestTemplate().exchange(URI.create(baseUrl()
+        var response = exchange(URI.create(baseUrl()
                 + "/api/v1/me/portfolio/analytics/trade-activity?from=2024-04-01&to=2025-03-31"), HttpMethod.GET, new HttpEntity<>(headers),
                 TradeActivityResponse.class);
 
@@ -216,8 +200,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         var entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -244,8 +227,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         var entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -259,8 +241,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         var headers = new HttpHeaders();
         var entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -279,8 +260,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         var entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -300,8 +280,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         var entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertEquals("[]", response.getBody());
@@ -313,8 +292,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         var headers = new HttpHeaders();
         var entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -333,8 +311,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         var entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -363,8 +340,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         var entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -379,8 +355,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         var headers = new HttpHeaders();
         var entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -403,8 +378,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         var entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -433,8 +407,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         var entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -471,8 +444,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         var entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -488,8 +460,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         var entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        var response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }

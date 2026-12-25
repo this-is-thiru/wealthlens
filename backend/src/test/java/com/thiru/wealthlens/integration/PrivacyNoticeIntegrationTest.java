@@ -7,7 +7,6 @@ import com.thiru.wealthlens.shared.privacy.GrievanceReceipt;
 import com.thiru.wealthlens.shared.privacy.PrivacyNotice;
 import com.thiru.wealthlens.shared.privacy.PrivacyRight;
 import com.thiru.wealthlens.taxplanning.erasure.ErasureReceipt;
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -37,7 +36,7 @@ class PrivacyNoticeIntegrationTest extends AbstractIntegrationTest {
             throws IOException, InterruptedException {
         // When
         HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
-                URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/public/privacy/rights")).GET().build(),
+                URI.create(serverUrl + "/api/v1/public/privacy/rights")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
 
         // Then — as application-integration-test.yaml states it
@@ -103,7 +102,7 @@ class PrivacyNoticeIntegrationTest extends AbstractIntegrationTest {
 
     private static HttpResponse<String> get(String path) throws IOException, InterruptedException {
         return HttpClient.newHttpClient().send(HttpRequest.newBuilder(
-                URI.create(RestAssured.baseURI + ":" + RestAssured.port + path)).GET().build(),
+                URI.create(serverUrl + path)).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
     }
 
@@ -112,7 +111,7 @@ class PrivacyNoticeIntegrationTest extends AbstractIntegrationTest {
             throws IOException, InterruptedException {
         // Given
         HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
-                URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/public/privacy/rights")).GET().build(),
+                URI.create(serverUrl + "/api/v1/public/privacy/rights")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
         PrivacyNotice notice = JsonMapper.builder().build().readValue(response.body(), PrivacyNotice.class);
 

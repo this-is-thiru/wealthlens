@@ -2,9 +2,7 @@ package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.integration.OpeningBackfillIntegrationTest.equity;
 import static com.thiru.wealthlens.integration.OpeningBackfillIntegrationTest.tradebook;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.portfolio.dto.BrokerImportStartRequest;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
@@ -25,13 +23,14 @@ import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.service.SecurityMovementService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import io.restassured.http.ContentType;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -81,11 +80,9 @@ class ResidualOpeningIntegrationTest extends AbstractIntegrationTest {
         assertThat(held.getReason()).contains("derived 100").contains("states 150");
 
         // When: the user answers KEEP_RESIDUAL_OPENING
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .contentType(ContentType.JSON)
-                .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING"))
-                .post(PENDING + "/" + held.getId() + "/resolution")
-                .then().statusCode(200);
+        client.post().uri(PENDING + "/" + held.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING")).exchange().expectStatus().isEqualTo(200);
 
         // Then: the original opening is voided, a residual of 50 at total ₹5,000 is saved, holding is 150 (100 + 50), row RECORDED
         SecurityMovementEntity original = movementRepository.findById(openingId).orElseThrow();
@@ -120,11 +117,9 @@ class ResidualOpeningIntegrationTest extends AbstractIntegrationTest {
         PendingTradeEntity held = onlyPendingRow();
 
         // When
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .contentType(ContentType.JSON)
-                .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING"))
-                .post(PENDING + "/" + held.getId() + "/resolution")
-                .then().statusCode(200);
+        client.post().uri(PENDING + "/" + held.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING")).exchange().expectStatus().isEqualTo(200);
 
         // Then: residual has quantity 50 and unit cost ₹100 unchanged
         List<SecurityMovementEntity> activeOpenings = activeOpenings();
@@ -143,12 +138,10 @@ class ResidualOpeningIntegrationTest extends AbstractIntegrationTest {
         PendingTradeEntity held = onlyPendingRow();
 
         // When / Then: 400 and nothing written
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .contentType(ContentType.JSON)
-                .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING"))
-                .post(PENDING + "/" + held.getId() + "/resolution")
-                .then().statusCode(400)
-                .body("detail", containsString("exceeds"));
+        client.post().uri(PENDING + "/" + held.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("exceeds"));
 
         assertThat(movementRepository.findById(openingId).orElseThrow().isVoided()).isFalse();
         assertThat(activeOpenings()).hasSize(1);
@@ -168,13 +161,11 @@ class ResidualOpeningIntegrationTest extends AbstractIntegrationTest {
         PendingTradeEntity held = onlyPendingRow();
 
         // When / Then: 400 naming both openings and writing nothing
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .contentType(ContentType.JSON)
-                .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING"))
-                .post(PENDING + "/" + held.getId() + "/resolution")
-                .then().statusCode(400)
-                .body("detail", containsString(firstId))
-                .body("detail", containsString(secondId));
+        client.post().uri(PENDING + "/" + held.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(firstId))
+                .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(secondId));
 
         assertThat(activeOpenings()).hasSize(2);
         assertThat(pendingTradeRepository.findById(held.getId()).orElseThrow().getStatus())
@@ -189,9 +180,8 @@ class ResidualOpeningIntegrationTest extends AbstractIntegrationTest {
         PendingTradeEntity held = onlyPendingRow();
 
         // When: release-all runs
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .post(PENDING + "/release")
-                .then().statusCode(200);
+        client.post().uri(PENDING + "/release").header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).exchange()
+                .expectStatus().isEqualTo(200);
 
         // Then: opening stands, row stays PENDING (K-5: residual is never automatic)
         assertThat(movementRepository.findById(openingId).orElseThrow().isVoided()).isFalse();
@@ -210,14 +200,10 @@ class ResidualOpeningIntegrationTest extends AbstractIntegrationTest {
 
     private void importBackfill(double quantity, String from, String to) {
         byte[] csv = tradebook(equity("2017-05-01", "buy", quantity, 100, "BUY1", "BUY1"));
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .multiPart("file", "tradebook.csv", csv, "text/csv")
-                .queryParam("brokerName", "ZERODHA")
-                .queryParam("accountHolderId", holder)
-                .queryParam("coversFrom", from)
-                .queryParam("coversTo", to)
-                .post(IMPORTS)
-                .then().statusCode(200);
+        client.post()
+                .uri(uri -> uri.path(IMPORTS).queryParam("brokerName", "ZERODHA").queryParam("accountHolderId", holder).queryParam("coversFrom", from).queryParam("coversTo", to).build())
+                .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.csv", csv).parts()).exchange().expectStatus().isEqualTo(200);
     }
 
     private PendingTradeEntity onlyPendingRow() {

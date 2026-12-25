@@ -13,7 +13,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
-import io.restassured.RestAssured;
 import jakarta.persistence.EntityManagerFactory;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -31,11 +30,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -326,14 +322,7 @@ class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest
         if (heldOnly != null) {
             body.add("heldOnly", heldOnly.toString());
         }
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + ROUTE), HttpMethod.POST,
+        return exchange(URI.create(serverUrl + ROUTE), HttpMethod.POST,
                 new HttpEntity<>(body, headers), String.class);
     }
 }

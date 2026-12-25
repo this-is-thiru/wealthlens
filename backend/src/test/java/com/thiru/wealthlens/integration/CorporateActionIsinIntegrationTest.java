@@ -1,8 +1,6 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -11,9 +9,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -25,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 /**
  * Corporate actions that issue a new ISIN move the instrument registry's dated ISINs atomically (W-523, D-1298):
@@ -50,7 +47,7 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         split.put("toIsin", "INE000A01029");
 
         // When
-        postAction(split).statusCode(200);
+        postAction(split).expectStatus().isEqualTo(200);
         buyV2("ACME", 5, 100, "2024-06-01");
 
         // Then — old ISIN holds through 2024-05-31, new ISIN from 2024-06-01, and a buy on 2024-06-01 (recorded once the split
@@ -86,7 +83,7 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         demerger.put("demergerDetail", demergerDetail);
 
         // When — record the demerger, then perform it for the user
-        postAction(demerger).statusCode(200);
+        postAction(demerger).expectStatus().isEqualTo(200);
         corporateActionService.performPendingCorporateActions(USER, new CorporateActionPerformDto("APRIL", 2024, BrokerName.ZERODHA), false);
 
         // Then — parent ISIN moved at exDate, child ISIN registered from allotmentDate, and child lot allotted with INE000C01011
@@ -107,7 +104,7 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         change.put("toIsin", "INE000D01029");
 
         // When
-        postAction(change).statusCode(200);
+        postAction(change).expectStatus().isEqualTo(200);
         String id = corporateActionRepository.findByType(CorporateActionType.ISIN_CHANGE).getFirst().getId();
         buyV2("DELTA", 2, 100, "2024-06-02");
 
@@ -130,7 +127,7 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         rename.put("toStockCode", "NEWCO");
         rename.put("toStockName", "New Co");
         rename.put("toIsin", "INE000R01029");
-        postAction(rename).statusCode(200);
+        postAction(rename).expectStatus().isEqualTo(200);
         String id = corporateActionRepository.findByType(CorporateActionType.NAME_OR_SYMBOL_CHANGE).getFirst().getId();
 
         // When — perform (twice to verify idempotency)
@@ -159,15 +156,18 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> emptyIsinChange = action("ACME", "Acme Ltd", "ISIN_CHANGE", "2024-06-01", "2024-06-01");
 
         // When / Then
-        postAction(bonusWithIsin).statusCode(400).body("detail", containsString("does not issue a new ISIN"));
-        postAction(emptyIsinChange).statusCode(400).body("detail", containsString("toIsin"));
-        postAction(clashingSplit).statusCode(400).body("detail", containsString("already names OTHER"));
+        postAction(bonusWithIsin).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("does not issue a new ISIN"));
+        postAction(emptyIsinChange).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("toIsin"));
+        postAction(clashingSplit).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("already names OTHER"));
         assertThat(corporateActionRepository.findAll()).isEmpty();
     }
 
     private HttpResponse<String> putPerform(String id) {
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + RestAssured.port + "/api/v1/admin/corporate-actions/" + id + "/perform"))
+            HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl + "/api/v1/admin/corporate-actions/" + id + "/perform"))
                     .header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER"))
                     .PUT(HttpRequest.BodyPublishers.noBody()).build();
             return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
@@ -176,9 +176,10 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private ValidatableResponse postAction(Map<String, Object> body) {
-        return given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(body).post("/api/v1/admin/corporate-actions").then();
+    private ResponseSpec postAction(Map<String, Object> body) {
+        return client.post().uri("/api/v1/admin/corporate-actions")
+                .header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(MediaType.APPLICATION_JSON)
+                .body(body).exchange();
     }
 
     private static Map<String, Object> action(String stockCode, String stockName, String type, String recordDate, String exDate) {
@@ -204,8 +205,8 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         trade.put("quantity", quantity);
         trade.put("price", price);
         trade.put("transactionDate", date);
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(trade)
-                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(trade).exchange().expectStatus().isEqualTo(200);
     }
 
     private void registerIsin(String stockCode, String isin) {

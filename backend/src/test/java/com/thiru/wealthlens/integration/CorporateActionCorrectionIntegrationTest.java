@@ -13,7 +13,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
-import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -340,7 +339,7 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
     private static HttpResponse<String> send(String method, String path, Object body, String token) {
         HttpRequest.BodyPublisher content = body == null ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body));
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + RestAssured.port + path))
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl + path))
                 .header("Authorization", "Bearer " + token).header("Content-Type", "application/json").method(method, content).build();
         try {
             return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());

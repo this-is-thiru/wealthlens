@@ -1,8 +1,6 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,9 +12,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.PaymentMode;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -31,8 +26,9 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -60,9 +56,13 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private CapitalGainsSummaryService capitalGainsSummaryService;
 
-    private ValidatableResponse post(String body) {
-        return given().auth().oauth2(generateToken(EMAIL)).contentType(ContentType.JSON).body(body)
-                .post("/api/v1/me/portfolio/properties/sales").then();
+    private ResponseSpec post(String email, String body) {
+        return client.post().uri("/api/v1/me/portfolio/properties/sales").header("Authorization", "Bearer " + generateToken(email))
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange();
+    }
+
+    private ResponseSpec post(String body) {
+        return post(EMAIL, body);
     }
 
     private List<TradeOutcomeEntity> rows() {
@@ -72,7 +72,8 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     @Test
     void recordSale_whenNoToken_expected401AndNothingWritten() {
         // When — no Authorization header at all (W-358a: the route was public while AuthConfig's fallback was permitAll)
-        given().contentType(ContentType.JSON).body(SALE).post("/api/v1/me/portfolio/properties/sales").then().statusCode(401);
+        client.post().uri("/api/v1/me/portfolio/properties/sales").contentType(MediaType.APPLICATION_JSON).body(SALE).exchange()
+                .expectStatus().isEqualTo(401);
 
         // Then
         assertTrue(rows().isEmpty());
@@ -81,7 +82,8 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     @Test
     void recordSale_whenWellFormed_expected200AndOneRowTheSummaryReads() {
         // When
-        post(SALE).statusCode(200).body(containsString("Property sale recorded: Plot 7"));
+        post(SALE).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Property sale recorded: Plot 7"));
 
         // Then — one row as stored, read back
         List<TradeOutcomeEntity> rows = rows();
@@ -108,7 +110,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     @Test
     void recordSale_whenWellFormed_writesNothingForABrokerTrade() {
         // When
-        post(SALE).statusCode(200);
+        post(SALE).expectStatus().isEqualTo(200);
 
         // Then
         assertEquals(0, transactionRepository.findByEmail(EMAIL).size());
@@ -120,10 +122,11 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     @Test
     void recordSale_whenPostedTwice_expected400AndOneRow() {
         // Given
-        post(SALE).statusCode(200);
+        post(SALE).expectStatus().isEqualTo(200);
 
         // When / Then
-        post(SALE).statusCode(400).body(containsString("is already recorded"));
+        post(SALE).expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("is already recorded"));
         assertEquals(1, rows().size());
     }
 
@@ -133,7 +136,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         post("""
                 {"propertyName": "Plot 8", "acquiredOn": "2015-06-01", "costRupees": 4000000,
                  "transferredOn": "2025-09-01", "considerationRupees": 10000000, "stampDutyValueRupees": 10500000}""")
-                .statusCode(200);
+                .expectStatus().isEqualTo(200);
 
         // Then
         assertTrue(rows().getFirst().getBuyChargeBreakup().isEmpty());
@@ -143,24 +146,24 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     @Test
     void recordSale_whenAnExpenseCodeIsUnknown_expected400AndNothingWritten() {
         // When / Then
-        post(SALE.replace("LEGAL_FEE", "PAINTING")).statusCode(400)
-                .body(containsString("The expense PAINTING is not one of"));
+        post(SALE.replace("LEGAL_FEE", "PAINTING")).expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("The expense PAINTING is not one of"));
         assertEquals(0, rows().size());
     }
 
     @Test
     void recordSale_whenSoldBeforeItWasBought_expected400AndNothingWritten() {
         // When / Then
-        post(SALE.replace("2025-09-01", "2010-09-01")).statusCode(400)
-                .body(containsString("A property is sold after it is bought"));
+        post(SALE.replace("2025-09-01", "2010-09-01")).expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("A property is sold after it is bought"));
         assertEquals(0, rows().size());
     }
 
     @Test
     void recordSale_whenThePropertyIsNotNamed_expected400NamingTheFieldAndNothingWritten() {
         // When / Then -- W-386i: refused at the boundary, before the service
-        post(SALE.replace("\"propertyName\": \"Plot 7\",", "")).statusCode(400)
-                .body(containsString("Field 'propertyName' must not be blank"));
+        post(SALE.replace("\"propertyName\": \"Plot 7\",", "")).expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Field 'propertyName' must not be blank"));
         assertEquals(0, rows().size());
     }
 
@@ -172,7 +175,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
                 + " \"improvements\": [{\"improvedOn\": \"2018-09-15\", \"costRupees\": 1000000}],");
 
         // When
-        post(withImprovements).statusCode(200);
+        post(withImprovements).expectStatus().isEqualTo(200);
 
         // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
         assertEquals(LocalDate.of(2018, 9, 15), rows().getFirst().getImprovements().getFirst().improvedOn());
@@ -193,7 +196,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
                 + " \"stampDutyValueRupees\": 2000000},");
 
         // When
-        post(withValuation).statusCode(200);
+        post(withValuation).expectStatus().isEqualTo(200);
 
         // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
         assertEquals(LocalDate.of(2001, 4, 1), rows().getFirst().getValuationDate());
@@ -224,7 +227,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
                 }""";
 
         // When
-        post(inherited).statusCode(200);
+        post(inherited).expectStatus().isEqualTo(200);
 
         // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
         assertEquals(AcquisitionMode.INHERITANCE, rows().getFirst().getAcquisitionMode());
@@ -256,7 +259,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
                 }""";
 
         // When
-        post(liquidation).statusCode(200);
+        post(liquidation).expectStatus().isEqualTo(200);
 
         // Then
         assertEquals(AcquisitionMode.LIQUIDATION, rows().getFirst().getAcquisitionMode());
@@ -283,7 +286,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
                 }""";
 
         // When
-        post(unknownCost).statusCode(200);
+        post(unknownCost).expectStatus().isEqualTo(200);
 
         // Then — no cost stored, the value carried to the bucket the tax side reads and to the list
         CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026", ownTrades(EMAIL)).buckets().getFirst();
@@ -310,7 +313,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
                 }""";
 
         // When
-        post(taxedOnReceipt).statusCode(200);
+        post(taxedOnReceipt).expectStatus().isEqualTo(200);
 
         // Then — stored, carried to the bucket the tax side reads and to the list
         assertEquals(1, rows().size());
@@ -325,7 +328,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         // Given / When / Then
         post(SALE.replace("\"costRupees\": 4000000", "\"acquisitionMode\": \"GIFT\", \"costRupees\": 0")
                 .replace("\"STAMP_DUTY\": 280000, \"REGISTRATION\": 40000, \"BROKERAGE\": 40000", ""))
-                .statusCode(400);
+                .expectStatus().isEqualTo(400);
         assertEquals(List.of(), rows());
     }
 
@@ -338,7 +341,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
                 + " \"payments\": [{\"paidOn\": \"2025-05-10\", \"rupees\": 500000, \"mode\": \"UPI\"}]},");
 
         // When
-        post(withAgreement).statusCode(200);
+        post(withAgreement).expectStatus().isEqualTo(200);
 
         // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
         assertEquals(LocalDate.of(2025, 5, 10), rows().getFirst().getAgreement().agreedOn());
@@ -356,7 +359,8 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         // Given / When — agreed the day after the sale
         post(SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
                 + " \"agreement\": {\"agreedOn\": \"2025-09-02\", \"stampDutyValueRupees\": 9500000,"
-                + " \"payments\": []},")).statusCode(400);
+                + " \"payments\": []},"))
+                .expectStatus().isEqualTo(400);
 
         // Then
         assertEquals(0, rows().size());
@@ -365,20 +369,20 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     @Test
     void recordSale_whenTheStampDutyValueIsMissing_expected400NamingTheFieldAndNothingWritten() {
         // When / Then -- W-088g6 C4a: required on every new sale
-        post(SALE.replace("\"stampDutyValueRupees\": 10500000,", "")).statusCode(400)
-                .body(containsString("stampDutyValueRupees"));
+        post(SALE.replace("\"stampDutyValueRupees\": 10500000,", "")).expectStatus().isEqualTo(400).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("stampDutyValueRupees"));
         assertEquals(0, rows().size());
     }
 
     @Test
     void performanceMetrics_whenOnlyAPropertySaleIsStored_expected200AndNoTrade() {
         // Given
-        post(SALE).statusCode(200);
+        post(SALE).expectStatus().isEqualTo(200);
 
         // When — a property sale is not a market trade (W-227, D-1201)
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(EMAIL));
-        ResponseEntity<String> response = new RestTemplate().exchange(URI.create("http://localhost:" + RestAssured.port
+        ResponseEntity<String> response = exchangeSuccessfully(URI.create(serverUrl
                 + "/api/v1/me/portfolio/analytics/performance-metrics"), HttpMethod.GET, new HttpEntity<>(headers),
                 String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -390,12 +394,11 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     @Test
     void clearAll_whenAPropertySaleIsStored_clearsIt() throws IOException, InterruptedException {
         // Given
-        post(SALE).statusCode(200);
+        post(SALE).expectStatus().isEqualTo(200);
 
         // When
-        // Over java.net.http: RestAssured's DELETE throws an NPE in this suite's Groovy dispatch, as its GET does (session 59)
         HttpResponse<Void> cleared = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
-                        URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/me/portfolio"))
+                        URI.create(serverUrl + "/api/v1/me/portfolio"))
                 .header("Authorization", "Bearer " + generateToken(EMAIL)).DELETE().build(), HttpResponse.BodyHandlers.discarding());
         assertEquals(200, cleared.statusCode());
 
@@ -407,9 +410,8 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
     private HttpResponse<String> send(String email, String method, String path)
             throws IOException, InterruptedException {
-        // Over java.net.http: RestAssured's GET and DELETE throw an NPE in this suite's Groovy dispatch (session 59)
         return HttpClient.newHttpClient().send(HttpRequest.newBuilder(
-                        URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/me/portfolio" + path))
+                        URI.create(serverUrl + "/api/v1/me/portfolio" + path))
                 .header("Authorization", "Bearer " + generateToken(email))
                 .method(method, HttpRequest.BodyPublishers.noBody()).build(),
                 HttpResponse.BodyHandlers.ofString());
@@ -424,8 +426,8 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     @Test
     void sales_whenTwoAreRecorded_expectedTheLatestSaleFirstAsEntered() throws IOException, InterruptedException {
         // Given — Plot 8 sold in 2024, Plot 7 in 2025
-        post(SALE.replace("Plot 7", "Plot 8").replace("2025-09-01", "2024-01-10")).statusCode(200);
-        post(SALE).statusCode(200);
+        post(SALE.replace("Plot 7", "Plot 8").replace("2025-09-01", "2024-01-10")).expectStatus().isEqualTo(200);
+        post(SALE).expectStatus().isEqualTo(200);
 
         // When
         JsonNode content = listed(EMAIL);
@@ -448,9 +450,8 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     @Test
     void sales_whenAnotherUserHasOne_expectedOnlyYourOwn() throws IOException, InterruptedException {
         // Given
-        given().auth().oauth2(generateToken(OTHER)).contentType(ContentType.JSON).body(SALE.replace("Plot 7", "Plot 9"))
-                .post("/api/v1/me/portfolio/properties/sales").then().statusCode(200);
-        post(SALE).statusCode(200);
+        post(OTHER, SALE.replace("Plot 7", "Plot 9")).expectStatus().isEqualTo(200);
+        post(SALE).expectStatus().isEqualTo(200);
 
         // When
         JsonNode content = listed(EMAIL);
@@ -464,7 +465,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     void removeSale_whenYours_expected200TheRowGoneAndTheSameSaleEnteredAgain()
             throws IOException, InterruptedException {
         // Given
-        post(SALE).statusCode(200);
+        post(SALE).expectStatus().isEqualTo(200);
         String id = rows().getFirst().getId();
 
         // When
@@ -474,14 +475,14 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, removed.statusCode(), removed.body());
         assertEquals("Property sale removed: Plot 7", removed.body());
         assertEquals(0, rows().size());
-        post(SALE.replace("10000000", "9500000")).statusCode(200);
+        post(SALE.replace("10000000", "9500000")).expectStatus().isEqualTo(200);
         MoneyAssert.assertMoney(9500000, rows().getFirst().getSellPrice());
     }
 
     @Test
     void removeSale_whenAnotherUsers_expected400AndTheRowKept() throws IOException, InterruptedException {
         // Given
-        post(SALE).statusCode(200);
+        post(SALE).expectStatus().isEqualTo(200);
         String id = rows().getFirst().getId();
 
         // When

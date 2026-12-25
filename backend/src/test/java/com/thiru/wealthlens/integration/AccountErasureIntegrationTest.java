@@ -1,9 +1,7 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
-import static org.hamcrest.Matchers.equalTo;
 
 import com.thiru.wealthlens.auth.dto.LoginRequest;
 import com.thiru.wealthlens.auth.dto.RegistrationRequest;
@@ -22,9 +20,6 @@ import com.thiru.wealthlens.taxplanning.jobs.AccountErasure;
 import com.thiru.wealthlens.taxplanning.jobs.TaxJobRunner;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfile;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -52,8 +47,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -166,22 +163,20 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private ValidatableResponse requestErasure() {
-        return given().header("Authorization", "Bearer " + generateToken(ANU)).when().post("/api/v1/me/privacy/erasure")
-                .then();
+    private ResponseSpec requestErasure() {
+        return client.post().uri("/api/v1/me/privacy/erasure").header("Authorization", "Bearer " + generateToken(ANU)).exchange();
     }
 
-    private ValidatableResponse login() {
+    private ResponseSpec login() {
         LoginRequest request = new LoginRequest();
         request.setEmail(ANU);
         request.setPassword(PASSWORD);
-        return given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/login").then();
+        return client.post().uri("/api/v1/public/auth/login").contentType(MediaType.APPLICATION_JSON).body(request).exchange();
     }
 
-    /** RestAssured's GET throws inside Groovy here, so reads go through the JDK client (as in W-237b). */
     private HttpResponse<String> receiptAsOwner() throws IOException, InterruptedException {
         return HttpClient.newHttpClient().send(HttpRequest.newBuilder(
-                        URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/admin/privacy/erasure/users/" + ANU))
+                        URI.create(serverUrl + "/api/v1/admin/privacy/erasure/users/" + ANU))
                 .header("Authorization", "Bearer " + generateToken(OWNER, "SUPER_USER")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
     }
@@ -310,14 +305,15 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
     @Test
     void request_whenAsked_answers202WithTheHoldsEndAndTheContact() {
         // When / Then — 08:00 plus one calendar year
-        requestErasure().statusCode(202).body("email", equalTo(ANU)).body("requestedAt", equalTo("2027-06-10T08:00:00Z"))
-                .body("erasedFrom", equalTo("2028-06-10T08:00:00Z")).body("contact", equalTo("privacy@example.com"));
+        requestErasure().expectStatus().isEqualTo(202).expectBody().jsonPath("$.email").isEqualTo(ANU)
+                .jsonPath("$.requestedAt").isEqualTo("2027-06-10T08:00:00Z").jsonPath("$.erasedFrom").isEqualTo("2028-06-10T08:00:00Z")
+                .jsonPath("$.contact").isEqualTo("privacy@example.com");
     }
 
     @Test
     void request_whenAskedTwice_keepsTheFirstRequest() {
         // Given
-        requestErasure().statusCode(202);
+        requestErasure().expectStatus().isEqualTo(202);
         clock.set("2027-06-11T08:00:00Z");
 
         // When — asked again a day later; Anu's token no longer works, and since W-358c1 no route asks for another user
@@ -333,17 +329,19 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
     @Test
     void request_whenHeld_refusesTheTokenTheLoginAndARegistrationAtOnce() {
         // Given
-        login().statusCode(200);
-        requestErasure().statusCode(202);
+        login().expectStatus().isEqualTo(200);
+        requestErasure().expectStatus().isEqualTo(202);
         RegistrationRequest again = new RegistrationRequest();
         again.setEmail(ANU);
         again.setPassword(PASSWORD);
 
         // When / Then — the token was issued before the request and has not expired
-        given().header("Authorization", "Bearer " + generateToken(ANU)).contentType(ContentType.JSON)
-                .body("{\"text\": \"Where is my data?\"}").when().post("/api/v1/me/privacy/grievances").then().statusCode(401);
-        login().statusCode(401);
-        given().contentType(ContentType.JSON).body(again).when().post("/api/v1/public/auth/register").then().statusCode(400);
+        client.post().uri("/api/v1/me/privacy/grievances").header("Authorization", "Bearer " + generateToken(ANU))
+                .contentType(MediaType.APPLICATION_JSON).body("{\"text\": \"Where is my data?\"}").exchange()
+                .expectStatus().isEqualTo(401);
+        login().expectStatus().isEqualTo(401);
+        client.post().uri("/api/v1/public/auth/register").contentType(MediaType.APPLICATION_JSON).body(again).exchange()
+                .expectStatus().isEqualTo(400);
     }
 
     @Test
@@ -356,7 +354,7 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
         taxpayerProfileRepository.save(profile);
 
         // When
-        requestErasure().statusCode(202);
+        requestErasure().expectStatus().isEqualTo(202);
 
         // Then
         assertThat(taxpayerProfileRepository.findById(profile.getId()).orElseThrow().getErasureRequestedAt())
@@ -367,7 +365,7 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
     void erase_whenTheHoldHasNotPassed_erasesNothing() {
         // Given
         aRowInEveryCollectionFor(ANU);
-        requestErasure().statusCode(202);
+        requestErasure().expectStatus().isEqualTo(202);
         Map<String, Long> beforeTheRun = rowsOf(ANU);
         clock.set("2028-06-10T07:59:59Z");
 
@@ -387,7 +385,7 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
         aRowInEveryCollectionFor(ANU);
         aRowInEveryCollectionFor(BALA);
         aBreachNoticeToBoth();
-        requestErasure().statusCode(202);
+        requestErasure().expectStatus().isEqualTo(202);
         clock.set(HOLD_ENDS);
 
         // When
@@ -410,7 +408,7 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
         // Given
         aRowInEveryCollectionFor(ANU);
         aRowInEveryCollectionFor(BALA);
-        requestErasure().statusCode(202);
+        requestErasure().expectStatus().isEqualTo(202);
         clock.set(HOLD_ENDS);
         runner.run(accountErasure);
         LocalDateTime erasedAt = theRequest().getErasedAt();
@@ -429,7 +427,7 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
     void erase_whenAStepFails_leavesTheRequestOpenAndTheNextRunCompletesIt() {
         // Given
         aRowInEveryCollectionFor(ANU);
-        requestErasure().statusCode(202);
+        requestErasure().expectStatus().isEqualTo(202);
         clock.set(HOLD_ENDS);
         failingHolder.failNext.set(true);
 
@@ -439,7 +437,7 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
         // Then — the login goes last, so it is still there, and the account is still held
         assertThat(theRequest().getErasedAt()).isNull();
         assertThat(storedLogin(ANU)).isNotNull();
-        login().statusCode(401);
+        login().expectStatus().isEqualTo(401);
 
         // When — the next run
         clock.set("2028-06-11T08:00:00Z");

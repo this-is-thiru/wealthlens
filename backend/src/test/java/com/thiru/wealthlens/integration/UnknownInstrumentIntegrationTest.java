@@ -1,9 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
@@ -12,9 +10,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -27,6 +23,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 /** W-596 (D-1433): a broker row whose symbol is not registered is held, and released once its alias is. */
 class UnknownInstrumentIntegrationTest extends AbstractIntegrationTest {
@@ -54,7 +52,8 @@ class UnknownInstrumentIntegrationTest extends AbstractIntegrationTest {
                 row("ACME LTD", "05 May 2025, 10:00:00 AM", "SELL", "2.00", "120.00", "240.00", "1003"));
 
         // When
-        importFile(file).statusCode(200).body(containsString("2 recorded")).body(containsString("1 held"));
+        importFile(file).expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("2 recorded").contains("1 held"));
 
         // Then — the file is not refused; the old symbol's row is held as written
         assertThat(pendingTradeRepository.findAll()).singleElement().satisfies(held -> {
@@ -80,7 +79,7 @@ class UnknownInstrumentIntegrationTest extends AbstractIntegrationTest {
     void importTrades_whenAnUnregisteredSaleHasNoHoldingOnceRegistered_staysHeldAsExceedingIt() {
         // Given — a sale of 5 under an old symbol, nothing bought before it
         importFile(BrokerImportIntegrationTest.fyers(row("ACME OLD", "02 May 2025, 10:00:00 AM", "SELL", "5.00", "110.00", "550.00", "1004")))
-                .statusCode(200).body(containsString("1 held"));
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("1 held"));
 
         // When
         registerAliases(alias("BROKER_SYMBOL", "FYERS", "ACME OLD", "ACME"));
@@ -99,13 +98,13 @@ class UnknownInstrumentIntegrationTest extends AbstractIntegrationTest {
     void resolve_whenAnUnregisteredSymbolIsAnsweredNotATrade_closesItWithNothingRecorded() {
         // Given — a buy under a symbol that will never be registered
         importFile(BrokerImportIntegrationTest.fyers(row("DELISTED", "02 May 2025, 10:00:00 AM", "BUY", "5.00", "10.00", "50.00", "1005")))
-                .statusCode(200).body(containsString("1 held"));
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("1 held"));
         String id = pendingTradeRepository.findAll().getFirst().getId();
 
         // When
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("resolution", "NOT_A_TRADE")).post("/api/v1/me/portfolio/pending-trades/" + id + "/resolution")
-                .then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + id + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE")).exchange().expectStatus().isEqualTo(200);
 
         // Then
         assertThat(pendingTradeRepository.findById(id)).get().extracting(PendingTradeEntity::getStatus)
@@ -133,10 +132,9 @@ class UnknownInstrumentIntegrationTest extends AbstractIntegrationTest {
         putOnFile(List.of(aliases));
     }
 
-    /** Sent through {@link HttpClient}: a RestAssured call other than POST throws inside its Groovy dispatch in this suite. */
     private void setFyersStart() {
         String body = "{\"brokerName\":\"FYERS\",\"accountHolderId\":\"" + holderId(USER, HOLDER) + "\",\"startsOn\":\"2025-04-01\"}";
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
@@ -151,10 +149,11 @@ class UnknownInstrumentIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private ValidatableResponse importFile(byte[] file) {
-        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.csv", file)
-                .multiPart("brokerName", "FYERS").multiPart("accountHolderId", holderId(USER, HOLDER))
-                .multiPart("exchangeName", "NSE").post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    private ResponseSpec importFile(byte[] file) {
+        return client.post().uri("/api/v1/me/portfolio/transactions/broker-imports")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.csv", file).with("brokerName", "FYERS").with("accountHolderId", holderId(USER, HOLDER)).with("exchangeName", "NSE").parts())
+                .exchange();
     }
 
     private List<TransactionEntity> transactionsOf(String email) {

@@ -3,7 +3,6 @@ package com.thiru.wealthlens.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,9 +14,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * The id a trade is stored under is the server's (W-385a, D-911): a body naming {@code tempTransactionId} once became the saved
@@ -74,17 +70,10 @@ class TradeIdOwnershipIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<String> postV2(String email, Map<String, Object> body) {
-        RestTemplate rest = new RestTemplate();
-        rest.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(email));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return rest.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/portfolio/transaction/v2"),
+        return exchange(URI.create(serverUrl + "/api/v1/me/portfolio/transaction/v2"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
     }
 }

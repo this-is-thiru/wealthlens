@@ -3,7 +3,6 @@ package com.thiru.wealthlens.integration;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,9 +13,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -41,17 +37,10 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
     private static final String PNL = "/api/v1/me/portfolio/profit-and-loss?financialYear=" + YEAR;
 
     private ResponseEntity<String> call(String email, String role, HttpMethod method, String path, Object body) {
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(email, role));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + path), method, new HttpEntity<>(body, headers),
+        return exchange(URI.create(serverUrl + path), method, new HttpEntity<>(body, headers),
                 String.class);
     }
 

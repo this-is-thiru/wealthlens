@@ -1,8 +1,6 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeBasis;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeCategory;
@@ -21,9 +19,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -44,7 +40,9 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
 
@@ -81,8 +79,9 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
 
         // When
         importCoveredFile(tradebook(equity("2025-03-01", "buy", 10, 100, "BUY1", "BUY1")),
-                "2025-01-01", "2025-12-10").statusCode(200)
-                .body(containsString("Import start moved from 2025-12-11 to 2025-01-01"));
+                "2025-01-01", "2025-12-10")
+                .expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Import start moved from 2025-12-11 to 2025-01-01"));
 
         // Then
         assertRetired(1, 10.0);
@@ -98,8 +97,8 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
                 equity("2025-12-10", "sell", 5, 150, "SELL1", "SELL1"));
 
         // When
-        importCoveredFile(file, "2025-01-01", "2025-12-10").statusCode(200)
-                .body(containsString("Opening backfill: 3 recorded"));
+        importCoveredFile(file, "2025-01-01", "2025-12-10").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Opening backfill: 3 recorded"));
 
         // Then
         assertRetired(3, 10.0);
@@ -113,7 +112,8 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
 
         // When
         importCoveredFile(tradebook(equity("2025-03-01", "buy", 10, 100, "BUY1", "BUY1")),
-                "2025-01-01", "2025-12-09").statusCode(200);
+                "2025-01-01", "2025-12-09")
+                .expectStatus().isEqualTo(200);
 
         // Then
         assertThat(pending("reason")).singleElement().asString().contains("upload through 2025-12-10");
@@ -128,7 +128,9 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
 
         // When
         importCoveredFile(tradebook(equity(OPENING, "buy", 5, 100, "BUY1", "BUY1")),
-                OPENING, OPENING).statusCode(200).body(containsString("1 recorded, 0 already recorded"));
+                OPENING, OPENING)
+                .expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 recorded, 0 already recorded"));
 
         // Then
         assertThat(pending("status")).isEmpty();
@@ -142,8 +144,8 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         trade(HOLDER, "2020-06-01", "SELL", 30);
         int priorCorrections = corrections();
 
-        importCoveredFile(backfill(), "2017-01-01", "2020-03-31").statusCode(200)
-                .body(containsString("Opening backfill: 2 recorded"));
+        importCoveredFile(backfill(), "2017-01-01", "2020-03-31").expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("Opening backfill: 2 recorded"));
 
         assertRetired(2, 120.0);
         assertThat(jdbc().queryForObject("SELECT buy_date FROM portfolio.trade_outcomes WHERE email = ? "
@@ -160,7 +162,7 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         byte[] trades = tradebook(equity("2017-05-01", "buy", 10, 100, "BUY1", "BUY1"),
                 equity("2017-06-01", "buy", 65, 100, "BUY2", "BUY2"));
 
-        importCoveredFile(trades, "2017-01-01", "2020-03-31").statusCode(200);
+        importCoveredFile(trades, "2017-01-01", "2020-03-31").expectStatus().isEqualTo(200);
 
         assertRetired(2, 120.0);
     }
@@ -171,7 +173,8 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         opening(150);
 
         importCoveredFile(tradebook(equity("2017-05-01", "buy", 100, 100, "BUY1", "BUY1")),
-                "2017-01-01", "2020-03-31").statusCode(200);
+                "2017-01-01", "2020-03-31")
+                .expectStatus().isEqualTo(200);
 
         assertThat(pending("reason")).singleElement().asString().contains("derived 200", "opening states 150");
         assertThat(recordedTrades()).isZero();
@@ -184,7 +187,7 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         opening(100);
         opening(50);
 
-        importCoveredFile(backfill(), "2017-01-01", "2020-03-31").statusCode(200);
+        importCoveredFile(backfill(), "2017-01-01", "2020-03-31").expectStatus().isEqualTo(200);
 
         assertRetired(2, 150.0);
         assertThat(jdbc().queryForObject("SELECT count(*) FROM portfolio.security_movements WHERE email = ? AND voided",
@@ -196,7 +199,7 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         applyBonusForOtherHolder();
         opening(150);
 
-        importCoveredFile(backfill(), "2017-01-01", "2019-12-31").statusCode(200);
+        importCoveredFile(backfill(), "2017-01-01", "2019-12-31").expectStatus().isEqualTo(200);
 
         assertThat(pending("reason")).hasSize(2).allMatch(reason -> reason.contains("upload through 2020-03-31"));
         assertThat(holding()).isEqualTo(150.0);
@@ -208,7 +211,8 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         opening(250);
 
         importCoveredFile(tradebook(equity("2017-05-01", "buy", 100, 100, "BUY1", "BUY1")),
-                "2017-01-01", "2020-03-31").statusCode(200);
+                "2017-01-01", "2020-03-31")
+                .expectStatus().isEqualTo(200);
 
         assertThat(pending("reason")).singleElement().asString().contains("derived 200", "opening states 250");
         assertThat(ledgerRows(action)).isZero();
@@ -222,7 +226,8 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         opening(200);
 
         importCoveredFile(tradebook(equity("2017-05-01", "buy", 100, 100, "BUY1", "BUY1")),
-                "2017-01-01", "2020-03-31").statusCode(200);
+                "2017-01-01", "2020-03-31")
+                .expectStatus().isEqualTo(200);
 
         assertRetired(1, 200.0);
         assertThat(ledgerRows(action)).isEqualTo(1);
@@ -234,15 +239,15 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         CorporateActionEntity bonus = bonus();
         opening(150);
 
-        importCoveredFile(backfill(), "2017-01-01", "2020-03-31").statusCode(200);
+        importCoveredFile(backfill(), "2017-01-01", "2020-03-31").expectStatus().isEqualTo(200);
 
         assertThat(pending("reason")).hasSize(2).allMatch(reason -> reason.contains("bonus") && reason.contains("2018-06-01"));
         assertThat(recordedTrades()).isZero();
         assertThat(ledgerRows(bonus.getId())).isZero();
         assertThat(holding()).isEqualTo(150.0);
         corporate.performPendingCorporateAction(USER, bonus, BrokerName.ZERODHA);
-        given().header("Authorization", "Bearer " + generateToken(USER))
-                .post("/api/v1/me/portfolio/pending-trades/release").then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/pending-trades/release").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200);
 
         assertRetired(2, 150.0);
     }
@@ -251,11 +256,12 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
     void voidMovement_whenBackfillIsWaiting_releasesItsTradesAfterTheVoid() {
         opening(150);
         importCoveredFile(tradebook(equity("2017-05-01", "buy", 100, 100, "BUY1", "BUY1")),
-                "2017-01-01", "2019-12-31").statusCode(200);
+                "2017-01-01", "2019-12-31")
+                .expectStatus().isEqualTo(200);
         String id = jdbc().queryForObject("SELECT id FROM portfolio.security_movements WHERE email = ?", String.class, USER);
 
-        given().header("Authorization", "Bearer " + generateToken(USER))
-                .post(MOVEMENTS + "/" + id + "/void").then().statusCode(200);
+        client.post().uri(MOVEMENTS + "/" + id + "/void").header("Authorization", "Bearer " + generateToken(USER)).exchange()
+                .expectStatus().isEqualTo(200);
 
         assertRetired(1, 100.0);
     }
@@ -265,7 +271,7 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         String action = applyBonusForOtherHolder();
         opening(150);
         withOpeningTrigger("RAISE EXCEPTION 'forced checkpoint refusal' USING ERRCODE = '23514';", () ->
-                importCoveredFile(backfill(), "2017-01-01", "2020-03-31").statusCode(200));
+                importCoveredFile(backfill(), "2017-01-01", "2020-03-31").expectStatus().isEqualTo(200));
 
         assertThat(pending("status")).containsExactly("PENDING", "PENDING");
         assertThat(pending("reason")).allMatch(reason -> reason.contains("forced checkpoint refusal"));
@@ -291,7 +297,7 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
                           AND realised_profits_json::jsonb -> 'gainsByAssetAndSegment' <> '{}'::jsonb) THEN
                         RAISE EXCEPTION 'sale gains written before rebuild' USING ERRCODE = '23514';
                     END IF;
-                    """, () -> importCoveredFile(backfill(), "2017-01-01", "2020-03-31").statusCode(200));
+                    """, () -> importCoveredFile(backfill(), "2017-01-01", "2020-03-31").expectStatus().isEqualTo(200));
         } finally {
             schedules.deleteAll(cards);
             chargeResolver.evictAll();
@@ -389,22 +395,16 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void opening(int quantity, String date, String source) {
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.ofEntries(Map.entry("brokerName", "ZERODHA"), Map.entry("accountHolderId", holderId(USER, HOLDER)),
-                        Map.entry("assetType", "EQUITY"), Map.entry("stockCode", "INFY"), Map.entry("stockName", "Infosys"),
-                        Map.entry("isin", isinFor("INFY")), Map.entry("direction", "CREDIT"), Map.entry("reasonCode", "OPENING_POSITION"),
-                        Map.entry("quantity", quantity), Map.entry("movementDate", date), Map.entry("openingSource", source),
-                        Map.entry("costUnknown", true), Map.entry("acquisitionDate", "2019-01-01"),
-                        Map.entry("acquisitionDateBound", "ON_OR_BEFORE"), Map.entry("acquisitionMode", "GIFT")))
-                .post(MOVEMENTS).then().statusCode(201);
+        client.post().uri(MOVEMENTS).header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.ofEntries(Map.entry("brokerName", "ZERODHA"), Map.entry("accountHolderId", holderId(USER, HOLDER)), Map.entry("assetType", "EQUITY"), Map.entry("stockCode", "INFY"), Map.entry("stockName", "Infosys"), Map.entry("isin", isinFor("INFY")), Map.entry("direction", "CREDIT"), Map.entry("reasonCode", "OPENING_POSITION"), Map.entry("quantity", quantity), Map.entry("movementDate", date), Map.entry("openingSource", source), Map.entry("costUnknown", true), Map.entry("acquisitionDate", "2019-01-01"), Map.entry("acquisitionDateBound", "ON_OR_BEFORE"), Map.entry("acquisitionMode", "GIFT")))
+                .exchange().expectStatus().isEqualTo(201);
     }
 
     private void trade(String holder, String date, String side, int quantity) {
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("stockCode", "INFY", "brokerName", "ZERODHA", "accountHolderId", holderId(USER, holder),
-                        "assetType", "EQUITY", "exchangeName", "NSE", "transactionType", side,
-                        "transactionDate", date, "quantity", quantity, "price", 150, "segment", "DELIVERY"))
-                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("stockCode", "INFY", "brokerName", "ZERODHA", "accountHolderId", holderId(USER, holder), "assetType", "EQUITY", "exchangeName", "NSE", "transactionType", side, "transactionDate", date, "quantity", quantity, "price", 150, "segment", "DELIVERY"))
+                .exchange().expectStatus().isEqualTo(200);
     }
 
     private static byte[] backfill() {
@@ -452,7 +452,7 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
     private void setStart() {
         String body = "{\"brokerName\":\"ZERODHA\",\"accountHolderId\":\"" + holderId(USER, HOLDER)
                 + "\",\"startsOn\":\"" + LocalDate.of(2016, 1, 1) + "\"}";
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
@@ -472,11 +472,11 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private ValidatableResponse importCoveredFile(byte[] file, String from, String to) {
-        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holderId(USER, HOLDER))
-                .multiPart("coversFrom", from).multiPart("coversTo", to)
-                .post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    private ResponseSpec importCoveredFile(byte[] file, String from, String to) {
+        return client.post().uri("/api/v1/me/portfolio/transactions/broker-imports")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.xlsx", file).with("brokerName", "ZERODHA").with("accountHolderId", holderId(USER, HOLDER)).with("coversFrom", from).with("coversTo", to).parts())
+                .exchange();
     }
 
     static String[] equity(String date, String side, double quantity, double price, String tradeId, String orderId) {

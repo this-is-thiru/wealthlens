@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -20,8 +19,6 @@ import com.thiru.wealthlens.taxplanning.jobs.TaxJobRunner;
 import com.thiru.wealthlens.taxplanning.protection.AccessRecord;
 import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
 import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -39,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -122,7 +120,7 @@ class ProcessingLogIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static URI uri(String path) {
-        return URI.create(RestAssured.baseURI + ":" + RestAssured.port + path);
+        return URI.create(serverUrl + path);
     }
 
     /** A GET by the token's holder, as the other privacy tests send it; answers the status. */
@@ -135,7 +133,8 @@ class ProcessingLogIntegrationTest extends AbstractIntegrationTest {
         LoginRequest request = new LoginRequest();
         request.setEmail(ANU);
         request.setPassword(password);
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/login").then().statusCode(expectedStatus);
+        client.post().uri("/api/v1/public/auth/login").contentType(MediaType.APPLICATION_JSON).body(request).exchange()
+                .expectStatus().isEqualTo(expectedStatus);
     }
 
     @Test

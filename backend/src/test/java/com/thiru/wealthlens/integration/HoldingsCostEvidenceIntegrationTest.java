@@ -1,11 +1,8 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
 import java.net.URI;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,8 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -100,46 +97,22 @@ class HoldingsCostEvidenceIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void recordUnknownCostOpening(double quantity, String movementDate, String acquisitionDate) {
-        given().header("Authorization", "Bearer " + generateToken(OWNER)).contentType(ContentType.JSON)
-                .body(Map.ofEntries(
-                        Map.entry("brokerName", "ZERODHA"),
-                        Map.entry("assetType", "EQUITY"),
-                        Map.entry("stockCode", "INFY"),
-                        Map.entry("stockName", "Infosys"),
-                        Map.entry("isin", isinFor("INFY")),
-                        Map.entry("direction", "CREDIT"),
-                        Map.entry("reasonCode", "OPENING_POSITION"),
-                        Map.entry("quantity", quantity),
-                        Map.entry("movementDate", movementDate),
-                        Map.entry("openingSource", "HOLDINGS_STATEMENT"),
-                        Map.entry("costUnknown", true),
-                        Map.entry("acquisitionDate", acquisitionDate),
-                        Map.entry("acquisitionDateBound", "ON_OR_BEFORE"),
-                        Map.entry("acquisitionMode", "PURCHASE")))
-                .post(MOVEMENTS).then().statusCode(201);
+        client.post().uri(MOVEMENTS).header("Authorization", "Bearer " + generateToken(OWNER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.ofEntries( Map.entry("brokerName", "ZERODHA"), Map.entry("assetType", "EQUITY"), Map.entry("stockCode", "INFY"), Map.entry("stockName", "Infosys"), Map.entry("isin", isinFor("INFY")), Map.entry("direction", "CREDIT"), Map.entry("reasonCode", "OPENING_POSITION"), Map.entry("quantity", quantity), Map.entry("movementDate", movementDate), Map.entry("openingSource", "HOLDINGS_STATEMENT"), Map.entry("costUnknown", true), Map.entry("acquisitionDate", acquisitionDate), Map.entry("acquisitionDateBound", "ON_OR_BEFORE"), Map.entry("acquisitionMode", "PURCHASE")))
+                .exchange().expectStatus().isEqualTo(201);
     }
 
     private void buy(String date, double quantity, double price) {
-        given().header("Authorization", "Bearer " + generateToken(OWNER)).contentType(ContentType.JSON)
-                .body(Map.of(
-                        "stockCode", "INFY",
-                        "stockName", "Infosys",
-                        "brokerName", "ZERODHA",
-                        "assetType", "EQUITY",
-                        "exchangeName", "NSE",
-                        "transactionType", "BUY",
-                        "transactionDate", date,
-                        "quantity", quantity,
-                        "price", price,
-                        "segment", "DELIVERY"))
-                .post(TRADE_V2).then().statusCode(200);
+        client.post().uri(TRADE_V2).header("Authorization", "Bearer " + generateToken(OWNER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of( "stockCode", "INFY", "stockName", "Infosys", "brokerName", "ZERODHA", "assetType", "EQUITY", "exchangeName", "NSE", "transactionType", "BUY", "transactionDate", date, "quantity", quantity, "price", price, "segment", "DELIVERY"))
+                .exchange().expectStatus().isEqualTo(200);
     }
 
     private JsonNode getStocks() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(OWNER));
-        ResponseEntity<String> response = new RestTemplate().exchange(
-                URI.create("http://localhost:" + RestAssured.port + STOCKS),
+        ResponseEntity<String> response = exchangeSuccessfully(
+                URI.create(serverUrl + STOCKS),
                 HttpMethod.GET, new HttpEntity<>(headers), String.class);
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
         return JSON.readTree(response.getBody());

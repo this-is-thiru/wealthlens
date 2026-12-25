@@ -1,13 +1,10 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.path.json.JsonPath;
-import io.restassured.response.ValidatableResponse;
+import com.jayway.jsonpath.DocumentContext;
+import com.jayway.jsonpath.JsonPath;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -25,7 +22,9 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
 
@@ -47,19 +46,19 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
     void coveredPeriods_whenStatedFilesTouchAndThenLeaveAGap_returnsIslandsAndGap() {
         // Given
         setStart();
-        importCoveredFile(coverageTrade("2024-10-01", "T2"), "2024-10-01", "2025-03-31").statusCode(200);
-        importCoveredFile(coverageTrade("2024-04-01", "T1"), "2024-04-01", "2024-09-30").statusCode(200);
+        importCoveredFile(coverageTrade("2024-10-01", "T2"), "2024-10-01", "2025-03-31").expectStatus().isEqualTo(200);
+        importCoveredFile(coverageTrade("2024-04-01", "T1"), "2024-04-01", "2024-09-30").expectStatus().isEqualTo(200);
 
         // When and then
-        JsonPath touching = readCoverage();
-        assertThat(touching.getList("islands")).containsExactly(coverageRange("2024-04-01", "2025-03-31"));
-        assertThat(touching.getList("gaps")).isEmpty();
+        DocumentContext touching = readCoverage();
+        assertThat(touching.<List<Object>>read("$.islands")).containsExactly(coverageRange("2024-04-01", "2025-03-31"));
+        assertThat(touching.<List<Object>>read("$.gaps")).isEmpty();
 
-        importCoveredFile(tradebook(), "2025-06-01", "2025-09-30").statusCode(200);
-        JsonPath separated = readCoverage();
-        assertThat(separated.getList("islands")).containsExactly(
+        importCoveredFile(tradebook(), "2025-06-01", "2025-09-30").expectStatus().isEqualTo(200);
+        DocumentContext separated = readCoverage();
+        assertThat(separated.<List<Object>>read("$.islands")).containsExactly(
                 coverageRange("2024-04-01", "2025-03-31"), coverageRange("2025-06-01", "2025-09-30"));
-        assertThat(separated.getList("gaps")).containsExactly(coverageRange("2025-04-01", "2025-05-31"));
+        assertThat(separated.<List<Object>>read("$.gaps")).containsExactly(coverageRange("2025-04-01", "2025-05-31"));
         assertThat(coverageSources()).containsExactly("STATED", "STATED", "STATED");
     }
 
@@ -71,10 +70,10 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
                 equity("2024-05-03", "buy", 1, 100, "T1", "T1"));
 
         // When
-        importFile(file, "ZERODHA").statusCode(200);
+        importFile(file, "ZERODHA").expectStatus().isEqualTo(200);
 
         // Then
-        assertThat(readCoverage().getList("islands")).containsExactly(coverageRange("2024-05-03", "2024-05-29"));
+        assertThat(readCoverage().<List<Object>>read("$.islands")).containsExactly(coverageRange("2024-05-03", "2024-05-29"));
         assertThat(coverageSources()).containsExactly("ROWS");
     }
 
@@ -86,21 +85,21 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
                 equity("2024-06-01", "buy", 1, 100, "T2", "T2"));
 
         // When and then
-        importCoveredFile(file, "2024-05-01", "2024-05-31").statusCode(400)
-                .body("detail", containsString("Row 17, Trade Date: 2024-06-01"));
+        importCoveredFile(file, "2024-05-01", "2024-05-31").expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("Row 17, Trade Date: 2024-06-01"));
         assertThat(new JdbcTemplate(postgresDataSource).queryForObject(
                 "SELECT count(*) FROM portfolio.transactions WHERE email = ?", Integer.class, USER)).isZero();
-        assertThat(readCoverage().getList("islands")).isEmpty();
+        assertThat(readCoverage().<List<Object>>read("$.islands")).isEmpty();
     }
 
     @Test
     void deletePortfolio_whenAnImportRecordedCoverage_removesItsPeriods() {
         // Given
         setStart();
-        importCoveredFile(coverageTrade("2024-05-03", "T1"), "2024-05-01", "2024-05-31").statusCode(200);
+        importCoveredFile(coverageTrade("2024-05-03", "T1"), "2024-05-01", "2024-05-31").expectStatus().isEqualTo(200);
 
         // When
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio"))
                 .header("Authorization", "Bearer " + generateToken(USER)).DELETE().build();
         send(request, 200);
@@ -116,17 +115,18 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
 
         // When
         importCoveredFile(tradebook(equity("2025-06-10", "sell", 40, 150, "S1", "S1")),
-                "2025-06-01", "2025-09-30").statusCode(200).body(containsString("1 held"));
+                "2025-06-01", "2025-09-30")
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("1 held"));
 
         // Then
-        String pending = send(HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        String pending = send(HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/pending-trades"))
                 .header("Authorization", "Bearer " + generateToken(USER)).GET().build(), 200);
         assertThat(pending).contains("EXCEEDS_HOLDING")
                 .contains("0 held on 2025-06-10, 40 sold; lots before the uncovered gap 2024-10-01 – 2025-05-31 are not counted");
         assertHolding(100);
 
-        importCoveredFile(tradebook(), "2024-10-01", "2025-05-31").statusCode(200);
+        importCoveredFile(tradebook(), "2024-10-01", "2025-05-31").expectStatus().isEqualTo(200);
         assertHolding(60);
     }
 
@@ -134,11 +134,12 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
     void importTrades_whenTheFileClosesAGapAndCarriesASale_recordsAgainstItsPeriod() {
         // Given
         buyBeforeGap();
-        importCoveredFile(tradebook(), "2025-06-01", "2025-09-30").statusCode(200);
+        importCoveredFile(tradebook(), "2025-06-01", "2025-09-30").expectStatus().isEqualTo(200);
 
         // When
         importCoveredFile(tradebook(equity("2025-05-20", "sell", 10, 150, "S1", "S1")),
-                "2024-10-01", "2025-05-31").statusCode(200).body(containsString("1 recorded"));
+                "2024-10-01", "2025-05-31")
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("1 recorded"));
 
         // Then
         assertHolding(90);
@@ -152,7 +153,8 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
         // When
         importCoveredFile(tradebook(equity("2025-06-05", "buy", 40, 120, "B2", "B2"),
                         equity("2025-06-10", "sell", 40, 150, "S1", "S1")),
-                "2025-06-01", "2025-09-30").statusCode(200).body(containsString("2 recorded"));
+                "2025-06-01", "2025-09-30")
+                .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("2 recorded"));
 
         // Then
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
@@ -166,15 +168,14 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
     void addTransactionV2_whenALotPrecedesTheGap_refusesNamingTheGap() {
         // Given
         buyBeforeGap();
-        importCoveredFile(tradebook(), "2025-06-01", "2025-09-30").statusCode(200);
+        importCoveredFile(tradebook(), "2025-06-01", "2025-09-30").expectStatus().isEqualTo(200);
 
         // When and then
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(Map.of("stockCode", "ACME", "brokerName", "ZERODHA", "accountHolderId", holderId(USER, HOLDER),
-                        "assetType", "EQUITY", "exchangeName", "NSE", "transactionType", "SELL",
-                        "transactionDate", "2025-06-10", "quantity", 40, "price", 150, "segment", "DELIVERY"))
-                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(400)
-                .body("detail", containsString("0 held on 2025-06-10, 40 sold; lots before the uncovered gap 2024-10-01 – 2025-05-31 are not counted"));
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("stockCode", "ACME", "brokerName", "ZERODHA", "accountHolderId", holderId(USER, HOLDER), "assetType", "EQUITY", "exchangeName", "NSE", "transactionType", "SELL", "transactionDate", "2025-06-10", "quantity", 40, "price", 150, "segment", "DELIVERY"))
+                .exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("0 held on 2025-06-10, 40 sold; lots before the uncovered gap 2024-10-01 – 2025-05-31 are not counted"));
         assertHolding(100);
     }
 
@@ -185,8 +186,9 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
 
         // When
         importCoveredFile(tradebook(equity("2025-06-05", "buy", 40, 120, "B2", "B2"), refusedBeta()),
-                "2025-06-01", "2099-06-30").statusCode(200)
-                .body(containsString("1 recorded")).body(containsString("A trade cannot be dated in the future"));
+                "2025-06-01", "2099-06-30")
+                .expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("1 recorded").contains("A trade cannot be dated in the future"));
 
         // Then
         assertThat(coverageSources()).containsExactly("STATED", "STATED");
@@ -197,14 +199,14 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
     void importTrades_whenEveryFamilyIsRefused_rollsBackThePeriod() {
         // Given
         buyBeforeGap();
-        List<?> before = readCoverage().getList("islands");
+        List<?> before = readCoverage().read("$.islands");
 
         // When
-        importCoveredFile(tradebook(refusedBeta()), "2025-06-01", "2099-06-30").statusCode(400)
-                .body("detail", containsString("A trade cannot be dated in the future"));
+        importCoveredFile(tradebook(refusedBeta()), "2025-06-01", "2099-06-30").expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("A trade cannot be dated in the future"));
 
         // Then
-        assertThat(readCoverage().getList("islands")).isEqualTo(before);
+        assertThat(readCoverage().<List<Object>>read("$.islands")).isEqualTo(before);
         assertThat(coverageSources()).containsExactly("STATED");
     }
 
@@ -218,7 +220,8 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
     private void buyBeforeGap() {
         setStart();
         importCoveredFile(tradebook(equity("2024-05-10", "buy", 100, 100, "B1", "B1")),
-                "2024-04-01", "2024-09-30").statusCode(200);
+                "2024-04-01", "2024-09-30")
+                .expectStatus().isEqualTo(200);
     }
 
     private void assertHolding(int quantity) {
@@ -230,7 +233,7 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
     private void setStart() {
         String body = "{\"brokerName\":\"ZERODHA\",\"accountHolderId\":\"" + holderId(USER, HOLDER)
                 + "\",\"startsOn\":\"" + LocalDate.of(2024, 4, 1) + "\"}";
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
@@ -257,64 +260,68 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
         // 2018-04-01..2019-03-31 (no sales) and 2020-04-01..2021-03-31 (INFY then TCS). Plus a ROWS-only period in 2022-06.
         registerIsins("INFY", "TCS");
         setStartFor(HOLDER, "2017-01-01");
-        importCoveredFile(tradebook(), "2017-04-01", "2018-03-31").statusCode(200);
+        importCoveredFile(tradebook(), "2017-04-01", "2018-03-31").expectStatus().isEqualTo(200);
         importCoveredFile(tradebook(
                 stockRow("INFY", "2019-05-02", "buy", 10, 1000, "B1"),
                 stockRow("TCS", "2019-06-03", "buy", 5, 2000, "B2")),
-                "2019-04-01", "2020-03-31").statusCode(200);
+                "2019-04-01", "2020-03-31")
+                .expectStatus().isEqualTo(200);
         importCoveredFile(tradebook(
                 stockRow("INFY", "2021-06-10", "sell", 10, 1200, "S1"),
                 stockRow("TCS", "2021-07-12", "sell", 5, 2200, "S2")),
-                "2021-04-01", "2022-03-31").statusCode(200);
-        importFile(tradebook(stockRow("INFY", "2022-06-15", "buy", 1, 1300, "R1")), "ZERODHA").statusCode(200);
+                "2021-04-01", "2022-03-31")
+                .expectStatus().isEqualTo(200);
+        importFile(tradebook(stockRow("INFY", "2022-06-15", "buy", 1, 1300, "R1")), "ZERODHA").expectStatus().isEqualTo(200);
 
         // Another holder with their own held sale across the same gap
         String otherHolder = "Holder Two";
         setStartFor(otherHolder, "2019-01-01");
         importCoveredFileFor(otherHolder, tradebook(stockRow("INFY", "2019-05-02", "buy", 4, 1000, "OB1")),
-                "2019-04-01", "2020-03-31").statusCode(200);
+                "2019-04-01", "2020-03-31")
+                .expectStatus().isEqualTo(200);
         importCoveredFileFor(otherHolder, tradebook(stockRow("INFY", "2021-06-10", "sell", 4, 1200, "OS1")),
-                "2021-04-01", "2022-03-31").statusCode(200);
+                "2021-04-01", "2022-03-31")
+                .expectStatus().isEqualTo(200);
 
         // When
-        JsonPath response = readCoverage();
+        DocumentContext response = readCoverage();
 
         // Then: 3 gaps (including the ROWS-only gap 2022-04-01..2022-06-14), but only 2 blockingGaps
-        assertThat(response.getList("gaps")).containsExactly(
+        assertThat(response.<List<Object>>read("$.gaps")).containsExactly(
                 coverageRange("2018-04-01", "2019-03-31"),
                 coverageRange("2020-04-01", "2021-03-31"),
                 coverageRange("2022-04-01", "2022-06-14"));
-        assertThat(response.getList("blockingGaps.coversFrom")).containsExactly("2018-04-01", "2020-04-01");
-        assertThat(response.getList("blockingGaps.coversTo")).containsExactly("2019-03-31", "2021-03-31");
-        assertThat(response.getList("blockingGaps[0].heldSales")).isEmpty();
-        assertThat(response.getList("blockingGaps[1].heldSales.stockCode")).containsExactly("INFY", "TCS");
-        assertThat(response.getList("blockingGaps[1].heldSales.saleDate")).containsExactly("2021-06-10", "2021-07-12");
-        assertThat(response.getList("blockingGaps[1].heldSales.quantity")).containsExactly(10.0f, 5.0f);
+        assertThat(response.<List<Object>>read("$.blockingGaps[*].coversFrom")).containsExactly("2018-04-01", "2020-04-01");
+        assertThat(response.<List<Object>>read("$.blockingGaps[*].coversTo")).containsExactly("2019-03-31", "2021-03-31");
+        assertThat(response.<List<Object>>read("$.blockingGaps[0].heldSales")).isEmpty();
+        assertThat(response.<List<Object>>read("$.blockingGaps[1].heldSales[*].stockCode")).containsExactly("INFY", "TCS");
+        assertThat(response.<List<Object>>read("$.blockingGaps[1].heldSales[*].saleDate")).containsExactly("2021-06-10", "2021-07-12");
+        assertThat(response.<List<Object>>read("$.blockingGaps[1].heldSales[*].quantity")).containsExactly(10.0, 5.0);
 
         // When: closing the 2020-04-01..2021-03-31 gap releases both sales
-        importCoveredFile(tradebook(), "2020-04-01", "2021-03-31").statusCode(200);
+        importCoveredFile(tradebook(), "2020-04-01", "2021-03-31").expectStatus().isEqualTo(200);
 
         // Then: that blocking gap is gone (only the earlier empty gap remains)
-        JsonPath afterClose = readCoverage();
-        assertThat(afterClose.getList("blockingGaps.coversFrom")).containsExactly("2018-04-01");
-        assertThat(afterClose.getList("blockingGaps[0].heldSales")).isEmpty();
+        DocumentContext afterClose = readCoverage();
+        assertThat(afterClose.<List<Object>>read("$.blockingGaps[*].coversFrom")).containsExactly("2018-04-01");
+        assertThat(afterClose.<List<Object>>read("$.blockingGaps[0].heldSales")).isEmpty();
     }
 
     private void setStartFor(String holderName, String startsOn) {
         String body = "{\"brokerName\":\"ZERODHA\",\"accountHolderId\":\"" + holderId(USER, holderName)
                 + "\",\"startsOn\":\"" + startsOn + "\"}";
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
         send(request, 200);
     }
 
-    private ValidatableResponse importCoveredFileFor(String holderName, byte[] file, String from, String to) {
-        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holderId(USER, holderName))
-                .multiPart("coversFrom", from).multiPart("coversTo", to)
-                .post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    private ResponseSpec importCoveredFileFor(String holderName, byte[] file, String from, String to) {
+        return client.post().uri("/api/v1/me/portfolio/transactions/broker-imports")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.xlsx", file).with("brokerName", "ZERODHA").with("accountHolderId", holderId(USER, holderName)).with("coversFrom", from).with("coversTo", to).parts())
+                .exchange();
     }
 
     private static String[] stockRow(String stock, String date, String side, double quantity, double price, String tradeId) {
@@ -322,18 +329,18 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
             String.valueOf(price), tradeId, tradeId, date + "T10:15:30"};
     }
 
-    private ValidatableResponse importCoveredFile(byte[] file, String from, String to) {
-        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holderId(USER, HOLDER))
-                .multiPart("coversFrom", from).multiPart("coversTo", to)
-                .post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    private ResponseSpec importCoveredFile(byte[] file, String from, String to) {
+        return client.post().uri("/api/v1/me/portfolio/transactions/broker-imports")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.xlsx", file).with("brokerName", "ZERODHA").with("accountHolderId", holderId(USER, HOLDER)).with("coversFrom", from).with("coversTo", to).parts())
+                .exchange();
     }
 
-    private JsonPath readCoverage() {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+    private DocumentContext readCoverage() {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serverUrl
                         + "/api/v1/me/portfolio/covered-periods?brokerName=ZERODHA&accountHolderId=" + holderId(USER, HOLDER)))
                 .header("Authorization", "Bearer " + generateToken(USER)).GET().build();
-        return JsonPath.from(send(request, 200));
+        return JsonPath.parse(send(request, 200));
     }
 
     private List<String> coverageSources() {
@@ -349,10 +356,11 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
         return tradebook(equity(date, "buy", 1, 100, id, id));
     }
 
-    private ValidatableResponse importFile(byte[] file, String broker) {
-        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER))
-                .post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    private ResponseSpec importFile(byte[] file, String broker) {
+        return client.post().uri("/api/v1/me/portfolio/transactions/broker-imports")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.xlsx", file).with("brokerName", broker).with("accountHolderId", holderId(USER, HOLDER)).parts())
+                .exchange();
     }
 
     private static String[] equity(String date, String side, double quantity, double price, String tradeId, String orderId) {

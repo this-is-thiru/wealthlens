@@ -18,7 +18,6 @@ import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.EntityExportRequest;
 import com.thiru.wealthlens.shared.entity.query.FilterOperation;
 import com.thiru.wealthlens.shared.entity.query.QueryFilter;
-import io.restassured.RestAssured;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -31,9 +30,9 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 
 public class EntityExportIntegrationTest extends AbstractIntegrationTest {
 
@@ -48,19 +47,8 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private TransactionService transactionService;
 
-    private RestTemplate createRestTemplate() {
-        RestTemplate rt = new RestTemplate();
-        rt.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) throws IOException {
-                return false;
-            }
-        });
-        return rt;
-    }
-
     private String baseUrl() {
-        return "http://localhost:" + RestAssured.port;
+        return serverUrl;
     }
 
     @Test
@@ -93,8 +81,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<EntityExportRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<byte[]> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, byte[].class);
+        ResponseEntity<byte[]> response = exchange(URI.create(url), HttpMethod.POST, entity, byte[].class);
 
         // THEN
         assertEquals(200, response.getStatusCode().value());
@@ -136,8 +123,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<EntityExportRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<byte[]> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, byte[].class);
+        ResponseEntity<byte[]> response = exchange(URI.create(url), HttpMethod.POST, entity, byte[].class);
 
         // THEN
         assertEquals(200, response.getStatusCode().value());
@@ -165,7 +151,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
 
         // When
-        ResponseEntity<byte[]> response = createRestTemplate().exchange(URI.create(baseUrl() + "/api/v1/me/portfolio/stocks/download"),
+        ResponseEntity<byte[]> response = exchange(URI.create(baseUrl() + "/api/v1/me/portfolio/stocks/download"),
                 HttpMethod.POST, new HttpEntity<>(request, headers), byte[].class);
 
         // Then — a header row and the one recorded INFY trade
@@ -209,8 +195,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<EntityExportRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<byte[]> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, byte[].class);
+        ResponseEntity<byte[]> response = exchange(URI.create(url), HttpMethod.POST, entity, byte[].class);
 
         // THEN
         assertEquals(200, response.getStatusCode().value());
@@ -238,8 +223,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<EntityExportRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         // THEN
         assertEquals(400, response.getStatusCode().value());
@@ -264,8 +248,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<EntityExportRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         // THEN - with invalid filter that causes processing to fail
         assertTrue(response.getStatusCode().value() == 400 || response.getStatusCode().value() == 500);
@@ -287,8 +270,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<EntityExportRequest> entity = new HttpEntity<>(request, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<byte[]> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, byte[].class);
+        ResponseEntity<byte[]> response = exchange(URI.create(url), HttpMethod.POST, entity, byte[].class);
 
         // THEN
         assertEquals(200, response.getStatusCode().value());

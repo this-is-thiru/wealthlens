@@ -1,12 +1,10 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
-import static org.hamcrest.Matchers.allOf;
-import static org.hamcrest.Matchers.containsString;
 
+import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
@@ -22,10 +20,6 @@ import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.path.json.JsonPath;
-import io.restassured.response.ValidatableResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -37,6 +31,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 /**
  * A security trade carries the ISIN the registry holds for its code on the trade day (W-522, D-1298 D3, C1a): the transaction as
@@ -63,8 +59,8 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
     @Test
     void addTransactionV2_whenTheCodeHasNoIsinOnTheDay_isRefusedNamingIt() {
         // When
-        trade(buy("NOISIN", "2024-05-31")).statusCode(400)
-                .body("detail", allOf(containsString("NOISIN"), containsString("2024-05-31"), containsString("instruments/confirmations")));
+        trade(buy("NOISIN", "2024-05-31")).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("NOISIN", "2024-05-31", "instruments/confirmations"));
 
         // Then
         assertThat(transactionRepository.findByEmail(OWNER)).isEmpty();
@@ -77,14 +73,14 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         register(OLD, "ACME", null, null);
 
         // When
-        trade(buy("ACME", "2024-05-31")).statusCode(200);
+        trade(buy("ACME", "2024-05-31")).expectStatus().isEqualTo(200);
 
         // Then
         assertThat(transactionRepository.findByEmail(OWNER)).extracting(TransactionEntity::getIsin).containsExactly(OLD);
         assertThat(portfolioRepository.findByEmail(OWNER)).extracting(AssetEntity::getIsin).containsExactly(OLD);
         HttpResponse<String> listed = get("/api/v1/me/portfolio/transactions");
         assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
-        assertThat(JsonPath.from(listed.body()).getList("content.isin", String.class)).containsExactly(OLD);
+        assertThat(JsonPath.<List<String>>read(listed.body(), "$.content[*].isin")).containsExactly(OLD);
     }
 
     @Test
@@ -93,9 +89,9 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         registerTheChange();
 
         // When — 10 bought on the old ISIN's last day, 10 on the new one's first, 5 sold two days later (from the first lot, FIFO)
-        trade(buy("ACME", "2024-05-31")).statusCode(200);
-        trade(buy("ACME", "2024-06-01")).statusCode(200);
-        trade(trade("ACME", "SELL", "2024-06-03", 5)).statusCode(200);
+        trade(buy("ACME", "2024-05-31")).expectStatus().isEqualTo(200);
+        trade(buy("ACME", "2024-06-01")).expectStatus().isEqualTo(200);
+        trade(trade("ACME", "SELL", "2024-06-03", 5)).expectStatus().isEqualTo(200);
 
         // Then
         assertThat(transactionRepository.findByEmail(OWNER)).extracting(TransactionEntity::getTransactionDate, TransactionEntity::getIsin)
@@ -121,8 +117,10 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         namingAnotherCodes.put("isin", OTHER);
 
         // When / Then
-        trade(namingTheNew).statusCode(400).body("detail", allOf(containsString(NEW), containsString(OLD), containsString("ACME")));
-        trade(namingAnotherCodes).statusCode(400).body("detail", allOf(containsString(OTHER), containsString(OLD)));
+        trade(namingTheNew).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(NEW, OLD, "ACME"));
+        trade(namingAnotherCodes).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(OTHER, OLD));
         assertThat(transactionRepository.findByEmail(OWNER)).isEmpty();
     }
 
@@ -134,7 +132,7 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         namingTheOld.put("isin", OLD);
 
         // When
-        trade(namingTheOld).statusCode(200);
+        trade(namingTheOld).expectStatus().isEqualTo(200);
 
         // Then
         assertThat(transactionRepository.findByEmail(OWNER)).extracting(TransactionEntity::getIsin).containsExactly(OLD);
@@ -148,8 +146,9 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         depositNamingAnIsin.put("isin", OLD);
 
         // When / Then
-        trade(depositNamingAnIsin).statusCode(400).body("detail", allOf(containsString("FD"), containsString(OLD)));
-        trade(deposit).statusCode(200);
+        trade(depositNamingAnIsin).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("FD", OLD));
+        trade(deposit).expectStatus().isEqualTo(200);
         assertThat(transactionRepository.findByEmail(OWNER)).extracting(TransactionEntity::getIsin).containsExactly((String) null);
     }
 
@@ -262,15 +261,14 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
                 validTo)));
     }
 
-    private ValidatableResponse trade(Map<String, Object> body) {
-        return given().header("Authorization", "Bearer " + generateToken(OWNER)).contentType(ContentType.JSON).body(body)
-                .post(TRADE_ROUTE).then();
+    private ResponseSpec trade(Map<String, Object> body) {
+        return client.post().uri(TRADE_ROUTE).header("Authorization", "Bearer " + generateToken(OWNER))
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange();
     }
 
-    /** Through {@link HttpClient}: a RestAssured GET throws inside its Groovy dispatch in this suite. */
     private HttpResponse<String> get(String route) throws IOException, InterruptedException {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            return client.send(HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + route))
+            return client.send(HttpRequest.newBuilder(URI.create(serverUrl + route))
                     .header("Authorization", "Bearer " + generateToken(OWNER)).GET().build(), HttpResponse.BodyHandlers.ofString());
         }
     }

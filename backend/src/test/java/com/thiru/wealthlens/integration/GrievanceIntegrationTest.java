@@ -1,13 +1,8 @@
 package com.thiru.wealthlens.integration;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.nullValue;
 
-import io.restassured.RestAssured;
-import io.restassured.http.ContentType;
-import io.restassured.response.ValidatableResponse;
+import com.jayway.jsonpath.JsonPath;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -19,6 +14,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -51,22 +48,20 @@ class GrievanceIntegrationTest extends AbstractIntegrationTest {
         clock.set("2027-06-01T10:00:00Z");
     }
 
-    private ValidatableResponse raise(String tokenFor, String text) {
-        return given().header("Authorization", "Bearer " + generateToken(tokenFor, "USER")).contentType(ContentType.JSON)
-                .body("{\"text\": \"" + text + "\"}")
-                .when().post("/api/v1/me/privacy/grievances").then();
+    private ResponseSpec raise(String tokenFor, String text) {
+        return client.post().uri("/api/v1/me/privacy/grievances").header("Authorization", "Bearer " + generateToken(tokenFor, "USER"))
+                .contentType(MediaType.APPLICATION_JSON).body("{\"text\": \"" + text + "\"}").exchange();
     }
 
-    private ValidatableResponse answer(String grievanceId, String role, String text) {
-        return given().header("Authorization", "Bearer " + generateToken(OWNER, role)).contentType(ContentType.JSON)
-                .body("{\"text\": \"" + text + "\"}")
-                .when().post("/api/v1/admin/privacy/grievances/" + grievanceId + "/answer").then();
+    private ResponseSpec answer(String grievanceId, String role, String text) {
+        return client.post().uri("/api/v1/admin/privacy/grievances/" + grievanceId + "/answer")
+                .header("Authorization", "Bearer " + generateToken(OWNER, role)).contentType(MediaType.APPLICATION_JSON)
+                .body("{\"text\": \"" + text + "\"}").exchange();
     }
 
-    /** RestAssured's GET fails inside Groovy here, so reads go through the JDK client, as PrivacyNoticeIntegrationTest's do. */
     private HttpResponse<String> read(String path, String email, String role) throws IOException, InterruptedException {
         return HttpClient.newHttpClient().send(HttpRequest.newBuilder(
-                        URI.create(RestAssured.baseURI + ":" + RestAssured.port + path))
+                        URI.create(serverUrl + path))
                 .header("Authorization", "Bearer " + generateToken(email, role)).GET().build(), HttpResponse.BodyHandlers.ofString());
     }
 
@@ -77,19 +72,16 @@ class GrievanceIntegrationTest extends AbstractIntegrationTest {
     @Test
     void raise_whenAUserRaisesAGrievance_answersWithTheDatePromisedAndTheContact() {
         // When / Then
-        raise(USER, "My old address is still shown").statusCode(201)
-                .body("email", equalTo(USER))
-                .body("text", equalTo("My old address is still shown"))
-                .body("receivedAt", equalTo("2027-06-01T10:00:00Z"))
-                .body("respondBy", equalTo("2027-07-01T10:00:00Z"))
-                .body("answer", nullValue())
-                .body("contact", equalTo("privacy@example.com"));
+        raise(USER, "My old address is still shown").expectStatus().isEqualTo(201).expectBody().jsonPath("$.email").isEqualTo(USER)
+                .jsonPath("$.text").isEqualTo("My old address is still shown")
+                .jsonPath("$.receivedAt").isEqualTo("2027-06-01T10:00:00Z").jsonPath("$.respondBy").isEqualTo("2027-07-01T10:00:00Z")
+                .jsonPath("$.answer").doesNotExist().jsonPath("$.contact").isEqualTo("privacy@example.com");
     }
 
     @Test
     void raise_whenAnotherUserRaisesOne_storesItAsTheirsAndNotThisUsers() throws IOException, InterruptedException {
         // When / Then — since W-358c1 the user is the token's (D-855 C4a), so another user's grievance is theirs
-        raise(OTHER, "Not mine to raise").statusCode(201);
+        raise(OTHER, "Not mine to raise").expectStatus().isEqualTo(201);
         HttpResponse<String> mine = read("/api/v1/me/privacy/grievances", USER, "USER");
         assertThat(mine.statusCode()).isEqualTo(200);
         assertThat(json(mine).size()).isZero();
@@ -98,25 +90,26 @@ class GrievanceIntegrationTest extends AbstractIntegrationTest {
     @Test
     void raise_whenThereIsNoToken_isRefused() {
         // When / Then — only the notice is public
-        given().contentType(ContentType.JSON).body("{\"text\": \"anonymous\"}")
-                .when().post("/api/v1/me/privacy/grievances").then().statusCode(401);
+        client.post().uri("/api/v1/me/privacy/grievances").contentType(MediaType.APPLICATION_JSON).body("{\"text\": \"anonymous\"}")
+                .exchange().expectStatus().isEqualTo(401);
     }
 
     @Test
     void raise_whenTheTextIsBlank_isABadRequest() {
         // When / Then
-        raise(USER, " ").statusCode(400);
+        raise(USER, " ").expectStatus().isEqualTo(400);
     }
 
     @Test
     void unanswered_whenTwoAreOpenAndOneAnswered_listsTheOpenOnesDueSoonestFirst() throws IOException, InterruptedException {
         // Given — received 06-01, 06-02 and 06-03; the first is answered
-        String first = raise(USER, "first").statusCode(201).extract().path("id");
+        String first = JsonPath.read(raise(USER, "first").expectStatus().isEqualTo(201).expectBody(String.class)
+                .returnResult().getResponseBody(), "$.id");
         clock.set("2027-06-03T10:00:00Z");
-        raise(OTHER, "third").statusCode(201);
+        raise(OTHER, "third").expectStatus().isEqualTo(201);
         clock.set("2027-06-02T10:00:00Z");
-        raise(USER, "second").statusCode(201);
-        answer(first, "SUPER_USER", "Corrected").statusCode(200);
+        raise(USER, "second").expectStatus().isEqualTo(201);
+        answer(first, "SUPER_USER", "Corrected").expectStatus().isEqualTo(200);
 
         // When / Then
         HttpResponse<String> queue = read("/api/v1/admin/privacy/grievances", OWNER, "SUPER_USER");
@@ -134,14 +127,15 @@ class GrievanceIntegrationTest extends AbstractIntegrationTest {
     @Test
     void answer_whenGiven_isReadByItsAuthorWithItsTimeAndASecondAnswerIsRefused() throws IOException, InterruptedException {
         // Given
-        String id = raise(USER, "Please correct my name").statusCode(201).extract().path("id");
+        String id = JsonPath.read(raise(USER, "Please correct my name").expectStatus().isEqualTo(201).expectBody(String.class)
+                .returnResult().getResponseBody(), "$.id");
         clock.set("2027-06-20T09:30:00Z");
 
         // When
-        answer(id, "SUPER_USER", "Corrected on 20 June").statusCode(200)
-                .body("answer.text", equalTo("Corrected on 20 June"))
-                .body("answer.answeredAt", equalTo("2027-06-20T09:30:00Z"))
-                .body("contact", equalTo("privacy@example.com"));
+        answer(id, "SUPER_USER", "Corrected on 20 June").expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.answer.text").isEqualTo("Corrected on 20 June")
+                .jsonPath("$.answer.answeredAt").isEqualTo("2027-06-20T09:30:00Z")
+                .jsonPath("$.contact").isEqualTo("privacy@example.com");
 
         // Then
         HttpResponse<String> mine = read("/api/v1/me/privacy/grievances", USER, "USER");
@@ -149,15 +143,16 @@ class GrievanceIntegrationTest extends AbstractIntegrationTest {
         assertThat(json(mine).get(0).get("answer").get("text").asString()).isEqualTo("Corrected on 20 June");
         assertThat(json(mine).get(0).get("respondBy").asString()).isEqualTo("2027-07-01T10:00:00Z");
         assertThat(json(mine).size()).isOne();
-        answer(id, "SUPER_USER", "Again").statusCode(400);
+        answer(id, "SUPER_USER", "Again").expectStatus().isEqualTo(400);
     }
 
     @Test
     void answer_whenNotASuperUser_isForbidden() {
         // Given
-        String id = raise(USER, "Mine").statusCode(201).extract().path("id");
+        String id = JsonPath.read(raise(USER, "Mine").expectStatus().isEqualTo(201).expectBody(String.class)
+                .returnResult().getResponseBody(), "$.id");
 
         // When / Then
-        answer(id, "USER", "I answer myself").statusCode(403);
+        answer(id, "USER", "I answer myself").expectStatus().isEqualTo(403);
     }
 }

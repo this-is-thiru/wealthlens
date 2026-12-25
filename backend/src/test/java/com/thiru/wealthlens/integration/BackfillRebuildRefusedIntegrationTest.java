@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.integration.OpeningBackfillIntegrationTest.tradebook;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.portfolio.dto.BrokerImportStartRequest;
@@ -12,7 +11,7 @@ import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.service.BrokerImportStartService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import io.restassured.http.ContentType;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.sql.Date;
@@ -28,6 +27,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -116,20 +116,17 @@ class BackfillRebuildRefusedIntegrationTest extends AbstractIntegrationTest {
                 .findFirst().orElseThrow();
 
         // When: release-all runs
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .post(PENDING + "/release")
-                .then().statusCode(200);
+        client.post().uri(PENDING + "/release").header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).exchange()
+                .expectStatus().isEqualTo(200);
 
         // Then: REBUILD_REFUSED is untouched by release-all (C3)
         assertThat(pendingTradeRepository.findById(refused.getId()).orElseThrow().getStatus())
                 .isEqualTo(PendingTradeStatus.PENDING);
 
         // When: the user resolves the REBUILD_REFUSED row with RECORD
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .contentType(ContentType.JSON)
-                .body(Map.of("resolution", "RECORD"))
-                .post(PENDING + "/" + refused.getId() + "/resolution")
-                .then().statusCode(200);
+        client.post().uri(PENDING + "/" + refused.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(200);
 
         // Then: both 2020 INFY buys are now recorded as standing alongside the 2021 V1 trade
         assertThat(pendingTradeRepository.findById(refused.getId()).orElseThrow().getStatus())
@@ -146,11 +143,9 @@ class BackfillRebuildRefusedIntegrationTest extends AbstractIntegrationTest {
 
         // When: the same 2020-03-01 buy arrives through a template upload
         byte[] workbook = templateWorkbook("INFY", "BUY", 5, 800, "2020-03-01");
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .multiPart("file", "trades.xlsx", workbook,
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                .post(UPLOADS)
-                .then().statusCode(200);
+        client.post().uri(UPLOADS).header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
+                .contentType(MediaType.MULTIPART_FORM_DATA).body(UploadForm.ofWorkbook("trades.xlsx", workbook).parts()).exchange()
+                .expectStatus().isEqualTo(200);
 
         // Then: the trade stands as recorded and no pending row is created
         assertThat(pendingTradeRepository.findAll().stream().filter(row -> EMAIL.equals(row.getEmail())).toList())
@@ -173,11 +168,8 @@ class BackfillRebuildRefusedIntegrationTest extends AbstractIntegrationTest {
         body.put("price", price);
         body.put("quantity", quantity);
         body.put("transactionDate", date);
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .contentType(ContentType.JSON)
-                .body(body)
-                .post("/api/v1/me/portfolio/transaction/v2")
-                .then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange().expectStatus().isEqualTo(200);
         String id = jdbc.queryForObject(
                 "SELECT id FROM portfolio.transactions WHERE email = ? AND stock_code = ?", String.class, EMAIL, stock);
         jdbc.update("UPDATE portfolio.transactions SET trade_flow = 'V1' WHERE id = ?", id);
@@ -190,12 +182,9 @@ class BackfillRebuildRefusedIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void importZerodha(byte[] csv) {
-        given().header("Authorization", "Bearer " + generateToken(EMAIL, "USER"))
-                .multiPart("file", "tradebook.csv", csv, "text/csv")
-                .queryParam("brokerName", "ZERODHA")
-                .queryParam("accountHolderId", holder)
-                .post(IMPORTS)
-                .then().statusCode(200);
+        client.post().uri(uri -> uri.path(IMPORTS).queryParam("brokerName", "ZERODHA").queryParam("accountHolderId", holder).build())
+                .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.csv", csv).parts()).exchange().expectStatus().isEqualTo(200);
     }
 
     private byte[] templateWorkbook(String stock, String side, double quantity, double price, String date) throws IOException {

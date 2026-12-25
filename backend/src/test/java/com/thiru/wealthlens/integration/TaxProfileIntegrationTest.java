@@ -10,7 +10,6 @@ import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
 import com.thiru.wealthlens.taxplanning.protection.AccessRecord;
 import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
 import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
-import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,10 +29,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -67,17 +63,10 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<String> call(HttpMethod method, String caller, String path, String body) {
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(caller));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax" + path), method,
+        return exchange(URI.create(serverUrl + "/api/v1/me/tax" + path), method,
                 new HttpEntity<>(body, headers), String.class);
     }
 
@@ -139,16 +128,9 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
     void anyRoute_whenNoTokenIsSent_isRefused() {
         // Given — /tax/** is named in AuthConfig; the fallback there would otherwise make it public
         String id = createdProfileId();
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
 
         // When
-        ResponseEntity<String> response = client.getForEntity(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/profiles/" + id), String.class);
+        ResponseEntity<String> response = exchange(URI.create(serverUrl + "/api/v1/me/tax/profiles/" + id), HttpMethod.GET, HttpEntity.EMPTY, String.class);
 
         // Then
         assertThat(response.getStatusCode().value()).isEqualTo(401);

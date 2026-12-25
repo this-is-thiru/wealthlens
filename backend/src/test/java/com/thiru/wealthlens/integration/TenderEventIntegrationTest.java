@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.brokercharges.service.ChargeSeederService;
@@ -28,7 +27,7 @@ import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
 import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
-import io.restassured.RestAssured;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -55,10 +54,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * Tender events (W-540f): a sale inside a buyback's window pends and the owner answers with the accepted quantity; a trade that
@@ -270,9 +266,10 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
                         "stockCode", BAJAJ)));
         assertThat(call(HttpMethod.PUT, "/api/v1/me/portfolio/broker-import-starts", Map.of("brokerName", "FYERS",
                 "accountHolderId", ownHolderId(EMAIL), "startsOn", "2023-04-01")).getStatusCode().value()).isEqualTo(200);
-        given().header("Authorization", "Bearer " + generateToken(EMAIL)).multiPart("file", "tradebook.csv", file)
-                .multiPart("brokerName", "FYERS").multiPart("accountHolderId", ownHolderId(EMAIL))
-                .multiPart("exchangeName", "NSE").post("/api/v1/me/portfolio/transactions/broker-imports").then().statusCode(200);
+        client.post().uri("/api/v1/me/portfolio/transactions/broker-imports").header("Authorization", "Bearer " + generateToken(EMAIL))
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.csv", file).with("brokerName", "FYERS").with("accountHolderId", ownHolderId(EMAIL)).with("exchangeName", "NSE").parts())
+                .exchange().expectStatus().isEqualTo(200);
     }
 
     @Test
@@ -512,14 +509,7 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(generateToken(EMAIL));
-        RestTemplate client = new RestTemplate();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(ClientHttpResponse response) {
-                return false;
-            }
-        });
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + path), method,
+        return exchange(URI.create(serverUrl + path), method,
                 new HttpEntity<>(body, headers), String.class);
     }
 
@@ -539,11 +529,10 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String uploadFile(byte[] sheet) {
-        return given().header("Authorization", "Bearer " + generateToken(EMAIL))
-                .multiPart("file", "tender.xlsx", sheet,
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                .post("/api/v1/me/portfolio/transactions/uploads?quarter=Q1")
-                .then().statusCode(200).extract().asString();
+        return client.post().uri("/api/v1/me/portfolio/transactions/uploads?quarter=Q1")
+                .header("Authorization", "Bearer " + generateToken(EMAIL)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.ofWorkbook("tender.xlsx", sheet).parts()).exchange().expectStatus().isEqualTo(200).expectBody(String.class)
+                .returnResult().getResponseBody();
     }
 
     private byte[] uploadSheet(Object[]... rows) {
