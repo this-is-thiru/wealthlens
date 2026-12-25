@@ -13,17 +13,25 @@
     <body>
         <head><![CDATA[
 <style>
-  body { background: #f4f6f8; color: #1f2933; font-family: system-ui, sans-serif; }
-  .container-top { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgb(0 0 0 / 12%); box-sizing: border-box;
+  html { color-scheme: dark; }
+  body { background: #0b0d10; color: #e3e7ec; font-family: system-ui, sans-serif; }
+  .container-top { background: #14181d; border: 1px solid #262c34; border-radius: 8px; box-sizing: border-box;
     margin: 24px auto; max-width: 1300px; padding: 24px 32px; width: 95%; }
   #banner, #breadcrumbs, footer { display: none; }
   #bodyColumn { margin: 0; width: 100%; }
   h1 { font-size: 28px; }
+  h1, h2, h3 { color: #fff; }
+  a, a:visited { color: #6cb2ff; }
+  a:hover { color: #a5d0ff; }
   h2 { border-bottom: 2px solid #2f6fdb; font-size: 21px; margin-top: 28px; padding-bottom: 6px; }
   h3 { font-size: 16px; margin-top: 24px; overflow-wrap: anywhere; }
   #bodyColumn p { margin: 8px 0; }
   #bodyColumn .table { font-variant-numeric: tabular-nums; margin: 8px 0 20px; width: 100%; }
-  #bodyColumn .table th { background: #e8edf3; white-space: nowrap; }
+  #bodyColumn .table :is(th, td) { background: #14181d; border-color: #262c34; }
+  #bodyColumn .table tr:nth-child(even) td { background: #1a1f26; }
+  #bodyColumn .table tr:hover td { background: #222a34; }
+  #bodyColumn .table th { background: #242c36; color: #fff; white-space: nowrap; }
+  pre, code { background: #0b0d10; border-color: #262c34; color: #e3e7ec; }
   .table th, .table td { text-align: right; }
   .table td { overflow-wrap: anywhere; }
   .table :is(th, td):nth-last-child(-n+6):not(:first-child) { width: 90px; }
@@ -35,9 +43,9 @@
   #Summary ~ .table { table-layout: fixed; }
   #Summary ~ .table :is(th, td) { text-align: center; width: auto; }
   #Summary ~ .table td { font-size: 28px; font-weight: 600; padding: 16px 8px; }
-  .passed, .passed a { color: #18794e; }
-  .failed, .failed a { color: #c62828; font-weight: 600; }
-  .skipped, .skipped a { color: #a15c00; }
+  .passed, .passed a { color: #4cc38a; }
+  .failed, .failed a { color: #ff7b72; font-weight: 600; }
+  .skipped, .skipped a { color: #f0b429; }
 </style>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
