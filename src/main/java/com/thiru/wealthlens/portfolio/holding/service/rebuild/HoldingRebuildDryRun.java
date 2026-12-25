@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.holding.service.rebuild;
 
+import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
@@ -100,9 +101,10 @@ public class HoldingRebuildDryRun {
 
     private List<HoldingDifference> differences(String email) {
         Snapshot snapshot = snapshot(new SnapshotScope.WholeUser(email));
+        PricedSnapshot priced = priced(email, snapshot, snapshot.families());
         List<HoldingDifference> differences = new ArrayList<>();
         for (Set<HoldingKey> family : snapshot.families()) {
-            differences.addAll(replayOf(email, family, snapshot).differences());
+            differences.addAll(replayOf(family, priced).differences());
         }
         log.info("Holding rebuild dry run: {} holdings, {} differences", snapshot.keys().size(), differences.size());
         return differences;
@@ -115,7 +117,7 @@ public class HoldingRebuildDryRun {
     public Optional<FamilyReplay> familyOf(String email, HoldingKey key) {
         Snapshot snapshot = snapshot(SnapshotScope.ofKeys(email, List.of(key)));
         return snapshot.families().stream().filter(family -> family.contains(key)).findFirst()
-                .map(family -> replayOf(email, family, snapshot));
+                .map(family -> replayOf(family, priced(email, snapshot, List.of(family))));
     }
 
     public List<HoldingKey> familyKeys(String email, List<HoldingKey> candidates) {
@@ -166,8 +168,10 @@ public class HoldingRebuildDryRun {
     public List<ActionHistory> actionHistories(String email, List<HoldingKey> candidates, CorporateActionEntity action,
                                                List<CorporateActionLegEntity> legs) {
         Snapshot snapshot = snapshot(new SnapshotScope.WholeUser(email));
-        return actionFamilies(snapshot, candidates, action, legs).stream()
-                .map(family -> historyOf(email, candidates.stream().filter(family::contains).findFirst().orElseThrow(), family, snapshot))
+        List<Set<HoldingKey>> families = actionFamilies(snapshot, candidates, action, legs);
+        PricedSnapshot priced = priced(email, snapshot, families);
+        return families.stream()
+                .map(family -> historyOf(candidates.stream().filter(family::contains).findFirst().orElseThrow(), family, priced))
                 .toList();
     }
 
@@ -193,9 +197,11 @@ public class HoldingRebuildDryRun {
     /** Reads each affected family once, after the caller has acquired the holding locks. */
     public List<ActionHistory> actionHistories(String email, List<HoldingKey> candidates) {
         Snapshot snapshot = snapshot(new SnapshotScope.WholeUser(email));
-        return snapshot.families().stream()
-                .flatMap(family -> candidates.stream().filter(family::contains).findFirst()
-                        .map(key -> historyOf(email, key, family, snapshot)).stream())
+        List<Set<HoldingKey>> families = snapshot.families().stream()
+                .filter(family -> candidates.stream().anyMatch(family::contains)).toList();
+        PricedSnapshot priced = priced(email, snapshot, families);
+        return families.stream()
+                .map(family -> historyOf(candidates.stream().filter(family::contains).findFirst().orElseThrow(), family, priced))
                 .toList();
     }
 
@@ -393,6 +399,10 @@ public class HoldingRebuildDryRun {
                 .collect(Collectors.groupingBy(CorporateActionLegEntity::getCorporateActionId));
     }
 
+    /** A snapshot with its trades' charges, a type of its own so that no family is replayed without them. */
+    private record PricedSnapshot(Snapshot snapshot, Map<String, UserChargeEntity> chargesByTransactionId) {
+    }
+
     /** What the user's stored rows, actions, legs and families were when read. */
     private record Snapshot(Set<HoldingKey> keys, Stored stored, Map<String, CorporateActionEntity> actions,
                             Map<String, List<CorporateActionLegEntity>> legs, List<Set<HoldingKey>> families,
@@ -451,11 +461,12 @@ public class HoldingRebuildDryRun {
      * One family replayed once and compared key by key. A family that cannot be replayed lists each of its stored holdings once, as
      * not replayed.
      */
-    private FamilyReplay replayOf(String email, Set<HoldingKey> family, Snapshot snapshot) {
-        return historyOf(email, family.iterator().next(), family, snapshot).current();
+    private static FamilyReplay replayOf(Set<HoldingKey> family, PricedSnapshot priced) {
+        return historyOf(family.iterator().next(), family, priced).current();
     }
 
-    private ActionHistory historyOf(String email, HoldingKey key, Set<HoldingKey> family, Snapshot snapshot) {
+    private static ActionHistory historyOf(HoldingKey key, Set<HoldingKey> family, PricedSnapshot priced) {
+        Snapshot snapshot = priced.snapshot();
         Holding holding = snapshot.stored().holdingOf(family);
         Optional<String> reason = holding.notReplayedReason(snapshot.actions());
         if (reason.isPresent()) {
@@ -466,7 +477,7 @@ public class HoldingRebuildDryRun {
             return new ActionHistory(key, refused, new HoldingEntries(holding.trades(), Map.of(), List.of(),
                     holding.movements(), holding.custodyTransfers()));
         }
-        HoldingEntries entries = entriesOf(email, family, snapshot, holding);
+        HoldingEntries entries = entriesOf(family, priced, holding);
         FamilyReplay current = compare(family, holding.lots(), holding.rows(), holding.hasV1OrFlowlessTrade(), entries);
         if (!current.replayed().refusedActions().isEmpty()) {
             String refusalReason = String.join("; ", current.replayed().refusedActions().values());
@@ -487,16 +498,26 @@ public class HoldingRebuildDryRun {
         holding.notReplayedReason(snapshot.actions()).ifPresent(reason -> {
             throw new IllegalArgumentException(reason);
         });
-        HoldingEntries entries = entriesOf(email, family, snapshot, holding);
+        HoldingEntries entries = entriesOf(family, priced(email, snapshot, List.of(family)), holding);
         HoldingEntries projected = new HoldingEntries(entries.trades(), entries.chargesByTransactionId(), entries.actions(),
                 entries.movements().stream().filter(row -> !openingIds.contains(row.getId())).toList(),
                 entries.custodyTransfers(), entries.blockingGaps());
         return HoldingReplay.beforeOpening(projected, holding.lots(), date, includeDay);
     }
 
-    private HoldingEntries entriesOf(String email, Set<HoldingKey> family, Snapshot snapshot, Holding holding) {
-        List<String> tradeIds = holding.trades().stream().map(TransactionEntity::getId).toList();
-        return new HoldingEntries(holding.trades(), userChargeService.findForTransactions(email, tradeIds),
+    /** Reads the charges of every family's trades at once: read family by family they were most of the check's queries (W-687). */
+    private PricedSnapshot priced(String email, Snapshot snapshot, Collection<Set<HoldingKey>> families) {
+        List<String> tradeIds = families.stream().flatMap(family -> snapshot.stored().holdingOf(family).trades().stream())
+                .map(TransactionEntity::getId).distinct().toList();
+        return new PricedSnapshot(snapshot, userChargeService.findForTransactions(email, tradeIds));
+    }
+
+    private static HoldingEntries entriesOf(Set<HoldingKey> family, PricedSnapshot priced, Holding holding) {
+        Snapshot snapshot = priced.snapshot();
+        Map<String, UserChargeEntity> charges = holding.trades().stream().map(TransactionEntity::getId)
+                .filter(priced.chargesByTransactionId()::containsKey).distinct()
+                .collect(Collectors.toMap(Function.identity(), priced.chargesByTransactionId()::get));
+        return new HoldingEntries(holding.trades(), charges,
                 holding.performedActions(snapshot.actions(), snapshot.legs()), holding.movements(),
                 holding.custodyTransfers(), snapshot.blockingGaps(family));
     }

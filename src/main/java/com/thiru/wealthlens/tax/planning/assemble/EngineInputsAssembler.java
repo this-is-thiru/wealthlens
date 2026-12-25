@@ -110,8 +110,26 @@ public class EngineInputsAssembler {
      */
     public EngineInputs forCapitalGains(TaxpayerProfile profile, TaxYearId year, RegimeCode regime, LocalDate asOf,
             CapitalGainsInput gains) {
-        return new EngineInputs(year, regime, TemporalContext.forTaxYear(year, asOf), EnteredFacts.none(), assessee(profile),
-                family(profile), LedgerSnapshot.empty(), elections(profile, year), gains, FilingFacts.notYetFurnished(year.endsOn()));
+        return forCapitalGains(onFile(profile), year, regime, asOf, gains);
+    }
+
+    /** The same inputs from facts already read, for a caller that asks about many dates or lots of one person (W-685). */
+    public EngineInputs forCapitalGains(PersonOnFile person, TaxYearId year, RegimeCode regime, LocalDate asOf, CapitalGainsInput gains) {
+        return new EngineInputs(year, regime, TemporalContext.forTaxYear(year, asOf), EnteredFacts.none(), person.assessee(),
+                person.family(), LedgerSnapshot.empty(), elections(person.elections(), year), gains, FilingFacts.notYetFurnished(year.endsOn()));
+    }
+
+    /** What the rows may read about the person, whatever the year. */
+    public PersonOnFile onFile(TaxpayerProfile profile) {
+        return new PersonOnFile(assessee(profile), family(profile), electionHistoryRepository.findByProfileId(profile.getId()));
+    }
+
+    /** One profile's person, family and every regime election on file. */
+    public record PersonOnFile(Assessee assessee, FamilySnapshot family, List<RegimeElectionHistory> elections) {
+
+        public PersonOnFile {
+            elections = List.copyOf(elections);
+        }
     }
 
     /**
@@ -170,8 +188,12 @@ public class EngineInputsAssembler {
     }
 
     private RegimeElectionSnapshot elections(TaxpayerProfile profile, TaxYearId year) {
+        return elections(electionHistoryRepository.findByProfileId(profile.getId()), year);
+    }
+
+    private static RegimeElectionSnapshot elections(List<RegimeElectionHistory> onFile, TaxYearId year) {
         Map<RegimeCode, ElectionState> states = new HashMap<>();
-        for (RegimeElectionHistory history : electionHistoryRepository.findByProfileId(profile.getId())) {
+        for (RegimeElectionHistory history : onFile) {
             if (history.isElectedBy(year)) {
                 states.put(new RegimeCode(history.getRegimeCode()), ElectionState.IN_EFFECT);
             }

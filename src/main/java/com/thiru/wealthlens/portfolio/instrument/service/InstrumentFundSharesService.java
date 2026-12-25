@@ -9,8 +9,10 @@ import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentFundShares
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -71,6 +73,14 @@ public class InstrumentFundSharesService {
     public Optional<FundShares> sharesFor(String stockCode, FinancialYear year) {
         return instrumentFundSharesRepository.findByStockCodeAndTaxYear(stockCode, year.label())
                 .map(InstrumentFundSharesEntity::shares);
+    }
+
+    /** Every year's shares of each fund, by stock code; a fund with none registered is left out. */
+    @Transactional(readOnly = true)
+    public Map<String, Map<FinancialYear, FundShares>> sharesByYear(Collection<String> stockCodes) {
+        return instrumentFundSharesRepository.findByStockCodeIn(stockCodes).stream()
+                .collect(Collectors.groupingBy(InstrumentFundSharesEntity::getStockCode,
+                        Collectors.toMap(shares -> FinancialYear.parse(shares.getTaxYear()), InstrumentFundSharesEntity::shares)));
     }
 
     /** The fund's shares for {@code year}, or for the latest year before it; empty when none of them is registered. */
