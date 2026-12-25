@@ -5,10 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -16,6 +12,10 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.service.CorporateActionService;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.net.URI;
 import java.time.LocalDate;
@@ -30,7 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * A stock split changes the lots it reaches and nothing else, and a malformed one is refused (W-213, W-216, D-438). Every figure
- * is the hand-worked table in {@code docs/modules/corporate.md} §5 (moved from W-213's plan, W-357b5).
+ * is the hand-worked table in {@code docs/modules/event.md} §5 (moved from W-213's plan, W-357b5).
  */
 class StockSplitIntegrationTest extends AbstractIntegrationTest {
 

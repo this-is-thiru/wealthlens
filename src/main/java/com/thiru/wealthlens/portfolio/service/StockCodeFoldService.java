@@ -1,9 +1,9 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.corporate.service.StockCodeReferences;
 import com.thiru.wealthlens.portfolio.dto.StockCodeFold;
 import com.thiru.wealthlens.portfolio.dto.StockCodeFoldRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.event.service.StockCodeReferences;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;

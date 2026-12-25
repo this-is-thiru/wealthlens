@@ -2,11 +2,11 @@ package com.thiru.wealthlens.integration.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.brokercharges.dto.enums.ChargeBasis;
-import com.thiru.wealthlens.brokercharges.engine.ChargeCalculator;
-import com.thiru.wealthlens.brokercharges.engine.ChargeCalculatorRegistry;
-import com.thiru.wealthlens.brokercharges.engine.ChargeEngine;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeBasis;
+import com.thiru.wealthlens.portfolio.charges.engine.ChargeCalculator;
+import com.thiru.wealthlens.portfolio.charges.engine.ChargeCalculatorRegistry;
+import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

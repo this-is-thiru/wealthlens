@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.portfolio.entity;
 
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import jakarta.persistence.Converter;
 import java.util.ArrayList;
 import java.util.List;

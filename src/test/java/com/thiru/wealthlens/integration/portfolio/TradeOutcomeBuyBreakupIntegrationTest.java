@@ -3,9 +3,9 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
-import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
+import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;

@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The W-264b scenarios that passed and that {@link ChargesIntegrationTest} does not already show (D-611 C2a). Every
- * expected amount is worked by hand in {@code docs/modules/brokercharges.md} §5 from the shipped
+ * expected amount is worked by hand in {@code docs/modules/charges.md} §5 from the shipped
  * cards: Zerodha's equity cards (brokerage, exchange, IPFT, DP) and the statutory ones (STT, SEBI fee, stamp duty,
  * GST on the taxable lines after each is rounded).
  */
@@ -252,7 +252,7 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
         }
 
         // Then -- a tenth of each purchase goes free (W-303b): the 386-day lot pays 1 % of 54 × ₹110 = ₹59.40, the 325-day
-        // lot 2 % of 36 × ₹110 = ₹79.20, on the redemption value (PRD §4.4, docs/modules/brokercharges.md §10), not the cost
+        // lot 2 % of 36 × ₹110 = ₹79.20, on the redemption value (PRD §4.4, docs/modules/charges.md §10), not the cost
         assertMoney(138.60, amounts(sale).get("EXIT_LOAD"));
     }
 

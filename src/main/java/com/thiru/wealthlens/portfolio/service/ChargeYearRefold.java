@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
-import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
+import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
+import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.util.Collection;
 import java.util.List;

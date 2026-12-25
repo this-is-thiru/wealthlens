@@ -1,8 +1,8 @@
 package com.thiru.wealthlens.portfolio.service.rebuild;
 
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionLegEntity;
 import java.util.List;
 
 /**

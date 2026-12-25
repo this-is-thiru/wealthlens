@@ -2,10 +2,10 @@ package com.thiru.wealthlens.integration.portfolio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
-import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
-import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionLegKind;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionLegEntity;
+import com.thiru.wealthlens.portfolio.event.repository.CorporateActionLegRepository;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

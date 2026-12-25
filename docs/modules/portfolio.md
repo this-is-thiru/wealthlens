@@ -14,18 +14,18 @@
 `portfolio` is the domain centre: a user's trades (`transactions`) and the lots they leave behind (`assets`). A trade enters through one
 flow, V2: its route, a spreadsheet upload's rows (W-416b, D-1188) or a broker import's rows; V1 was removed by W-416c (D-1193). It is checked, de-duplicated, has any corporate action due before it applied
 first, then it changes the user's lots. A buy makes or grows a lot; a sale consumes lots oldest first. The charge engine
-(`brokercharges`) prices it on the way. A sale leaves **outcome rows** (`trade_outcomes`), one per lot it consumed, and folds into the
+(`portfolio.charges`) prices it on the way. A sale leaves **outcome rows** (`trade_outcomes`), one per lot it consumed, and folds into the
 user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the tax side reads, as the capital-gains summary.
 
 ## 2. Boundaries
 
-- `OPEN` module, `allowedDependencies = {"shared", "auth", "corporate", "brokercharges"}`
+- `OPEN` module, `allowedDependencies = {"shared", "auth"}`
   (`src/main/java/com/thiru/wealthlens/portfolio/package-info.java:1` – `:5`).
-- **It calls** `corporate`'s repositories to hold trades (`service/TemporaryTransactionService.java:37` – `:40`); `brokercharges` through `ChargeRecordingGateway`
-  (`service/PortfolioService.java:70`, `:480`, `:663`); `brokercharges`' `UserChargeService` and `ChargeAccountService` on erasure
+- **It calls** `portfolio.event`'s repositories to hold trades (`service/TemporaryTransactionService.java:37` – `:40`); `portfolio.charges` through `ChargeRecordingGateway`
+  (`service/PortfolioService.java:70`, `:480`, `:663`); `portfolio.charges`' `UserChargeService` and `ChargeAccountService` on erasure
   (`service/UserRecordsErasureService.java:50` – `:51`).
-- **Called by** `helper` (the upload template, `EntityExportService.template()`, and its columns, `AssetRequestParser.columns()`),
-  `corporate` (it rewrites lots and transactions on a perform), `brokercharges` (it reads `transactions` for the
+- **Called by** `portfolio.template` (the upload template, `EntityExportService.template()`, and its columns, `AssetRequestParser.columns()`),
+  `portfolio.event` (it rewrites lots and transactions on a perform), `portfolio.charges` (it reads `transactions` for the
   reconciliation) and `shared`, which depends back on it for the asset and transaction prototypes (CLAUDE.md's module table).
 - **Read by** `taxplanning`, which takes a year's capital gains from `CapitalGainsSummaryService.summaryFor`
   (`taxplanning/portfolio/CapitalGainsAdapter.java:46`, `:51`).
@@ -144,7 +144,7 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
   - **Capital gains**, `gains_by_asset_and_segment`: per asset type and segment a `FinancialReport` → `capital_gains` per month
     (`MonthlyReport`) → `first_half_report` (days 1 – 15) and `second_half_report`. Every level carries `purchase_amount`, `sell_amount`,
     `profit`, `misc_charges` and `brokerage` (`entity/model/ReportModel.java`; `FinancialReport.java`; `MonthlyReport.java`).
-  - **Charges**, `yearly_charge_summary` → months → halves, each `amount_by_code` and `total_charges` (`brokercharges`'
+  - **Charges**, `yearly_charge_summary` → months → halves, each `amount_by_code` and `total_charges` (`portfolio.charges`'
     `ChargeSummaryReport`).
 
 **`trade_outcomes`** (`entity/TradeOutcomeEntity.java`), one row per lot a sale consumed, or one per property sale:
@@ -319,7 +319,7 @@ Rights credits, separate entitlement lapses, partly paid calls and bond face-val
 **A corporate action is never waited for** (W-540d3c, D-1342). `TemporaryTransactionService.dueActions` names the split, bonus, demerger or conversion due
 before a trade for its stock and broker — recorded in the trade's quarter up to its date and not performed for this user and broker, or
 earlier, not performed and reaching a lot held from before its record date — and V2 performs them first, oldest record date first, through
-the `CorporateActionsDue` event (`corporate`'s `DueCorporateActions`); the answer ends "; applied first: TYPE record-date, …". An action
+the `CorporateActionsDue` event (`portfolio.event`'s `DueCorporateActions`); the answer ends "; applied first: TYPE record-date, …". An action
 that cannot be performed (a bonus with no allotment date) refuses the trade with its own reason. A trade dated **before** an action
 already performed (`performedActionsAfter`) has `LateTradeRebuild` name its holder in the applied-action ledger and rebuild its key so the
 action reaches it; a key the rebuild refuses (a V1-era trade on it) refuses the trade naming the action, "… would miss it". Nothing new
@@ -510,7 +510,7 @@ requirement, both gone with the port (W-337e).
 | `EntityExportIntegrationTest`, `PropertySaleServiceTest` | 6, 6 |
 | others | `taxplanning`'s capital-gains adapter tests read the summary |
 
-Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not executions. `corporate`'s and `brokercharges`' tests drive
+Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not executions. `portfolio.event`'s and `portfolio.charges`' tests drive
 these routes too.
 
 ## 8. Known gaps (1 – 9 placed as W-385, D-911; 10 – 18 as W-386, D-912)
@@ -575,7 +575,7 @@ these routes too.
 ## 9. Not covered here
 
 - Which charges reduce a gain, the term and the tax: the tax side, `taxengine` and `taxplanning` (W-357b9, W-357b10).
-- What a corporate action does to a lot: `docs/modules/corporate.md`. What a trade is charged: `docs/modules/brokercharges.md`.
+- What a corporate action does to a lot: `docs/modules/event.md`. What a trade is charged: `docs/modules/charges.md`.
 
 ## 10. Names the code cites from the retired trade-ledger design
 

@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.service.ledger;
 
-import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
-import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.HoldingAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingEntryKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;

@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.dto.charges;
 
-import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
-import com.thiru.wealthlens.brokercharges.entity.ChargeLine;
+import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.portfolio.charges.entity.ChargeLine;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

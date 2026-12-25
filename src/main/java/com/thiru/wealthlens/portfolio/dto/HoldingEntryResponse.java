@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.portfolio.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.CashRecord;
@@ -13,6 +12,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDate;

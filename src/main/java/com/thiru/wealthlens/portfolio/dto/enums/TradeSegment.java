@@ -8,10 +8,10 @@ package com.thiru.wealthlens.portfolio.dto.enums;
  * sell side only at a quarter of the rate and no depository charge at all. Without this dimension
  * those cannot both be expressed.
  *
- * <p>Owned by {@code brokercharges} through Phase A so that no portfolio type changed, and promoted
+ * <p>Owned by {@code portfolio.charges} through Phase A so that no portfolio type changed, and promoted
  * here in Chunk 10b now that a transaction records its own segment. It lives in {@code portfolio}
  * rather than being referenced across the boundary because it is an attribute of a trade, and
- * because {@code AssetEntity} persists it — leaving it in {@code brokercharges} would drag
+ * because {@code AssetEntity} persists it — leaving it in {@code portfolio.charges} would drag
  * portfolio's stored documents along when that module is renamed to {@code charges}.
  *
  * <p>Both persisted uses store the enum's <em>name</em>, so the move needs no data migration.

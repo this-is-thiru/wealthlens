@@ -1,11 +1,11 @@
 package com.thiru.wealthlens.portfolio.service.rebuild;
 
-import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
+import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.DeliveryTradeCorrection;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;

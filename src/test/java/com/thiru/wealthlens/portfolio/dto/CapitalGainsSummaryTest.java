@@ -4,11 +4,11 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;

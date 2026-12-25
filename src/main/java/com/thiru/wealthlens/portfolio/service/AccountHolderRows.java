@@ -1,10 +1,10 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
-import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AccountHolderMoved;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.BrokerImportStartEntity;
+import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
 import com.thiru.wealthlens.portfolio.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;

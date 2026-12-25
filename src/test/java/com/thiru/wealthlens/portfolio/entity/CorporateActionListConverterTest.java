@@ -2,7 +2,7 @@ package com.thiru.wealthlens.portfolio.entity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

@@ -1,12 +1,12 @@
 package com.thiru.wealthlens.portfolio.dto;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;

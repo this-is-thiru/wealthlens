@@ -12,8 +12,8 @@ Each module is a package under `com.thiru.wealthlens` whose `package-info.java` 
 | Module | Owns |
 |---|---|
 | `portfolio` | trades, holdings, realised profit and loss, the Excel upload and download, the upload template, the loan, SIP and chit calculators |
-| `corporate` | corporate actions and their processing per quarter |
-| `brokercharges` | the charge engine: rate cards, the charge catalogue, charges recorded per trade, AMC |
+| `portfolio.event` | corporate actions and their processing per quarter |
+| `portfolio.charges` | the charge engine: rate cards, the charge catalogue, charges recorded per trade, AMC |
 | `taxplanning` | taxpayer profiles, tax-year workspaces, filing drafts, computations, documents |
 | `taxengine` | the tax computation itself, from versioned rule packs (`src/main/resources/rulepacks/`) |
 | `auth` | registration, sign-in, access and refresh tokens |

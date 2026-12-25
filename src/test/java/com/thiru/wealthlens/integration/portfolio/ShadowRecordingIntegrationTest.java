@@ -2,14 +2,14 @@ package com.thiru.wealthlens.integration.portfolio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
-import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
-import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
-import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
-import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
-import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
-import com.thiru.wealthlens.brokercharges.service.ChargeSeederService;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeComputation;
+import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
+import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.charges.entity.model.YearlyChargeSummary;
+import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
+import com.thiru.wealthlens.portfolio.charges.service.ChargeSeederService;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -33,7 +33,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  *
  * <p>What only this tier can show is that the wiring exists at all. The unit tests stub the gateway
  * and prove {@code ProfitAndLossService} calls it; they cannot prove Spring has an implementation to
- * inject, that {@code brokercharges} may depend on {@code portfolio} to provide one, or that a row
+ * inject, that {@code portfolio.charges} may depend on {@code portfolio} to provide one, or that a row
  * actually reaches the database with its lines mapped.
  */
 class ShadowRecordingIntegrationTest extends AbstractIntegrationTest {

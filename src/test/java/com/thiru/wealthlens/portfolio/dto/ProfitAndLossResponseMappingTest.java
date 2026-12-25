@@ -4,8 +4,8 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import com.thiru.wealthlens.brokercharges.entity.model.MonthlyChargeSummary;
-import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
+import com.thiru.wealthlens.portfolio.charges.entity.model.MonthlyChargeSummary;
+import com.thiru.wealthlens.portfolio.charges.entity.model.YearlyChargeSummary;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;

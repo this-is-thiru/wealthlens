@@ -1,6 +1,11 @@
 package com.thiru.wealthlens.architecture;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleName;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleNameStartingWith;
 import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
@@ -455,6 +460,21 @@ class ArchitectureTest {
                     .because("D-048: the law is data plus the arithmetic of single rules; ordering, carrying"
                             + " values and tracing belong to the runner, which may read the rules and never"
                             + " the reverse.");
+
+    /**
+     * The charge calculation stands apart from the rest of the portfolio (W-677, D-1652): it reads the kinds of a trade, an
+     * instrument and a corporate action, looks an instrument up, and never reaches a stored trade, a holding or a profit.
+     */
+    @ArchTest
+    static final ArchRule charge_engine_reads_only_kinds_and_instruments =
+            noClasses()
+                    .that().resideInAPackage("..portfolio.charges.engine..")
+                    .should().dependOnClassesThat(resideInAPackage("..wealthlens.portfolio..")
+                            .and(not(resideInAnyPackage("..portfolio.charges..", "..portfolio.dto.enums..",
+                                    "..portfolio.event.dto.enums..")))
+                            .and(not(simpleNameStartingWith("Instrument"))).and(not(simpleName("FundShares"))))
+                    .because("D-1652: a rate card is worked out from the trade handed in; if charges ever leave the"
+                            + " portfolio, this is the part that goes as it stands");
 
     /**
      * Names withdrawn in favour of another abstraction: {@code ComputationStep} for the DAG's

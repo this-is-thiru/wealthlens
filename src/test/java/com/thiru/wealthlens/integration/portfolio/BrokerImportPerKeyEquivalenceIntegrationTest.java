@@ -4,11 +4,11 @@ import static com.thiru.wealthlens.integration.portfolio.BrokerImportRoundTripIn
 import static com.thiru.wealthlens.integration.portfolio.BrokerImportRoundTripIntegrationTest.workbook;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.entity.model.DemergerDetail;
 import com.thiru.wealthlens.testsupport.UploadForm;
 import java.io.IOException;
 import java.net.URI;

@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.CorporateActionsDue;
 import com.thiru.wealthlens.portfolio.dto.CoverageTimeline;
@@ -21,6 +20,7 @@ import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.intake.BeforeOpening;
@@ -169,7 +169,7 @@ public class PortfolioService {
 
     /**
      * The splits, bonuses and demergers due before the trade, applied first instead of holding the trade back (W-540d3c,
-     * Q-d3c-1 a; W-540 C5): {@code corporate} applies them, in order, in this transaction, so a failed apply refuses the trade.
+     * Q-d3c-1 a; W-540 C5): {@code portfolio.event} applies them, in order, in this transaction, so a failed apply refuses the trade.
      */
     private List<CorporateActionEntity> applyDueActions(UserMail userMail, AssetRequest assetRequest) {
         List<CorporateActionEntity> due = temporaryTransactionService.dueActions(userMail, assetRequest.getStockCode(),

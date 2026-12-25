@@ -63,7 +63,7 @@ class ControllerAdviserTest {
         /** An unexpected failure whose message names the code's insides, as the perform's did before W-358d4. */
         @GetMapping("/fails")
         String fails() {
-            throw new IllegalStateException("Cannot invoke \"com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.ordinal()\"");
+            throw new IllegalStateException("Cannot invoke \"com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType.ordinal()\"");
         }
 
         @GetMapping("/disconnected")

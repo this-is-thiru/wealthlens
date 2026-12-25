@@ -13,8 +13,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.brokercharges.service.UserChargeService;
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementResponse;
@@ -30,6 +29,7 @@ import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
@@ -181,7 +181,7 @@ class GiftMovementServiceTest {
         CorporateActionEntity split = new CorporateActionEntity();
         split.setId("split-1");
         split.setStockCode("ACME");
-        split.setType(com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.STOCK_SPLIT);
+        split.setType(com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType.STOCK_SPLIT);
         split.setRatio("2:1");
         split.setRecordDate(FEB_1);
         split.setExDate(FEB_1);
@@ -446,7 +446,7 @@ class GiftMovementServiceTest {
         CorporateActionEntity split = new CorporateActionEntity();
         split.setId("split-1");
         split.setStockCode("ACME");
-        split.setType(com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.STOCK_SPLIT);
+        split.setType(com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType.STOCK_SPLIT);
         split.setRatio("2:1");
         split.setRecordDate(FEB_1);
         split.setExDate(FEB_1);

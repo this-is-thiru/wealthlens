@@ -11,7 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementResponse;
@@ -310,11 +310,11 @@ class SecurityMovementServiceTest {
         // Given — a split due on the credit date and not performed
         when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
         rebuildSucceeds();
-        com.thiru.wealthlens.corporate.entity.CorporateActionEntity split =
-                new com.thiru.wealthlens.corporate.entity.CorporateActionEntity();
+        com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity split =
+                new com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity();
         split.setId("split-1");
         split.setStockCode("INFY");
-        split.setType(com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.STOCK_SPLIT);
+        split.setType(com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType.STOCK_SPLIT);
         split.setRatio("2:1");
         split.setRecordDate(CREDIT_DATE);
         split.setExDate(CREDIT_DATE);

@@ -1,11 +1,8 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
-import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
-import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
-import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
-import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
-import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
+import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
+import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.dto.BrokerHolderResetResponse;
 import com.thiru.wealthlens.portfolio.dto.HoldingsReset;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -15,6 +12,9 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.portfolio.event.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
 import com.thiru.wealthlens.portfolio.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;

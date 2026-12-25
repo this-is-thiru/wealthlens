@@ -7,6 +7,7 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Table;
+import java.util.Map;
 
 /**
  * A table lives in the schema named after the module that owns it (W-399, D-1190 C2a, C3a). The connection's schema is
@@ -17,6 +18,9 @@ import jakarta.persistence.Table;
 final class ModuleSchemas {
 
     private static final String ROOT = "com.thiru.wealthlens.";
+
+    /** Modules that became folders of portfolio (W-677) and kept their schemas, so that no table moved. */
+    private static final Map<String, String> SCHEMAS_KEPT = Map.of("portfolio.event", "corporate", "portfolio.charges", "brokercharges");
 
     private ModuleSchemas() {
     }
@@ -48,7 +52,8 @@ final class ModuleSchemas {
 
     private static String moduleOf(JavaClass type) {
         String rest = type.getPackageName().substring(ROOT.length());
-        int dot = rest.indexOf('.');
-        return dot < 0 ? rest : rest.substring(0, dot);
+        String[] segments = rest.split("\\.");
+        String folder = segments.length > 1 ? segments[0] + "." + segments[1] : "";
+        return SCHEMAS_KEPT.getOrDefault(folder, segments[0]);
     }
 }
