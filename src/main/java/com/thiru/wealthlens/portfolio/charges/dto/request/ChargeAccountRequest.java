@@ -2,8 +2,8 @@ package com.thiru.wealthlens.portfolio.charges.dto.request;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmcChargeFrequency;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
+import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

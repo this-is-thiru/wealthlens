@@ -2,7 +2,7 @@ package com.thiru.wealthlens.portfolio.charges.service;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.entity.query.FilterOperation;

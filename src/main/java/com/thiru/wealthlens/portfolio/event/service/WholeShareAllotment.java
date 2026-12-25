@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.event.service;
 
-import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.event.dto.SplitRatio;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
 
 /**
  * Whole new shares given on the running total of one holder's lots, as a depository credits them (W-475, W-573). A new share made

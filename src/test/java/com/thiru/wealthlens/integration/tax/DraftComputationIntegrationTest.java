@@ -3,10 +3,10 @@ package com.thiru.wealthlens.integration.tax;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.taxplanning.compute.DraftComputation;
 import com.thiru.wealthlens.taxplanning.compute.DraftComputationRepository;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;

@@ -3,8 +3,8 @@ package com.thiru.wealthlens.integration.platform;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
-import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

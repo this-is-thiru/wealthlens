@@ -21,7 +21,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.DedupeScope;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeRule;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

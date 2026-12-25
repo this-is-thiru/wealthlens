@@ -4,7 +4,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.AmcChargeFrequency;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeAccountResponse;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.service.AmcChargeService;
-import com.thiru.wealthlens.portfolio.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import java.time.LocalDate;
 import java.util.List;

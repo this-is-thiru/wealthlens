@@ -19,9 +19,9 @@ import com.thiru.wealthlens.portfolio.charges.repository.ChargeScheduleRepositor
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeScheduleService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import java.time.LocalDate;
 import java.util.List;

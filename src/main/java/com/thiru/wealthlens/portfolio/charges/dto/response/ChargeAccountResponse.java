@@ -2,7 +2,7 @@ package com.thiru.wealthlens.portfolio.charges.dto.response;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmcChargeFrequency;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import java.time.LocalDate;
 import java.util.List;

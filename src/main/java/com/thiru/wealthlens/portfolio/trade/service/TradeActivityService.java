@@ -1,0 +1,109 @@
+package com.thiru.wealthlens.portfolio.trade.service;
+
+import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
+import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.StockRealisedProfit;
+import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityGroup;
+import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityResponse;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.shared.dto.DatePeriod;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Adds up a user's trades and what their sales earned, which a caller holding one page of trades cannot do (W-649). */
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class TradeActivityService {
+
+    private static final Comparator<TradeActivityGroup> LARGEST_FIRST = Comparator
+            .comparingDouble((TradeActivityGroup group) -> group.boughtRupees() + group.soldRupees()).reversed()
+            .thenComparing(TradeActivityGroup::name, Comparator.nullsLast(Comparator.naturalOrder()));
+    private static final Comparator<TradeActivityGroup> OLDEST_FIRST = Comparator.comparing(TradeActivityGroup::name,
+            Comparator.nullsLast(Comparator.naturalOrder()));
+
+    private final HoldingLedger holdingLedger;
+    private final TradeOutcomeRepository tradeOutcomeRepository;
+
+    /** Both dates included; both or neither. */
+    public TradeActivityResponse activity(UserMail userMail, LocalDate from, LocalDate to) {
+        Optional<DatePeriod> period = DatePeriod.of(from, to);
+        List<HoldingEntry.Trade> trades = holdingLedger.entriesOf(userMail.getEmail()).stream()
+                .filter(HoldingEntry.Trade.class::isInstance).map(HoldingEntry.Trade.class::cast)
+                .filter(trade -> isIn(period, trade.date())).toList();
+        // A property sale is not a market trade (W-227, D-1201)
+        Map<String, List<TradeOutcomeEntity>> salesByStock = tradeOutcomeRepository.findByEmail(userMail.getEmail()).stream()
+                .filter(sale -> sale.getAssetType() != AssetType.LAND_OR_BUILDING)
+                .filter(sale -> isIn(period, sale.getSellDate()))
+                .collect(Collectors.groupingBy(TradeOutcomeEntity::getStockCode));
+
+        TradeActivityGroup all = group(null, trades);
+        return new TradeActivityResponse(all.buys(), all.sells(), all.boughtRupees(), all.soldRupees(),
+                trades.stream().mapToDouble(HoldingEntry.Trade::charges).sum(),
+                trades.stream().map(HoldingEntry.Trade::date).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null),
+                groups(trades, trade -> nameOf(trade.row().getBrokerName()), LARGEST_FIRST),
+                groups(trades, trade -> Optional.ofNullable(trade.row().getExchangeName()), LARGEST_FIRST),
+                groups(trades, trade -> nameOf(trade.row().getAssetType()), LARGEST_FIRST),
+                groups(trades, trade -> Optional.ofNullable(trade.date()).map(YearMonth::from).map(YearMonth::toString), OLDEST_FIRST),
+                salesByStock.values().stream().filter(sales -> !hasUnknownCost(sales)).map(TradeActivityService::profitOf)
+                        .sorted(Comparator.comparingDouble(StockRealisedProfit::profitRupees).reversed()
+                                .thenComparing(StockRealisedProfit::stockCode)).toList(),
+                salesByStock.entrySet().stream().filter(stock -> hasUnknownCost(stock.getValue())).map(Map.Entry::getKey).sorted().toList());
+    }
+
+    private static boolean isIn(Optional<DatePeriod> period, LocalDate date) {
+        return period.map(days -> days.contains(date)).orElse(true);
+    }
+
+    private static Optional<String> nameOf(Enum<?> value) {
+        return Optional.ofNullable(value).map(Enum::name);
+    }
+
+    private static List<TradeActivityGroup> groups(List<HoldingEntry.Trade> trades, Function<HoldingEntry.Trade, Optional<String>> name,
+            Comparator<TradeActivityGroup> order) {
+        return trades.stream().collect(Collectors.groupingBy(name)).entrySet().stream()
+                .map(named -> group(named.getKey().orElse(null), named.getValue())).sorted(order).toList();
+    }
+
+    private static TradeActivityGroup group(String name, List<HoldingEntry.Trade> trades) {
+        Map<TransactionType, List<HoldingEntry.Trade>> bySide = trades.stream()
+                .collect(Collectors.groupingBy(trade -> trade.row().getTransactionType()));
+        List<HoldingEntry.Trade> buys = bySide.getOrDefault(TransactionType.BUY, List.of());
+        List<HoldingEntry.Trade> sells = bySide.getOrDefault(TransactionType.SELL, List.of());
+        return new TradeActivityGroup(name, buys.size(), sells.size(), moneyMoved(buys), moneyMoved(sells));
+    }
+
+    /** What changed hands before charges; an entry that moves no money, such as a demerger's share of a recorded cost, adds none. */
+    private static double moneyMoved(List<HoldingEntry.Trade> trades) {
+        return trades.stream().filter(trade -> trade.cash() instanceof HoldingEntry.Cash.Flow)
+                .mapToDouble(trade -> trade.row().getTotalValue()).sum();
+    }
+
+    private static boolean hasUnknownCost(List<TradeOutcomeEntity> sales) {
+        return sales.stream().anyMatch(sale -> sale.getCostEvidence() == CostEvidence.UNKNOWN_COST);
+    }
+
+    private static StockRealisedProfit profitOf(List<TradeOutcomeEntity> sales) {
+        TradeOutcomeEntity latest = sales.getLast();
+        // One sale makes a row for each lot it took
+        long count = sales.stream().map(sale -> Objects.requireNonNullElse(sale.getSourceSellTransactionId(), sale.getId())).distinct().count();
+        return new StockRealisedProfit(latest.getStockCode(), latest.getStockName(), latest.getAssetType(), count,
+                sales.stream().mapToDouble(TradeOutcomeEntity::getTotalSellValue).sum(),
+                sales.stream().mapToDouble(TradeOutcomeEntity::getNetProfit).sum());
+    }
+}

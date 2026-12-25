@@ -4,7 +4,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountRequest;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeAccountResponse;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeAccountService;
-import com.thiru.wealthlens.portfolio.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;

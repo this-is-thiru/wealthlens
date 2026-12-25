@@ -5,7 +5,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeTotalsResponse;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeCatalogueEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeCatalogueRepository;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;

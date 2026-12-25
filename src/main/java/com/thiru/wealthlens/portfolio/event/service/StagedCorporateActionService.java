@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.portfolio.event.service;
 
-import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionResponse;
@@ -14,8 +13,9 @@ import com.thiru.wealthlens.portfolio.event.service.HeldInstrumentsLookup.HeldIn
 import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActionParser;
 import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActionParser.ParsedCsv;
 import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActionParser.ParsedRow;
-import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
-import com.thiru.wealthlens.portfolio.service.RegisteredAliases;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.instrument.service.RegisteredAliases;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
 import java.io.InputStream;

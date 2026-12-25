@@ -2,11 +2,11 @@ package com.thiru.wealthlens.portfolio.charges.dto.context;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
-import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;

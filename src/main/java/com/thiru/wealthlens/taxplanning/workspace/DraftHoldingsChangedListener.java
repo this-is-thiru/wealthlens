@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.taxplanning.workspace;
 
-import com.thiru.wealthlens.portfolio.dto.HoldingCorrected;
-import com.thiru.wealthlens.portfolio.dto.HoldingsReset;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrected;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReset;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfile;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;

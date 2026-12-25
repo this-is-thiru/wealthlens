@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.event.service.parser;
 
-import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.util.List;

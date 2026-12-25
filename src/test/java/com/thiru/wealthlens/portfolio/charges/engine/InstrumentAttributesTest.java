@@ -5,10 +5,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
-import com.thiru.wealthlens.portfolio.dto.FundShares;
-import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
-import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
-import com.thiru.wealthlens.portfolio.service.InstrumentService;
+import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.util.Map;
 import java.util.Optional;

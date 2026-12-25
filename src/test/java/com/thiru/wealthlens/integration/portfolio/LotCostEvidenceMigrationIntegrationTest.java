@@ -3,7 +3,7 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;

@@ -21,9 +21,9 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 
 - `OPEN` module, `allowedDependencies = {"shared", "auth"}`
   (`src/main/java/com/thiru/wealthlens/portfolio/package-info.java:1` – `:5`).
-- **It calls** `portfolio.event`'s repositories to hold trades (`service/TemporaryTransactionService.java:37` – `:40`); `portfolio.charges` through `ChargeRecordingGateway`
-  (`service/PortfolioService.java:70`, `:480`, `:663`); `portfolio.charges`' `UserChargeService` and `ChargeAccountService` on erasure
-  (`service/UserRecordsErasureService.java:50` – `:51`).
+- **It calls** `portfolio.event`'s repositories to hold trades (`trade/service/TemporaryTransactionService.java:37` – `:40`); `portfolio.charges` through `ChargeRecordingGateway`
+  (`trade/service/PortfolioService.java:70`, `:480`, `:663`); `portfolio.charges`' `UserChargeService` and `ChargeAccountService` on erasure
+  (`trade/service/UserRecordsErasureService.java:50` – `:51`).
 - **Called by** `portfolio.template` (the upload template, `EntityExportService.template()`, and its columns, `AssetRequestParser.columns()`),
   `portfolio.event` (it rewrites lots and transactions on a perform), `portfolio.charges` (it reads `transactions` for the
   reconciliation) and `shared`, which depends back on it for the asset and transaction prototypes (CLAUDE.md's module table).
@@ -35,38 +35,38 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
-| `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text | `controller/PortfolioController.java:38` – `:41`; V2 (§5) |
-| `POST /api/v1/me/portfolio/transactions/uploads?quarter=` | me | an Excel `file` → text: recorded, repeated | `PortfolioController.java:47` – `:51`; `service/PortfolioService.java:276` – `:305` |
-| `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, an Upstox statement or a Fyers CSV), `brokerName`, `accountHolderId` (absent: the own holder), `exchangeName` (Fyers only), repeatable `ipoCreditDate` (`SYMBOL:yyyy-MM-dd`, each Zerodha IPO row's depository credit date) → text: recorded, already recorded, held (a row of any kind whose stock is not on file, W-650d); IPO credits counted apart | `controller/BrokerImportController.java`; `service/BrokerTradebookImport.java`, `service/BrokerCreditImport.java`, `service/parser/ZerodhaTradebook.java` (W-440c1, W-540l2) |
-| `POST /api/v1/me/portfolio/holdings/reconciliations` | me | multipart `file` (a Fyers holdings statement, a Zerodha Console holdings workbook or an Upstox holdings statement), `brokerName`, `accountHolder` → `HoldingsReconciliation`: statement date, `recordedThrough`, `tradeDatesAfterStatement`, one line per instrument (`EQUAL`, `QUANTITY_DIFFERS`, `ONLY_AT_BROKER`, `ONLY_IN_APP`, `UNREGISTERED`); read-only | `controller/HoldingsReconciliationController.java`; `service/HoldingsReconciliationService.java`, `service/parser/FyersHoldings.java`, `service/parser/ZerodhaHoldings.java`, `service/parser/UpstoxHoldings.java` (W-355a – c; D-1181 – D-1183) |
-| `PUT /api/v1/me/portfolio/broker-import-starts` | me | `BrokerImportStartRequest` (broker, holder, `startsOn`) → text; set once, a different date refused | `BrokerImportController.java`; `service/BrokerImportStartService.java` (W-440c1, C8a) |
-| `GET /api/v1/admin/portfolio/instruments` | admin | → a page of `InstrumentResponse`: what each stock, fund or bond is (kind, a bond's facts and maturity) and what names it | `controller/InstrumentAdminController.java`; `service/InstrumentService.java` (W-650b, W-650f) |
-| `POST /api/v1/admin/portfolio/instruments/proposals` | admin | multipart `files` (NSE's, BSE's and AMFI's lists) → `InstrumentProposals`; stores nothing | `service/InstrumentProposalService.java` (W-650c) |
-| `POST /api/v1/admin/portfolio/instruments/confirmations` | admin | `{"instruments": [InstrumentConfirmationRequest]}` → `InstrumentResponse` each: the one way in for a kind, an identifier, an ISIN's days, a bond's facts and a maturity; refused whole | `service/InstrumentConfirmationService.java` (W-650c, W-650f) |
-| `POST` / `GET /api/v1/admin/portfolio/instrument-fund-shares` | admin | `InstrumentFundSharesListRequest` → `FundSharesRegistration` (created, skipped); a page of `InstrumentFundSharesResponse` — each fund's holdings shares per tax year, in basis points, which the capital-gains bucket of a fund's or an exchange-traded fund's sale carries (without them `CapitalGainsSummaryService` lists the sale as lacking them, W-650a, W-650h) | `controller/InstrumentFundSharesAdminController.java`; `service/InstrumentFundSharesService.java` (W-437a, D-1073) |
+| `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text | `trade/controller/PortfolioController.java:38` – `:41`; V2 (§5) |
+| `POST /api/v1/me/portfolio/transactions/uploads?quarter=` | me | an Excel `file` → text: recorded, repeated | `PortfolioController.java:47` – `:51`; `trade/service/PortfolioService.java:276` – `:305` |
+| `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, an Upstox statement or a Fyers CSV), `brokerName`, `accountHolderId` (absent: the own holder), `exchangeName` (Fyers only), repeatable `ipoCreditDate` (`SYMBOL:yyyy-MM-dd`, each Zerodha IPO row's depository credit date) → text: recorded, already recorded, held (a row of any kind whose stock is not on file, W-650d); IPO credits counted apart | `importing/controller/BrokerImportController.java`; `importing/service/BrokerTradebookImport.java`, `importing/service/BrokerCreditImport.java`, `importing/service/parser/ZerodhaTradebook.java` (W-440c1, W-540l2) |
+| `POST /api/v1/me/portfolio/holdings/reconciliations` | me | multipart `file` (a Fyers holdings statement, a Zerodha Console holdings workbook or an Upstox holdings statement), `brokerName`, `accountHolder` → `HoldingsReconciliation`: statement date, `recordedThrough`, `tradeDatesAfterStatement`, one line per instrument (`EQUAL`, `QUANTITY_DIFFERS`, `ONLY_AT_BROKER`, `ONLY_IN_APP`, `UNREGISTERED`); read-only | `holding/controller/HoldingsReconciliationController.java`; `holding/service/HoldingsReconciliationService.java`, `importing/service/parser/FyersHoldings.java`, `importing/service/parser/ZerodhaHoldings.java`, `importing/service/parser/UpstoxHoldings.java` (W-355a – c; D-1181 – D-1183) |
+| `PUT /api/v1/me/portfolio/broker-import-starts` | me | `BrokerImportStartRequest` (broker, holder, `startsOn`) → text; set once, a different date refused | `BrokerImportController.java`; `importing/service/BrokerImportStartService.java` (W-440c1, C8a) |
+| `GET /api/v1/admin/portfolio/instruments` | admin | → a page of `InstrumentResponse`: what each stock, fund or bond is (kind, a bond's facts and maturity) and what names it | `instrument/controller/InstrumentAdminController.java`; `instrument/service/InstrumentService.java` (W-650b, W-650f) |
+| `POST /api/v1/admin/portfolio/instruments/proposals` | admin | multipart `files` (NSE's, BSE's and AMFI's lists) → `InstrumentProposals`; stores nothing | `instrument/service/InstrumentProposalService.java` (W-650c) |
+| `POST /api/v1/admin/portfolio/instruments/confirmations` | admin | `{"instruments": [InstrumentConfirmationRequest]}` → `InstrumentResponse` each: the one way in for a kind, an identifier, an ISIN's days, a bond's facts and a maturity; refused whole | `instrument/service/InstrumentConfirmationService.java` (W-650c, W-650f) |
+| `POST` / `GET /api/v1/admin/portfolio/instrument-fund-shares` | admin | `InstrumentFundSharesListRequest` → `FundSharesRegistration` (created, skipped); a page of `InstrumentFundSharesResponse` — each fund's holdings shares per tax year, in basis points, which the capital-gains bucket of a fund's or an exchange-traded fund's sale carries (without them `CapitalGainsSummaryService` lists the sale as lacking them, W-650a, W-650h) | `instrument/controller/InstrumentFundSharesAdminController.java`; `instrument/service/InstrumentFundSharesService.java` (W-437a, D-1073) |
 | `DELETE /api/v1/me/portfolio` | me | → text: "Your records and transactions were deleted successfully"; a failure answers 500 and erases nothing (one transaction, W-385f) | `PortfolioController.java`, `deleteAllRecords`; `UserRecordsErasureService.erase` |
-| `GET /api/v1/me/portfolio/stocks` | me | → `AssetResponse` per holding (stock, broker, holder), with charges and the first and last day it was traded (W-661) | `PortfolioController.java:76` – `:79`; `service/PortfolioQueryService.java:62` – `:87` |
+| `GET /api/v1/me/portfolio/stocks` | me | → `AssetResponse` per holding (stock, broker, holder), with charges and the first and last day it was traded (W-661) | `PortfolioController.java:76` – `:79`; `trade/service/PortfolioQueryService.java:62` – `:87` |
 | `GET /api/v1/me/portfolio/mutual-funds` | me | → the same, mutual funds only | `PortfolioController.java:81` – `:84`; `PortfolioQueryService.java:181` – `:188` |
 | `POST /api/v1/me/portfolio/stocks/search` | me | `BulkGetRequest` (`dateRange`) → holdings bought in the range | `PortfolioController.java:86` – `:90`; `PortfolioQueryService.java:89` – `:103` |
 | `GET /api/v1/me/portfolio/stocks/{stockCode}` | me | → that stock's lots, oldest first, each with its charges | `PortfolioController.java:92` – `:96`; `PortfolioQueryService.java:44` – `:60` |
 | `POST /api/v1/me/portfolio/assets/search` | me | `BulkGetRequest` (`queryFilters`) → matching lots | `PortfolioController.java:99` – `:103`; `PortfolioQueryService.searchAssets`, a JPA `Specification` built by `QueryBuilder` (W-337e, W-663; `anyOf` groups) |
-| `GET /api/v1/me/portfolio/holding-entries?ids=` | me | → a page of `HoldingEntryResponse`, newest first: every trade, security movement and custody transfer, told apart by `kind`, each with `cashRecord` (`RECORDED`, `NONE`, `NOT_RECORDED`); with `ids`, at most 200, those entries alone (W-668) | `controller/HoldingEntriesController.java`; `service/ledger/HoldingLedger.java` (W-540q11) |
+| `GET /api/v1/me/portfolio/holding-entries?ids=` | me | → a page of `HoldingEntryResponse`, newest first: every trade, security movement and custody transfer, told apart by `kind`, each with `cashRecord` (`RECORDED`, `NONE`, `NOT_RECORDED`); with `ids`, at most 200, those entries alone (W-668) | `holding/controller/HoldingEntriesController.java`; `holding/service/ledger/HoldingLedger.java` (W-540q11) |
 | `GET /api/v1/me/portfolio/holding-entries/{id}` | me | → one entry of any kind, by the id a holding's `acquisitions` names; 404 for an unknown, voided or other user's | the same |
-| `GET /api/v1/me/portfolio/transactions` | me | → trades only (shares also arrive by allotment, gift and transfer: `holding-entries`): a page of `TransactionResponse`, newest first, each with its charges | `controller/TransactionController.java:32` – `:35`; `service/TransactionService.java:128` – `:163` |
+| `GET /api/v1/me/portfolio/transactions` | me | → trades only (shares also arrive by allotment, gift and transfer: `holding-entries`): a page of `TransactionResponse`, newest first, each with its charges | `trade/controller/TransactionController.java:32` – `:35`; `trade/service/TransactionService.java:128` – `:163` |
 | `POST /api/v1/me/portfolio/transactions/search` | me | `BulkGetRequest` → a page of matches | `TransactionController.java:26` – `:30` |
 | `GET /api/v1/me/portfolio/temporary-transactions` | me | → the held trades | `controller/TemporaryTransactionsController.java:26` – `:30` |
 | `POST /api/v1/me/portfolio/temporary-transactions/redrive` | me | → `RedriveResult` (`succeeded`, `failed`, `stillFiltered`, `filteredOut`, `message`) | `TemporaryTransactionsController.java:39` – `:42`; `PortfolioService.java:334` – `:391` |
-| `GET /api/v1/admin/portfolio/users/{email}/stocks`, `…/mutual-funds` | admin | one user's holdings | `controller/HoldingsAdminController.java:21` – `:37` |
-| `GET /api/v1/me/portfolio/profit-and-loss?financialYear=` | me | → `ProfitAndLossResponse` for that year, empty when none | `PortfolioController.java:53` – `:57`; `service/ProfitAndLossService.java:239` – `:249` |
-| `GET /api/v1/me/portfolio/analytics/portfolio-summary`, `…/asset-allocation`, `…/performance-metrics` | me | → the summary, the split by asset type, the win and loss figures, the best and worst stock by name (W-662) | `controller/AnalyticsController.java:30` – `:43`; `service/AnalyticsService.java:49` – `:200` |
-| `GET /api/v1/me/portfolio/analytics/trade-activity?from=&to=` | me | → the recorded trades' counts, rupees and charges, by broker, exchange, asset type and month, and each sold stock's profit (W-649) | `AnalyticsController.getTradeActivity`; `service/TradeActivityService.java` |
+| `GET /api/v1/admin/portfolio/users/{email}/stocks`, `…/mutual-funds` | admin | one user's holdings | `holding/controller/HoldingsAdminController.java:21` – `:37` |
+| `GET /api/v1/me/portfolio/profit-and-loss?financialYear=` | me | → `ProfitAndLossResponse` for that year, empty when none | `PortfolioController.java:53` – `:57`; `profitloss/service/ProfitAndLossService.java:239` – `:249` |
+| `GET /api/v1/me/portfolio/analytics/portfolio-summary`, `…/asset-allocation`, `…/performance-metrics` | me | → the summary, the split by asset type, the win and loss figures, the best and worst stock by name (W-662) | `profitloss/controller/AnalyticsController.java:30` – `:43`; `profitloss/service/AnalyticsService.java:49` – `:200` |
+| `GET /api/v1/me/portfolio/analytics/trade-activity?from=&to=` | me | → the recorded trades' counts, rupees and charges, by broker, exchange, asset type and month, and each sold stock's profit (W-649) | `AnalyticsController.getTradeActivity`; `trade/service/TradeActivityService.java` |
 | `POST /api/v1/me/portfolio/analytics/xirr` | me | `XirrRequest` (`currentPrices`) → `XirrResponse` | `AnalyticsController.java:45` – `:48`; `AnalyticsService.java:207` – `:278` |
-| `POST /api/v1/me/portfolio/stocks/download` | me | `EntityExportRequest` (`entityName`, `selectedColumns`, `queryFilters`) → an `.xlsx` | `controller/EntityExportController.java:25` – `:30`; `service/EntityExportService.java:45` – `:79` |
-| `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `controller/PropertySaleController.java:22` – `:25`; `service/PropertySaleService.java:65` – `:75` |
-| `POST /api/v1/me/portfolio/movements` | me | `SecurityMovementRequest` → `SecurityMovementResponse` (201) | `controller/SecurityMovementController.java`; `service/SecurityMovementService.java` (W-540h1) |
+| `POST /api/v1/me/portfolio/stocks/download` | me | `EntityExportRequest` (`entityName`, `selectedColumns`, `queryFilters`) → an `.xlsx` | `export/controller/EntityExportController.java:25` – `:30`; `export/service/EntityExportService.java:45` – `:79` |
+| `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `trade/controller/PropertySaleController.java:22` – `:25`; `trade/service/PropertySaleService.java:65` – `:75` |
+| `POST /api/v1/me/portfolio/movements` | me | `SecurityMovementRequest` → `SecurityMovementResponse` (201) | `holding/controller/SecurityMovementController.java`; `holding/service/SecurityMovementService.java` (W-540h1) |
 | `GET /api/v1/me/portfolio/movements` | me | optional `accountHolderId`, `brokerName`, `stockCode`, `reasonCode` → `List<SecurityMovementResponse>`, newest credit first | `SecurityMovementController.java`; `SecurityMovementService.java` (W-540h1) |
 | `POST /api/v1/me/portfolio/movements/{id}/void` | me | → `SecurityMovementResponse` with `voided: true`; rebuilds the holding; a gift between tracked holders is voided as a pair and both holdings rebuilt; refused while a later sale would not fit; voiding twice changes nothing | `SecurityMovementController.java`; `SecurityMovementService.java` (W-574, W-576) |
-| `POST /api/v1/me/portfolio/custody-transfers` | me | `CustodyTransferRequest` (brokers, stock, quantity, `transferDate`, optional `sourceLotIds`, `dpCharge`, `notes`) → `CustodyTransferResponse` (201) | `controller/CustodyTransferController.java:32` – `:36`; `service/CustodyTransferService.java:66` – `:91` (W-525a) |
+| `POST /api/v1/me/portfolio/custody-transfers` | me | `CustodyTransferRequest` (brokers, stock, quantity, `transferDate`, optional `sourceLotIds`, `dpCharge`, `notes`) → `CustodyTransferResponse` (201) | `holding/controller/CustodyTransferController.java:32` – `:36`; `holding/service/CustodyTransferService.java:66` – `:91` (W-525a) |
 | `GET /api/v1/me/portfolio/custody-transfers` | me | optional `accountHolderId`, `stockCode`, `includeVoided` (default `false`) → `List<CustodyTransferResponse>`, newest transfer date first | `CustodyTransferController.java:38` – `:44`; `CustodyTransferService.java:99` – `:111` (W-525a) |
 | `DELETE /api/v1/me/portfolio/custody-transfers/{id}` | me | → `CustodyTransferResponse` with `voided: true`; refused once a moved destination lot was sold or acted on, or an action was performed at either broker after the transfer | `CustodyTransferController.java:46` – `:49`; `CustodyTransferService.java:113` – `:150` (W-525a) |
 
@@ -80,7 +80,7 @@ upload row and a redrive all meet them:
 | An upload while a trade set aside for a corporate action waits | "There are pending temporary transactions. Please redrive them before …" | `PortfolioService.java:263` – `:265` |
 | A body `email` other than the caller's | "Email does not match" | `:190` – `:193` |
 | No stock code, broker, side or date | "A trade must name its stock code" / "… its broker" / "… whether it is a BUY or a SELL" / "… carry its transaction date; it is not taken to be today" | `:240` – `:253` |
-| A security that is not on file, or a record of another type than its instrument's (W-650g); an instrument with no type yet takes its first record's, and a deposit or policy goes on file with its first trade | "GHOSTCO is not on file; confirm the instrument at …"; "ACME is on file as EQUITY, so it cannot be recorded as MUTUAL_FUND" | `service/InstrumentService.java` (`requireType`) |
+| A security that is not on file, or a record of another type than its instrument's (W-650g); an instrument with no type yet takes its first record's, and a deposit or policy goes on file with its first trade | "GHOSTCO is not on file; confirm the instrument at …"; "ACME is on file as EQUITY, so it cannot be recorded as MUTUAL_FUND" | `instrument/service/InstrumentService.java` (`requireType`) |
 | A stock code a recorded rename retired, whatever the trade's date (W-356b) | "BARBEQUE was renamed UFBL (ex-date 2024-02-15); enter the trade under UFBL" (renames followed to the latest code); "The recorded renames of … form a loop (…); correct them before entering a trade"; "A recorded rename of … names no new code; correct it before entering a trade". The broker import checks every row first, so the file is refused before any row is recorded ("Row n: …") | `StockRenameService.java:103` |
 | Quantity absent or ≤ 0; price absent or negative | "Quantity must be greater than zero, but was: …"; "Price is required; it may be 0 for a free allotment"; "Price must not be negative, but was: …" | `:197` – `:207` |
 | A stock code with an outer space | "Stock code \"…\" has a leading or trailing space; …" | `:209` – `:214` |
@@ -88,7 +88,7 @@ upload row and a redrive all meet them:
 | A `GOLD_BOND` with no maturity date, named or registered; a `LAND_OR_BUILDING` | "A GOLD_BOND needs its …; it is not assumed"; `AssetType.NOT_A_BROKER_TRADE` | `:224` – `:231` |
 | No asset type; no exchange; an exchange its type does not list | "A trade must name its asset type"; "A trade of type … must name its exchange, one of …"; "Exchange \"…\" is not accepted for a trade of type …" | `:255` – `:269` |
 | A sale with no lot, or more than is held on its date, of its segment (W-385b) | "Not enough DELIVERY holdings of INFY to sell: 5 held, 10 sold" (the sale's segment, held and sold) | `PortfolioService.java:630` – `:643` |
-| An upload row the rules refuse | "Trade n: …", n its place among the sheet's trades; a bad cell "Row n, …: …" | `:311` – `:317`; `service/parser/AssetRequestParser.java:122` – `:155` |
+| An upload row the rules refuse | "Trade n: …", n its place among the sheet's trades; a bad cell "Row n, …: …" | `:311` – `:317`; `importing/service/parser/AssetRequestParser.java:122` – `:155` |
 | A date range missing a bound (`/stocks/search`) | "A date range is required: dateRange with startDate and endDate" | `PortfolioQueryService.java:90` – `:92` |
 | `/stocks/{stockCode}` for a stock with no lot | "Stock not found" | `PortfolioQueryService.java:50` – `:52` |
 | A P&L year not written as stored (`2025-26`) | the form `2025-2026` named (`FinancialYear.parse`) | `ProfitAndLossService.java:243` |
@@ -96,21 +96,21 @@ upload row and a redrive all meet them:
 | XIRR with one stock priced twice | "currentPrices names … more than once; give one price per stock" | `AnalyticsService.java:243` – `:247` |
 | Export with no entity, or an unknown one | "Name the entity to export: one of assets, transactions, holding-entries, transactions-template"; "Invalid entity name: …" | `EntityExportService.java:48` – `:63` |
 | A property sale: no name; no dates, or sold on or before bought; a price ≤ 0; bought (`acquisitionMode` `PURCHASE` or left out) with a cost ≤ 0 or a previous owner; received (`GIFT`, `WILL`, `INHERITANCE`, and `PARTITION`, `LIQUIDATION`, `DISSOLUTION`, W-453c) with a cost or acquisition expense of the seller's own, no previous owner, a previous owner with no date, a cost or value ≤ 0 or no improvements list, both a cost and a value or neither (W-453a), dated after the receipt, or an improvement of theirs outside their ownership (W-226); any other mode; no stamp duty value, or ≤ 0 (W-088g6); an expense code not a `PropertyExpense`, or negative; an improvement with no date, a cost ≤ 0, or dated before the purchase or after the sale (W-088g7); a valuation with no date, a fair market value ≤ 0, or a stamp-duty value given and ≤ 0 (W-088g8); an agreement with no date, a value ≤ 0 or no payments list, dated after the sale, a payment with no date, an amount ≤ 0 or no mode, dated after the sale, or payments adding up to more than the price (W-088g6b); an amount taxed on receipt ≤ 0 (W-453b); posted twice | "A property sale needs the property's name", …, "A property bought needs its cost above nil", "A property bought has no previous owner to enter; …", "A property received by … has no cost or acquisition expense of your own: …", "A property received by … needs its previous owner: …", "A previous owner needs the date they acquired the property, …", "A previous owner needs either what the property cost them or, …", "The previous owner acquired the property before you received it on …", "A property is acquired by PURCHASE, GIFT, WILL, INHERITANCE, PARTITION, LIQUIDATION or DISSOLUTION, not …", "A property sale needs its stamp duty value above nil: …", "The expense … is not one of …", "An improvement needs the date it was made and a cost above nil", "An improvement is made while the property is owned, …", "A valuation needs the date it is for, a fair market value above nil and, where one is given, a stamp-duty value above nil", "An agreement needs its date, …", "An agreement fixing the price comes on or before the sale, …", "A payment needs the date it was made, an amount above nil and its mode", "A payment towards the price is made by the sale on …", "The payments towards the price add up to more than the sale price", "The amount taxed as your income when you received the property must be above nil; …", "The sale of … is already recorded" | `PropertySaleService.java:103` – `:268` |
-| A sale's charges by code: not adding up to those recorded, a code not in the catalogue, a sale the charge engine priced, or STT left out with no exchange recorded (W-644) | "The … charges entered add up to ₹… and those recorded without a breakdown to ₹…; they must be equal", … | `service/ChargesByCodeEntry.java` |
-| Every attempt collided with another trade | 409 "Another trade was being recorded at the same moment; this one was not recorded — send it again" | `service/TradeCollisionRetry.java:47` – `:48`, `:80` – `:96` |
+| A sale's charges by code: not adding up to those recorded, a code not in the catalogue, a sale the charge engine priced, or STT left out with no exchange recorded (W-644) | "The … charges entered add up to ₹… and those recorded without a breakdown to ₹…; they must be equal", … | `trade/service/ChargesByCodeEntry.java` |
+| Every attempt collided with another trade | 409 "Another trade was being recorded at the same moment; this one was not recorded — send it again" | `trade/service/TradeCollisionRetry.java:47` – `:48`, `:80` – `:96` |
 
 ## 4. Stored data
 
 PostgreSQL tables (W-337e, D-949; Flyway `db/migration/portfolio/V9__portfolio.sql`). Primary keys are caller-assigned `VARCHAR(255)`
 with `@PrePersist` random-UUID default — not time-ordered the way a Mongo `ObjectId` was (see gaps 1 and 3). Nested, never-queried-into
 structures (`order_time_quantities`, `corporate_actions`, `realised_profits`, request/charge maps) are
-`TEXT` JSON columns via `AttributeConverter`s (`entity/JsonColumnConverter.java`; `CorporateActionListConverter`,
+`TEXT` JSON columns via `AttributeConverter`s (`trade/entity/JsonColumnConverter.java`; `CorporateActionListConverter`,
 `OrderTimeQuantityListConverter`, `RealisedProfitsConverter`, `StringListConverter`, `StringDoubleMapConverter`, `AssetRequestConverter`).
 A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` for a collection column, but `null` for
 `RealisedProfitsConverter` — a null `realised_profits` means the row was never folded into, which
 `ProfitAndLossService` already tells apart from a zero `RealisedProfits` (`RealisedProfitsConverter.java:25` – `:31`).
 
-**`assets`** (`entity/AssetEntity.java:45` – `:187`), one lot:
+**`assets`** (`holding/entity/AssetEntity.java:45` – `:187`), one lot:
 - **Who and what:** `email` (encrypted, searchable), `account_holder_id` (the holder in `account_holders`), `stock_code`, `stock_name`,
   `exchange_name`, `broker_name`, `asset_type`, `segment` (`DELIVERY` when absent).
 - **The lot:** `transaction_date`, `price`, `quantity`, `broker_charges`, `misc_charges`, and how much of each earlier sales have taken,
@@ -123,18 +123,18 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
   with a non-empty `order_time_quantities` is rewritten — audit trail and all — on any flush that merely loaded it, since a freshly
   deserialized list is never `.equals()` to the one it was loaded from.
 - No index is declared on it; the "oldest lot of a day" finder orders by `audit_metadata.created_at`, not id (W-337e, D-949;
-  `repository/PortfolioRepository.java`), since the id carries no time order here.
+  `holding/repository/PortfolioRepository.java`), since the id carries no time order here.
 
-**`transactions`** (`entity/TransactionEntity.java`), one trade as received, or a held one:
+**`transactions`** (`trade/entity/TransactionEntity.java`), one trade as received, or a held one:
 - The same trade facts as a lot, plus `total_value`, `transaction_type`, `comment` and `order_execution_time`.
 - **De-duplication:** `idempotency_key` (unique, sparse), `trade_fingerprint` (indexed, not unique), `submitted_at`, and
   `source_temp_transaction_id` (unique, sparse) linking a redriven trade to the held one it came from.
-- **State:** `status` (`TEMPORARY`, `PROCESSED`, `FAILED`; `dto/enums/TransactionStatus.java:3` – `:7`), `asset_request` (the original
+- **State:** `status` (`TEMPORARY`, `PROCESSED`, `FAILED`; `trade/dto/enums/TransactionStatus.java:3` – `:7`), `asset_request` (the original
   request, `AssetRequestConverter`, encrypting PII on a held trade), and `trade_flow` (set by the server: `V2` since W-416c; `V1`, or none, on a row stored before — a fact, read by no path).
 - Indexes are declared on the Flyway migration itself, not created at start: `PortfolioIndexInitializer`, which used to build them on
   startup and carry on when one could not, is gone (W-337e) — a migration either lands cleanly or fails the deploy.
 
-**`profit_and_loss`** (`entity/ProfitAndLossEntity.java`), one user's financial year:
+**`profit_and_loss`** (`profitloss/entity/ProfitAndLossEntity.java`), one user's financial year:
 - `email` (encrypted, searchable), `account_holder_id` (the holder whose trades it folds, never null since V42, W-507) and
   `financial_year` (`2025-2026`), unique together on `pnl_user_year_idx`.
 - **`version`**: optimistic locking, because every trade reads, changes and writes the whole row. Under MongoDB this was pre-empted in
@@ -143,11 +143,11 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
 - **`realised_profits_json`**, a `RealisedProfits` (nullable — see above) holding two hierarchies:
   - **Capital gains**, `gains_by_asset_and_segment`: per asset type and segment a `FinancialReport` → `capital_gains` per month
     (`MonthlyReport`) → `first_half_report` (days 1 – 15) and `second_half_report`. Every level carries `purchase_amount`, `sell_amount`,
-    `profit`, `misc_charges` and `brokerage` (`entity/model/ReportModel.java`; `FinancialReport.java`; `MonthlyReport.java`).
+    `profit`, `misc_charges` and `brokerage` (`profitloss/entity/model/ReportModel.java`; `FinancialReport.java`; `MonthlyReport.java`).
   - **Charges**, `yearly_charge_summary` → months → halves, each `amount_by_code` and `total_charges` (`portfolio.charges`'
     `ChargeSummaryReport`).
 
-**`trade_outcomes`** (`entity/TradeOutcomeEntity.java`), one row per lot a sale consumed, or one per property sale:
+**`trade_outcomes`** (`trade/entity/TradeOutcomeEntity.java`), one row per lot a sale consumed, or one per property sale:
 - **Who and what:** `email` (encrypted), `account_holder_id`, `stock_code`, `stock_name`, `exchange_name`, `broker_name`,
   `asset_type`, `segment`, `instrument_sub_class` (null until an instrument registry exists).
 - **The buy side:** `original_buy_price`, `ca_adjusted_buy_price`, `buy_quantity`, `buy_date`, `buy_broker_charges`, `buy_misc_charges`,
@@ -158,23 +158,23 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
   `acquisition_corporate_action`, `disposal_corporate_action` (the sale action, such as `BUYBACK`, carried separately from acquisition), `buy_exchange_name`, `buy_segment`, `sell_exchange_name`, `sell_segment`, `audit_metadata`.
 - **Indexes:** `{email, sell_date}` and `{email, source_buy_lot_id}`, declared on the migration.
 
-**`instrument_aliases`** (`entity/InstrumentAliasEntity.java`; Flyway `V15__instrument_aliases.sql`, W-440b): `kind` (`ISIN`, `SCRIP_CODE`,
+**`instrument_aliases`** (`instrument/entity/InstrumentAliasEntity.java`; Flyway `V15__instrument_aliases.sql`, W-440b): `kind` (`ISIN`, `SCRIP_CODE`,
 `BROKER_SYMBOL`), `broker_name` (null for an ISIN), `value` as a broker's file writes it, and the `stock_code` it names; unique on kind,
 broker and value. Written only by the owner; no user's data.
 
-**`broker_import_starts`** (`entity/BrokerImportStartEntity.java`; Flyway `V16__broker_import_starts.sql`, W-440c1): `email`, `broker_name`,
+**`broker_import_starts`** (`importing/entity/BrokerImportStartEntity.java`; Flyway `V16__broker_import_starts.sql`, W-440c1): `email`, `broker_name`,
 `account_holder`, `starts_on`; unique on the first three. Personal data (a holder's name), erased with the account.
 
-**`assets.available_from`** (`entity/AssetEntity.java`; Flyway `V62__asset_available_from.sql`, W-574): the nullable date a lot became available for sale when it arrived after its acquisition date (a movement's credit date, a custody transfer's transfer date); null means the lot's own date. The sale query filters on `coalesce(available_from, transaction_date)`. V62 fills existing IPO, ESOP, gift and family-transfer movement lots from their movement's date.
+**`assets.available_from`** (`holding/entity/AssetEntity.java`; Flyway `V62__asset_available_from.sql`, W-574): the nullable date a lot became available for sale when it arrived after its acquisition date (a movement's credit date, a custody transfer's transfer date); null means the lot's own date. The sale query filters on `coalesce(available_from, transaction_date)`. V62 fills existing IPO, ESOP, gift and family-transfer movement lots from their movement's date.
 
-**`security_movements`** (`entity/SecurityMovementEntity.java`; Flyway `V56__security_movements.sql`, W-540h1), one entry of a holding
+**`security_movements`** (`holding/entity/SecurityMovementEntity.java`; Flyway `V56__security_movements.sql`, W-540h1), one entry of a holding
 that is not a trade: `email`, `account_holder_id`, `broker_name`, `asset_type`, `stock_code`, `stock_name`, `isin`, `direction`
 (`CREDIT`/`DEBIT`), `reason_code` (`MovementReasonCode`), `quantity`, `movement_date` (the depository's credit date, R-1),
 `allotment_or_transfer_date` (nullable, V57), `previous_owner_acquisition_date` and `counterparty_holder_id` (nullable, V61, W-526),
 `unit_cost`, `total_cost`, `charges`, `notes` and `voided` (a voided movement is not replayed), with `audit_metadata`. Indexed on
 `email` and `(email, stock_code)`. Personal data, erased with the account.
 
-**`custody_transfers`** and **`custody_transfer_lots`** (`entity/CustodyTransferEntity.java:34`, `entity/CustodyTransferLotEntity.java:29`; Flyway
+**`custody_transfers`** and **`custody_transfer_lots`** (`holding/entity/CustodyTransferEntity.java:34`, `holding/entity/CustodyTransferLotEntity.java:29`; Flyway
 `V60__custody_transfers.sql`, W-525a), an own-account move of a security between two brokers of one holder. The transfer row carries
 `email`, `account_holder_id`, `from_broker`, `to_broker`, `asset_type`, `stock_code`, `stock_name`, `isin`, `quantity`, `transfer_date`,
 `dp_charge` (a fact, default 0), `notes`, `voided` and audit columns, indexed on `(email, account_holder_id, stock_code, voided)`. Each
@@ -190,7 +190,7 @@ child row links one `source_lot_id` to one `destination_lot_id` with `moved_quan
 1. **An `idempotencyKey`** this user already used: the earlier trade, unchanged.
 2. **A `tempTransactionId`** (set only by a redrive, never from a body; W-385a) some processed trade of this user came from: the earlier trade.
 3. **The same fingerprint** within `app.portfolio.idempotency.window-seconds` (60). The fingerprint is a SHA-256 of email, stock, broker,
-   holder, asset type, side, quantity, price and date (`service/TradeFingerprint.java:26` – `:38`).
+   holder, asset type, side, quantity, price and date (`trade/service/TradeFingerprint.java:26` – `:38`).
 
 A repeat answers "Transaction already recorded; this submission was a repeat and changed nothing" (`PortfolioService.java:61` – `:62`).
 An upload row has the key `upload-trade:{TradeFingerprint.ofRow}:{its occurrence among equal rows of the file}` (W-440a), and a
@@ -220,7 +220,7 @@ taken by that sale on the next rebuild. A recorded buyback sale is replayed as a
 replayed through its action. The rebuild still refuses V1 or flowless sales and unrecorded lot-changing actions (W-540n2a0).
 Renames, folds and holder merges move `security_movements` and `custody_transfers` with their lots; a fold's answer counts both.
 Trades, lots, sales, movements and transfers link to `instruments` on code and type together, fund figures and values on code (V79, W-650g),
-and a rename or fold moves every table the database links there (`repository/InstrumentLinks.java`), so a new one needs no code; it is refused
+and a rename or fold moves every table the database links there (`instrument/repository/InstrumentLinks.java`), so a new one needs no code; it is refused
 where both codes have a fund's figures for one year or a value for one day.
 
 **A gift or family transfer is a movement** (W-526). `GIFT` (code 92) and `FAMILY_TRANSFER` (code 89) are accepted reasons.
@@ -339,7 +339,7 @@ whole redrive back. The ones that ran are marked `PROCESSED`.
 `:30`; see gaps 2 and 3). A lot is taken whole when the sale needs at least all of it, within `DoubleUtil`'s tolerance. A lot left with
 nothing is deleted (`PortfolioService.java:526` – `:535`, `:795` – `:810`).
 
-**A buy charge taken once** (`service/LotChargeAllocator.java:36` – `:72`): each sale takes `round(paid − already taken) × sold ÷ held
+**A buy charge taken once** (`trade/service/LotChargeAllocator.java:36` – `:72`): each sale takes `round(paid − already taken) × sold ÷ held
 before this sale`, to paise, and records it on the lot. So the last sale takes exactly what is left.
 
 **Collisions** (`TradeCollisionRetry.java`). Every trade rewrites the user's one `profit_and_loss` row for the year. Under PostgreSQL
@@ -362,9 +362,9 @@ left:
 - `broker_import_starts`.
 
 Each delete runs even when an earlier one failed, and the report names what failed. Account erasure (W-237d) calls it and fails if
-anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).
+anything is left (`trade/service/PortfolioRecordErasure.java:25` – `:31`).
 
-**A V2 sale's outcome rows** (`service/TradeOutcomeRecorder.java:60` – `:177`), one per matched lot:
+**A V2 sale's outcome rows** (`trade/service/TradeOutcomeRecorder.java:60` – `:177`), one per matched lot:
 - **The sale's charges** are split across the lots by quantity, per charge code. Each lot takes the running total up to it, less
   what earlier lots took, so the parts sum exactly to the sale's charge (`:105` – `:123`). With no engine figure, the entered
   `brokerCharges` is split the same way, outside the breakdown (`:72` – `:75`).
@@ -478,8 +478,8 @@ Before B-7 / B-8 the full ₹10 was divided by what remained each time: 3.33 + 5
 
 | Property | Shipped | Effect |
 |---|---|---|
-| `app.portfolio.idempotency.window-seconds` | 60, every profile (`application.yaml:132`) | the fingerprint window; 0 turns the fingerprint fallback off; absent stops the start (`config/IdempotencyProperties.java:23` – `:40`) |
-| `app.portfolio.trade-exchanges.accepted` | EQUITY and MUTUAL_FUND: NSE, BSE; BOND and GOLD_BOND: NSE, BSE, OFF_EXCHANGE; FD and INSURANCE: OFF_EXCHANGE (`data/portfolio/trade-exchanges.yaml:9` – `:14`) | the exchanges a trade may name; a type not listed accepts none; absent stops the start (`config/TradeExchangeProperties.java:19` – `:34`) |
+| `app.portfolio.idempotency.window-seconds` | 60, every profile (`application.yaml:132`) | the fingerprint window; 0 turns the fingerprint fallback off; absent stops the start (`trade/config/IdempotencyProperties.java:23` – `:40`) |
+| `app.portfolio.trade-exchanges.accepted` | EQUITY and MUTUAL_FUND: NSE, BSE; BOND and GOLD_BOND: NSE, BSE, OFF_EXCHANGE; FD and INSURANCE: OFF_EXCHANGE (`data/portfolio/trade-exchanges.yaml:9` – `:14`) | the exchanges a trade may name; a type not listed accepts none; absent stops the start (`trade/config/TradeExchangeProperties.java:19` – `:34`) |
 
 A trade spanning several tables is all-or-nothing under PostgreSQL's own ACID transaction (`@Transactional`,
 `PortfolioService.java:80`) — unconditionally, unlike the Mongo era's `app.mongodb.transactions-enabled` flag and replica-set
@@ -516,7 +516,7 @@ these routes too.
 ## 8. Known gaps (1 – 9 placed as W-385, D-911; 10 – 18 as W-386, D-912)
 
 1. **Fixed by W-385a (D-1070): a caller could overwrite any stored transaction, another user's included.** `AssetRequest.tempTransactionId`
-   bound from the body and became the saved row's id; it is now `@JsonIgnore` (`dto/AssetRequest.java:31` – `:36`), set only by the
+   bound from the body and became the saved row's id; it is now `@JsonIgnore` (`trade/dto/AssetRequest.java:31` – `:36`), set only by the
    redrive (`PortfolioService.java:432`), and `TradeIdOwnershipIntegrationTest` holds it. Runbook §1.4 counts any row taken over before.
 2. *Fixed by W-385b (D-1081).* A sale took lots of any segment: delivery 10 + intraday 5, an intraday sale of 5 left delivery 5 and
    intraday 5. The lookup (`PortfolioRepository.findEligibleHoldingsForSell`) and the upload's rounding check

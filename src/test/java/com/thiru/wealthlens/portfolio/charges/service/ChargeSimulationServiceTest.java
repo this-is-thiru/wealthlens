@@ -20,10 +20,10 @@ import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeBreakdownRespon
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeLine;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
-import com.thiru.wealthlens.portfolio.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.lang.reflect.Field;
 import java.time.LocalDate;

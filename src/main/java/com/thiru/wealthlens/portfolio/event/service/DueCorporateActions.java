@@ -1,10 +1,10 @@
 package com.thiru.wealthlens.portfolio.event.service;
 
-import com.thiru.wealthlens.portfolio.dto.CorporateActionsDue;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.PerformedAction;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutcome;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
+import com.thiru.wealthlens.portfolio.trade.dto.CorporateActionsDue;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;

@@ -3,11 +3,11 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.entity.BrokerImportStartEntity;
-import com.thiru.wealthlens.portfolio.repository.AccountHolderRepository;
-import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
-import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.holding.repository.AccountHolderRepository;
+import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.importing.entity.BrokerImportStartEntity;
+import com.thiru.wealthlens.portfolio.importing.repository.BrokerImportStartRepository;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.List;

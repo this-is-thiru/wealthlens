@@ -66,14 +66,14 @@
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]StockRenameIntegrationTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]TenderEventIntegrationTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]TransactionIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]dto[\\/]CapitalGainsSummaryTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]LotChargeAllocatorTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]PendingTradeServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]AnalyticsServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]profitloss[\\/]dto[\\/]CapitalGainsSummaryTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]trade[\\/]service[\\/]LotChargeAllocatorTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]trade[\\/]service[\\/]PendingTradeServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]profitloss[\\/]service[\\/]AnalyticsServiceTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]calculator[\\/]service[\\/]FinancesServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]PortfolioServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]ProfitAndLossServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]TemporaryTransactionServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]trade[\\/]service[\\/]PortfolioServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]profitloss[\\/]service[\\/]ProfitAndLossServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]trade[\\/]service[\\/]TemporaryTransactionServiceTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]shared[\\/]privacy[\\/]PrivacyRequestConstraintsTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]shared[\\/]util[\\/]TMoneyTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]shared[\\/]util[\\/]time[\\/]FinancialYearTest\.java$"/>

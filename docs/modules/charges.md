@@ -19,10 +19,10 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 - A package of the `portfolio` module; it was the module `brokercharges` until W-677 (D-1652). Its tables stay in the schema
   `brokercharges`. Its `engine` uses only the portfolio's enums and instrument lookups, which `ArchitectureTest` checks.
 - **The rest of `portfolio` depends on it** (11 classes, grep): `ChargeRecordingGateway` is declared in `portfolio`
-  (`portfolio/service/ChargeRecordingGateway.java:8`) and implemented here (`service/ChargeRecordingGatewayImpl.java:49`).
-  `PortfolioService` prices each buy and sale through it (`portfolio/service/PortfolioService.java:433`, `:533`); `ProfitAndLossService`
-  folds the computation into the P&L charge summary (`portfolio/service/ProfitAndLossService.java:322` – `:329`); erasure deletes `user_charges` and `charge_accounts`
-  (`portfolio/service/UserRecordsErasureService.java:73` – `:74`).
+  (`portfolio/trade/service/ChargeRecordingGateway.java:8`) and implemented here (`service/ChargeRecordingGatewayImpl.java:49`).
+  `PortfolioService` prices each buy and sale through it (`portfolio/trade/service/PortfolioService.java:433`, `:533`); `ProfitAndLossService`
+  folds the computation into the P&L charge summary (`portfolio/profitloss/service/ProfitAndLossService.java:322` – `:329`); erasure deletes `user_charges` and `charge_accounts`
+  (`portfolio/trade/service/UserRecordsErasureService.java:73` – `:74`).
 - **It reads `portfolio`'s** `TransactionRepository` for the reconciliation (`service/ChargeReconciliationService.java:48`), and
   `portfolio.event`'s `CorporateActionType` on a simulated trade (`dto/request/ChargeSimulationRequest.java:63`).
 - URL segment `charges` (`shared/web/ApiZones.java:26`).
@@ -182,7 +182,7 @@ existing one overwritten — **even when nothing was charged**, so the gap shows
 
 **The trade path** (`ChargeRecordingGatewayImpl.java:51` – `:77`): prices and records every trade (V2, the only flow since W-416c).
 A pricing failure is rethrown naming the trade, and the trade is not saved (W-382b, D-1090). On a V2 buy, a computation that has a figure
-replaces the entered charges as the lot's cost (`portfolio/service/PortfolioService.java:571` – `:574`; `dto/context/ChargeComputation.java:37`
+replaces the entered charges as the lot's cost (`portfolio/trade/service/PortfolioService.java:571` – `:574`; `dto/context/ChargeComputation.java:37`
 – `:39`).
 
 **The AMC cycle** (`AmcChargeService.java:69` – `:160`): every `ACTIVE` account of the frequency whose `last_billed_through` is before

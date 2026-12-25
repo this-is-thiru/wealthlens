@@ -2,7 +2,7 @@ package com.thiru.wealthlens.portfolio.charges.service;
 
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeAccountRepository;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
-import com.thiru.wealthlens.portfolio.dto.AccountHolderMoved;
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMoved;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;

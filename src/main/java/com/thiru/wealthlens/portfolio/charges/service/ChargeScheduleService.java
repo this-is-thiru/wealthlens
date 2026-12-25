@@ -3,7 +3,7 @@ package com.thiru.wealthlens.portfolio.charges.service;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeScheduleResolver;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeScheduleRepository;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;

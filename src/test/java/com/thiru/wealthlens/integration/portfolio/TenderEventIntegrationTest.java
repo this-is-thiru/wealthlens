@@ -5,22 +5,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeSeederService;
-import com.thiru.wealthlens.portfolio.dto.TradeHolder;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
-import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
-import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionLegRepository;
-import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
-import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
-import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
+import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuildDryRun;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
+import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
@@ -524,7 +524,7 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
                 .filter(row -> EMAIL.equals(row.getEmail()) && idempotencyKey.equals(row.getIdempotencyKey())).toList();
     }
 
-    private List<com.thiru.wealthlens.portfolio.entity.TransactionEntity> transactionsForKey(String idempotencyKey) {
+    private List<com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity> transactionsForKey(String idempotencyKey) {
         return transactionRepository.findByEmail(EMAIL).stream()
                 .filter(txn -> idempotencyKey.equals(txn.getIdempotencyKey())).toList();
     }

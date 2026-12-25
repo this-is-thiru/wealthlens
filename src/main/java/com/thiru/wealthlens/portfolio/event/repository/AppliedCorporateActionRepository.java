@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.event.repository;
 
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 

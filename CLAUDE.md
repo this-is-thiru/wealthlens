@@ -147,7 +147,9 @@ Modules live under `com.thiru.wealthlens.<module>`, each with a `package-info.ja
 
 `portfolio` is the domain center; corporate actions (`portfolio.event`), charges (`portfolio.charges`), the calculators (`portfolio.calculator`) and the upload template (`portfolio.template`) are packages of it (W-675, W-677). `portfolio.charges.engine` uses only the portfolio's enums and instrument lookups (`ArchitectureTest.charge_engine_reads_only_kinds_and_instruments`). `shared` depends *back* on `portfolio` because `XirrCalculator` and the asset and transaction prototypes in `shared/dto` reference portfolio types. The other modules are `OPEN`, so their internal sub-packages are still visible — a migration affordance from the old flat layout, not a design goal. The two tax modules are `CLOSED` (D-048): other modules see only a closed module's declared **named interfaces** (`@NamedInterface` on a sub-package's `package-info.java`; consumers write `"taxengine :: *"`). The rules vocabulary lives at `taxengine.rules` and may not depend on the rest of `taxengine` (`ArchitectureTest.rules_do_not_depend_on_the_runner`). Tax-planning design and build docs: `docs/taxplanning-design/00-BRIEF.md`, `docs/taxplanning-build/`.
 
-Within every module: `controller/` (no business logic) → `service/` (`@Transactional`) → `repository/` (Spring Data JPA) → `entity/` + `dto/`.
+`portfolio` is sorted by topic first (W-678): `trade`, `importing`, `instrument`, `holding`, `profitloss`, `export`, `event`, `charges`, `calculator`, `template`; a new class goes in its topic's folder.
+
+Within every module, and every topic of `portfolio`: `controller/` (no business logic) → `service/` (`@Transactional`) → `repository/` (Spring Data JPA) → `entity/` + `dto/`.
 
 ### Cross-cutting behaviour to know before debugging responses
 

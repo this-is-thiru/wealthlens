@@ -4,8 +4,6 @@ import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleName;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleNameStartingWith;
 import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
@@ -14,9 +12,9 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
-import com.thiru.wealthlens.portfolio.repository.InstrumentRepository;
-import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
+import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentRepository;
+import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
@@ -470,9 +468,8 @@ class ArchitectureTest {
             noClasses()
                     .that().resideInAPackage("..portfolio.charges.engine..")
                     .should().dependOnClassesThat(resideInAPackage("..wealthlens.portfolio..")
-                            .and(not(resideInAnyPackage("..portfolio.charges..", "..portfolio.dto.enums..",
-                                    "..portfolio.event.dto.enums..")))
-                            .and(not(simpleNameStartingWith("Instrument"))).and(not(simpleName("FundShares"))))
+                            .and(not(resideInAnyPackage("..portfolio.charges..", "..portfolio.instrument..",
+                                    "..portfolio.trade.dto.enums..", "..portfolio.event.dto.enums.."))))
                     .because("D-1652: a rate card is worked out from the trade handed in; if charges ever leave the"
                             + " portfolio, this is the part that goes as it stands");
 

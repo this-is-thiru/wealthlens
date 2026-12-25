@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
-import com.thiru.wealthlens.portfolio.dto.SaleWithoutFacts;
+import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.GainsTax;
 import java.time.LocalDate;
