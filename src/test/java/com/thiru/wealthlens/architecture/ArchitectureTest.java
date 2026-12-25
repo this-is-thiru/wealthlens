@@ -64,7 +64,7 @@ import org.junit.jupiter.api.Test;
 class ArchitectureTest {
 
     private static final Set<String> GENERIC_NAMES_BEFORE_W045A = Set.of(
-            "AuthHelper", "ParserUtil", "DoubleUtil",
+            "AuthHelper", "DoubleUtil",
             "ChargeRecordingGatewayImpl", "UserDetailsServiceImpl", "UserDetailsImpl",
             "AssetRequestParserImpl");
 

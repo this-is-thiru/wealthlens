@@ -36,8 +36,8 @@ public class InstrumentAdminController {
     @PreAuthorize("hasRole('SUPER_USER')")
     @GetMapping
     public PagedModel<InstrumentResponse> instruments(@RequestParam Optional<String> search,
-            @RequestParam(defaultValue = "false") boolean unconfirmedOnly, Pageable pageable) {
-        return new PagedModel<>(instrumentService.instruments(search, unconfirmedOnly, pageable));
+            @RequestParam(defaultValue = "") List<String> stockCodes, @RequestParam(defaultValue = "false") boolean unconfirmedOnly, Pageable pageable) {
+        return new PagedModel<>(instrumentService.instruments(search, stockCodes, unconfirmedOnly, pageable));
     }
 
     /** What NSE's, BSE's and AMFI's files say of the instruments on file; nothing is stored. */

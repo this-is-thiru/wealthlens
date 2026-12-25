@@ -70,7 +70,7 @@ transaction switch and `TransactionSafetyAuditor` went with the port to PostgreS
 - `FinancialYear`: `2025-2026` labels and parsing.
 - `DoubleUtil`'s tolerance.
 - The Excel writers and parser.
-- `TJsonMapper`, `TCollectionUtil`, `TOptional` and `TStringUtil`.
+- `TJsonMapper`, `TCollectionUtil` and `TOptional`.
 
 ## 5. Tests
 

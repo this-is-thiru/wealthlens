@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.holding.service;
 
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
@@ -43,6 +44,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -217,13 +219,13 @@ public class HoldingsReconciliationService {
             return false;
         }
         LocalDate today = LocalDate.now(clock);
-        return corporateActionRepository.findByStockCodeAndTypeIn(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS)
-                .stream().filter(action -> {
+        List<CorporateActionEntity> due = corporateActionRepository
+                .findByStockCodeAndTypeIn(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream().filter(action -> {
                     LocalDate boundary = action.getExDate() != null ? action.getExDate() : action.getRecordDate();
                     return boundary != null && boundary.isAfter(firstHeld.get()) && !boundary.isAfter(today);
-                })
-                .anyMatch(action -> !appliedCorporateActionRepository
-                        .existsByCorporateActionIdAndEmailAndBrokerName(action.getId(), context.email(), context.brokerName()));
+                }).toList();
+        Set<String> applied = appliedCorporateActionRepository.appliedAmong(due, context.email(), context.brokerName());
+        return due.stream().anyMatch(action -> !applied.contains(action.getId()));
     }
 
     /** The first day the key held a share, however it came; an action's own allotment follows one that was held already. */

@@ -1,13 +1,10 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
-import com.thiru.wealthlens.tax.engine.api.RegimeComparison;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.DraftView;
 import com.thiru.wealthlens.tax.planning.workspace.OnboardingStep;
-import java.util.List;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,13 +39,7 @@ public class DraftFirstFigureService {
         requireComplete(request);
         DraftView created = draftService.createDraft(email, profileId, taxYearStart, request.label());
         DraftView answered = draftService.patch(email, created.id(), created.revision(), stepOne(request));
-        DraftRegimeComparison regimes = computationService.compare(email, created.id());
-        List<DraftComputationView> figures = Stream.concat(Stream.of(regimes.chosen()),
-                        regimes.priced().stream().map(RegimeComparison.Priced::regime))
-                .distinct()
-                .map(regime -> computationService.compute(email, created.id(), regime))
-                .toList();
-        return new DraftFirstFigure(created.id(), answered.revision(), figures);
+        return new DraftFirstFigure(created.id(), answered.revision(), computationService.computeEachRegime(email, created.id()));
     }
 
     private static void requireComplete(DraftFirstFigureRequest request) {
