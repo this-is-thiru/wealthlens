@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The test report's look (W-674): Surefire's page centres its headings over left-aligned numbers, and prints the build's fixed 1980 date. -->
+<site xmlns="http://maven.apache.org/SITE/2.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://maven.apache.org/SITE/2.0.0 https://maven.apache.org/xsd/site-2.0.0.xsd"
+      name="WealthLens">
+    <publishDate position="none"/>
+    <version position="none"/>
+    <skin>
+        <groupId>org.apache.maven.skins</groupId>
+        <artifactId>maven-fluido-skin</artifactId>
+        <version>2.0.0-M9</version>
+    </skin>
+    <body>
+        <head><![CDATA[
+<style>
+  body { background: #f4f6f8; color: #1f2933; font-family: system-ui, sans-serif; }
+  .container-top { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgb(0 0 0 / 12%); box-sizing: border-box;
+    margin: 24px auto; max-width: 1300px; padding: 24px 32px; width: 95%; }
+  #banner, #breadcrumbs, footer { display: none; }
+  #bodyColumn { margin: 0; width: 100%; }
+  h1 { font-size: 28px; }
+  h2 { border-bottom: 2px solid #2f6fdb; font-size: 21px; margin-top: 28px; padding-bottom: 6px; }
+  h3 { font-size: 16px; margin-top: 24px; overflow-wrap: anywhere; }
+  #bodyColumn p { margin: 8px 0; }
+  #bodyColumn .table { font-variant-numeric: tabular-nums; margin: 8px 0 20px; width: 100%; }
+  #bodyColumn .table th { background: #e8edf3; white-space: nowrap; }
+  .table th, .table td { text-align: right; }
+  .table td { overflow-wrap: anywhere; }
+  .table :is(th, td):nth-last-child(-n+6):not(:first-child) { width: 90px; }
+  /* Names and statuses read from the left: the first column, and the second where the first is a status (8, 3 and 2 columns) */
+  .table :is(th, td):first-child { text-align: left; }
+  .table :is(th, td):first-child:is(:nth-last-child(8), :nth-last-child(3), :nth-last-child(2)) { width: 90px; }
+  .table :is(th, td):nth-child(2):is(:nth-last-child(7), :nth-last-child(2), :last-child) { text-align: left; width: auto; }
+  /* The summary: one row of large figures, each under its heading */
+  #Summary ~ .table { table-layout: fixed; }
+  #Summary ~ .table :is(th, td) { text-align: center; width: auto; }
+  #Summary ~ .table td { font-size: 28px; font-weight: 600; padding: 16px 8px; }
+  .passed, .passed a { color: #18794e; }
+  .failed, .failed a { color: #c62828; font-weight: 600; }
+  .skipped, .skipped a { color: #a15c00; }
+</style>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const looks = {success: 'passed', failure: 'failed', error: 'failed', skipped: 'skipped'};
+    document.querySelectorAll('.table td:first-child').forEach(cell => cell.classList.add(looks[cell.textContent.trim()] ?? 'plain'));
+    const [, errors, failures, skipped] = document.querySelectorAll('#Summary ~ .table td');
+    [errors, failures].filter(cell => cell.textContent.trim() !== '0').forEach(cell => cell.classList.add('failed'));
+    if (skipped.textContent.trim() !== '0') skipped.classList.add('skipped');
+  });
+</script>
+        ]]></head>
+    </body>
+</site>
