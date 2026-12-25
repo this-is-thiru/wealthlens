@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.79` (PRs #170, #172, #174, #175, merge e72c8298), at Flyway v80.
+hosted. Dev, staging and prod run `m1.81` (PR #173, merge 517b476f), at Flyway v80.
 
 | § | What | When |
 |---|---|---|
@@ -161,13 +161,14 @@ V80 ran on dev, staging and prod with `m1.79` (PRs #170, #172, #174 and #175, me
 each (81 → 86), a second seed creating nothing, no recorded charge changed. Delete those five cards before starting an older build, which would
 refuse share trades. A sale of a fund with no holdings figures is recorded as not priced: register them first (§1.5).
 
-**The next release, both sessions.** One release carries everything on `master` after `e72c8298`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `517b476f`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-637, W-640, gains for 2023-24 and the indexed cost before 23-7-2024 | B, #173 | none | nothing: rule data in the jar |
-| W-638, W-609, a listed gold or silver fund's unit and a gift of ESOP shares | B, #173 | none | nothing: rule data in the jar |
+| W-641 | B, #178 | none | After the start, §1.81: the owner lists the days and sets each off; nothing else depends on it |
+| W-639 | B, #178 | none | Nothing: rule data in the jar |
+| W-078j7d | B, #178 | none | Nothing: a source note |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -630,3 +631,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-25 | dev | start `m1.79` (e72c8298; PRs #170, #172, #174, #175: W-636, W-540q5, W-651, W-653; V80), §1.91, `deploy-m1.79.sh` | session A, on the owner's word | dump `dev-pre-m1.79.dump` 1549719 B; v79 → v80, 0 failed; tables by schema unchanged; pending trades 0; five `STATUTORY_ETF_…` cards created (81 → 86), a second seed creating 0, no drift; a purchase priced and not recorded: a fund bears no securities transaction tax, a share does; every equity code has a kind; `PHARMABEES` and `SMALL250` have no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.73), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-25 | staging | start `m1.79` (e72c8298; PRs #170, #172, #174, #175: W-636, W-540q5, W-651, W-653; V80), §1.91, `deploy-m1.79.sh` | session A, on the owner's word | dump `staging-pre-m1.79.dump` 871520 B; v79 → v80, 0 failed; tables by schema unchanged; pending trades 0; five `STATUTORY_ETF_…` cards created (81 → 86), a second seed creating 0, no drift; a purchase priced and not recorded: a fund bears no securities transaction tax, a share does; 5 test codes have no kind; `SMALL250` has no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.73), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-25 | prod | start `m1.79` (e72c8298; PRs #170, #172, #174, #175: W-636, W-540q5, W-651, W-653; V80), §1.91, `deploy-m1.79.sh` | session A, on the owner's word | dump `prod-pre-m1.79.dump` 876755 B; v79 → v80, 0 failed; tables by schema unchanged; pending trades 0; five `STATUTORY_ETF_…` cards created (81 → 86), a second seed creating 0, no drift; a purchase priced and not recorded: a fund bears no securities transaction tax, a share does; one test code has no kind; `SMALL250` has no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.73), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.79 now on every database |
+| 2026-12-25 | dev | start `m1.81` (517b476f; PR #173: W-637, W-640, W-638, W-609; no migration), `deploy-m1.81.sh` | session A, on the owner's word | dump `dev-pre-m1.81.dump` 1552612 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; every equity code has a kind; `PHARMABEES` and `SMALL250` have no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 5 users, 0 differences (same count as m1.79), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-25 | staging | start `m1.81` (517b476f; PR #173: W-637, W-640, W-638, W-609; no migration), `deploy-m1.81.sh` | session A, on the owner's word | dump `staging-pre-m1.81.dump` 874570 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; 5 test codes have no kind; `SMALL250` has no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 15 users, 251 differences (same count as m1.79), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-25 | prod | start `m1.81` (517b476f; PR #173: W-637, W-640, W-638, W-609; no migration), `deploy-m1.81.sh` | session A, on the owner's word | dump `prod-pre-m1.81.dump` 879650 B; v80 before and after, 0 failed; tables by schema unchanged; pending trades 0; 86 rate cards before and after; the owner's login has no tax profile here, so no year's capital gains were read; one test code has no kind; `SMALL250` has no holdings figures; 8 links; lots, trades, movements, sales and recorded charges unchanged; open-in-view warnings 0; pool 3, sign-in 200; dry run 13 users, 272 differences (same count as m1.79), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.81 now on every database |
