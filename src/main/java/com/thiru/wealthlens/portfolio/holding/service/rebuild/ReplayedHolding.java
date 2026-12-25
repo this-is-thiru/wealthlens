@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.holding.service.rebuild;
 
+import com.thiru.wealthlens.portfolio.holding.dto.ShortSale;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.trade.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
@@ -20,10 +21,11 @@ import java.util.Optional;
  *     (family-wide, so a per-key view keeps it whole; W-540e2b F1)
  * @param refusedMovedLots each gift debit or outward custody transfer the replay could not apply to the lots it names, with
  *     the reason, by the gift debit's or transfer's id
+ * @param shortSales the refused sales as facts, in the order they were met (W-718)
  */
 public record ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutcomeContext>> rowsBySale,
         Map<String, String> refusedSales, List<BonusCredit> bonusCredits, List<ConversionCredit> conversionCredits,
-        Map<String, String> refusedActions, Map<String, String> refusedMovedLots) {
+        Map<String, String> refusedActions, Map<String, String> refusedMovedLots, List<ShortSale> shortSales) {
 
     /** The credit as allotted, before subsequent sales or actions change the resulting lot. */
     public record BonusCredit(HoldingKey key, String corporateActionId, LocalDate creditDate, int quantity,
@@ -42,12 +44,12 @@ public record ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutc
 
     public ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutcomeContext>> rowsBySale,
             Map<String, String> refusedSales) {
-        this(lots, rowsBySale, refusedSales, List.of(), List.of(), Map.of(), Map.of());
+        this(lots, rowsBySale, refusedSales, List.of(), List.of(), Map.of(), Map.of(), List.of());
     }
 
     public ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutcomeContext>> rowsBySale,
             Map<String, String> refusedSales, List<BonusCredit> bonusCredits) {
-        this(lots, rowsBySale, refusedSales, bonusCredits, List.of(), Map.of(), Map.of());
+        this(lots, rowsBySale, refusedSales, bonusCredits, List.of(), Map.of(), Map.of(), List.of());
     }
 
     public ReplayedHolding {
@@ -58,5 +60,6 @@ public record ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutc
         conversionCredits = List.copyOf(conversionCredits);
         refusedActions = Map.copyOf(refusedActions);
         refusedMovedLots = Map.copyOf(refusedMovedLots);
+        shortSales = List.copyOf(shortSales);
     }
 }

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.holding.service.ledger;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingAcquisition;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryTotals;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingEntryKind;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
@@ -69,6 +70,11 @@ public class HoldingLedger {
         trades.forEach(trade -> entries.add(new HoldingEntry.Trade(trade, Optional.ofNullable(charges.get(trade.getId())))));
         entries.sort(OLDEST_FIRST);
         return List.copyOf(entries);
+    }
+
+    /** What all the wanted entries add up to, not one page of them (W-715). */
+    public HoldingEntryTotals totals(String email, Predicate<HoldingEntry> wanted) {
+        return HoldingEntryTotals.of(entriesOf(email).stream().filter(wanted).toList());
     }
 
     public Page<HoldingEntry> newestFirst(String email, Predicate<HoldingEntry> wanted, Pageable pageable) {

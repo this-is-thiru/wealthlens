@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.service.CorporateActionEffects;
 import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimeline;
+import com.thiru.wealthlens.portfolio.holding.dto.ShortSale;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
@@ -82,7 +83,7 @@ public final class HoldingReplay {
         applyEntries(history, entries, LocalDate.MAX, false);
         history.applyActionsUpTo(LocalDate.MAX);
         return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales, history.bonusCredits,
-                history.conversionCredits, history.refusedActions, history.refusedMovedLots);
+                history.conversionCredits, history.refusedActions, history.refusedMovedLots, history.shortSales);
     }
 
     /** Replays through the checkpoint's actions, including that day's trades and movements for an end-of-day opening. */
@@ -91,7 +92,7 @@ public final class HoldingReplay {
         applyEntries(history, entries, date, includeDay);
         history.applyActionsUpTo(date);
         return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales, history.bonusCredits,
-                history.conversionCredits, history.refusedActions, history.refusedMovedLots);
+                history.conversionCredits, history.refusedActions, history.refusedMovedLots, history.shortSales);
     }
 
     /**
@@ -347,6 +348,7 @@ public final class HoldingReplay {
         private final List<AssetEntity> lots = new ArrayList<>();
         private final Map<String, List<TradeOutcomeContext>> rowsBySale = new LinkedHashMap<>();
         private final Map<String, String> refusedSales = new LinkedHashMap<>();
+        private final List<ShortSale> shortSales = new ArrayList<>();
         private final List<BonusCredit> bonusCredits = new ArrayList<>();
         private final List<ConversionCredit> conversionCredits = new ArrayList<>();
         private final Map<String, String> refusedActions = new LinkedHashMap<>();
@@ -856,6 +858,7 @@ public final class HoldingReplay {
                         .orElseGet(() -> held + " " + trade.getSegment() + " held on " + trade.getTransactionDate()
                                 + ", " + sold + " sold");
                 refusedSales.put(trade.getId(), reason);
+                shortSales.add(new ShortSale(trade.getId(), trade.getStockCode(), trade.getBrokerName(), trade.getTransactionDate(), held, sold));
                 return;
             }
             List<MatchedLot> matched = SaleApportionment.match(eligible, sold, trade.getId());

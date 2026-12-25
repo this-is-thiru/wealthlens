@@ -3,10 +3,10 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : Session B: W-725, W-727 to W-729 (D-1696 to D-1699, `plans/W-725.md`): check a file first, narrow, add up the family, search every sale. Session A: W-714 to W-718 (D-1708 to D-1712), then W-719 and W-730 on.
+Item            : Session B: W-725, W-727 to W-729 (D-1696 to D-1699, `plans/W-725.md`): check a file first, narrow, add up the family, search every sale. Session A: W-714 to W-718 merged (D-1708 to D-1712), then W-719 and W-730 on.
 Stage           : The next release, both sessions, is the table in runbook §1. m1.95 is released; dev's four days of §1.81 and the old sales' charges of §1.82 wait for the owner.
 Last item commit: "portfolio W-725, W-727 to W-729: check a broker's file before importing it, add up the family's year, and search and narrow on the server — the pages could not (D-1696 to D-1699)"
-Branch / PR     : B: m1.75. A: m1.102.
+Branch / PR     : B: m1.75. A: m1.103.
 Current position: m1.95 (1dbbef6f4) on dev, staging, prod, at Flyway V81, with the same static data on each (runbook §1.92). Session A asks B for its next W-numbers, uses D-1704 – D-1719, runbook §1.94 on, Flyway V82 on; B has its own ranges (W-689, W-700 – W-709, W-720 – W-729, W-740 – W-759, D-1681 – D-1699, D-1720 – D-1739, runbook §1.85 – §1.89).
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
 Next step       : B: merge W-725 to W-729, then release m1.96 on the owner's word. B merges each green PR and prepares each release, both sessions' (owner, 2026-12-25). 4 to 5 items per PR. W-622c waits, as the owner's broker files hold no futures or options trade (to be ruled). Waiting on the owner: a CDSL or NSDL statement (W-588, then W-589).
@@ -19,7 +19,7 @@ Flags for owner : Dev: one old-order BAJAJ-AUTO pair waits until the owner delet
 ```
 git log --oneline -E --grep='^[a-z]+ W-[0-9]' -1   # must name "Last item commit"
 git status --short                              # must match "Files touched"
-git branch --show-current                       # A: m1.102, B: m1.75
+git branch --show-current                       # A: m1.103, B: m1.75
 ```
 
 Mismatch -> stop and report both outputs. Match -> do **Next step** and nothing else.

@@ -5,9 +5,12 @@ import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.portfolio.trade.dto.CorrectionEffect;
+import com.thiru.wealthlens.portfolio.trade.dto.CorrectionRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeAmendmentRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeAmendmentResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.AmendmentKind;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.CorrectionRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeAmendmentEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -15,13 +18,18 @@ import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.web.RequestIdFilter;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -46,17 +54,18 @@ public class TradeAmendmentService {
     private final HoldingRebuild holdingRebuild;
     private final IntradayTradeCorrection intradayTradeCorrection;
     private final DeliveryTradeCorrection deliveryTradeCorrection;
+    private final Clock clock;
 
     public TradeAmendmentResponse amend(UserMail userMail, String transactionId, TradeAmendmentRequest request) {
         TransactionEntity trade = transactionRepository.findById(transactionId)
                 .filter(row -> userMail.getEmail().equals(row.getEmail()))
                 .orElseThrow(() -> new BadRequestException("No trade " + transactionId + " of yours"));
         if (trade.getCorporateActionType() != null) {
-            throw new BadRequestException("Trade " + transactionId
+            throw refusal(CorrectionRefusalReason.MADE_BY_CORPORATE_ACTION, "Trade " + transactionId
                     + " was derived from a corporate action; correct it through its action");
         }
         if (trade.getVoidedAt() != null) {
-            throw new BadRequestException("Trade " + transactionId + " is already voided");
+            throw refusal(CorrectionRefusalReason.ALREADY_VOIDED, "Trade " + transactionId + " is already voided");
         }
         HoldingKey key = new HoldingKey(trade.getEmail(), trade.getStockCode(), trade.getBrokerName(),
                 trade.getAccountHolderId());
@@ -80,12 +89,26 @@ public class TradeAmendmentService {
         }
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
-            throw new BadRequestException("Trade " + transactionId + " not corrected: " + result.reason());
+            throw new ExplainedRefusalException("Trade " + transactionId + " not corrected: " + result.reason(),
+                    new CorrectionRefusal(reasonOf(result), result.shortSales()));
         }
         if (intraday) {
             intradayTradeCorrection.apply(userMail, trade, tradedOnBefore, saved.getId());
         }
-        return TradeAmendmentResponse.from(saved);
+        return TradeAmendmentResponse.of(saved, trade, CorrectionEffect.of(result));
+    }
+
+    private static CorrectionRefusalReason reasonOf(HoldingRebuildResult refused) {
+        return switch (refused.status()) {
+            case REFUSED_V1_FLOW -> CorrectionRefusalReason.RECORDED_IN_FIRST_FLOW;
+            case REFUSED_MOVED_LOTS -> CorrectionRefusalReason.SHARES_GIVEN_OR_MOVED;
+            case REFUSED_NOT_REPLAYED, REBUILT, UNCHANGED -> refused.shortSales().isEmpty()
+                    ? CorrectionRefusalReason.HISTORY_NOT_REPLAYED : CorrectionRefusalReason.SALE_SHORT_OF_SHARES;
+        };
+    }
+
+    private static ExplainedRefusalException refusal(CorrectionRefusalReason reason, String message) {
+        return new ExplainedRefusalException(message, new CorrectionRefusal(reason, List.of()));
     }
 
     /** Adds one correction of {@code trade} to the log. */
@@ -104,8 +127,10 @@ public class TradeAmendmentService {
 
     @Transactional(readOnly = true)
     public Page<TradeAmendmentResponse> amendments(UserMail userMail, Pageable pageable) {
-        return tradeAmendmentRepository.findByEmailOrderByAuditMetadataCreatedAtDesc(userMail.getEmail(), pageable)
-                .map(TradeAmendmentResponse::from);
+        Page<TradeAmendmentEntity> page = tradeAmendmentRepository.findByEmailOrderByAuditMetadataCreatedAtDesc(userMail.getEmail(), pageable);
+        Map<String, TransactionEntity> trades = transactionRepository.findAllById(page.stream().map(TradeAmendmentEntity::getTransactionId).toList())
+                .stream().collect(Collectors.toMap(TransactionEntity::getId, Function.identity()));
+        return page.map(row -> TradeAmendmentResponse.from(row, trades.get(row.getTransactionId())));
     }
 
     /** Erases the user's amendment log, with the rest of their records (W-540k F1). */
@@ -113,7 +138,7 @@ public class TradeAmendmentService {
         tradeAmendmentRepository.deleteByEmail(email);
     }
 
-    private static void applyAmendment(TransactionEntity trade, TradeAmendmentRequest request) {
+    private void applyAmendment(TransactionEntity trade, TradeAmendmentRequest request) {
         if (request.quantity() != null) {
             if (request.quantity() <= 0) {
                 throw new BadRequestException("An amended quantity must be above zero");
@@ -127,6 +152,9 @@ public class TradeAmendmentService {
             trade.setPrice(request.price());
         }
         if (request.transactionDate() != null) {
+            if (request.transactionDate().isAfter(LocalDate.now(clock))) {
+                throw refusal(CorrectionRefusalReason.DATED_IN_THE_FUTURE, "A trade cannot be dated in the future: " + request.transactionDate());
+            }
             trade.setTransactionDate(request.transactionDate());
         }
     }

@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,12 +21,16 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Correcting a trade (W-540k): VOID removes the lot, AMEND recomputes the holding, and a repeat or another user's trade is refused. */
 class TradeAmendmentIntegrationTest extends AbstractIntegrationTest {
 
     private static final String EMAIL = "amend@example.com";
     private static final String OTHER = "amend-other@example.com";
+    private static final String PATH = "/api/v1/me/portfolio/transactions";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Autowired
     private TradeAmendmentRepository tradeAmendmentRepository;
@@ -121,6 +127,132 @@ class TradeAmendmentIntegrationTest extends AbstractIntegrationTest {
         String list = call(HttpMethod.GET, "/api/v1/me/portfolio/transactions", EMAIL, null).getBody();
         assertThat(list).contains("\"intradayProfit\":100.0");
         assertThat(list).doesNotContain("\"intradayProfit\":-400.0");
+    }
+
+    @Test
+    void amend_whenTheNewDateIsAfterToday_refusesItAndKeepsTheOldOne() {
+        // Given
+        buy(EMAIL, 10, 100, "2024-05-01");
+        String id = transactionRepository.findByEmail(EMAIL).getFirst().getId();
+
+        // When
+        ResponseEntity<String> answer = call(HttpMethod.POST, PATH + "/" + id + "/amendments", EMAIL,
+                Map.of("kind", "AMEND", "reason", "wrong day", "transactionDate", "2999-01-01"));
+
+        // Then
+        assertThat(answer.getStatusCode().value()).isEqualTo(400);
+        assertThat(JSON.readTree(answer.getBody()).get("refusal").get("reason").asString()).isEqualTo("DATED_IN_THE_FUTURE");
+        assertThat(transactionRepository.findByEmail(EMAIL).getFirst().getTransactionDate()).isEqualTo(LocalDate.of(2024, 5, 1));
+    }
+
+    @Test
+    void preview_whenAPriceWouldChange_answersWhatMakingItDoesAndKeepsNothing() {
+        // Given — 10 bought at 100, 4 sold at 120: 6 held, realised (120 − 100) × 4 = 80
+        String saleId = tenBoughtAndFourSold();
+        Map<String, Object> toOneThirty = Map.of("kind", "AMEND", "reason", "wrong price", "price", 130.0);
+
+        // When
+        JsonNode previewed = ok(call(HttpMethod.POST, PATH + "/" + saleId + "/amendments/preview", EMAIL, toOneThirty));
+
+        // Then — the profit would be (130 − 100) × 4 = 120, and everything stored is as it was
+        assertMoney(120.0, previewed.get("years").get(0).get("realisedGainAfter").asDouble());
+        assertMoney(80.0, tradeOutcomeRepository.findByEmail(EMAIL).getFirst().getNetProfit());
+        assertMoney(120.0, transactionRepository.findById(saleId).orElseThrow().getPrice());
+        assertThat(tradeAmendmentRepository.findByEmailAndTransactionId(EMAIL, saleId)).isEmpty();
+        assertThat(ok(call(HttpMethod.GET, "/api/v1/me/portfolio/holding-corrections", EMAIL, null)).get("content").size()).isZero();
+
+        // When it is made
+        JsonNode effect = ok(call(HttpMethod.POST, PATH + "/" + saleId + "/amendments", EMAIL, toOneThirty)).get("effect");
+
+        // Then — it did what the preview said
+        assertThat(effect).isEqualTo(previewed);
+        JsonNode held = effect.get("holdings").get(0);
+        assertThat(held.get("stockCode").asString()).isEqualTo("INFY");
+        assertThat(held.get("brokerName").asString()).isEqualTo("ZERODHA");
+        assertMoney(6.0, held.get("quantityBefore").asDouble());
+        assertMoney(6.0, held.get("quantityAfter").asDouble());
+        JsonNode year = effect.get("years").get(0);
+        assertThat(year.get("financialYear").asString()).isEqualTo("2024-2025");
+        assertMoney(80.0, year.get("realisedGainBefore").asDouble());
+        assertMoney(120.0, tradeOutcomeRepository.findByEmail(EMAIL).getFirst().getNetProfit());
+    }
+
+    @Test
+    void void_whenASaleWouldLoseItsShares_namesTheSaleAsFacts() {
+        // Given
+        String saleId = tenBoughtAndFourSold();
+        String buyId = transactionRepository.findByEmail(EMAIL).stream()
+                .filter(row -> row.getTransactionType() == TransactionType.BUY).findFirst().orElseThrow().getId();
+
+        // When — the preview and the correction refuse alike
+        for (String path : List.of("/amendments/preview", "/amendments")) {
+            ResponseEntity<String> answer = call(HttpMethod.POST, PATH + "/" + buyId + path, EMAIL, Map.of("kind", "VOID", "reason", "not mine"));
+
+            // Then — with the buy gone nothing is held on 2 May 2024, when 4 were sold
+            assertThat(answer.getStatusCode().value()).isEqualTo(400);
+            JsonNode problem = JSON.readTree(answer.getBody());
+            assertThat(problem.get("detail").asString()).contains("not corrected");
+            assertThat(problem.get("refusal").get("reason").asString()).isEqualTo("SALE_SHORT_OF_SHARES");
+            JsonNode sale = problem.get("refusal").get("shortSales").get(0);
+            assertThat(sale.get("transactionId").asString()).isEqualTo(saleId);
+            assertThat(sale.get("stockCode").asString()).isEqualTo("INFY");
+            assertThat(sale.get("date").asString()).isEqualTo("2024-05-02");
+            assertMoney(0.0, sale.get("heldQuantity").asDouble());
+            assertMoney(4.0, sale.get("soldQuantity").asDouble());
+        }
+        assertThat(transactionRepository.findById(buyId).orElseThrow().getVoidedAt()).isNull();
+    }
+
+    @Test
+    void amend_whenTheTradeWasRecordedInTheFirstFlow_saysSo() {
+        // Given
+        buy(EMAIL, 10, 100, "2024-05-01");
+        TransactionEntity trade = transactionRepository.findByEmail(EMAIL).getFirst();
+        trade.setTradeFlow(null);
+        transactionRepository.save(trade);
+
+        // When
+        ResponseEntity<String> answer = amend(EMAIL, trade.getId(), "AMEND", 5.0, null);
+
+        // Then
+        assertThat(answer.getStatusCode().value()).isEqualTo(400);
+        assertThat(JSON.readTree(answer.getBody()).get("refusal").get("reason").asString()).isEqualTo("RECORDED_IN_FIRST_FLOW");
+    }
+
+    @Test
+    void amendments_whenListed_nameTheTradeAndEachFieldBeforeAndAfter() {
+        // Given
+        String saleId = tenBoughtAndFourSold();
+        assertThat(amend(EMAIL, saleId, "AMEND", null, 130.0).getStatusCode().value()).isEqualTo(200);
+
+        // When
+        JsonNode listed = ok(call(HttpMethod.GET, PATH + "/amendments", EMAIL, null)).get("content").get(0);
+
+        // Then
+        assertThat(listed.get("transactionId").asString()).isEqualTo(saleId);
+        assertThat(listed.get("stockCode").asString()).isEqualTo("INFY");
+        assertThat(listed.get("stockName").asString()).isEqualTo("Infosys");
+        assertThat(listed.get("brokerName").asString()).isEqualTo("ZERODHA");
+        assertThat(listed.get("accountHolderId").asString()).isEqualTo(ownHolderId(EMAIL));
+        assertThat(listed.get("transactionType").asString()).isEqualTo("SELL");
+        assertMoney(120.0, listed.get("fieldsBefore").get("price").asDouble());
+        assertMoney(130.0, listed.get("fieldsAfter").get("price").asDouble());
+        assertMoney(4.0, listed.get("fieldsAfter").get("quantity").asDouble());
+        assertThat(listed.get("fieldsAfter").get("transactionDate").asString()).isEqualTo("2024-05-02");
+        assertThat(listed.hasNonNull("effect")).isFalse();
+    }
+
+    /** @return the sale's id */
+    private String tenBoughtAndFourSold() {
+        buy(EMAIL, 10, 100, "2024-05-01");
+        buy(EMAIL, -4, 120, "2024-05-02");
+        return transactionRepository.findByEmail(EMAIL).stream()
+                .filter(row -> row.getTransactionType() == TransactionType.SELL).findFirst().orElseThrow().getId();
+    }
+
+    private static JsonNode ok(ResponseEntity<String> answer) {
+        assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(200);
+        return JSON.readTree(answer.getBody());
     }
 
     private void intraday(String email, String side, double quantity, double price) {

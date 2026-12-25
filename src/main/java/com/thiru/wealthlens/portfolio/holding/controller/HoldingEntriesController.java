@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.holding.controller;
 
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryResponse;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryTotals;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.trade.controller.TransactionController;
@@ -37,6 +38,12 @@ public class HoldingEntriesController {
         Page<HoldingEntry> entries = ids.map(named -> holdingLedger.newestFirst(email, named, filter.matching(), pageable))
                 .orElseGet(() -> holdingLedger.newestFirst(email, filter.matching(), pageable));
         return new PagedModel<>(entries.map(HoldingEntryResponse::from));
+    }
+
+    /** What the entries the filter keeps add up to, every page of them (W-715). */
+    @GetMapping("/totals")
+    public HoldingEntryTotals totals(@CallerEmail String email, @ParameterObject HoldingEntryFilter filter) {
+        return holdingLedger.totals(email, filter.matching());
     }
 
     @GetMapping("/{id}")

@@ -268,7 +268,7 @@ class LateTradeRebuildTest {
     }
 
     private static HoldingRebuildResult result(HoldingRebuildStatus status, String reason) {
-        return new HoldingRebuildResult(status, reason, List.of(), null, null);
+        return new HoldingRebuildResult(status, reason, List.of(), null, null, List.of());
     }
 
     private static AssetRequest trade(String date) {

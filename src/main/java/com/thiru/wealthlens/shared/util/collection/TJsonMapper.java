@@ -31,6 +31,11 @@ public class TJsonMapper {
         return JSON_MAPPER_SAFE.readValue(writeValueAsString(source), targetClass);
     }
 
+    /** Reads a stored text, passing by what {@code targetClass} does not name. */
+    public static <T> T safeRead(String content, Class<T> targetClass) {
+        return JSON_MAPPER_SAFE.readValue(content, targetClass);
+    }
+
 
     private static JsonMapper getJsonMapper() {
         return JsonMapper.builder()
