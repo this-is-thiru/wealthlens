@@ -105,58 +105,48 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void findCandidates_whenCardWasSupersededButDateFallsInItsWindow_stillResolves() {
-        // Given — a 2024 card closed when its 2025 successor was published.
-        // Uploading a past quarter long after the rates changed is the normal case.
-        scheduleRepository.save(schedule("OLD_CARD", LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31)));
+    void findUsableByBroker_whenCardsAreClosedOrMarkedSuperseded_readsThemWithTheCurrentOne() {
+        // Given — a past quarter is priced by the card of its day (ADR-12), and a maintainer may have set SUPERSEDED believing it
+        // correct. The predicate is != INACTIVE precisely so that this does not silently charge zero.
+        scheduleRepository.save(schedule("OLD_CARD", LocalDate.of(2024, 1, 1), LocalDate.of(2024, 6, 30)));
+        ChargeScheduleEntity marked = schedule("MARKED_CARD", LocalDate.of(2024, 7, 1), LocalDate.of(2024, 12, 31));
+        marked.setStatus(EntityStatus.SUPERSEDED);
+        scheduleRepository.save(marked);
         scheduleRepository.save(schedule("NEW_CARD", LocalDate.of(2025, 1, 1), null));
 
-        // When
-        List<ChargeScheduleEntity> candidates = scheduleRepository.findCandidates(BrokerName.ZERODHA, IN_2024);
-
-        // Then — the superseded card prices the backdated trade, not the current one
-        assertThat(candidates).extracting(ChargeScheduleEntity::getScheduleCode).containsExactly("OLD_CARD");
-    }
-
-    @Test
-    void findCandidates_whenStatusIsSuperseded_stillResolves() {
-        // Given — a maintainer set SUPERSEDED believing it correct. The predicate is != INACTIVE
-        // precisely so that this does not silently charge zero.
-        ChargeScheduleEntity old = schedule("MARKED_CARD", LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31));
-        old.setStatus(EntityStatus.SUPERSEDED);
-        scheduleRepository.save(old);
-
         // When / Then
-        assertThat(scheduleRepository.findCandidates(BrokerName.ZERODHA, IN_2024)).hasSize(1);
+        assertThat(scheduleRepository.findUsableByBroker(BrokerName.ZERODHA)).extracting(ChargeScheduleEntity::getScheduleCode)
+                .containsExactlyInAnyOrder("OLD_CARD", "MARKED_CARD", "NEW_CARD");
     }
 
     @Test
-    void findCandidates_whenStatusIsInactive_resolvesNothing() {
-        // Given — INACTIVE means entered in error, so unusable for any date, window or not
+    void findUsable_whenACardIsInactive_leavesItOut() {
+        // Given — INACTIVE means entered in error, so unusable for any date
         ChargeScheduleEntity retracted = schedule("BAD_CARD", LocalDate.of(2024, 1, 1), null);
         retracted.setStatus(EntityStatus.INACTIVE);
         scheduleRepository.save(retracted);
+        ChargeScheduleEntity retractedLaw = schedule("BAD_LAW", LocalDate.of(2024, 1, 1), null);
+        retractedLaw.setBrokerName(null);
+        retractedLaw.setStatus(EntityStatus.INACTIVE);
+        scheduleRepository.save(retractedLaw);
 
         // When / Then
-        assertThat(scheduleRepository.findCandidates(BrokerName.ZERODHA, IN_2024)).isEmpty();
+        assertThat(scheduleRepository.findUsableByBroker(BrokerName.ZERODHA)).isEmpty();
+        assertThat(scheduleRepository.findUsableStatutory()).isEmpty();
     }
 
     @Test
-    void findCandidates_whenEndDateIsNull_treatsCardAsOpenEnded() {
+    void findUsableStatutory_readsOnlyTheCardsNamingNoBroker() {
         // Given
-        scheduleRepository.save(schedule("OPEN_CARD", LocalDate.of(2024, 1, 1), null));
+        scheduleRepository.save(schedule("BROKER_CARD", LocalDate.of(2024, 1, 1), null));
+        ChargeScheduleEntity law = schedule("LAW", LocalDate.of(2024, 1, 1), null);
+        law.setBrokerName(null);
+        scheduleRepository.save(law);
 
         // When / Then
-        assertThat(scheduleRepository.findCandidates(BrokerName.ZERODHA, LocalDate.of(2030, 1, 1))).hasSize(1);
-    }
-
-    @Test
-    void findCandidates_whenDatePrecedesEveryCard_resolvesNothing() {
-        // Given
-        scheduleRepository.save(schedule("LATER_CARD", LocalDate.of(2024, 1, 1), null));
-
-        // When / Then
-        assertThat(scheduleRepository.findCandidates(BrokerName.ZERODHA, LocalDate.of(2019, 1, 1))).isEmpty();
+        assertThat(scheduleRepository.findUsableStatutory()).extracting(ChargeScheduleEntity::getScheduleCode).containsExactly("LAW");
+        assertThat(scheduleRepository.findUsableByBroker(BrokerName.ZERODHA)).extracting(ChargeScheduleEntity::getScheduleCode)
+                .containsExactly("BROKER_CARD");
     }
 
     @Test

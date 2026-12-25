@@ -3,6 +3,8 @@ package com.thiru.wealthlens.integration;
 import com.thiru.wealthlens.identity.auth.config.AccessTokenConfig;
 import com.thiru.wealthlens.identity.auth.entity.UserDetail;
 import com.thiru.wealthlens.identity.auth.repository.UserDetailsRepository;
+import com.thiru.wealthlens.portfolio.charges.engine.ChargeInstrumentResolver;
+import com.thiru.wealthlens.portfolio.charges.engine.ChargeScheduleResolver;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeAccountRepository;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeCatalogueRepository;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeInstrumentRepository;
@@ -155,6 +157,12 @@ public abstract class AbstractIntegrationTest {
     protected ChargeInstrumentRepository chargeInstrumentRepository;
 
     @Autowired
+    private ChargeScheduleResolver chargeScheduleResolver;
+
+    @Autowired
+    private ChargeInstrumentResolver chargeInstrumentResolver;
+
+    @Autowired
     protected ChargeAccountRepository chargeAccountRepository;
 
     @Autowired
@@ -236,6 +244,9 @@ public abstract class AbstractIntegrationTest {
         if (!toTruncate.isEmpty()) {
             jdbc.execute("TRUNCATE TABLE " + String.join(", ", toTruncate) + " CASCADE");
         }
+        // The resolvers hold what they read, and no service wrote this change
+        chargeScheduleResolver.evictAll();
+        chargeInstrumentResolver.evictAll();
     }
 
     /** A table's name with its module's schema (W-399, D-1190), for a helper handed a bare table name. */

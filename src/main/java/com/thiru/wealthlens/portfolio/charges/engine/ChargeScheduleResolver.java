@@ -4,10 +4,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeScheduleRepository;
-import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
 import java.time.Instant;
@@ -24,11 +21,10 @@ import org.springframework.stereotype.Component;
 /**
  * Finds the rate card that priced a trade.
  *
- * <h2>Validity is the repository's job; choosing is this class's</h2>
- * The date window and the status predicate live in {@code findCandidates}, which returns every card
- * that could apply — including superseded ones, because a transaction backdated into a closed
- * window must still be priced by the card in force then (ADR-12). What arrives here is a list of
- * cards that are all already valid.
+ * <h2>A broker's cards are read once, for every day</h2>
+ * All a broker's cards are held, superseded ones too, because a transaction backdated into a closed window must still be
+ * priced by the card in force then (ADR-12). The day is matched here: asking the database for each day read the same few
+ * cards again for every new trade date in an import (W-701).
  *
  * <h2>Specificity, and why a conflict disqualifies</h2>
  * A dimension a card leaves null matches anything; a dimension it declares must agree. A card that
@@ -61,48 +57,24 @@ public class ChargeScheduleResolver {
     private static final int ASSET_TYPE_WEIGHT = 2;
     private static final int INSTRUMENT_KIND_WEIGHT = 1;
 
+    /** The one key the cards naming no broker are held under. */
+    private static final String STATUTORY = "STATUTORY";
+
     private final ChargeScheduleRepository chargeScheduleRepository;
     private final Clock clock;
 
     /**
-     * Rate cards change monthly at most and this runs once per transaction, so the answer is held.
-     * Misses are held too: backfilling a period with no card on file must not re-ask on every trade.
+     * Rate cards change monthly at most and this runs once per transaction, so the cards are held, a broker with none too.
      * Evicted whenever a card is written, and forgotten after a few minutes in any case ({@link ResolutionCache}).
      */
-    private final ResolutionCache<ScopeKey, ChargeScheduleEntity> cache = new ResolutionCache<>(this::now);
+    private final ResolutionCache<BrokerName, List<ChargeScheduleEntity>> brokerCards = new ResolutionCache<>(this::now);
 
-    /** The statutory cards' answers, kept apart so a broker-free key never answers for a broker's card. */
-    private final ResolutionCache<ScopeKey, ChargeScheduleEntity> statutoryCache = new ResolutionCache<>(this::now);
+    /** The cards naming no broker, kept apart so they never answer for a broker's. */
+    private final ResolutionCache<String, List<ChargeScheduleEntity>> statutoryCards = new ResolutionCache<>(this::now);
 
     public Optional<ChargeScheduleEntity> resolve(ChargeContext context) {
-        return cache.get(ScopeKey.of(context), key -> select(context));
-    }
-
-    /**
-     * The statutory card for this trade: the one naming no broker (D-380, D-381), chosen among
-     * statutory cards by the same agreement, specificity and tie rules as a broker's card.
-     *
-     * <p>Resolved beside the broker's card, never ranked against it: the engine merges the two, so
-     * letting them compete would drop one card's charges. Absence is not warned about here: a trade
-     * with no statutory card records {@code NO_STATUTORY_SCHEDULE}, which the gaps report lists.
-     */
-    public Optional<ChargeScheduleEntity> resolveStatutory(ChargeContext context) {
-        return statutoryCache.get(ScopeKey.withoutBroker(context), key -> selectStatutory(context));
-    }
-
-    /** Called when a schedule is published or superseded, so the next trade sees the new card. */
-    public void evictAll() {
-        cache.clear();
-        statutoryCache.clear();
-    }
-
-    private Instant now() {
-        return clock.instant();
-    }
-
-    private Optional<ChargeScheduleEntity> select(ChargeContext context) {
-        List<ChargeScheduleEntity> eligible = agreeing(
-                chargeScheduleRepository.findCandidates(context.brokerName(), context.transactionDate()), context);
+        List<ChargeScheduleEntity> eligible = agreeing(brokerCards.get(context.brokerName(),
+                broker -> Optional.of(chargeScheduleRepository.findUsableByBroker(broker))), context);
 
         if (eligible.isEmpty()) {
             log.warn("No charge schedule for broker={} on {} matching assetType={}, segment={}, exchange={},"
@@ -114,17 +86,43 @@ public class ChargeScheduleResolver {
         return Optional.of(mostSpecific(eligible, context, "broker " + context.brokerName()));
     }
 
-    private Optional<ChargeScheduleEntity> selectStatutory(ChargeContext context) {
-        List<ChargeScheduleEntity> eligible = agreeing(
-                chargeScheduleRepository.findStatutoryCandidates(context.transactionDate()), context);
+    /**
+     * The statutory card for this trade: the one naming no broker (D-380, D-381), chosen among
+     * statutory cards by the same agreement, specificity and tie rules as a broker's card.
+     *
+     * <p>Resolved beside the broker's card, never ranked against it: the engine merges the two, so
+     * letting them compete would drop one card's charges. Absence is not warned about here: a trade
+     * with no statutory card records {@code NO_STATUTORY_SCHEDULE}, which the gaps report lists.
+     */
+    public Optional<ChargeScheduleEntity> resolveStatutory(ChargeContext context) {
+        List<ChargeScheduleEntity> eligible = agreeing(statutoryCards.get(STATUTORY,
+                _ -> Optional.of(chargeScheduleRepository.findUsableStatutory())), context);
 
         return eligible.isEmpty()
                 ? Optional.empty()
                 : Optional.of(mostSpecific(eligible, context, "the statutory charges"));
     }
 
-    private static List<ChargeScheduleEntity> agreeing(List<ChargeScheduleEntity> candidates, ChargeContext context) {
-        return candidates.stream().filter(candidate -> agrees(candidate, context)).toList();
+    /** Called when a schedule is published or superseded, so the next trade sees the new card. */
+    public void evictAll() {
+        brokerCards.clear();
+        statutoryCards.clear();
+    }
+
+    private Instant now() {
+        return clock.instant();
+    }
+
+    private static List<ChargeScheduleEntity> agreeing(Optional<List<ChargeScheduleEntity>> cards, ChargeContext context) {
+        return cards.orElseThrow().stream()
+                .filter(card -> isInForce(card, context.transactionDate()))
+                .filter(card -> agrees(card, context))
+                .toList();
+    }
+
+    /** Both ends of a card's window are inside it; a card with no end is still in force. */
+    private static boolean isInForce(ChargeScheduleEntity card, LocalDate day) {
+        return card.getStartDate() != null && !card.getStartDate().isAfter(day) && (card.getEndDate() == null || !card.getEndDate().isBefore(day));
     }
 
     private static ChargeScheduleEntity mostSpecific(
@@ -202,28 +200,5 @@ public class ChargeScheduleResolver {
             score += INSTRUMENT_KIND_WEIGHT;
         }
         return score;
-    }
-
-    /** Everything the choice depends on, and nothing else — a looser key would answer wrongly. */
-    private record ScopeKey(
-            BrokerName brokerName,
-            AssetType assetType,
-            TradeSegment segment,
-            String exchange,
-            String planCode,
-            Optional<InstrumentKind> instrumentKind,
-            ChargeEvent event,
-            LocalDate transactionDate) {
-
-        static ScopeKey of(ChargeContext context) {
-            return new ScopeKey(context.brokerName(), context.assetType(), context.segment(),
-                    context.exchange(), context.planCode(), context.instrumentKind(), context.event(), context.transactionDate());
-        }
-
-        /** A statutory card is chosen whoever the broker is, so the broker is not part of its scope. */
-        static ScopeKey withoutBroker(ChargeContext context) {
-            return new ScopeKey(null, context.assetType(), context.segment(),
-                    context.exchange(), context.planCode(), context.instrumentKind(), context.event(), context.transactionDate());
-        }
     }
 }

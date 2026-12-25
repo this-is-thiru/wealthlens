@@ -43,10 +43,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 /**
  * Which rate card priced a trade.
  *
- * <p>Validity — the date window and the status predicate — belongs to the repository query and is
- * asserted in {@code ChargeRepositoryIntegrationTest} against a real PostgreSQL, including the point that
- * a superseded card still prices a transaction backdated into its own window (ADR-12). What is under
- * test here is the choice between cards that are all already valid.
+ * <p>Which cards may price anything — the status predicate — belongs to the repository query and is
+ * asserted in {@code ChargeRepositoryIntegrationTest} against a real PostgreSQL. What is under test here
+ * is the choice among them: the card of the trade's day, then the one that says the most.
  *
  * <p>A dimension a card leaves null matches anything. A dimension it declares must agree, and a card
  * that disagrees is removed from consideration rather than merely outranked — otherwise an intraday
@@ -198,7 +197,7 @@ class ChargeScheduleResolverTest {
         resolver.resolve(trade());
 
         // Then
-        verify(chargeScheduleRepository, times(1)).findCandidates(any(), any());
+        verify(chargeScheduleRepository, times(1)).findUsableByBroker(any());
     }
 
     @Test
@@ -212,20 +211,39 @@ class ChargeScheduleResolverTest {
         resolver.resolve(trade());
 
         // Then
-        verify(chargeScheduleRepository, times(1)).findCandidates(any(), any());
+        verify(chargeScheduleRepository, times(1)).findUsableByBroker(any());
     }
 
     @Test
-    void resolve_keepsScopesApartInTheCache() {
-        // Given — the same broker and date, a different segment
-        givenCandidates(card("GENERIC", null, null, null, null, TRADE_DATE));
+    void resolve_whenTheTradesDifferInDayAndScope_readsTheBrokersCardsOnce() {
+        // Given — W-701: an import has a new trade date on almost every row
+        givenCandidates(card("DELIVERY", null, TradeSegment.DELIVERY, null, null, TRADE_DATE.minusYears(1)),
+                card("INTRADAY", null, TradeSegment.INTRADAY, null, null, TRADE_DATE.minusYears(1)));
 
         // When
-        resolver.resolve(tradeInScope(AssetType.EQUITY, TradeSegment.DELIVERY, "NSE", null));
-        resolver.resolve(tradeInScope(AssetType.EQUITY, TradeSegment.INTRADAY, "NSE", null));
+        String delivery = codeOf(resolver.resolve(tradeInScope(AssetType.EQUITY, TradeSegment.DELIVERY, "NSE", null)));
+        String intraday = codeOf(resolver.resolve(tradeInScope(AssetType.EQUITY, TradeSegment.INTRADAY, "NSE", null)));
+        resolver.resolve(onDay(TRADE_DATE.minusDays(1)));
 
-        // Then — a cache keyed too loosely would answer the second from the first
-        verify(chargeScheduleRepository, times(2)).findCandidates(any(), any());
+        // Then — each is still answered for its own scope
+        assertThat(delivery).isEqualTo("DELIVERY");
+        assertThat(intraday).isEqualTo("INTRADAY");
+        verify(chargeScheduleRepository, times(1)).findUsableByBroker(any());
+    }
+
+    @Test
+    void resolve_whenACardWasSuperseded_pricesTheDaysOfItsOwnWindowBothEndsIncluded() {
+        // Given — a past quarter uploaded long after the rates changed is the normal case (ADR-12)
+        ChargeScheduleEntity old = card("OLD", null, null, null, null, TRADE_DATE);
+        old.setEndDate(TRADE_DATE.plusDays(9));
+        givenCandidates(old, card("NEW", null, null, null, null, TRADE_DATE.plusDays(10)));
+
+        // When / Then
+        assertThat(resolver.resolve(onDay(TRADE_DATE.minusDays(1)))).isEmpty();
+        assertThat(codeOf(resolver.resolve(onDay(TRADE_DATE)))).isEqualTo("OLD");
+        assertThat(codeOf(resolver.resolve(onDay(TRADE_DATE.plusDays(9))))).isEqualTo("OLD");
+        assertThat(codeOf(resolver.resolve(onDay(TRADE_DATE.plusDays(10))))).isEqualTo("NEW");
+        assertThat(codeOf(resolver.resolve(onDay(TRADE_DATE.plusYears(5))))).isEqualTo("NEW");
     }
 
     @Test
@@ -237,11 +255,11 @@ class ChargeScheduleResolverTest {
         // When / Then — a second short of the limit it is still held
         now = now.plus(Duration.ofMinutes(5)).minusSeconds(1);
         resolver.resolve(trade());
-        verify(chargeScheduleRepository, times(1)).findCandidates(any(), any());
+        verify(chargeScheduleRepository, times(1)).findUsableByBroker(any());
 
         now = now.plusSeconds(1);
         resolver.resolve(trade());
-        verify(chargeScheduleRepository, times(2)).findCandidates(any(), any());
+        verify(chargeScheduleRepository, times(2)).findUsableByBroker(any());
     }
 
     @Test
@@ -255,7 +273,7 @@ class ChargeScheduleResolverTest {
         resolver.resolve(trade());
 
         // Then
-        verify(chargeScheduleRepository, times(2)).findCandidates(any(), any());
+        verify(chargeScheduleRepository, times(2)).findUsableByBroker(any());
     }
 
     @Test
@@ -365,7 +383,7 @@ class ChargeScheduleResolverTest {
         // Then — neither answers for the other; cached once, asked again after eviction
         assertThat(broker).isEqualTo("BROKER");
         assertThat(statutory).isEqualTo("LAW");
-        verify(chargeScheduleRepository, times(2)).findStatutoryCandidates(TRADE_DATE);
+        verify(chargeScheduleRepository, times(2)).findUsableStatutory();
     }
 
     @Test
@@ -428,6 +446,14 @@ class ChargeScheduleResolverTest {
         assertThat(fund).isEqualTo("ETF");
     }
 
+    private static ChargeContext onDay(LocalDate day) {
+        ChargeContext trade = trade();
+        return new ChargeContext(trade.email(), trade.transactionId(), trade.orderId(), trade.stockCode(), trade.accountHolderId(),
+                trade.brokerName(), trade.assetType(), trade.segment(), trade.exchange(), trade.planCode(), trade.event(), day,
+                trade.corporateActionType(), trade.quantity(), trade.price(), trade.lotSize(), trade.baseAmounts(), trade.lots(),
+                trade.attributes());
+    }
+
     private static ChargeContext tradeOf(InstrumentKind kind) {
         return trade().withAttributes(Map.of(ChargeContext.INSTRUMENT_KIND, kind));
     }
@@ -446,7 +472,7 @@ class ChargeScheduleResolverTest {
     }
 
     private void givenStatutoryCandidates(ChargeScheduleEntity... candidates) {
-        when(chargeScheduleRepository.findStatutoryCandidates(TRADE_DATE)).thenReturn(List.of(candidates));
+        when(chargeScheduleRepository.findUsableStatutory()).thenReturn(List.of(candidates));
     }
 
     private static ChargeScheduleEntity statutoryCard(
@@ -457,7 +483,7 @@ class ChargeScheduleResolverTest {
     }
 
     private void givenCandidates(ChargeScheduleEntity... candidates) {
-        when(chargeScheduleRepository.findCandidates(BrokerName.ZERODHA, TRADE_DATE))
+        when(chargeScheduleRepository.findUsableByBroker(BrokerName.ZERODHA))
                 .thenReturn(List.of(candidates));
     }
 

@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -23,8 +24,10 @@ import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.model.MonthlyChargeSummary;
 import com.thiru.wealthlens.portfolio.charges.entity.model.YearlyChargeSummary;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.profitloss.dto.FinancialReportResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.MonthlyReportResponse;
@@ -94,7 +97,7 @@ class ProfitAndLossServiceTest {
     @BeforeEach
     void setUp() {
         profitAndLossService = new ProfitAndLossService(profitAndLossRepository, tradeOutcomeRepository,
-                chargeRecordingGateway, Clock.systemUTC());
+                chargeRecordingGateway, new ImportFileReads(mock(CorporateActionRepository.class)), Clock.systemUTC());
     }
 
     // ========================================

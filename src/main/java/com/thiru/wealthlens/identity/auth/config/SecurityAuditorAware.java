@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.identity.auth.config;
 
 
+import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import java.util.Optional;
 import org.jspecify.annotations.NonNull;
 import org.springframework.data.domain.AuditorAware;
@@ -33,7 +34,7 @@ public class SecurityAuditorAware implements AuditorAware<String> {
             return Optional.of(authentication.getName());
         }
 
-        return Optional.of("unknown");
+        return Optional.of(AuditColumns.UNKNOWN_AUTHOR);
     }
 
     /**

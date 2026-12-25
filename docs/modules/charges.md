@@ -66,7 +66,7 @@ Every admin route also carries `@PreAuthorize("hasRole('SUPER_USER')")` on top o
 | A rule with a rate and a flat amount and no aggregator, at pricing | "Charge rule … declares both a rate and a flat amount but no aggregator, …" | `engine/ChargeEngine.java:380` – `:386` |
 | The broker's card and the statutory card both declare a code | "Charge code … is declared on both the broker's card … and the statutory card …" | `ChargeEngine.java:277` – `:283` |
 | A derived rule ordered before a base line from another source | "Charge rule … (order …) taxes …, which is priced after it …" | `ChargeEngine.java:237` – `:253` |
-| Two cards equally specific with the same start date; two instrument profiles with the same start date | "More than one charge schedule is equally specific for …" / "More than one instrument profile is in force for …" | `engine/ChargeScheduleResolver.java:148` – `:155`; `engine/ChargeInstrumentResolver.java:74` – `:79` |
+| Two cards equally specific with the same start date; two instrument profiles with the same start date | "More than one charge schedule is equally specific for …" / "More than one instrument profile is in force for …" | `ChargeScheduleResolver.mostRecent`; `engine/ChargeInstrumentResolver.java:74` – `:79` |
 | A negative rule amount; an expression that will not parse, will not evaluate, or gives a negative amount | "Charge rule … has a negative …. A charge cannot pay the user."; "Invalid charge expression: …"; "Could not evaluate …"; "Charge expression produced a negative amount: …" | `engine/ChargeAmounts.java:25` – `:31`; `engine/ChargeFormulaEvaluator.java:60` – `:63`, `:112` – `:133` |
 | Publish: any card defect, all listed at once | "Charge schedule … is invalid: …; …" | `service/ChargeScheduleValidator.java:66` – `:78` (§5) |
 | Publish: a card starting on or before the open card it would replace | "Charge schedule … starts on …, which is not after the open schedule …" | `ChargeScheduleService.java:138` – `:144` |
@@ -106,13 +106,13 @@ PostgreSQL tables (W-337d2, D-947; Flyway `db/migration/brokercharges/V4__charge
 ## 5. Behaviour
 
 **Pricing one event** (`engine/ChargeEngine.java:74` – `:111`):
-1. **The broker's card.** Candidates are this broker's cards whose window holds the trade date and whose status is not `INACTIVE`
-   (`repository/ChargeScheduleRepository.java:27` – `:29`). A card **agrees** when every scope field it sets equals the trade's and it has
-   an active rule for the trade's event (`engine/ChargeScheduleResolver.java:168` – `:181`; W-304). Among those, the highest
-   **specificity** wins: plan 16, exchange 8, segment 4, asset type 2, kind of instrument 1 (`:58` – `:62`, `:187` – `:205`); a tie goes to the later start
-   date, and a remaining tie refuses (`:132` – `:157`). None agreeing: `NO_SCHEDULE`, no lines (`ChargeEngine.java:79` – `:86`).
-2. **The statutory card**, the one naming no broker, chosen the same way (`ChargeScheduleRepository.java:36` – `:38`;
-   `ChargeScheduleResolver.java:85` – `:116`).
+1. **The broker's card.** Candidates are this broker's cards whose status is not `INACTIVE` (`ChargeScheduleRepository.findUsableByBroker`,
+   held for all days, W-701) and whose window holds the trade date (`ChargeScheduleResolver.isInForce`). A card **agrees** when every scope field it sets equals the trade's and it has
+   an active rule for the trade's event (`ChargeScheduleResolver.agrees`; W-304). Among those, the highest
+   **specificity** wins: plan 16, exchange 8, segment 4, asset type 2, kind of instrument 1 (`specificity`); a tie goes to the later start
+   date, and a remaining tie refuses (`mostRecent`). None agreeing: `NO_SCHEDULE`, no lines (`ChargeEngine.java:79` – `:86`).
+2. **The statutory card**, the one naming no broker, chosen the same way (`ChargeScheduleRepository.findUsableStatutory`;
+   `ChargeScheduleResolver.resolveStatutory`).
 3. **The instrument profile**, looked up only when the broker's card `requires_instrument_profile`; the latest start date in force wins
    (`ChargeEngine.java:117` – `:132`; `ChargeInstrumentResolver.java:53` – `:81`). Its `equityOriented`, `fundCategory`, `planType` and
    `amc` become variables a rule can read (`ChargeEngine.java:142` – `:162`).
@@ -242,9 +242,9 @@ trade will be `NO_SCHEDULE` and charged nothing (`config/ChargeReadinessAuditor.
 | `ChargesIntegrationTest` | 42 (routes; the scoped charge once per scrip per day, again for another scrip or another holder) |
 | `ChargeScheduleValidatorTest` | 45 |
 | `ChargeSimulationServiceTest` | 31 |
-| `ChargeScheduleResolverTest` | 28 |
+| `ChargeScheduleResolverTest` | 29 |
 | `UserChargeServiceTest`, `ChargeScheduleServiceTest`, `AmcChargeServiceTest`, `ChargeFormulaEvaluatorTest`, `ChargeRecordingGatewayImplTest` | 21, 19, 16, 17, 15 |
-| `ChargeRepositoryIntegrationTest`, `ChargeSummaryReportTest`, `ScopedFlatChargeCalculatorTest` | 13 each |
+| `ChargeRepositoryIntegrationTest`, `ChargeSummaryReportTest`, `ScopedFlatChargeCalculatorTest` | 18, 13, 13 |
 | `ChargeGapAuditIntegrationTest` | 12 (§5) |
 | `ExchangeTradedFundChargesIntegrationTest`, `InstrumentAttributesTest` | 3 each (W-651) |
 | the other calculators, `ChargeInvariantTest`, `ChargeAccumulatorTest`, `ChargeRoundingTest`, `ChargeInstrumentResolverTest`, `ChargeCalculatorRegistryTest`, `ChargeFormulaEvaluatorSandboxTest`, `ChargeReconciliationServiceTest`, `ChargeAccountServiceTest`, `ChargeReadinessAuditorTest`, `ChargeCatalogueServiceTest`, `ChargeGoldenFileTest` | 1 – 11 each |

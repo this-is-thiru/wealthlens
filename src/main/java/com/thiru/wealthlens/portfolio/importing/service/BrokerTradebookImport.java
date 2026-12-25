@@ -134,9 +134,12 @@ public class BrokerTradebookImport {
         Map<Instrument, Optional<String>> stockCodes = new HashMap<>();
         Set<String> currentCodes = new LinkedHashSet<>();
         for (BrokerTrade trade : tradebook.trades()) {
-            Instrument instrument = new Instrument(trade.instrumentKind(), trade.instrument());
-            Optional<String> resolved = stockCodes.computeIfAbsent(instrument, alias ->
+            stockCodes.computeIfAbsent(new Instrument(trade.instrumentKind(), trade.instrument()), alias ->
                     instrumentAliasService.stockCodeOf(alias.kind(), brokerName, alias.value()));
+        }
+        importFileReads.readActionsOf(stockCodes.values().stream().flatMap(Optional::stream).collect(Collectors.toSet()));
+        for (BrokerTrade trade : tradebook.trades()) {
+            Optional<String> resolved = stockCodes.get(new Instrument(trade.instrumentKind(), trade.instrument()));
             if (resolved.isPresent()) {
                 String stockCode = resolved.get();
                 if (trade.settlement() == TradeSettlement.BUYBACK) {

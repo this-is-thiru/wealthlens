@@ -116,17 +116,11 @@ class ChargeGoldenFileTest {
     /** The real resolver over the real shipped cards, the real engine, the real calculators. */
     private ChargeEngine engineFor(JsonNode fixture) {
         ChargeScheduleRepository scheduleRepository = mock(ChargeScheduleRepository.class);
-        when(scheduleRepository.findCandidates(any(), any())).thenAnswer(call ->
-                shippedCards().stream()
-                        .filter(card -> card.getBrokerName() == call.getArgument(0))
-                        .filter(card -> !card.getStartDate().isAfter(call.getArgument(1)))
-                        .toList());
-        // The statutory cards name no broker (D-380); the same window filter over those
-        when(scheduleRepository.findStatutoryCandidates(any())).thenAnswer(call ->
-                shippedCards().stream()
-                        .filter(card -> card.getBrokerName() == null)
-                        .filter(card -> !card.getStartDate().isAfter(call.getArgument(0)))
-                        .toList());
+        when(scheduleRepository.findUsableByBroker(any())).thenAnswer(call ->
+                shippedCards().stream().filter(card -> card.getBrokerName() == call.getArgument(0)).toList());
+        // The statutory cards name no broker (D-380)
+        when(scheduleRepository.findUsableStatutory()).thenAnswer(_ ->
+                shippedCards().stream().filter(card -> card.getBrokerName() == null).toList());
 
         UserChargeRepository userChargeRepository = mock(UserChargeRepository.class);
         List<String> alreadyCharged = new ArrayList<>();

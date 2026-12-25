@@ -3,11 +3,14 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
+import com.thiru.wealthlens.testsupport.UploadForm;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.hibernate.SessionFactory;
@@ -16,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
 
@@ -89,6 +93,43 @@ class ReadQueryCountIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
         // Then
         assertThat(statements).allSatisfy((read, queries) -> assertThat(queries).as(read).isLessThan(DRIFT_QUERIES));
+    }
+
+    /** Six trades of two stocks on six days: the rate cards, the stocks' events and each group's year are read once, not once a trade. */
+    @Test
+    void brokerImport_whenEveryTradeHasADayOfItsOwn_readsCardsEventsAndTheYearOnce() {
+        // Given
+        List<String> stocks = List.of("STOCK0", "STOCK1");
+        Map<String, Object> start = Map.of("brokerName", "ZERODHA", "accountHolderId", ownHolderId(EMAIL), "startsOn", "2025-04-01");
+        assertThat(call(HttpMethod.PUT, "/api/v1/me/portfolio/broker-import-starts", generateToken(EMAIL), start).getStatusCode().value())
+                .isEqualTo(200);
+        String[][] rows = IntStream.range(0, 6).mapToObj(row -> importedBuy(stocks.get(row % 2), LocalDate.of(2025, 6, 2).plusDays(row),
+                "T" + row)).toArray(String[][]::new);
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+
+        // When
+        client.post().uri("/api/v1/me/portfolio/transactions/broker-imports").header("Authorization", "Bearer " + generateToken(EMAIL))
+                .contentType(MediaType.MULTIPART_FORM_DATA).body(UploadForm.of("tradebook.xlsx", BrokerImportIntegrationTest.tradebook(rows))
+                        .with("brokerName", "ZERODHA").with("accountHolderId", ownHolderId(EMAIL)).parts())
+                .exchange().expectStatus().isEqualTo(200).expectBody(String.class)
+                .value(answer -> assertThat(answer).contains("6 recorded"));
+
+        // Then — the broker's cards and the statutory ones; the file's events at once, and each stock's demergers by the gap check after
+        // the file; a year for each stock's group
+        assertThat(queriesNaming(statistics, "ChargeScheduleEntity")).isLessThanOrEqualTo(2);
+        assertThat(queriesNaming(statistics, "CorporateActionEntity")).isEqualTo(1 + stocks.size());
+        assertThat(queriesNaming(statistics, "ProfitAndLossEntity")).isEqualTo(2);
+    }
+
+    private static String[] importedBuy(String stock, LocalDate day, String tradeId) {
+        return new String[] {stock, isinFor(stock), day.toString(), "NSE", "EQ", "EQ", "buy", "false", "10", "100", tradeId, "O" + tradeId,
+            day + "T10:15:30"};
+    }
+
+    private static long queriesNaming(Statistics statistics, String entity) {
+        return Arrays.stream(statistics.getQueries()).filter(query -> Pattern.compile("\\b" + entity + "\\b").matcher(query).find())
+                .mapToLong(query -> statistics.getQueryStatistics(query).getExecutionCount()).sum();
     }
 
     private static void assertNoMoreQueries(Map<String, Long> few, Map<String, Long> many) {

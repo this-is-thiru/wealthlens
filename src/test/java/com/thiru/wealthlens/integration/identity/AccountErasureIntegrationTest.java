@@ -405,6 +405,31 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
         assertThat(body.path("contact").asString()).isEqualTo("privacy@example.com");
     }
 
+    /** Every table with the audit columns is read from the database, so a new one is covered without being listed here (W-689). */
+    @Test
+    void erase_whenThePersonWroteRowsThatStay_leavesTheirEmailOnNoneOfThem() {
+        // Given — Bala's rows, a company event and an instrument, all written by Anu
+        aRowInEveryCollectionFor(BALA);
+        requestErasure().expectStatus().isEqualTo(202);
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        List<String> authored = jdbc.queryForList("SELECT format('%I.%I', table_schema, table_name) FROM information_schema.columns"
+                + " WHERE column_name = 'created_by' ORDER BY 1", String.class);
+        assertThat(authored).contains("portfolio.corporate_action", "portfolio.instruments", "identity.privacy_erasure_requests");
+        authored.forEach(table -> jdbc.update("UPDATE " + table + " SET created_by = ?, updated_by = ?", ANU, ANU));
+        clock.set(HOLD_ENDS);
+
+        // When
+        runner.run(accountErasure);
+
+        // Then — the rows stay, without their author
+        assertThat(theRequest().getErasedAt()).isNotNull();
+        assertThat(authored).allSatisfy(table -> assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM " + table + " WHERE created_by = ? OR updated_by = ?", Long.class, ANU, ANU)).as(table).isZero());
+        assertThat(jdbc.queryForList("SELECT DISTINCT created_by FROM portfolio.corporate_action", String.class))
+                .containsExactly("unknown");
+        assertThat(rowsOf(BALA)).allSatisfy((collection, rows) -> assertThat(rows).as(collection).isEqualTo(1));
+    }
+
     @Test
     void erase_whenRunAgain_changesNothing() {
         // Given

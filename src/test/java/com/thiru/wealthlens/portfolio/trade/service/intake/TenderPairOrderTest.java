@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
@@ -18,6 +19,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,7 +60,35 @@ class TenderPairOrderTest {
         reads.actions("ACME", types);
 
         // Then
-        verify(corporateActionRepository, times(2)).findByStockCodeAndTypeIn("ACME", types);
+        verify(corporateActionRepository, times(1)).findByStockCodeIn(List.of("ACME"));
+        verify(corporateActionRepository, times(1)).findByStockCodeAndTypeIn("ACME", types);
+    }
+
+    @Test
+    void actions_whenTheFilesStocksWereReadAtOnce_answersEachStocksOwnOfTheTypesAskedFor() {
+        // Given — a buyback of ACME, a split of BETA; GAMMA has none
+        ImportFileReads reads = new ImportFileReads(corporateActionRepository);
+        CorporateActionEntity buyback = action("ACME", CorporateActionType.BUYBACK);
+        CorporateActionEntity split = action("BETA", CorporateActionType.STOCK_SPLIT);
+        when(corporateActionRepository.findByStockCodeIn(Set.of("ACME", "BETA", "GAMMA"))).thenReturn(List.of(split, buyback));
+
+        // When / Then
+        reads.during(() -> {
+            reads.readActionsOf(Set.of("ACME", "BETA", "GAMMA"));
+            assertThat(reads.actions("ACME", CorporateActionType.TENDER_ACTIONS)).containsExactly(buyback);
+            assertThat(reads.actions("BETA", CorporateActionType.TENDER_ACTIONS)).isEmpty();
+            assertThat(reads.actions("BETA", CorporateActionType.FILTERABLE_CORPORATE_ACTIONS)).containsExactly(split);
+            assertThat(reads.actions("GAMMA", CorporateActionType.FILTERABLE_CORPORATE_ACTIONS)).isEmpty();
+            return "read";
+        });
+        verifyNoMoreInteractions(corporateActionRepository);
+    }
+
+    private static CorporateActionEntity action(String stockCode, CorporateActionType type) {
+        CorporateActionEntity action = new CorporateActionEntity();
+        action.setStockCode(stockCode);
+        action.setType(type);
+        return action;
     }
 
     @Test

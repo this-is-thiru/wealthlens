@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.90` (PRs #197 and #198, merge 2ac19c5aa), at Flyway v80.
+hosted. Dev, staging and prod run `m1.92` (PR #201, merge c4a8cc4b9), at Flyway v81.
 
 | § | What | When |
 |---|---|---|
@@ -47,8 +47,8 @@ Every SQL step runs `psql` from the `postgres:18` image, in a folder of your own
 (`/w` inside). One host per database (W-337h, D-936, D-980); each has one role used by you, Flyway and the app, over TLS.
 Passwords are in your password manager only, never in the repo. The app works in schema `wealthlens` and never makes it (W-413,
 D-989); from V25 (W-399, D-1190) each module's tables are in a schema named after the module, and `wealthlens` holds Flyway's
-history only. `PSQL` puts `wealthlens` and the six module schemas on the search path, so a table name here finds its table
-before V25 and after it (a schema not yet made is skipped); a step that must name one schema names it.
+history only; V81 (W-694, D-1659) made them three. `PSQL` puts `wealthlens` and the three module schemas on the search path, so a table
+name here finds its table; a step that must name one schema names it.
 
 | Database | Host | Database, role | TLS |
 |---|---|---|---|
@@ -58,12 +58,12 @@ before V25 and after it (a schema not yet made is skipped); a step that must nam
 
 ```zsh
 set -a; source ~/wealthlens-runs/<env>.env; set +a
-PSQL() { docker run --rm -i -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" -e PGOPTIONS='-c search_path=wealthlens,auth,portfolio,brokercharges,corporate,shared,taxplanning' postgres:18 psql "host=<host> port=<port> dbname=<database> user=<role> sslmode=require" -v ON_ERROR_STOP=1 "$@"; }
+PSQL() { docker run --rm -i -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" -e PGOPTIONS='-c search_path=wealthlens,identity,portfolio,tax' postgres:18 psql "host=<host> port=<port> dbname=<database> user=<role> sslmode=require" -v ON_ERROR_STOP=1 "$@"; }
 ```
 
 `<env>` is `dev`, `staging` or `prod`; the host, port, database and role are the table's (prod: no `port=`, and
 `channel_binding=require` added). `-v email='<email>'` reaches a query as `:'email'`; `-v id=…` likewise. A step's SQL goes in as
-`<<< "…"` or `<<'EOF' … EOF` (`-c` does not substitute variables). `PSQL <<< "SHOW search_path;"` reads back the seven
+`<<< "…"` or `<<'EOF' … EOF` (`-c` does not substitute variables). `PSQL <<< "SHOW search_path;"` reads back the four
 schemas; if a host answers otherwise, name each table's schema by hand. Afterwards `unset DATABASE_PASSWORD JWT_SECURITY_KEY APP_PASSWORD`.
 
 ---
@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.93 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.94 for session A; §1.81 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -161,19 +161,20 @@ V80 ran on dev, staging and prod with `m1.79` (PRs #170, #172, #174 and #175, me
 each (81 → 86), a second seed creating nothing, no recorded charge changed. Delete those five cards before starting an older build, which would
 refuse share trades. A sale of a fund with no holdings figures is recorded as not priced: register them first (§1.5).
 
+§1.93 (W-694, D-1659, V81) ran on dev, staging and prod with `m1.92` (PR #201, merge `c4a8cc4b9`) on 2026-12-25 via `deploy-m1.92.sh`: one schema for
+each module, every row kept. It was removed (run log; its text is in git at `c4a8cc4b9`). `m1.91` and older do not start on this layout: run
+`docs/taxplanning-build/tools/undo_v81.sql` first, as that text says.
+
 W-654 (D-1639) made the static data the same on dev, staging and prod on 2026-12-25 via `align-w654.sh` (run log): each dumped first, 186, 94 and 93
 differences → 0 on each, users' rows and the rebuild differences unchanged. Keeping it so is §1.92.
 
-**The next release, both sessions.** One release carries everything on `master` after `2ac19c5aa`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `c4a8cc4b9`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-692 | A, #199 | none | Nothing: no behaviour, route or table changes |
-| W-693 | A, #200 | none | Nothing: routes, tables and answers unchanged |
-| W-685 to W-688 | B, `m1.75` | none | Nothing. On prod the held lots' terms answer in about a second, not a minute and a half; a trade no longer changes `updated_at` on a corporate action |
-
-**The release after it, m1.92, carries W-694 alone** (session A, #201, V81): §1.93.
+| W-689, W-701, W-702 | B, #203 | none | Nothing. An import takes about a quarter less time |
+| W-700 | B, #203 | none | §1.85 |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -226,45 +227,24 @@ PSQL <<< "\copy (SELECT * FROM instrument_aliases) TO '/w/instrument-aliases-bac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_aliases WHERE created_at >= :'since';"
 ```
 
-### 1.93 W-694 (D-1659, V81) — one schema for each module · whoever runs the release · **every database · in a release of its own**
+### 1.85 W-700 (D-1682) — traders' emails on company events · whoever runs the release · **every database · once, after V81**
 
-**Why.** `identity`, `portfolio` and `tax` each own one schema, so a module that is split off takes its schema with it. V81 runs at the app's
-start, in one transaction, and copies no row:
+**Why.** Until `m1.91` a trade in a stock with a bonus or split wrote the trader's email on that event as `updated_by` (W-686). Only an administrator
+can change an event, so a row naming any other login names a trader.
 
-| Schema before | Tables | Schema after |
-|---|---|---|
-| `auth` | 3 | `identity` (renamed) |
-| `shared` | 7 | `identity`; `shared` is dropped |
-| `brokercharges` | 8 | `portfolio`; `brokercharges` is dropped |
-| `corporate` | 6 | `portfolio`; `corporate` is dropped |
-| `portfolio` | 18 | `portfolio`, 32 tables with those |
-| `taxplanning` | 26 | `tax` (renamed) |
-
-No table is renamed. **Every script and saved query that names an old schema fails after it** (`relation … does not exist`): change the deploy script and
-each load script that will be used again before the release. `static_data.py` (§1.92) reads the new names only: from this version run it on a database that has V81.
-
-**Before.** Stop the app, take the backup, and read the tables in each schema:
-
-```sql
-SELECT table_schema, count(*) FROM information_schema.tables
-WHERE table_type = 'BASE TABLE' AND table_schema NOT IN ('pg_catalog', 'information_schema') GROUP BY table_schema ORDER BY table_schema;
-```
-
-Expected: `auth` 3, `brokercharges` 8, `corporate` 6, `portfolio` 18, `shared` 7, `taxplanning` 26, `wealthlens` 1. Another table in one of the
-dropped schemas makes V81 refuse, and nothing moves. **After**, the same query gives `identity` 10, `portfolio` 32, `tax` 26, `wealthlens` 1, and every
-table holds as many rows as before. **A second start** applies nothing.
-
-**Way back.** An older version does not start on this layout. Stop the app and return the tables, from the repository's root, with `$PGURL` naming the
-database as for the backup; then start the older version:
+**Before (read-only, `PSQL`, §0.2).** Expected 0 on dev, 14 on staging and 14 on prod, unless a role changed since:
 
 ```zsh
-psql "$PGURL" --single-transaction -v ON_ERROR_STOP=1 -f docs/taxplanning-build/tools/undo_v81.sql
+PSQL <<< "SELECT count(*) FROM portfolio.corporate_action a JOIN identity.user_details u ON u.email = a.updated_by WHERE u.roles NOT LIKE '%SUPER_USER%';"
 ```
 
-It removes V81 from the history too, so that a later version applies it again; run twice, it refuses and changes nothing. Otherwise, restore the backup.
+**Run it.** Back the database up first (the release's own dump serves):
 
-**Rehearsed 2026-12-25** on a local copy of prod's backup from before m1.90: V81 took 17 ms; the 68 tables' 15,002 rows were the same by content after it,
-after the way back and after V81 again; m1.90 refused to start on the new layout and started after the way back.
+```zsh
+PSQL <<< "UPDATE portfolio.corporate_action a SET updated_by = 'unknown' FROM identity.user_details u WHERE u.email = a.updated_by AND u.roles NOT LIKE '%SUPER_USER%';"
+```
+
+**After.** The count is 0, and nothing else in the rows has changed. **A second run is safe:** it updates 0 rows. **Way back:** the backup.
 
 ### 1.92 W-654 (D-1639) — the static data is the same on every database · whoever runs the release or load · **after every release and every load of static data**
 
@@ -804,3 +784,11 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-25 | staging | start `m1.90` (2ac19c5aa; PRs #197 and #198: W-691, W-680 to W-684; no migration, no step), `deploy-m1.90.sh` | session B, on the owner's word | dump `staging-pre-m1.90.dump` 896041 B; v80 before and after, 0 failed; tables by schema, 86 rate cards, 35 fund profiles and 42 fund figures unchanged; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; the trade and instrument searches match the database's counts; rebuild differences 251, as before; sign-in 200 — OK |
 | 2026-12-25 | prod | start `m1.90` (2ac19c5aa; PRs #197 and #198: W-691, W-680 to W-684; no migration, no step), `deploy-m1.90.sh` | session B, on the owner's word | dump `prod-pre-m1.90.dump` 902041 B; v80 before and after, 0 failed; tables by schema, 86 rate cards, 35 fund profiles and 42 fund figures unchanged; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; the trade and instrument searches match the database's counts; rebuild differences 272, as before; sign-in 200 — OK |
 | 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.90` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-25 | dev | start `m1.91` (a9fdea3e5; PRs #199, #200 and #202: W-692, W-693, W-685 to W-688; no migration, no step), `deploy-m1.91.sh` | session B, on the owner's word | dump `dev-pre-m1.91.dump` 1573044 B; v80 before and after, 0 failed; tables by schema, 86 rate cards, 35 fund profiles and 42 fund figures unchanged; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; both drift reports 0; the searches match the database's counts; rebuild differences 0, as before; sign-in 200 — OK |
+| 2026-12-25 | staging | start `m1.91` (a9fdea3e5; PRs #199, #200 and #202: W-692, W-693, W-685 to W-688; no migration, no step), `deploy-m1.91.sh` | session B, on the owner's word | dump `staging-pre-m1.91.dump` 899037 B; v80 before and after, 0 failed; tables by schema, 86 rate cards, 35 fund profiles and 42 fund figures unchanged; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; both drift reports 0; the searches match the database's counts; rebuild differences 251, as before; sign-in 200 — OK |
+| 2026-12-25 | prod | start `m1.91` (a9fdea3e5; PRs #199, #200 and #202: W-692, W-693, W-685 to W-688; no migration, no step), `deploy-m1.91.sh` | session B, on the owner's word | dump `prod-pre-m1.91.dump` 905044 B; v80 before and after, 0 failed; tables by schema, 86 rate cards, 35 fund profiles and 42 fund figures unchanged; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; both drift reports 0; the searches match the database's counts; rebuild differences 272, as before; sign-in 200 — OK |
+| 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.91` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-25 | dev | start `m1.92` (c4a8cc4b9; PR #201: W-694, V81; §1.93), `deploy-m1.92.sh` | session B, on the owner's word | dump `dev-pre-m1.92.dump` 1575498 B; v80 → v81, 0 failed; tables identity 10, portfolio 32, tax 26, wealthlens 1; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rate cards 86; the searches match the database's counts; rebuild differences 0, as before; sign-in 200 — OK |
+| 2026-12-25 | staging | start `m1.92` (c4a8cc4b9; PR #201: W-694, V81; §1.93), `deploy-m1.92.sh` | session B, on the owner's word | dump `staging-pre-m1.92.dump` 902178 B; v80 → v81, 0 failed; tables identity 10, portfolio 32, tax 26, wealthlens 1; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rate cards 86; the searches match the database's counts; rebuild differences 251, as before; sign-in 200 — OK |
+| 2026-12-25 | prod | start `m1.92` (c4a8cc4b9; PR #201: W-694, V81; §1.93), `deploy-m1.92.sh` | session B, on the owner's word | dump `prod-pre-m1.92.dump` 908168 B; v80 → v81, 0 failed; tables identity 10, portfolio 32, tax 26, wealthlens 1; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rate cards 86; the searches match the database's counts; rebuild differences 272, as before; sign-in 200 — OK |
+| 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.92` | session B | `static data: 0 differences between dev, staging, prod` — OK |

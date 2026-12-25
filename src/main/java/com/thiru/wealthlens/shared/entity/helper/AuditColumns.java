@@ -18,6 +18,9 @@ import org.springframework.data.annotation.LastModifiedDate;
 @Data
 public class AuditColumns {
 
+    /** The author of a write nobody signed in made, and of a row whose author's account was erased. */
+    public static final String UNKNOWN_AUTHOR = "unknown";
+
     @Column(name = "created_by")
     @CreatedBy
     private String createdBy;
