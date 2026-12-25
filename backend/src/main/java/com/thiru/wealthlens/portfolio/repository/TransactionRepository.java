@@ -30,6 +30,11 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
 
     List<TransactionEntity> findByStockCode(String stockCode);
 
+    /** Whether any trade carries this action's copy, whoever holds it (W-656); the copies are JSON, so the id is matched as written there. */
+    @Query(nativeQuery = true, value = "SELECT EXISTS (SELECT 1 FROM portfolio.transactions"
+            + " WHERE corporate_actions_json LIKE '%\"id\":\"' || :corporateActionId || '\"%')")
+    boolean existsCarryingCorporateAction(@Param("corporateActionId") String corporateActionId);
+
     /**
      * One user's trades of a stock at a broker dated before a day, newest first, of trades applied to lots (W-519): a bonus copies and
      * stamps what this returns, so a temporary held behind a corporate action must not be among them. Applied as {@link #findLastTradeDates}.

@@ -94,6 +94,11 @@ public class InstrumentService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public boolean isOnFile(String stockCode) {
+        return instrumentRepository.existsById(stockCode);
+    }
+
     /** {@link #requireType} for each stock the lots are of: an event can bring one its holder never traded. */
     public void requireTypes(Collection<AssetEntity> lots) {
         lots.stream().collect(Collectors.toMap(AssetEntity::getStockCode, AssetEntity::getAssetType, (first, _) -> first, TreeMap::new))

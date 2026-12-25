@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Recording, ordering, removing and performing corporate actions: an admin's (split from {@code CorporateActionController}, D-855 C6a). */
+/** Recording, correcting, ordering, removing and performing corporate actions: an admin's (split from {@code CorporateActionController}, D-855 C6a). */
 @RequiredArgsConstructor
 @AdminApi
 @RestController
@@ -29,6 +29,14 @@ public class CorporateActionAdminController {
     public ResponseEntity<String> addCorporateAction(@Valid @RequestBody CorporateActionDto corporateActionRequest) {
 
         String message = corporateActionService.addCorporateAction(corporateActionRequest);
+        return ResponseEntity.ok(message);
+    }
+
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @PutMapping("/{id}")
+    public ResponseEntity<String> correctCorporateAction(@PathVariable String id, @Valid @RequestBody CorporateActionDto correction) {
+
+        String message = corporateActionService.correctCorporateAction(id, correction);
         return ResponseEntity.ok(message);
     }
 

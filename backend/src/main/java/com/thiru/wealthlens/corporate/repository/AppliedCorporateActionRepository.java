@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface AppliedCorporateActionRepository extends JpaRepository<AppliedCorporateActionEntity, String> {
 
+    boolean existsByCorporateActionId(String corporateActionId);
+
     boolean existsByCorporateActionIdAndEmailAndBrokerName(String corporateActionId, String email, BrokerName brokerName);
 
     boolean existsByCorporateActionIdAndEmailAndBrokerNameAndAccountHolderId(

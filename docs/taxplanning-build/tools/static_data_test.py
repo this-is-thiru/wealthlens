@@ -2,6 +2,7 @@
 import copy
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -82,10 +83,50 @@ class StaticDataTest(unittest.TestCase):
         self.assertEqual([], bodies["fund-shares"]["funds"])
         self.assertEqual([("portfolio.instrument_fund_shares", ("ONE", "2025-2026"))], clashes)
 
-    def test_fill_says_a_missing_company_event_has_no_route_here(self):
-        one = rows()
+    def fill(self, one, other):
+        bodies, clashes, unfilled = static_data.fill_bodies(static_data.keyed(one), [static_data.keyed(other)])
+        self.assertEqual([], unfilled)
+        return bodies["events"]["events"], clashes
+
+    def test_fill_writes_a_missing_company_event_as_its_route_takes_it(self):
+        one, other = rows(), rows()
         one["corporate.corporate_action"] = []
-        self.assertEqual(["corporate.corporate_action"], static_data.fill_bodies(static_data.keyed(one), [static_data.keyed(rows())])[2])
+        other["corporate.corporate_action"][0].update(type="DEMERGER", ratio=None, demerger_ratio="1:1", demerger_price_ratio="80:20",
+                                                      main_stock_code="ONE", priority=0)
+        other["corporate.corporate_action_demerger_stocks"] = [{"corporate_action_id": "1", "stock_code": "TWO", "stock_name": "Two", "isin": None}]
+        other["corporate.corporate_action_legs"] = [
+            {**AUDIT, "corporate_action_id": "1", "leg_index": 1, "kind": "TO_INSTRUMENT", "ratio": "1:1", "cost_share_percent": 20},
+            {**AUDIT, "corporate_action_id": "1", "leg_index": 0, "kind": "TO_INSTRUMENT", "ratio": None, "cost_share_percent": 80}]
+        self.assertEqual(([{"stockCode": "ONE", "type": "DEMERGER", "recordDate": "2025-01-01", "priority": 0,
+                            "demergerDetail": {"demergerRatio": "1:1", "demergerPriceRatio": "80:20", "mainStockCode": "ONE",
+                                               "demergerStocks": [{"stockCode": "TWO", "stockName": "Two"}]},
+                            "legs": [{"kind": "TO_INSTRUMENT", "costSharePercent": 80},
+                                     {"kind": "TO_INSTRUMENT", "ratio": "1:1", "costSharePercent": 20}]}], []), self.fill(one, other))
+
+    def test_fill_names_an_event_dated_differently_and_never_sends_it_again(self):
+        other = rows()
+        other["corporate.corporate_action"][0]["record_date"] = "2025-01-02"
+        self.assertEqual(([], [("corporate.corporate_action", ("ONE", "BONUS", "2025-01-02"))]), self.fill(rows(), other))
+
+    def test_fill_sends_a_later_event_of_a_kind_both_already_hold(self):
+        other = rows()
+        other["corporate.corporate_action"].append({**other["corporate.corporate_action"][0], "id": "2", "record_date": "2026-01-01"})
+        events, clashes = self.fill(rows(), other)
+        self.assertEqual((["2026-01-01"], []), ([event["recordDate"] for event in events], clashes))
+
+    def test_correct_writes_the_right_facts_under_the_targets_own_id(self):
+        target, right = rows(), rows()
+        target["corporate.corporate_action"][0].update(id="9", ratio="2:1")
+        target["corporate.corporate_action_legs"][0]["corporate_action_id"] = "9"
+        self.assertEqual({"9": {"stockCode": "ONE", "type": "BONUS", "recordDate": "2025-01-01", "ratio": "1:1", "legs": [{"ratio": "1:1"}]}},
+                         static_data.corrections(target, static_data.keyed(right)))
+        self.assertEqual({}, static_data.corrections(rows(), static_data.keyed(right)))
+
+    def test_a_second_run_leaves_no_file_of_the_first(self):
+        with tempfile.TemporaryDirectory() as out_dir:
+            static_data.write_each(out_dir, {"001": {}, "002": {}})
+            static_data.write_each(out_dir, {"001": {}})
+            self.assertEqual(["001.json"], os.listdir(out_dir))
 
 
 if __name__ == "__main__":

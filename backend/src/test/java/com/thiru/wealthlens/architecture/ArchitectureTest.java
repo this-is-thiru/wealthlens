@@ -137,6 +137,7 @@ class ArchitectureTest {
             Map.entry("LateTradeRebuild", "asks for the last trade dates of a broker"),
             Map.entry("SecurityMovementService", "reads all three tables to refuse an opening after an earlier entry"),
             Map.entry("HeldInstrumentsLookup", "collects codes from the lots, the trades and the movements"),
+            Map.entry("CorporateActionUse", "asks whether any trade carries a corporate action's copy"),
             Map.entry("TradeOutcomeRecorder", "looks up one lot's buy, then its movement"),
             Map.entry("CapitalGainsSummaryService", "looks up one lot's movement, then its buy"),
             Map.entry("HoldingsReconciliationService", "sets a broker's last trade dates beside its statement"),
