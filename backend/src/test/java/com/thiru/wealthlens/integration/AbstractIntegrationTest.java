@@ -97,7 +97,7 @@ public abstract class AbstractIntegrationTest {
             "charge_catalogue");
 
     @ServiceConnection
-    static final PostgreSQLContainer POSTGRES_CONTAINER;
+    protected static final PostgreSQLContainer POSTGRES_CONTAINER;
     static {
         /*
          * max_connections raised from Postgres's default 100 (W-337e): Spring's test context cache holds up to 32

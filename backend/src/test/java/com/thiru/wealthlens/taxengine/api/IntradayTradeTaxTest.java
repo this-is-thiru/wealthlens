@@ -34,7 +34,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The tax on intraday share trades, from the inputs to the bill, on the shipped packs (W-448, D-1553), and a loss kept to them (W-620, D-1554). Every figure is worked
- * by hand in {@code docs/taxplanning-build/plans/W-448.md}: a salary of 20,00,000 after the 75,000 standard deduction, and
+ * by hand in {@code docs/taxplanning-build/plans/W-448.md (tag docs-history-m6)}: a salary of 20,00,000 after the 75,000 standard deduction, and
  * shares bought for 10,00,000 and sold the same day for 10,50,000 with charges of 1,000, of which securities transaction
  * tax 262.
  */

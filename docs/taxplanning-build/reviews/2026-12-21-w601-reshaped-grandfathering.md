@@ -1,6 +1,6 @@
 # W-601 findings — the 31-Jan-2018 value of a pre-2018 lot reshaped later (2026-12-21)
 
-For [W-601](../plans/W-601.md) (D-1503), step R1. Source: the Income-tax Act, 2025, egazette 2025/265620 (572 pages, sha256 `7acfb16f…017c`),
+For `plans/W-601.md (tag docs-history-m6)` (tag docs-history-m6) (D-1503), step R1. Source: the Income-tax Act, 2025, egazette 2025/265620 (572 pages, sha256 `7acfb16f…017c`),
 downloaded 2026-12-21 for W-599 and read here with pypdf. Gazette copy; verbatim quotes. The 1961 counterparts (TY 2025-26) are not yet
 read from a Gazette or Acts-volume copy (R1b below).
 

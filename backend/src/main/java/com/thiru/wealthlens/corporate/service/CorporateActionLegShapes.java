@@ -16,7 +16,7 @@ import org.springframework.util.StringUtils;
 
 /**
  * Validates corporate action windows, tender terms and typed leg shapes, and derives canonical legs from legacy fields when an
- * admin payload omits {@code legs} (W-540c2; {@code plans/W-540.md} §B2).
+ * admin payload omits {@code legs} (W-540c2; {@code plans/W-540.md (tag docs-history-m6)} §B2).
  */
 public final class CorporateActionLegShapes {
 

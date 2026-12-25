@@ -71,7 +71,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * the seller was assessed on at its fair market value on the date of distribution (2025 s.90(9)(c); 1961 s.55(2)(b)(iii)),
  * entered as a valuation dated the day received (C3a), its whole cost (C6a), held from that day (C5a).
  *
- * <p>Every figure is worked by hand in {@code plans/W-453c.md} and {@code docs/modules/taxplanning.md} §11 (W-453c), from
+ * <p>Every figure is worked by hand in {@code plans/W-453c.md (tag docs-history-m6)} and {@code docs/modules/taxplanning.md} §11 (W-453c), from
  * the shipped Cost Inflation Index: 2001-02 100, 2003-04 109, 2019-20 289, 2025-26 376, 2026-27 384. Each sale is on 1-10
  * of its tax year for 1,00,00,000, at that stamp-duty value.
  */

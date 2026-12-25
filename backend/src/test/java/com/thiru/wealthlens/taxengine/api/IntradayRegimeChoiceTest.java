@@ -34,7 +34,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The regimes open to a person with intraday trades (2025 s.202(4); 1961 s.115BAC(6); W-082e, D-1559), on the shipped packs.
- * Figures by hand in {@code docs/taxplanning-build/plans/W-082e.md}: a salary of 15,75,000, 49,000 of intraday profit and, where
+ * Figures by hand in {@code docs/taxplanning-build/plans/W-082e.md (tag docs-history-m6)}: a salary of 15,75,000, 49,000 of intraday profit and, where
  * said, 6,00,000 of education-loan interest, which only the old regime deducts.
  */
 class IntradayRegimeChoiceTest {

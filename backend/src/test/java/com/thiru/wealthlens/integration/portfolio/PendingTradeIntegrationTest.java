@@ -1,0 +1,365 @@
+package com.thiru.wealthlens.integration.portfolio;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jayway.jsonpath.DocumentContext;
+import com.jayway.jsonpath.JsonPath;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.PortfolioService;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+
+/**
+ * End-to-end tests for {@code /api/v1/me/portfolio/pending-trades}: unified listing, all four resolutions, idempotency,
+ * group resolution, and release (W-540b2, C1, R2 – R5).
+ */
+class PendingTradeIntegrationTest extends AbstractIntegrationTest {
+
+    private static final String USER = "pending-trades@example.com";
+
+    @Autowired
+    private HeldTradeService heldTradeService;
+
+    @Autowired
+    private PortfolioService portfolioService;
+
+    @BeforeEach
+    void registerTestInstruments() {
+        registerIsins("INFY", "TCS", "BAJAJ");
+    }
+
+    @Test
+    void list_returnsBothHeldAndAwaitingCorporateActionRowsInOnePage() throws IOException, InterruptedException {
+        // Given — one held row and one awaiting-CA row in portfolio.pending_trades
+        savePending("INFY", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:k1", TransactionType.BUY, 2, 1500.0,
+                LocalDate.of(2025, 5, 1));
+        savePending("TCS", PendingReasonCode.AWAITING_CORPORATE_ACTION, null, TransactionType.BUY, 1, 3500.0,
+                LocalDate.of(2025, 5, 2));
+
+        // When
+        HttpRequest req = HttpRequest.newBuilder(URI.create(serverUrl + "/api/v1/me/portfolio/pending-trades"))
+                .header("Authorization", "Bearer " + generateToken(USER)).GET().build();
+        HttpResponse<String> res = HttpClient.newHttpClient().send(req, HttpResponse.BodyHandlers.ofString());
+
+        // Then
+        assertThat(res.statusCode()).isEqualTo(200);
+        DocumentContext page = JsonPath.parse(res.body());
+        assertThat(page.<List<Object>>read("$.content")).hasSize(2);
+        assertThat(page.read("$.content[0].stockCode", String.class)).isEqualTo("INFY");
+        assertThat(page.read("$.content[0].reasonCode", String.class)).isEqualTo("RESEMBLES_RECORDED");
+        assertThat(page.read("$.content[1].stockCode", String.class)).isEqualTo("TCS");
+        assertThat(page.read("$.content[1].reasonCode", String.class)).isEqualTo("AWAITING_CORPORATE_ACTION");
+    }
+
+    @Test
+    void release_whenAnImportedSaleIsStillShort_updatesTheNumbersAndLeavesItPending() {
+        // Given — a 4-share sale with no holding, and stale quantities on its held row
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+
+        // When
+        client.post().uri("/api/v1/me/portfolio/pending-trades/release").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.stillPending").isEqualTo(List.of(sale.getId()));
+
+        // Then
+        PendingTradeEntity current = pendingTradeRepository.findById(sale.getId()).orElseThrow();
+        assertThat(current.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+        assertThat(current.getReason()).isEqualTo("0 held on 2025-05-02, 4 sold");
+        assertThat(transactionRepository.findByEmail(USER)).isEmpty();
+    }
+
+    @Test
+    void recordHeldTrade_whenTheRowIsAlreadyResolved_namesThePendingTrade() {
+        // Given — a sale the owner already dropped
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:dropped-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+        sale.setStatus(PendingTradeStatus.NOT_A_TRADE);
+        pendingTradeRepository.save(sale);
+
+        // When
+        PortfolioService.HeldTradeAttempt attempt =
+                portfolioService.recordHeldTrade(UserMail.from(USER), sale, HeldTradeService.asRequest(sale));
+
+        // Then
+        assertThat(attempt.answer()).isEqualTo("Pending trade " + sale.getId() + " was already resolved");
+        assertThat(attempt.recorded()).isFalse();
+        assertThat(pendingTradeRepository.findById(sale.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.NOT_A_TRADE);
+        assertThat(transactionRepository.findByEmail(USER)).isEmpty();
+    }
+
+    @Test
+    void resolve_whenAnImportedSaleStillExceedsHolding_refusesWithItsDatedQuantities() {
+        // Given
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+
+        // When / Then
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + sale.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("0 held on 2025-05-02, 4 sold"));
+        assertThat(pendingTradeRepository.findById(sale.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+        assertThat(transactionRepository.findByEmail(USER)).isEmpty();
+    }
+
+    @Test
+    void record_whenAnOpeningOnlyPartlyCoversAHeldSale_updatesItsNumbers() {
+        // Given — 4 sold without any holding, followed by a 7-share buy waiting behind it.
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+        PendingTradeEntity buy = savePending("INFY", PendingReasonCode.WAITING_BEHIND, "broker-trade:waiting-buy",
+                TransactionType.BUY, 7, 120.0, LocalDate.of(2025, 5, 3));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + buy.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("waits behind an earlier INFY row"));
+
+        // When
+        client.post().uri("/api/v1/me/portfolio/movements").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.ofEntries(Map.entry("stockCode", "INFY"), Map.entry("isin", isinFor("INFY")), Map.entry("brokerName", "ZERODHA"), Map.entry("direction", "CREDIT"), Map.entry("reasonCode", "OPENING_POSITION"), Map.entry("movementDate", "2025-05-01"), Map.entry("acquisitionDate", "2025-04-01"), Map.entry("acquisitionDateBound", "EXACT"), Map.entry("acquisitionMode", "PURCHASE"), Map.entry("quantity", 2), Map.entry("unitCost", 100)))
+                .exchange().expectStatus().isEqualTo(201);
+
+        // Then — the full sale stays pending against 2 shares, and the later buy still waits.
+        assertThat(transactionRepository.findByEmail(USER)).isEmpty();
+        PendingTradeEntity held = pendingTradeRepository.findById(sale.getId()).orElseThrow();
+        assertThat(held.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+        assertThat(held.getReasonCode()).isEqualTo(PendingReasonCode.EXCEEDS_HOLDING);
+        assertThat(held.getReason()).isEqualTo("2 held on 2025-05-02, 4 sold");
+        assertThat(held.getQuantity()).isEqualTo(4.0);
+        assertThat(pendingTradeRepository.findById(buy.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+    }
+
+    @Test
+    void resolve_whenAShortSaleIsDropped_recordsTheWaitingRow() {
+        // Given
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+        PendingTradeEntity buy = savePending("INFY", PendingReasonCode.WAITING_BEHIND, "broker-trade:waiting-buy",
+                TransactionType.BUY, 7, 120.0, LocalDate.of(2025, 5, 3));
+
+        // When
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + sale.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE")).exchange().expectStatus().isEqualTo(200);
+
+        // Then — the only recorded trade is the later buy.
+        assertThat(pendingTradeRepository.findById(sale.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.NOT_A_TRADE);
+        assertThat(pendingTradeRepository.findById(buy.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.RECORDED);
+        assertThat(transactionRepository.findByEmail(USER)).singleElement().satisfies(row -> {
+            assertThat(row.getTransactionType()).isEqualTo(TransactionType.BUY);
+            assertThat(row.getQuantity()).isEqualTo(7.0);
+        });
+    }
+
+    @Test
+    void resolve_notATrade_keepsKeySettledIsIdempotentAndRefusesConflictingResolution() {
+        // Given
+        PendingTradeEntity pending = savePending("BAJAJ", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:bajaj-ret",
+                TransactionType.BUY, 1, 10000.0, LocalDate.of(2024, 3, 19));
+
+        // When — resolve as NOT_A_TRADE
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + pending.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE", "note", "Rejected buyback return row")).exchange()
+                .expectStatus().isEqualTo(200).expectBody().jsonPath("$.status").isEqualTo("NOT_A_TRADE")
+                .jsonPath("$.resolution").isEqualTo("NOT_A_TRADE").jsonPath("$.alreadyResolved").isEqualTo(false);
+
+        // Then — no trade recorded, key stays settled, audit note kept
+        assertThat(transactionRepository.findByEmail(USER)).isEmpty();
+        assertThat(heldTradeService.isSettled(UserMail.from(USER), "broker-trade:bajaj-ret")).isTrue();
+        PendingTradeEntity saved = pendingTradeRepository.findById(pending.getId()).orElseThrow();
+        assertThat(saved.getResolvedBy()).isEqualTo(USER);
+        assertThat(saved.getResolutionNote()).isEqualTo("Rejected buyback return row");
+
+        // Repeat same resolution → idempotent 200
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + pending.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE")).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.alreadyResolved").isEqualTo(true);
+
+        // Conflicting resolution → 400
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + pending.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "SAME_TRADE")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("already resolved as NOT_A_TRADE"));
+    }
+
+    @Test
+    void resolve_recordCorrected_appliesQuantityPriceAndCorporateActionAndKeepsAuditRow() {
+        // Given — a held BUY so we can sell against it, and a BUYBACK corporate action
+        PendingTradeEntity buy = savePending("BAJAJ", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:bajaj-buy",
+                TransactionType.BUY, 5, 8339.05, LocalDate.of(2024, 2, 21));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + buy.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.status").isEqualTo("RECORDED").jsonPath("$.alreadyResolved").isEqualTo(false);
+
+        // Repeating RECORD on the already-recorded row is idempotent
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + buy.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.alreadyResolved").isEqualTo(true);
+
+        CorporateActionEntity buyback = new CorporateActionEntity();
+        buyback.setStockCode("BAJAJ");
+        buyback.setStockName("Bajaj Auto");
+        buyback.setType(CorporateActionType.BUYBACK);
+        buyback.setAssetType(AssetType.EQUITY);
+        buyback.setRecordDate(LocalDate.of(2024, 2, 29));
+        buyback.setExDate(LocalDate.of(2024, 2, 29));
+        buyback.setPriority(1);
+        buyback = corporateActionRepository.save(buyback);
+
+        PendingTradeEntity tender = savePending("BAJAJ", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:bajaj-sell",
+                TransactionType.SELL, 5, 9900.0, LocalDate.of(2024, 3, 20));
+
+        // When — resolve with RECORD_CORRECTED: only 2 accepted at 10000 under the buyback action
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("resolution", "RECORD_CORRECTED");
+        body.put("quantity", 2.0);
+        body.put("price", 10000.0);
+        body.put("corporateActionId", buyback.getId());
+        body.put("note", "2 of 5 accepted in tender");
+
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + tender.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON).body(body).exchange()
+                .expectStatus().isEqualTo(200).expectBody().jsonPath("$.status").isEqualTo("RECORDED")
+                .jsonPath("$.resolution").isEqualTo("RECORD_CORRECTED");
+
+        // Then — recorded sale carries corrected quantity, price, and BUYBACK corporate action
+        List<TransactionEntity> sells = transactionRepository.findByEmail(USER).stream()
+                .filter(t -> t.getTransactionType() == TransactionType.SELL).toList();
+        assertThat(sells).singleElement().satisfies(sale -> {
+            assertThat(sale.getQuantity()).isEqualTo(2.0);
+            assertThat(sale.getPrice()).isEqualTo(10000.0);
+            assertThat(sale.getCorporateActionType()).isEqualTo(CorporateActionType.BUYBACK);
+            assertThat(sale.getCorporateActions()).hasSize(1);
+        });
+        PendingTradeEntity resolved = pendingTradeRepository.findById(tender.getId()).orElseThrow();
+        assertThat(resolved.getStatus()).isEqualTo(PendingTradeStatus.RECORDED);
+        assertThat(resolved.getResolutionCorrectionsJson()).contains("10000.0").contains(buyback.getId());
+    }
+
+    @Test
+    void resolveGroup_notATrade_resolvesWholeGroupIdempotentlyAndRefusesMultiRowQuantityOverride() {
+        // Given — two offsetting rows in one group
+        String groupId = "grp-bajaj-1";
+        PendingTradeEntity sell = savePendingInGroup(groupId, "BAJAJ", "broker-trade:g1", TransactionType.SELL, 1, 10000.0,
+                LocalDate.of(2024, 3, 19));
+        PendingTradeEntity buyBack = savePendingInGroup(groupId, "BAJAJ", "broker-trade:g2", TransactionType.BUY, 1, 10000.0,
+                LocalDate.of(2024, 3, 19));
+
+        // Quantity override on a multi-row group is refused
+        client.post().uri("/api/v1/me/portfolio/pending-trades/groups/" + groupId + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD_CORRECTED", "quantity", 1.0)).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("multi-row group"));
+
+        // When — resolve whole group as NOT_A_TRADE
+        client.post().uri("/api/v1/me/portfolio/pending-trades/groups/" + groupId + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE", "note", "Tender rejected, shares stayed in demat")).exchange()
+                .expectStatus().isEqualTo(200).expectBody().jsonPath("$.groupId").isEqualTo(groupId)
+                .jsonPath("$.status").isEqualTo("NOT_A_TRADE").jsonPath("$.alreadyResolved").isEqualTo(false);
+
+        // Then — both rows marked NOT_A_TRADE, no trade recorded
+        assertThat(pendingTradeRepository.findById(sell.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.NOT_A_TRADE);
+        assertThat(pendingTradeRepository.findById(buyBack.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.NOT_A_TRADE);
+        assertThat(transactionRepository.findByEmail(USER)).isEmpty();
+
+        // Repeat same group resolution → idempotent 200
+        client.post().uri("/api/v1/me/portfolio/pending-trades/groups/" + groupId + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE")).exchange().expectStatus().isEqualTo(200)
+                .expectBody().jsonPath("$.alreadyResolved").isEqualTo(true);
+    }
+
+    @Test
+    void release_recordsUnblockedAwaitingCorporateActionRow() {
+        // Given — an awaiting-CA row whose corporate action is no longer blocking
+        PendingTradeEntity pending = savePending("INFY", PendingReasonCode.AWAITING_CORPORATE_ACTION, null,
+                TransactionType.BUY, 3, 1450.0, LocalDate.of(2025, 5, 10));
+
+        // When
+        client.post().uri("/api/v1/me/portfolio/pending-trades/release").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.recorded.length()").isEqualTo(1)
+                .jsonPath("$.recorded[0]").isEqualTo(pending.getId()).jsonPath("$.failed.length()").isEqualTo(0);
+
+        // Then
+        assertThat(transactionRepository.findByEmail(USER)).hasSize(1);
+    }
+
+    private PendingTradeEntity savePendingInGroup(String groupId, String stockCode, String idempotencyKey,
+                                                  TransactionType side, double qty, double price, LocalDate date) {
+        PendingTradeEntity pending = savePending(stockCode, PendingReasonCode.RESEMBLES_RECORDED, idempotencyKey, side, qty, price, date);
+        pending.setGroupId(groupId);
+        return pendingTradeRepository.save(pending);
+    }
+
+    private PendingTradeEntity savePending(String stockCode, PendingReasonCode reasonCode,
+                                           String idempotencyKey, TransactionType side, double qty, double price, LocalDate date) {
+        String holderId = ownHolderId(USER);
+        AssetRequest request = new AssetRequest();
+        request.setEmail(USER);
+        request.setStockCode(stockCode);
+        request.setStockName(stockCode);
+        request.setIsin(isinFor(stockCode));
+        request.setExchangeName("NSE");
+        request.setBrokerName(BrokerName.ZERODHA);
+        request.setAccountHolderId(holderId);
+        request.setAssetType(AssetType.EQUITY);
+        request.setTransactionType(side);
+        request.setQuantity(qty);
+        request.setPrice(price);
+        request.setTransactionDate(date);
+        request.setIdempotencyKey(idempotencyKey);
+
+        PendingTradeEntity pending = new PendingTradeEntity();
+        pending.setEmail(USER);
+        pending.setStatus(PendingTradeStatus.PENDING);
+        pending.setReasonCode(reasonCode);
+        pending.setReason("Pending for test: " + reasonCode);
+        pending.setSource(idempotencyKey != null ? HeldTradeSource.BROKER_IMPORT : HeldTradeSource.BY_HAND);
+        pending.setTradeFlow(TradeFlow.V2);
+        pending.setIdempotencyKey(idempotencyKey);
+        pending.setStockCode(stockCode);
+        pending.setStockName(stockCode);
+        pending.setAssetType(AssetType.EQUITY);
+        pending.setBrokerName(BrokerName.ZERODHA);
+        pending.setAccountHolderId(holderId);
+        pending.setTransactionType(side);
+        pending.setQuantity(qty);
+        pending.setPrice(price);
+        pending.setTransactionDate(date);
+        pending.setExecutedAt(LocalDateTime.of(date.getYear(), date.getMonth(), date.getDayOfMonth(), 4, 45));
+        pending.setAssetRequest(request);
+        return pendingTradeRepository.save(pending);
+    }
+}

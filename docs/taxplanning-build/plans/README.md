@@ -21,4 +21,5 @@ that stops between steps resumes at the first unticked one.
 The plan file is committed **with its item**, as part of the item's single commit.
 
 Only plans of open items stay here; rule data cites `sources/`, never a plan (W-393d). Every finished plan is in
-git tag `docs-history-m3` (W-432, D-1045): `git show docs-history-m3:docs/taxplanning-build/plans/<id>.md`.
+git tag `docs-history-m3` (W-432, D-1045) or, finished after it, `docs-history-m6` (W-675, D-1650):
+`git show docs-history-m6:docs/taxplanning-build/plans/<id>.md`.

@@ -81,7 +81,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * indexation counted from the day received (C5a); and a year without the provision computes the sale without it, with a
  * notice (C6a).
  *
- * <p>Every figure is worked by hand in {@code plans/W-453b.md} and {@code docs/modules/taxplanning.md} §11 (W-453b), from
+ * <p>Every figure is worked by hand in {@code plans/W-453b.md (tag docs-history-m6)} and {@code docs/modules/taxplanning.md} §11 (W-453b), from
  * the shipped Cost Inflation Index: 2003-04 109, 2018-19 280, 2019-20 289, 2025-26 376, 2026-27 384. Case P: bought
  * 1-6-2018 for 50,00,000 against a stamp-duty value of 70,00,000, the 20,00,000 above the price taxed that year.
  */

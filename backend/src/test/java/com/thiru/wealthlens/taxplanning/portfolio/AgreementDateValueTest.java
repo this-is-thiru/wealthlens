@@ -83,7 +83,7 @@ import tools.jackson.databind.json.JsonMapper;
  * was paid on or before the agreement in a listed mode, the 110 per cent tolerance then applied to it; otherwise the value
  * on the registration stands and a notice says why.
  *
- * <p>Every figure is worked by hand in {@code plans/W-088g6b.md} and {@code docs/modules/taxplanning.md} §11 (W-088g6b):
+ * <p>Every figure is worked by hand in {@code plans/W-088g6b.md (tag docs-history-m6)} and {@code docs/modules/taxplanning.md} §11 (W-088g6b):
  * W-088g6's plot, bought 2015-06-01 for 40,00,000 and sold on 1 September for 90,00,000, its value on the registration
  * 1,00,00,000 — so 110 per cent of the price is 99,00,000 and, on the registration's value, the gain is 60,00,000.
  */

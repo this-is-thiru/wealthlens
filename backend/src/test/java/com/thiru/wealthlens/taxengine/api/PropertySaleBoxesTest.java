@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Schedule CG's property section, one entry for each sale, TY 2025-26 (W-634; Gazette 2026/271436 pp.43 – 45, 98 – 102). Every
- * figure is worked by hand in {@code docs/taxplanning-build/plans/W-634.md} and, for the indexed lines, {@code W-635.md}: a salary of 20,00,000 after the standard
+ * figure is worked by hand in {@code docs/taxplanning-build/plans/W-634.md (tag docs-history-m6)} and, for the indexed lines, {@code W-635.md}: a salary of 20,00,000 after the standard
  * deduction, everything sold on 1 November 2025.
  */
 class PropertySaleBoxesTest {

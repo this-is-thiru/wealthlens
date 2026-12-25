@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * TRACES Annual Tax Statement parser tests on synthetic {@code ^}-delimited UTF-8 fixtures (W-455b2): no real name, TAN, or
- * PAN. Expected values match {@code plans/W-455b2.md} by hand.
+ * PAN. Expected values match {@code plans/W-455b2.md (tag docs-history-m6)} by hand.
  */
 class TracesStatementParserTest {
 

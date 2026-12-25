@@ -43,37 +43,37 @@
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]ChargeSeederServiceTest\.java$"/>
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]ChargeSimulationServiceTest\.java$"/>
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]brokercharges[\\/]service[\\/]UserChargeServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]AnalyticsIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]ApplicationContextIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]AuthIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]ChargeExtensibilityTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]ChargeGapAuditIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]ChargeIndexIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]ChargeRepositoryIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]ChargesIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]CorporateActionGapAuditIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]CorporateActionIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]DepartmentFiguresIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]DocumentIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]EmployerEstimateIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]HeldTradeIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]LandTradeRefusalIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]PendingTradeIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]PortfolioGapAuditIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]PortfolioIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]ProfitAndLossGapAuditIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]ShadowRecordingIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]StockRenameIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]TenderEventIntegrationTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]TransactionIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]AnalyticsIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]platform[\\/]ApplicationContextIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]identity[\\/]AuthIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]ChargeExtensibilityTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]ChargeGapAuditIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]ChargeIndexIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]ChargeRepositoryIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]ChargesIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]CorporateActionGapAuditIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]CorporateActionIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]tax[\\/]DepartmentFiguresIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]tax[\\/]DocumentIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]tax[\\/]EmployerEstimateIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]HeldTradeIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]LandTradeRefusalIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]PendingTradeIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]PortfolioGapAuditIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]PortfolioIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]ProfitAndLossGapAuditIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]ShadowRecordingIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]StockRenameIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]TenderEventIntegrationTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]integration[\\/]portfolio[\\/]TransactionIntegrationTest\.java$"/>
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]dto[\\/]CapitalGainsSummaryTest\.java$"/>
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]LotChargeAllocatorTest\.java$"/>
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]PendingTradeServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]service[\\/]AnalyticsServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]service[\\/]FinancesServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]service[\\/]PortfolioServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]service[\\/]ProfitAndLossServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]service[\\/]TemporaryTransactionServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]AnalyticsServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]calculator[\\/]service[\\/]FinancesServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]PortfolioServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]ProfitAndLossServiceTest\.java$"/>
+    <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]service[\\/]TemporaryTransactionServiceTest\.java$"/>
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]shared[\\/]privacy[\\/]PrivacyRequestConstraintsTest\.java$"/>
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]shared[\\/]util[\\/]TMoneyTest\.java$"/>
     <suppress id="methodNameTest" files="backend[\\/]src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]shared[\\/]util[\\/]time[\\/]FinancialYearTest\.java$"/>

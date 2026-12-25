@@ -38,7 +38,7 @@ class TradeIntakeTest {
     @Mock
     private InstrumentService instrumentService;
 
-    /** Each route's checks in the order Spring injects them (plans/W-540a.md, plans/W-540b3.md). */
+    /** Each route's checks in the order Spring injects them (plans/W-540a.md (tag docs-history-m6), plans/W-540b3.md (tag docs-history-m6)). */
     @Test
     void guards_whenOrderedAsSpringInjectsThem_eachRouteKeepsItsOrderFromBeforeTheIntake() {
         // Given: the four checks, sorted as Spring sorts an injected list

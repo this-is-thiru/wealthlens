@@ -1,7 +1,7 @@
 # W-351c — the tax engine, read for the nine defect classes
 
-Plan: `plans/W-351c.md` (C1a: a commit per slice; C2a: the packs read through their loaders and checks). Classes:
-`plans/W-351.md`. Severities: S1 wrong stored data, S2 a wrong figure, S3 a refusal or noise, S4 a standard or latent
+Plan: `plans/W-351c.md` (tag docs-history-m6) (C1a: a commit per slice; C2a: the packs read through their loaders and checks). Classes:
+`plans/W-351.md` (tag docs-history-m6). Severities: S1 wrong stored data, S2 a wrong figure, S3 a refusal or noise, S4 a standard or latent
 hazard. Paths are under `backend/src/main/java/com/thiru/wealthlens/taxengine/`.
 
 ## Slice S1 — money and the small vocabulary (read 2026-12-05)

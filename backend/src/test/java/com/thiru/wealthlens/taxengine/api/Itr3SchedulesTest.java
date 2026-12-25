@@ -32,7 +32,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * ITR-3's boxes for a year of intraday trades, TY 2025-26 (W-627; Gazette 2026/271436 pp.83 – 132). Every figure is worked by
- * hand in {@code docs/taxplanning-build/plans/W-627.md}: a salary of 20,00,000 after the 75,000 standard deduction, and shares
+ * hand in {@code docs/taxplanning-build/plans/W-627.md (tag docs-history-m6)}: a salary of 20,00,000 after the 75,000 standard deduction, and shares
  * bought for 10,00,000 and sold the same day, with charges of 1,000.
  */
 class Itr3SchedulesTest {

@@ -17,19 +17,19 @@
 - `backend/src/main/java/com/thiru/wealthlens/finance/chit/ChitXirr.java` to let both rate calculations reuse the aggregation of exact cash flows by date.
 - `backend/src/test/java/com/thiru/wealthlens/finance/chit/ChitMonthlyCalculatorTest.java` for request construction and tests of the new calculation through the calculator.
 - `backend/src/test/java/com/thiru/wealthlens/integration/ChitMonthlyIntegrationTest.java` for the optional request and response, validation, and the existing response shape when assumptions are omitted.
-- `docs/modules/finance.md` for the API fields and a copy-paste curl comparison that ranks the poster's offered payout months by XNPV.
+- `docs/modules/calculator.md` for the API fields and a copy-paste curl comparison that ranks the poster's offered payout months by XNPV.
 
 **Inputs and reference values**
 
 | Value | Source or derivation |
 |---|---|
-| Actual days divided by 365 | Existing convention in [finance module documentation](../../modules/finance.md) and [the calculator proposal](../../chit-fund-calculator-proposal.md#returns-financing-cost-and-comparison). |
+| Actual days divided by 365 | Existing convention in [finance module documentation](../../modules/calculator.md) and [the calculator proposal](../../chit-fund-calculator-proposal.md#returns-financing-cost-and-comparison). |
 | Funding and reinvestment rates strictly above −100%, expressed as annual fractions | The domain of the annual compound factor for dated powers. The existing benchmark has the same lower bound. Both MIRR rates come from the request. |
 | ₹5,00,000 over 20 instalments and ₹4,25,000 total paid | User-supplied Velaayudhan poster. The ₹18,750 payment in company chit month remains in the schedule, and the company row supplies no subscriber payout scenario. |
 | 1 Jan 2027 and 8% for each rate | Example assumptions used in the conversation. At month 10, payment present value is ₹3,80,928.63 and receipt terminal value is ₹3,78,846.72, giving XNPV −₹45,550.33 and dated MIRR about −0.345479%. At month 15 the corresponding values are ₹3,79,459.58 and ₹4,16,212.91, giving XNPV −₹11,002.44 and dated MIRR about 6.011812%. Values were calculated independently with the formula below before rounding. |
 | ₹100 out and ₹110 in, 365 days apart | The two flows are already on the valuation and terminal dates respectively. The annual rate is ₹110 / ₹100 − 1 = 10%. |
 
-**Design sections read.** [Chit calculator proposal, returns and financing cost](../../chit-fund-calculator-proposal.md#returns-financing-cost-and-comparison), [numerical requirements](../../chit-fund-calculator-proposal.md#4-numerical-requirements-for-production), [current Finance behavior](../../modules/finance.md), and [Microsoft's periodic MIRR definition](https://support.microsoft.com/en-us/excel/functions/mirr-function). The dated version uses the same funding and reinvestment principle with actual day intervals.
+**Design sections read.** [Chit calculator proposal, returns and financing cost](../../chit-fund-calculator-proposal.md#returns-financing-cost-and-comparison), [numerical requirements](../../chit-fund-calculator-proposal.md#4-numerical-requirements-for-production), [current Finance behavior](../../modules/calculator.md), and [Microsoft's periodic MIRR definition](https://support.microsoft.com/en-us/excel/functions/mirr-function). The dated version uses the same funding and reinvestment principle with actual day intervals.
 
 **Scope.** One projection per request on the existing public endpoint. The curl comparison calls it independently for each subscriber payout and uses the same XNPV valuation date and benchmark. It shows payout timing and net cash alongside XNPV and MIRR. Product choices about new routes, a graphical interface, or automated agreement interpretation are separate items.
 
@@ -124,7 +124,7 @@ Ranked 19 subscriber scenarios
 The owner requested the agreed handling with “sure all and make best tool man”.
 
 - [x] Add `xirr.interpretation` for verified unique results in `ChitXirr.java`, based on the sign of the first non-zero net cash-flow day. Cover the two 10% examples, zero and negative rates, a cancelled first day, and JSON omission for an unavailable rate in `ChitXirrTest.java` and `ChitMonthlyIntegrationTest.java`.
-- [x] In `docs/modules/finance.md`, show the two XIRR labels, identify MIRR as an annualized scenario rate with its assumptions, and use the existing `conditional` flag to keep provisional XNPV values out of the ranking.
+- [x] In `docs/modules/calculator.md`, show the two XIRR labels, identify MIRR as an annualized scenario rate with its assumptions, and use the existing `conditional` flag to keep provisional XNPV values out of the ranking.
 - [x] Rerun the named tests, validate, and verify the curl comparison with all settlements complete and with the highest-XNPV scenario deliberately left provisional.
 
 ### Review changes verified

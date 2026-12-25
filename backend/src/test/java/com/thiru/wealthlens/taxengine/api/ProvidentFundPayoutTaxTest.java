@@ -25,7 +25,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * A provident fund balance paid when employment ended, from the inputs to the bill, on the shipped packs (W-460, D-1555).
- * Every figure is worked by hand in {@code docs/taxplanning-build/plans/W-460.md}, beside a salary of 20,00,000 after the
+ * Every figure is worked by hand in {@code docs/taxplanning-build/plans/W-460.md (tag docs-history-m6)}, beside a salary of 20,00,000 after the
  * 75,000 standard deduction, whose bill in the new regime is 2,08,000 (W-448's plan).
  */
 class ProvidentFundPayoutTaxTest {

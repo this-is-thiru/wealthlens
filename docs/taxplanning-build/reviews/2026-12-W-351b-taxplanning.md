@@ -1,6 +1,6 @@
 # W-351b — tax planning review: findings
 
-Pass b of W-351 (`plans/W-351b.md`, approved C1a, C2a on 2026-12-05). The classes and severities are `plans/W-351.md`'s.
+Pass b of W-351 (`plans/W-351b.md` (tag docs-history-m6), approved C1a, C2a on 2026-12-05). The classes and severities are `plans/W-351.md` (tag docs-history-m6)'s.
 Every finding is stated from reading; its fix item's first step is a test that fails without the fix. No code is
 changed in this pass. Paths are under `backend/src/main/java/com/thiru/wealthlens/taxplanning/` unless written whole.
 
