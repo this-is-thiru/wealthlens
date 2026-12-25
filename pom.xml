@@ -414,10 +414,10 @@
                         <configuration>
                             <haltOnFailure>true</haltOnFailure>
                             <includes>
-                                <include>com/thiru/wealthlens/taxengine/**</include>
+                                <include>com/thiru/wealthlens/tax/engine/**</include>
                             </includes>
                             <excludes>
-                                <exclude>com/thiru/wealthlens/taxengine/rules/**</exclude>
+                                <exclude>com/thiru/wealthlens/tax/engine/rules/**</exclude>
                             </excludes>
                             <rules>
                                 <rule>
@@ -447,7 +447,7 @@
                         <configuration>
                             <haltOnFailure>true</haltOnFailure>
                             <includes>
-                                <include>com/thiru/wealthlens/taxengine/rules/**</include>
+                                <include>com/thiru/wealthlens/tax/engine/rules/**</include>
                             </includes>
                             <rules>
                                 <rule>
@@ -623,11 +623,11 @@
                         <artifactId>pitest-maven</artifactId>
                         <configuration>
                             <targetClasses>
-                                <param>com.thiru.wealthlens.taxengine.rules.cap.*</param>
-                                <param>com.thiru.wealthlens.taxengine.rules.relief.*</param>
+                                <param>com.thiru.wealthlens.tax.engine.rules.cap.*</param>
+                                <param>com.thiru.wealthlens.tax.engine.rules.relief.*</param>
                             </targetClasses>
                             <targetTests>
-                                <param>com.thiru.wealthlens.taxengine.*</param>
+                                <param>com.thiru.wealthlens.tax.engine.*</param>
                             </targetTests>
                             <excludedGroups>
                                 <excludedGroup>integration</excludedGroup>
@@ -664,7 +664,7 @@
                             </targetClasses>
                             <targetTests>
                                 <param>com.thiru.wealthlens.portfolio.charges.*</param>
-                                <param>com.thiru.wealthlens.taxplanning.*</param>
+                                <param>com.thiru.wealthlens.tax.planning.*</param>
                                 <!-- The trade ledger's own unit tests by name, not the whole portfolio suite (W-287, D-572). -->
                                 <param>com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeRecorderTest</param>
                                 <param>com.thiru.wealthlens.portfolio.trade.service.TransactionServiceIdempotencyTest</param>

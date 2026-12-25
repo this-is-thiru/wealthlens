@@ -40,8 +40,8 @@ One current doc per module, written from the code and citing it (W-357b, D-901; 
 | `portfolio` — trades, holdings, outcomes and reports | [`modules/portfolio.md`](modules/portfolio.md) |
 | `identity.privacy` — consent, grievances, breach notices, erasure | [`modules/privacy.md`](modules/privacy.md) |
 | `shared` — what every module stands on | [`modules/shared.md`](modules/shared.md) |
-| `taxengine` — income tax as data, and the engine | [`modules/taxengine.md`](modules/taxengine.md) |
-| `taxplanning` — profiles, drafts, computations, documents and tax operations (boundary, profiles, workspaces, drafts, salary import, assembly, portfolio bridge, computation, advisory views, report, documents and isolation, protection, erasure, jobs and the Gazette watch) | [`modules/taxplanning.md`](modules/taxplanning.md) |
+| `tax.engine` — income tax as data, and the engine | [`modules/taxengine.md`](modules/taxengine.md) |
+| `tax.planning` — profiles, drafts, computations, documents and tax operations (boundary, profiles, workspaces, drafts, salary import, assembly, portfolio bridge, computation, advisory views, report, documents and isolation, protection, erasure, jobs and the Gazette watch) | [`modules/taxplanning.md`](modules/taxplanning.md) |
 
 Every module has its doc (W-357b complete).
 

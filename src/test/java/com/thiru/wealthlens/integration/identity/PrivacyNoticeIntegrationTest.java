@@ -7,7 +7,7 @@ import com.thiru.wealthlens.identity.privacy.GrievanceReceipt;
 import com.thiru.wealthlens.identity.privacy.PrivacyNotice;
 import com.thiru.wealthlens.identity.privacy.PrivacyRight;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.taxplanning.erasure.ErasureReceipt;
+import com.thiru.wealthlens.tax.planning.erasure.ErasureReceipt;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

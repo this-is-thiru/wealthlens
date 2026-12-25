@@ -32,77 +32,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
     private PendingTradeRepository pendingTradeRepository;
 
     @Test
-    void hasTemporaryTransactions_whenExists_shouldReturnTrue() {
-        // GIVEN
-        String email = "test@example.com";
-        UserMail userMail = UserMail.from(email);
-
-        pendingTradeRepository.save(createTempTransaction(email, "TEST", AssetType.EQUITY, LocalDate.of(2024, 4, 15)));
-
-        // WHEN
-        boolean result = temporaryTransactionService.hasTemporaryTransactions(userMail);
-
-        // THEN
-        assertTrue(result);
-    }
-
-    @Test
-    void hasTemporaryTransactions_whenNone_shouldReturnFalse() {
-        // GIVEN
-        String email = "notemp@example.com";
-        UserMail userMail = UserMail.from(email);
-
-        // Ensure no temp transactions
-        pendingTradeRepository.deleteByEmail(email);
-
-        // WHEN
-        boolean result = temporaryTransactionService.hasTemporaryTransactions(userMail);
-
-        // THEN
-        assertFalse(result);
-    }
-
-    @Test
-    void filterOutTransaction_whenCheckFalse_shouldReturnFalse() {
-        // GIVEN
-        String email = "test@example.com";
-        UserMail userMail = UserMail.from(email);
-        String stockCode = "TCS";
-        LocalDate txnDate = LocalDate.of(2024, 6, 15);
-
-        AssetRequest request = createBuyRequest(email, stockCode, txnDate);
-        boolean checkCorporateAction = false;
-
-        // WHEN
-        boolean result = temporaryTransactionService.filterOutTransaction(userMail, request, checkCorporateAction);
-
-        // THEN
-        assertFalse(result);
-    }
-
-    @Test
-    void filterOutTransaction_whenCheckTrueCaPresent_shouldBlock() {
-        // GIVEN
-        String email = "test@example.com";
-        UserMail userMail = UserMail.from(email);
-        String stockCode = "HDFC";
-        LocalDate txnDate = LocalDate.of(2024, 4, 20);
-
-        CorporateActionEntity ca = createCorporateAction(stockCode, CorporateActionType.STOCK_SPLIT, LocalDate.of(2024, 4, 15));
-        corporateActionRepository.save(ca);
-
-        AssetRequest request = createBuyRequest(email, stockCode, txnDate);
-        boolean checkCorporateAction = true;
-
-        // WHEN
-        boolean result = temporaryTransactionService.filterOutTransaction(userMail, request, checkCorporateAction);
-
-        // THEN
-        assertTrue(result);
-    }
-
-    @Test
-    void anyCorporateActionToPerform_whenCaNotPerformed_shouldReturnTrue() {
+    void dueActions_whenCaNotPerformed_isDue() {
         // GIVEN
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
@@ -115,14 +45,14 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         // No lastly performed CA exists
 
         // WHEN
-        boolean result = temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, txnDate, BrokerName.ZERODHA);
+        boolean result = !temporaryTransactionService.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
 
         // THEN
         assertTrue(result);
     }
 
     @Test
-    void anyCorporateActionToPerform_whenCaAlreadyPerformed_shouldReturnFalse() {
+    void dueActions_whenCaAlreadyPerformed_isNotDue() {
         // GIVEN
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
@@ -136,14 +66,14 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         saveAppliedAction(email, ca, BrokerName.ZERODHA);
 
         // WHEN
-        boolean result = temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, txnDate, BrokerName.ZERODHA);
+        boolean result = !temporaryTransactionService.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
 
         // THEN
         assertFalse(result);
     }
 
     @Test
-    void anyCorporateActionToPerform_whenPerformedWithItsExDateBeforeItsRecordDate_shouldReturnFalse() {
+    void dueActions_whenPerformedWithItsExDateBeforeItsRecordDate_isNotDue() {
         // GIVEN — a bonus whose ex-date is the day before its record date, already performed (W-381a)
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
@@ -156,14 +86,14 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         saveAppliedAction(email, ca, BrokerName.ZERODHA);
 
         // WHEN
-        boolean result = temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, txnDate, BrokerName.ZERODHA);
+        boolean result = !temporaryTransactionService.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
 
         // THEN — nothing left to perform, so the trade is not held
         assertFalse(result);
     }
 
     @Test
-    void anyCorporateActionToPerform_whenNoCaInQuarter_shouldReturnFalse() {
+    void dueActions_whenNoCaInQuarter_isNotDue() {
         // GIVEN
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
@@ -173,7 +103,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         // No corporate actions exist in this quarter
 
         // WHEN
-        boolean result = temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, txnDate, BrokerName.ZERODHA);
+        boolean result = !temporaryTransactionService.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
 
         // THEN
         assertFalse(result);

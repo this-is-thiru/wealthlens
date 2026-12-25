@@ -15,10 +15,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
-import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
-import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
-import com.thiru.wealthlens.taxengine.rules.id.RuleId;
-import com.thiru.wealthlens.taxengine.rules.pack.RegimeApplicability;
+import com.thiru.wealthlens.tax.engine.rules.generated.RuleIds;
+import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
+import com.thiru.wealthlens.tax.engine.rules.id.RuleId;
+import com.thiru.wealthlens.tax.engine.rules.pack.RegimeApplicability;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -209,15 +209,15 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule exports_carry_no_third_party_data =
             noClasses()
-                    .that().resideInAPackage("..taxplanning.compute..").and().haveSimpleNameStartingWith("ComputationReport")
-                    .should().dependOnClassesThat().haveNameMatching(".*\\.taxplanning\\.profile\\.(Landlord|Lender)\\w*")
+                    .that().resideInAPackage("..tax.planning.compute..").and().haveSimpleNameStartingWith("ComputationReport")
+                    .should().dependOnClassesThat().haveNameMatching(".*\\.tax\\.planning\\.profile\\.(Landlord|Lender)\\w*")
                     .because("DR 14 O1.1 and DR 15 F3 exclude third-party data from any export the user shares");
 
     @ArchTest
     static final ArchRule tax_controllers_return_no_stored_document =
             methods()
-                    .that().areDeclaredInClassesThat().resideInAnyPackage("..taxplanning.profile.controller..",
-                            "..taxplanning.workspace.controller..", "..taxplanning.compute.controller..")
+                    .that().areDeclaredInClassesThat().resideInAnyPackage("..tax.planning.profile.controller..",
+                            "..tax.planning.workspace.controller..", "..tax.planning.compute.controller..")
                     .should(new ArchCondition<JavaMethod>("return no @Entity type") {
                         @Override
                         public void check(JavaMethod method, ConditionEvents events) {
@@ -236,7 +236,7 @@ class ArchitectureTest {
                     .should().resideInAnyPackage("..controller..", "..repository..", "..entity..", "..dto..")
                     .because("CLAUDE.md layering: business logic never lives in the controller, "
                             + "repository or model layers. Modules may name their business packages "
-                            + "freely (taxplanning uses engine/, recommendation/, document/) — what "
+                            + "freely (tax.planning uses engine/, recommendation/, document/) — what "
                             + "matters is that a @Service is not hiding inside another layer");
 
     @ArchTest
@@ -317,18 +317,18 @@ class ArchitectureTest {
     static final ArchRule money_rounding_lives_in_one_place =
             noClasses()
                     .that().resideOutsideOfPackage("..shared.util.money..")
-                    .and().resideOutsideOfPackage("..taxengine.rules.money..")
+                    .and().resideOutsideOfPackage("..tax.engine.rules.money..")
                     .and().haveSimpleNameNotEndingWith("ChargeRounding")
                     .should().callMethod(BigDecimal.class, "setScale", int.class, RoundingMode.class)
                     .because("TL-8: paise rounding belongs to TMoney; a second copy is how two roundings diverge."
-                            + " taxengine.rules.money is the second permitted home, not a third copy: TL-8 section 7 names"
+                            + " tax.engine.rules.money is the second permitted home, not a third copy: TL-8 section 7 names"
                             + " 'anything filed on someone else's behalf' as the trigger for exact decimal storage,"
-                            + " and taxplanning ships ITR-ready figures. Its rounding likewise lives in one package.");
+                            + " and tax.planning ships ITR-ready figures. Its rounding likewise lives in one package.");
 
     /**
      * The two money representations may never meet outside one named seam.
      *
-     * <p>{@code TMoney} is canonicalised {@code double} (TL-8 Option B); {@code taxengine} is exact
+     * <p>{@code TMoney} is canonicalised {@code double} (TL-8 Option B); {@code tax.engine} is exact
      * decimal (TL-8 section 7). Both are correct for their own module and mixing them silently
      * discards the guarantee of whichever one loses. Conversion happens in {@code MoneyBridge},
      * inbound only, and nowhere else.
@@ -339,10 +339,10 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule taxengine_does_not_use_TMoney =
             noClasses()
-                    .that().resideInAPackage("..taxengine..")
+                    .that().resideInAPackage("..tax.engine..")
                     .should().accessClassesThat().haveFullyQualifiedName("com.thiru.wealthlens.shared.util.money.TMoney")
-                    .because("taxengine is exact-decimal; TMoney is canonicalised double."
-                            + " Conversion belongs to MoneyBridge in taxplanning.portfolio, and to nothing else");
+                    .because("tax.engine is exact-decimal; TMoney is canonicalised double."
+                            + " Conversion belongs to MoneyBridge in tax.planning.portfolio, and to nothing else");
 
     /**
      * Only the portfolio adapter converts a canonicalised {@code double} into an exact {@code Money}.
@@ -356,7 +356,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule only_the_adapter_converts =
             noClasses()
-                    .that().resideOutsideOfPackage("..taxplanning.portfolio..")
+                    .that().resideOutsideOfPackage("..tax.planning.portfolio..")
                     .should().callMethodWhere(target(name("fromTMoney")))
                     .because("one seam, named and testable, rather than a conversion scattered per call site");
 
@@ -371,9 +371,9 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule taxengine_fetches_nothing =
             noClasses()
-                    .that().resideInAPackage("..taxengine..")
+                    .that().resideInAPackage("..tax.engine..")
                     .should().dependOnClassesThat().resideInAnyPackage(
-                            "..repository..", "org.springframework.data..", "..taxplanning..")
+                            "..repository..", "org.springframework.data..", "..tax.planning..")
                     .because("everything the engine may read arrives in EngineInputs; it fetches nothing");
 
     /**
@@ -386,7 +386,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule taxengine_has_no_clock =
             noClasses()
-                    .that().resideInAPackage("..taxengine..")
+                    .that().resideInAPackage("..tax.engine..")
                     .should().callMethodWhere(target(name("now")))
                     .orShould().dependOnClassesThat().haveFullyQualifiedName("java.time.Clock")
                     .because("asOf is an EngineInputs field; a clock inside the engine makes golden tests"
@@ -402,7 +402,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule nodes_ask_the_context_whether_a_rule_applies_in_the_regime =
             noClasses()
-                    .that().resideInAPackage("..taxengine.node..")
+                    .that().resideInAPackage("..tax.engine.node..")
                     .should().callMethod(RegimeApplicability.class, "appliesIn", RegimeCode.class)
                     .because("NodeContext.inRegime also applies the regime's disallowance sets (D-165)");
 
@@ -417,7 +417,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule nodes_and_elections_reach_rules_through_rule_sets =
             noClasses()
-                    .that().resideInAnyPackage("..taxengine.node..", "..taxengine.election..")
+                    .that().resideInAnyPackage("..tax.engine.node..", "..tax.engine.election..")
                     .should().dependOnClassesThat().belongToAnyOf(RuleIds.class)
                     .orShould().callConstructor(RuleId.class, String.class)
                     .because("a node or election names a RuleSetId and the pack's data chooses the row (D-252 – D-255)");
@@ -425,18 +425,18 @@ class ArchitectureTest {
     /**
      * Money is {@code Money}, and rates are {@code Rate}.
      *
-     * <p>Expressed as a dependency rule rather than a field rule because {@code taxengine} has no
+     * <p>Expressed as a dependency rule rather than a field rule because {@code tax.engine} has no
      * fields yet, and ArchUnit 1.3 fails a rule that checks nothing. It is also stronger: it catches
      * a {@code BigDecimal} parameter, return type or local, not only a field.
      */
     @ArchTest
     static final ArchRule tax_modules_use_money_not_bigdecimal =
             noClasses()
-                    .that().resideInAPackage("..taxengine..")
-                    .and().resideOutsideOfPackage("..taxengine.rules.money..")
+                    .that().resideInAPackage("..tax.engine..")
+                    .and().resideOutsideOfPackage("..tax.engine.rules.money..")
                     .should().dependOnClassesThat().haveFullyQualifiedName("java.math.BigDecimal")
                     .because("D-MONEY: money is Money, rates are Rate, and nothing else is either."
-                            + " Money lives in taxengine.rules.money because a rule pack holds rupee figures --"
+                            + " Money lives in tax.engine.rules.money because a rule pack holds rupee figures --"
                             + " slab band bounds, the 80C ceiling, the standard deduction -- so the rules"
                             + " vocabulary needs it by its nature (B-001, W-013; package since D-048).");
 
@@ -444,17 +444,17 @@ class ArchitectureTest {
      * The rules vocabulary never reaches into the engine that runs it.
      *
      * <p>Until decision D-048 {@code taxrules} was a module of its own and Spring Modulith enforced this
-     * direction. Folding it into {@code taxengine} kept every other reason for the split and lost only
+     * direction. Folding it into {@code tax.engine} kept every other reason for the split and lost only
      * that check, so it is restated here: a cap shape or a pack type that imported a node, the pipeline
      * or a result would make the law depend on how it happens to be evaluated.
      */
     @ArchTest
     static final ArchRule rules_do_not_depend_on_the_runner =
             noClasses()
-                    .that().resideInAPackage("..taxengine.rules..")
+                    .that().resideInAPackage("..tax.engine.rules..")
                     .should().dependOnClassesThat().resideInAnyPackage(
-                            "..taxengine.input..", "..taxengine.pipeline..",
-                            "..taxengine.trace..", "..taxengine.result..")
+                            "..tax.engine.input..", "..tax.engine.pipeline..",
+                            "..tax.engine.trace..", "..tax.engine.result..")
                     .because("D-048: the law is data plus the arithmetic of single rules; ordering, carrying"
                             + " values and tracing belong to the runner, which may read the rules and never"
                             + " the reverse.");
@@ -525,7 +525,7 @@ class ArchitectureTest {
     @Test
     void nodes_hold_no_map_to_a_rule_set() throws IOException {
         Pattern mapToRuleSet = Pattern.compile("Map<[^;=()]*,\\s*([\\w.]+\\.)?RuleSetId>");
-        Path root = Path.of("src/main/java/com/thiru/wealthlens/taxengine/node");
+        Path root = Path.of("src/main/java/com/thiru/wealthlens/tax/engine/node");
         try (Stream<Path> paths = Files.walk(root)) {
             List<String> offenders = paths
                     .filter(Files::isRegularFile)

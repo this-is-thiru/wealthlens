@@ -23,8 +23,8 @@ copied verbatim.
 
 | Module | Package | `Type` | `allowedDependencies` | Named interfaces (what other modules may see) | Database? | Clock? |
 |---|---|---|---|---|---|---|
-| `taxengine` | `com.thiru.wealthlens.taxengine` | CLOSED | `{"shared"}` | `input`, `result`, `money` (`rules.money`), `id` (`rules.id`) | **no** | **no** |
-| `taxplanning` | `com.thiru.wealthlens.taxplanning` | CLOSED | `{"shared", "auth", "taxengine :: *", "portfolio"}` | — | yes | yes |
+| `taxengine` | `com.thiru.wealthlens.tax.engine` | CLOSED | `{"shared"}` | `input`, `result`, `money` (`rules.money`), `id` (`rules.id`) | **no** | **no** |
+| `taxplanning` | `com.thiru.wealthlens.tax.planning` | CLOSED | `{"shared", "auth", "taxengine :: *", "portfolio"}` | — | yes | yes |
 
 Two modules since `W-045b2` (**D-048**; D-022/B-002 no longer apply — `taxrules` is now the package
 `taxengine.rules`, and the empty `taxdocs` is gone; document code will live in `taxplanning.documents`).

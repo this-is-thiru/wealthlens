@@ -27,8 +27,8 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 - **Called by** `portfolio.template` (the upload template, `EntityExportService.template()`, and its columns, `AssetRequestParser.columns()`),
   `portfolio.event` (it rewrites lots and transactions on a perform), `portfolio.charges` (it reads `transactions` for the
   reconciliation) and `shared`, which depends back on it for the asset and transaction prototypes (CLAUDE.md's module table).
-- **Read by** `taxplanning`, which takes a year's capital gains from `CapitalGainsSummaryService.summaryFor`
-  (`taxplanning/portfolio/CapitalGainsAdapter.java:46`, `:51`).
+- **Read by** `tax.planning`, which takes a year's capital gains from `CapitalGainsSummaryService.summaryFor`
+  (`tax/planning/portfolio/CapitalGainsAdapter.java:46`, `:51`).
 - URL segment `portfolio` (`shared/web/ApiZones.java:26` – `:27`).
 
 ## 3. Routes
@@ -261,7 +261,7 @@ only for that stock and broker; a name change renames held rows too. `POST /api/
 `SAME_TRADE` drops the row and keeps its key, `DIFFERENT_TRADE` records it; then the waiting rows are recorded in execution order
 until one resembles a trade entered by hand or V2 refuses one, which is held in its turn. A row leaves the table in the transaction
 that records it. While any is held or waiting (W-440e3, D-1066): the holding lists answer header `X-Held-Trades` (the count, 0 when
-none), P&L field `heldTrades`, and `taxplanning`'s capital-gains read (`CapitalGainsAdapter`) and held-lots view refuse.
+none), P&L field `heldTrades`, and `tax.planning`'s capital-gains read (`CapitalGainsAdapter`) and held-lots view refuse.
 The key an upload row had before W-440a (`upload:{digest of user, quarter and file}:{row}`) is no longer looked up: no database held one
 (D-1062).
 
@@ -503,7 +503,7 @@ requirement, both gone with the port (W-337e).
 | `ProfitAndLossGapAuditIntegrationTest` | 12 (§5) |
 | `ProfitAndLossIntegrationTest`, `PropertySaleIntegrationTest` | 10, 9 |
 | `EntityExportIntegrationTest`, `PropertySaleServiceTest` | 6, 6 |
-| others | `taxplanning`'s capital-gains adapter tests read the summary |
+| others | `tax.planning`'s capital-gains adapter tests read the summary |
 
 Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not executions. `portfolio.event`'s and `portfolio.charges`' tests drive
 these routes too.
@@ -569,7 +569,7 @@ these routes too.
 
 ## 9. Not covered here
 
-- Which charges reduce a gain, the term and the tax: the tax side, `taxengine` and `taxplanning` (W-357b9, W-357b10).
+- Which charges reduce a gain, the term and the tax: the tax side, `tax.engine` and `tax.planning` (W-357b9, W-357b10).
 - What a corporate action does to a lot: `docs/modules/event.md`. What a trade is charged: `docs/modules/charges.md`.
 
 ## 10. Names the code cites from the retired trade-ledger design
@@ -596,5 +596,5 @@ code still cites, each as the notes stated it, with what holds today.
 - Aggregation moves into MongoDB: database-side `$sum` over BSON `Double` reintroduces drift outside application control.
 - Option B is tried and decays anyway: if the ArchUnit rule is fought rather than followed, the type should carry the guarantee instead.
 
-`taxengine` and `taxplanning` compute money as `Money`, not `double`, because two of these triggers fire for a tax computation
+`tax.engine` and `tax.planning` compute money as `Money`, not `double`, because two of these triggers fire for a tax computation
 (`docs/taxplanning-design/19-engineering-foundations.md`).

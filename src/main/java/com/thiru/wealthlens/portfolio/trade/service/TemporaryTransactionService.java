@@ -5,13 +5,9 @@ import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.event.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
-import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
-import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
-import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -25,9 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The trades held back for a corporate action before W-540d3c, kept in {@code portfolio.pending_trades} (W-540b1, C1) until they
- * are redriven, and the due and performed actions a trade meets. Since W-540d3c no trade is held back: the due actions are applied
- * first. Class-level @{@link Transactional} ensures single-method writes are atomic.
+ * The due and performed corporate actions a trade, a movement or a transfer meets. Since W-540d3c no trade is held back for one: the
+ * due actions are applied first. Class-level @{@link Transactional} ensures single-method writes are atomic.
  */
 @Log4j2
 @Service
@@ -40,34 +35,9 @@ public class TemporaryTransactionService {
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
 
-    public List<TransactionEntity> getAllTemporaryTransactions(UserMail userMail) {
-        return pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
-                        userMail.getEmail(), PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION)
-                .stream().map(TemporaryTransactionService::asTemporaryTransaction).toList();
-    }
-
-    public boolean hasTemporaryTransactions(UserMail userMail) {
-        return !getAllTemporaryTransactions(userMail).isEmpty();
-    }
-
-    public boolean filterOutTransaction(UserMail userMail, AssetRequest assetRequest, boolean checkCorporateAction) {
-        if (!checkCorporateAction) {
-            return false;
-        }
-        LocalDate txnDate = assetRequest.getTransactionDate();
-        return anyCorporateActionToPerform(userMail, assetRequest.getStockCode(), txnDate, assetRequest.getBrokerName());
-    }
-
     /**
-     * Whether a split, bonus or demerger not yet performed for this user and broker is due before a trade on {@code txnDate} —
-     * one whose ex-date is on or before the trade date (W-540e3 E1, R-6).
-     */
-    public boolean anyCorporateActionToPerform(UserMail userMail, String stockCode, LocalDate txnDate, BrokerName brokerName) {
-        return !dueActions(userMail, stockCode, txnDate, brokerName).isEmpty();
-    }
-
-    /**
-     * The actions {@link #anyCorporateActionToPerform} finds, in the order they apply: boundary, then priority (W-540e3 E1, E2).
+     * The splits, bonuses and demergers not yet performed for this user and broker and due on or before {@code txnDate}, in the
+     * order they apply: boundary, then priority (W-540e3 E1, E2, R-6).
      * Applied before the trade is recorded instead of holding it back (W-540d3c). An action with no ex-date uses its record date as
      * its boundary (W-556, E4), so only trades on or after it are refused until the ex-date is added.
      */
@@ -120,38 +90,11 @@ public class TemporaryTransactionService {
                 corporateAction.getId(), userMail.getEmail(), brokerName);
     }
 
-    public void removeTemporary(String temporaryId) {
-        pendingTradeRepository.deleteById(temporaryId);
-    }
-
     public void deleteTemporaryTransaction(UserMail userMail) {
         appliedCorporateActionRepository.deleteByEmail(userMail.getEmail());
         lastlyPerformedCorporateActionRepo.deleteByEmail(userMail.getEmail());
         log.info("Deleted applied corporate actions for user: {}", userMail.getEmail());
         pendingTradeRepository.deleteByEmailAndStatusAndReasonCode(
                 userMail.getEmail(), PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION);
-    }
-
-    /** Transient {@link TransactionEntity} view of an awaiting-action pending trade for legacy callers (removed in W-540m). */
-    private static TransactionEntity asTemporaryTransaction(PendingTradeEntity pending) {
-        AssetRequest request = pending.getAssetRequest();
-        TransactionEntity entity = request != null ? request.asTransaction() : new TransactionEntity();
-        entity.setId(pending.getId());
-        entity.setEmail(pending.getEmail());
-        entity.setStockCode(pending.getStockCode());
-        entity.setStockName(pending.getStockName());
-        entity.setAssetType(pending.getAssetType());
-        entity.setBrokerName(pending.getBrokerName());
-        entity.setAccountHolderId(pending.getAccountHolderId());
-        entity.setTransactionType(pending.getTransactionType());
-        entity.setQuantity(pending.getQuantity());
-        entity.setPrice(pending.getPrice());
-        entity.setTransactionDate(pending.getTransactionDate());
-        entity.setOrderExecutionTime(pending.getExecutedAt());
-        entity.setTradeFlow(pending.getTradeFlow());
-        entity.setIdempotencyKey(pending.getIdempotencyKey());
-        entity.setAssetRequest(request);
-        entity.setStatus(TransactionStatus.TEMPORARY);
-        return entity;
     }
 }

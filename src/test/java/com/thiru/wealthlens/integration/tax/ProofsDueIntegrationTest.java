@@ -3,11 +3,11 @@ package com.thiru.wealthlens.integration.tax;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.taxplanning.profile.LandlordRepository;
-import com.thiru.wealthlens.taxplanning.profile.LenderRepository;
-import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
-import com.thiru.wealthlens.taxplanning.workspace.FilingDraft;
-import com.thiru.wealthlens.taxplanning.workspace.FilingDraftRepository;
+import com.thiru.wealthlens.tax.planning.profile.LandlordRepository;
+import com.thiru.wealthlens.tax.planning.profile.LenderRepository;
+import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfileRepository;
+import com.thiru.wealthlens.tax.planning.workspace.FilingDraft;
+import com.thiru.wealthlens.tax.planning.workspace.FilingDraftRepository;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Clock;

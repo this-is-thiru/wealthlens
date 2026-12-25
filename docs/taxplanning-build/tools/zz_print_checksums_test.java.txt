@@ -1,7 +1,7 @@
-package com.thiru.wealthlens.taxengine.rules.timeline;
+package com.thiru.wealthlens.tax.engine.rules.timeline;
 
-import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
-import com.thiru.wealthlens.taxengine.rules.pack.RulePackLayer;
+import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
+import com.thiru.wealthlens.tax.engine.rules.pack.RulePackLayer;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 

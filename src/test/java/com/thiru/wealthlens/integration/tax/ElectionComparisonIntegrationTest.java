@@ -3,9 +3,9 @@ package com.thiru.wealthlens.integration.tax;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.taxplanning.compute.DraftComputationRepository;
-import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
-import com.thiru.wealthlens.taxplanning.workspace.FilingDraftRepository;
+import com.thiru.wealthlens.tax.planning.compute.DraftComputationRepository;
+import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfileRepository;
+import com.thiru.wealthlens.tax.planning.workspace.FilingDraftRepository;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -1,19 +1,19 @@
-package com.thiru.wealthlens.taxengine.rules.timeline;
+package com.thiru.wealthlens.tax.engine.rules.timeline;
 
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
-import com.thiru.wealthlens.taxengine.input.EngineInputs;
-import com.thiru.wealthlens.taxengine.input.EmployerKind;
-import com.thiru.wealthlens.taxengine.input.Employment;
-import com.thiru.wealthlens.taxengine.input.SalaryComponent;
-import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
-import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
-import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
-import com.thiru.wealthlens.taxengine.rules.money.Money;
-import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
-import com.thiru.wealthlens.taxengine.rules.pack.RulePackLayer;
-import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
-import com.thiru.wealthlens.taxengine.rules.validate.PackValidator;
-import com.thiru.wealthlens.taxengine.test.NodeHarness;
+import com.thiru.wealthlens.tax.engine.api.TaxCalculator;
+import com.thiru.wealthlens.tax.engine.input.EngineInputs;
+import com.thiru.wealthlens.tax.engine.input.EmployerKind;
+import com.thiru.wealthlens.tax.engine.input.Employment;
+import com.thiru.wealthlens.tax.engine.input.SalaryComponent;
+import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
+import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
+import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
+import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.engine.rules.pack.RulePack;
+import com.thiru.wealthlens.tax.engine.rules.pack.RulePackLayer;
+import com.thiru.wealthlens.tax.engine.rules.temporal.TemporalContext;
+import com.thiru.wealthlens.tax.engine.rules.validate.PackValidator;
+import com.thiru.wealthlens.tax.engine.test.NodeHarness;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -55,7 +55,7 @@ class ZzSyntheticSpikeTest {
         }
         ShippedRulePacks packs = ShippedRulePacks.compile("rulepacks-synthetic",
                 ClasspathRulePackProvider.shippedYears("rulepacks-synthetic"));
-        TaxCalculator calculator = new TaxCalculator(new com.thiru.wealthlens.taxengine.api.TaxLaw(packs));
+        TaxCalculator calculator = new TaxCalculator(new com.thiru.wealthlens.tax.engine.api.TaxLaw(packs));
         for (int y : new int[] {2099, 2100, 2101}) {
             TaxYearId year = TaxYearId.of(y);
             RulePack pack = packs.load(year);

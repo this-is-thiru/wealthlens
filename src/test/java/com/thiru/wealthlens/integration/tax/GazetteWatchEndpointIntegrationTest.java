@@ -3,8 +3,8 @@ package com.thiru.wealthlens.integration.tax;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.taxplanning.gazette.GazetteCursor;
-import com.thiru.wealthlens.taxplanning.gazette.GazetteCursorRepository;
+import com.thiru.wealthlens.tax.planning.gazette.GazetteCursor;
+import com.thiru.wealthlens.tax.planning.gazette.GazetteCursorRepository;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

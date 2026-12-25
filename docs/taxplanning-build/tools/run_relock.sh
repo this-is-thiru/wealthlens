@@ -5,7 +5,7 @@
 # deletes it, and rewrites the locks. Always check no ZzPrintChecksumsTest.java is left in src/test.
 set -u
 BUMP=$1; OUT=$2; TOOLS=docs/taxplanning-build/tools
-T=src/test/java/com/thiru/wealthlens/taxengine/rules/timeline/ZzPrintChecksumsTest.java
+T=src/test/java/com/thiru/wealthlens/tax/engine/rules/timeline/ZzPrintChecksumsTest.java
 cp $TOOLS/zz_print_checksums_test.java.txt $T
 ./mvnw test -Dtest=ZzPrintChecksumsTest -Dcheckstyle.skip -Dspotless.check.skip=true -Dsurefire.failIfNoSpecifiedTests=false > "$OUT/zz.out" 2>&1
 rm -f "$T"

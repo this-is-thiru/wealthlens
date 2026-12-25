@@ -166,7 +166,6 @@ class PortfolioServiceTest {
         // null file reaches the parser instead of throwing a user-wide pending refusal
         assertThrows(NullPointerException.class,
                 () -> portfolioService.uploadTransactions(userMail, "Q1", null));
-        verify(temporaryTransactionService, never()).hasTemporaryTransactions(any());
         verify(heldTradeService, never()).requireNoneOpen(any(), any());
     }
 

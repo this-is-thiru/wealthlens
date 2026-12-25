@@ -1,13 +1,13 @@
-# Module `taxengine` — income tax as data, and the engine that computes it
+# Module `tax.engine` — income tax as data, and the engine that computes it
 
 > Written from the code at `review/taxplanning`; every claim cites the line it was read from, and a bare path is under
-> `src/main/java/com/thiru/wealthlens/taxengine/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a. The module is
+> `src/main/java/com/thiru/wealthlens/tax/engine/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a. The module is
 > written in six parts (D-915), all now in: boundary and run (W-357b9a, D-916), the nodes (W-357b9b, D-917), the inputs (W-357b9c,
 > D-919), the rules vocabulary (W-357b9d, D-920), rule packs and filing (W-357b9e, D-921), elections and the optimiser (W-357b9f, D-922).
 
 ## 1. Purpose
 
-`taxengine` computes a person's income tax for a year, and explains every figure. The law is **data**: a rule pack per tax year,
+`tax.engine` computes a person's income tax for a year, and explains every figure. The law is **data**: a rule pack per tax year,
 shipped under `src/main/resources/rulepacks/`. The engine is a graph of **nodes**, each a step of the computation
 (`package-info.java:1` – `:15`).
 
@@ -18,7 +18,7 @@ evaluation, so a computation can be reproduced years later and the optimiser can
 
 ## 2. Boundaries
 
-- **`CLOSED` module,** `allowedDependencies = {"shared"}` (`src/main/java/com/thiru/wealthlens/taxengine/package-info.java:16` –
+- **`CLOSED` module inside the module `tax`** (W-690, D-1655; it was `taxengine`), `allowedDependencies = {"shared"}` (`src/main/java/com/thiru/wealthlens/tax/engine/package-info.java:16` –
   `:20`; D-048).
 - **Other modules see only its named interfaces:**
 
@@ -29,15 +29,15 @@ evaluation, so a computation can be reproduced years later and the optimiser can
 | `id` | `rules/id` | the identifier types: `TaxYearId`, `RuleId`, `RegimeCode` and the rest | 44 |
 | `money` | `rules/money` | `Money` and `Rate` | 33 |
 
-- **The only caller is `taxplanning`.** It builds `EngineInputs` from stored state, calls `TaxCalculator` (runs), `TaxLaw` (the year's law and words) and `TaxOptimiser` (prices) — W-389d;
+- **The only caller is `tax.planning`.** It builds `EngineInputs` from stored state, calls `TaxCalculator` (runs), `TaxLaw` (the year's law and words) and `TaxOptimiser` (prices) — W-389d;
   `compute` from 12 places), and stores and serves `ComputedTax`. Rules sit apart from the runner:
   `ArchitectureTest.rules_do_not_depend_on_the_runner` (CLAUDE.md).
 
 ## 3. The API (no HTTP routes)
 
-`taxengine` serves no route; `taxplanning` serves its figures. `TaxCalculator` (`api/TaxCalculator.java:62` – `:269`), `TaxLaw` and `TaxOptimiser` are the way in (W-389d).
+`tax.engine` serves no route; `tax.planning` serves its figures. `TaxCalculator` (`api/TaxCalculator.java:62` – `:269`), `TaxLaw` and `TaxOptimiser` are the way in (W-389d).
 Every method first takes the **year's shipped pack**: a year with no pack is refused as the caller's mistake, naming the years shipped
-(`:445` – `:455`; W-263), which `taxplanning` answers as 400.
+(`:445` – `:455`; W-263), which `tax.planning` answers as 400.
 
 | Group | Methods | Where |
 |---|---|---|
@@ -213,7 +213,7 @@ Both are `DR 08`'s figures.
 
 ### The inputs (W-357b9c, D-919)
 
-**`EngineInputs`** (`input/EngineInputs.java:57` – `:103`) is the complete input to a computation, assembled by `taxplanning`. Every
+**`EngineInputs`** (`input/EngineInputs.java:57` – `:103`) is the complete input to a computation, assembled by `tax.planning`. Every
 component is mandatory, and the year it names must equal its temporal context's (`:69` – `:88`):
 
 | Component | Type | What it holds |
@@ -275,8 +275,8 @@ carried here and the year the inputs name, never from a clock (`input/Individual
 
 ### The rules vocabulary (W-357b9d, D-920)
 
-`taxengine.rules` is the language the rule packs are written in: 190 types in twelve packages, which may not depend on the rest of
-`taxengine` (`ArchitectureTest.rules_do_not_depend_on_the_runner`). Each family is **closed**: a sealed interface whose permits list is
+`tax.engine.rules` is the language the rule packs are written in: 190 types in twelve packages, which may not depend on the rest of
+`tax.engine` (`ArchitectureTest.rules_do_not_depend_on_the_runner`). Each family is **closed**: a sealed interface whose permits list is
 the whole set, so a `switch` that misses a shape does not compile. A new shape is a new record and a new permit, never an edit to an
 existing one.
 
@@ -594,7 +594,7 @@ Java. An allocation whose cash after tax falls below the floor is not taken; pay
 | `ClaimPricing` (`optimise/ClaimPricing.java:27`, `:44`) | each claim's worth | the run with the claim's whole catalogue entry withheld (its rule and the rules it covers), side by side. An entry with no deduction line is served unpriced |
 | `RoomFilling` (`optimise/RoomFilling.java:21`, `:26`) | the bill with every chosen room filled at once | one run, so overlapping rooms (own NPS and the investment ceiling) count once: the low end of a coarse figure's band |
 
-`taxplanning` reaches these through `TaxCalculator` (`compareRegimes`, `regimeElection`) and `TaxOptimiser` (`optimise`,
+`tax.planning` reaches these through `TaxCalculator` (`compareRegimes`, `regimeElection`) and `TaxOptimiser` (`optimise`,
 `priceDeductionRoom`, `priceRentRoom`, `priceClaims`, `billWithRoomsFilled`; W-389d) (see §3).
 
 ### Worked examples: elections and the optimiser (by hand)
@@ -630,7 +630,7 @@ None of the engine's own. The packs it compiles are the classpath directory `rul
 | `TaxCalculatorUnshippedYearTest`, `TaxLawDeclarationsTest`, `NodeContextDeclarationsTest` | 6 each |
 | `ReturnFactsProjectionTest`, `TaxLawPackIdentityTest`, `CitedSectionsTest`, `NodeResultTest`, `IndexedGainTest`, `RegimeElectionTest`, and nine more | 1 – 5 each |
 
-**The nodes** (76 files under `taxengine/node` and `taxengine/golden`):
+**The nodes** (76 files under `tax/engine/node` and `tax/engine/golden`):
 
 | Class | Cases |
 |---|---|
@@ -640,7 +640,7 @@ None of the engine's own. The packs it compiles are the classpath directory `rul
 | the goldens `T1` – `T6` (`T1SlabAndRebateTest` and the rest) | `DR 08`'s figures, copied into the case files, never computed |
 | about fifty more | per node and per helper |
 
-**The inputs** (49 files under `taxengine/input`, 206 cases):
+**The inputs** (49 files under `tax/engine/input`, 206 cases):
 
 | Class | Cases |
 |---|---|
@@ -650,7 +650,7 @@ None of the engine's own. The packs it compiles are the classpath directory `rul
 
 No test in this part cites a plan or review (grep).
 
-**The rules vocabulary** (50 files under `taxengine/rules`'s twelve vocabulary packages, 518 cases; the packs, JSON and validation
+**The rules vocabulary** (50 files under `tax/engine/rules`'s twelve vocabulary packages, 518 cases; the packs, JSON and validation
 tests are W-357b9e's):
 
 | Package | Files | Cases |
@@ -686,15 +686,15 @@ Five tests cited plans; their figures and surveys are now §11's W-052c, W-055, 
 The elections run whole pipelines in `golden/` too: `RegimeElectionPipelineTest`, `HouseElectionPipelineTest`,
 `SetOffOrderElectionPipelineTest`. No test in this part cites a plan or review (grep).
 
-Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `taxengine/api`, `pipeline`, `result` and `trace`.
+Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `tax/engine/api`, `pipeline`, `result` and `trace`.
 
 ## 8. Known gaps (W-389 – W-394)
 
 1. *Fixed by W-389b (D-1148):* the pack names the deadline as the return's due date (`DeadlineSpec.ReturnDueDate`); `dueBy` refuses any other (`api/TaxCalculator.java`, W-389d moved it). Before: **A legal list in Java.** `dueBy` accepted an election deadline only "under" s.263(1) or s.139(1), the return's due date, from a Java
    constant (`api/TaxCalculator.java:310` – `:320`, `:651` – `:652`). CLAUDE.md §4: every qualifying list is tax-year-versioned rule
    data. It is not in the law-in-code audit (grep of `reviews/2026-10-21-law-in-code-audit.md`).
-2. *Fixed by W-389c (D-1156):* `result` is internal and `FilingPosition` is removed with its five tests; `WealthLensModulithTest` refuses a `taxplanning` import of a `result` type (probed). **The `result` named interface is used by no other module** (grep: no import of `taxengine.result` outside the module). Its reason,
-   "so taxplanning can store and serve results" (`result/package-info.java`), no longer holds: `taxplanning` stores `api.ComputedTax`.
+2. *Fixed by W-389c (D-1156):* `result` is internal and `FilingPosition` is removed with its five tests; `WealthLensModulithTest` refuses a `tax.planning` import of a `result` type (probed). **The `result` named interface is used by no other module** (grep: no import of `tax.engine.result` outside the module). Its reason,
+   "so tax.planning can store and serve results" (`result/package-info.java`), no longer holds: `tax.planning` stores `api.ComputedTax`.
    **`FilingPosition`** is built nowhere in `src/main` (grep), and its Javadoc says the types it waits for do not exist, though
    `InterestAndFees` does (`result/FilingPosition.java:20` – `:31`).
 3. *Done by W-389a (D-1127):* all six corrected, and CLAUDE.md's list of named interfaces now names `api`. **Javadoc that was no longer true:**
@@ -719,7 +719,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
      runs health insurance, disability, donations, the loans, rent paid, deposit interest and the Agniveer fund.
    - *Done by W-390a (D-1132).* `PerquisiteNode`'s "Built so far" list (`PerquisiteNode.java:46`) likewise.
 7. *Fixed by W-393d (D-1171):* no plan stays for the packs: they cite `sources/2026-11-14-refund-interest.md` and `sources/2026-11-14-claim-channel.md`, and both plans are in tag `docs-history-m3`. Before: **Two plans stayed** after W-357b9b1 moved the nodes' hand-worked figures into §11 (D-918) and W-357b10b re-homed the three
-   `taxplanning` tests: `plans/W-112b.md`, cited by two pack files and a synthetic pack (kept by W-357b9e; see gap 13, W-393 (4)), and
+   `tax.planning` tests: `plans/W-112b.md`, cited by two pack files and a synthetic pack (kept by W-357b9e; see gap 13, W-393 (4)), and
    `plans/W-089.md` (tag `docs-history-m3`), still cited by `plans/W-112b.md:58`.
 
 **The inputs (W-391):**
@@ -761,7 +761,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 
 ## 9. Not covered here
 
-- What `taxplanning` does with an answer: `docs/modules/taxplanning.md` (W-357b10).
+- What `tax.planning` does with an answer: `docs/modules/taxplanning.md` (W-357b10).
 
 ## 11. Hand-worked figures the tests cite
 
@@ -1239,7 +1239,7 @@ Cited by `PackLintTest`.
 - **`DR 15` C4** (`taxplanning-design/15-review-findings.md:405`): `PackDiff` plus lint findings; eight lints; "run the
   diff as a build step that writes a human-readable review file … require a reviewer to sign that file off".
   **`DR 18` V7** (`18-temporal-versioning.md:356`) adds seven shape lints.
-- **W-045h erratum** (`BACKLOG.md:514`): `PackDiff` (`taxengine/rules/timeline/PackDiff.java`) has `RuleAdded`,
+- **W-045h erratum** (`BACKLOG.md:514`): `PackDiff` (`tax/engine/rules/timeline/PackDiff.java`) has `RuleAdded`,
   `RuleRemoved`, `VersionAdded`, `VersionRemoved`, `ValueChanged`, reading only compiled `law/rates.json`; W-139 adds
   the lint findings, the magnitude, and **regimes** (not diffed today). `PackDiff` has no caller in `main`, only
   `PackDiffTest`.
@@ -1520,12 +1520,12 @@ Probes, each restored and checked byte for byte:
 3. **Code:** `CapitalGainsCharges` deducts regardless of `deducts()`. Prediction: probe 1's same two failures, plus
    misc — 19,764.40 − 10 = 19,754.40, and 261.20 − 10 = 251.20 (C, with no misc, stays at 389.00).
 
-- **`CapitalGainsNettingTest`** (`taxplanning/portfolio`, the proof that figures are unchanged):
+- **`CapitalGainsNettingTest`** (`tax/planning/portfolio`, the proof that figures are unchanged):
   - It runs `rowsAtoC` through the real summary service (repository mocked), the adapter and `CapitalGainsNode`.
   - The bucket gains are W-086's hand-derived **263.00** and **390.00**:
     - A + B: 1,800 − 1,520 − (5 + 2) − (7 + 3) = 263. STT 1.80 and misc 10 are not deducted.
     - C: 1,000 − 600 − 4 − 6 = 390.
-- **`ChargeCatalogueCoverageTest`** (`taxplanning/portfolio`):
+- **`ChargeCatalogueCoverageTest`** (`tax/planning/portfolio`):
   - It reads `data/charges/charge-catalogue.json` as JSON and, for every shipped year, every code not in category
     `SUBSCRIPTION` (account-level), and both sides, runs the node through `NodeHarness` without a refusal.
   - It also asserts the catalogue holds no code `MISC`, so the name the adapter uses cannot collide.

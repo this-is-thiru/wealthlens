@@ -6,7 +6,7 @@ which are not its (W-259, D-777). SyntheticPackGeneratorTest runs it and fails i
 
 Usage from the repo root: python3 -I docs/taxplanning-build/tools/w146_synthetic_pack.py .
 then write the locks: copy zz_synthetic_spike_test.java.txt to
-src/test/java/com/thiru/wealthlens/taxengine/rules/timeline/ZzSyntheticSpikeTest.java, delete
+src/test/java/com/thiru/wealthlens/tax/engine/rules/timeline/ZzSyntheticSpikeTest.java, delete
 target/test-classes/rulepacks-synthetic, run
 ./mvnw test -Dtest=ZzSyntheticSpikeTest -Dcheckstyle.skip -Dspotless.check.skip=true -Djacoco.skip=true
 (it fails by design, printing each year's validation and computations, and writes the three locks), and delete the

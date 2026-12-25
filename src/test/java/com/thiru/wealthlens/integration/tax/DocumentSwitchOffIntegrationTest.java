@@ -3,7 +3,7 @@ package com.thiru.wealthlens.integration.tax;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.taxplanning.documents.store.StoredDocumentRepository;
+import com.thiru.wealthlens.tax.planning.documents.store.StoredDocumentRepository;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;

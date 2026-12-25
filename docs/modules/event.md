@@ -245,7 +245,7 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 | `StagedCorporateActionImportIntegrationTest` | 7 — NSE held-only and re-upload dedup, `heldOnly=false`, BSE scrip alias, ISIN match, unknown exchange/header 400, admin-only (W-540q2) |
 | `NseCorporateActionCsvParserTest` | 6 — structural/noise classification, header/date drift, missing columns, ratio never guessed, ISIN column (W-540q2) |
 | `BseCorporateActionCsvParserTest` | 4 — BSE headers, structural/noise classification, missing column, empty file (W-540q2) |
-| others | `portfolio`'s and `taxplanning`'s tests read corporate actions on lots |
+| others | `portfolio`'s and `tax.planning`'s tests read corporate actions on lots |
 
 ## 8. Known gaps (placed as W-381, D-906)
 
@@ -268,4 +268,4 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 ## 9. Not covered here
 
 - The lots: `portfolio`.
-- A bonus's holding period in tax: `taxengine` (D-307).
+- A bonus's holding period in tax: `tax.engine` (D-307).
