@@ -191,6 +191,7 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         // Then — refused naming the gift; nothing changed
         assertThat(amended.getStatusCode().value()).isEqualTo(400);
         assertThat(amended.getBody()).contains(debitId);
+        assertThat(JSON.readTree(amended.getBody()).get("refusal").get("reason").asString()).isEqualTo("SHARES_GIVEN_OR_MOVED");
         assertThat(transactionRepository.findById(buyId).orElseThrow().getQuantity()).isEqualTo(10.0);
         assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, giverId))
                 .singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(6.0));

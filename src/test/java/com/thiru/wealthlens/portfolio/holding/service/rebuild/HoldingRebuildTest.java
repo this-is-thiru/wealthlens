@@ -169,7 +169,7 @@ class HoldingRebuildTest {
     void refusalOf_whenTheReplayRefusedMovedLots_answersRefusedMovedLots() {
         // Given — a transfer whose moved lot the replay could not take
         ReplayedHolding replayed = new ReplayedHolding(List.of(), Map.of(), Map.of(), List.of(), List.of(), Map.of(),
-                Map.of("t-1", "Custody transfer t-1 moves 6.0 from lot buy-1 which holds 4.0"));
+                Map.of("t-1", "Custody transfer t-1 moves 6.0 from lot buy-1 which holds 4.0"), List.of());
         FamilyReplay family = new FamilyReplay(Set.of(MAIN), Optional.empty(), replayed, List.of(), List.of(), List.of(),
                 false, true);
 

@@ -120,7 +120,7 @@ class SecurityMovementServiceTest {
 
     private void rebuildSucceeds() {
         when(holdingRebuild.rebuild(eq(USER), any(HoldingKey.class)))
-                .thenReturn(new HoldingRebuildResult(HoldingRebuildStatus.REBUILT, null, List.of(), null, null));
+                .thenReturn(new HoldingRebuildResult(HoldingRebuildStatus.REBUILT, null, List.of(), null, null, List.of()));
     }
 
     private static SecurityMovementRequest ipoCredit(Double unitCost) {
@@ -444,7 +444,7 @@ class SecurityMovementServiceTest {
         // Given
         when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
         when(holdingRebuild.rebuild(eq(USER), any(HoldingKey.class))).thenReturn(new HoldingRebuildResult(
-                HoldingRebuildStatus.REFUSED_V1_FLOW, "the holding holds a trade of the removed V1 flow", List.of(), null, null));
+                HoldingRebuildStatus.REFUSED_V1_FLOW, "the holding holds a trade of the removed V1 flow", List.of(), null, null, List.of()));
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, ipoCredit(167.55))).isInstanceOf(BadRequestException.class)
@@ -649,7 +649,7 @@ class SecurityMovementServiceTest {
         stored.setVoided(false);
         when(securityMovementRepository.findById("m-1")).thenReturn(Optional.of(stored));
         when(holdingRebuild.rebuild(eq(USER), any(HoldingKey.class))).thenReturn(new HoldingRebuildResult(
-                HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the replay cannot take a sale", List.of(), null, null));
+                HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the replay cannot take a sale", List.of(), null, null, List.of()));
 
         // When / Then
         assertThatThrownBy(() -> service.voidMovement(USER, "m-1")).isInstanceOf(BadRequestException.class)

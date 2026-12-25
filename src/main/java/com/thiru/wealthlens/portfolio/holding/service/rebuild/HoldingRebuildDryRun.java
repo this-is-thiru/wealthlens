@@ -545,7 +545,8 @@ public class HoldingRebuildDryRun {
                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)),
                 replayed.refusedSales().entrySet().stream().filter(sale -> key.equals(saleKeys.get(sale.getKey())))
                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)),
-                List.of(), List.of(), replayed.refusedActions(), replayed.refusedMovedLots());
+                List.of(), List.of(), replayed.refusedActions(), replayed.refusedMovedLots(),
+                replayed.shortSales().stream().filter(sale -> key.equals(saleKeys.get(sale.transactionId()))).toList());
     }
 
     /**

@@ -1,12 +1,14 @@
 package com.thiru.wealthlens.portfolio.trade.controller;
 
 import com.thiru.wealthlens.portfolio.trade.dto.ChargesByCodeRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.CorrectionEffect;
 import com.thiru.wealthlens.portfolio.trade.dto.SameDaySetOffRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.SameDaySetOffResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeAmendmentRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeAmendmentResponse;
 import com.thiru.wealthlens.portfolio.trade.service.ChargesByCodeEntry;
 import com.thiru.wealthlens.portfolio.trade.service.RecordedDaySetOff;
+import com.thiru.wealthlens.portfolio.trade.service.TradeAmendmentPreview;
 import com.thiru.wealthlens.portfolio.trade.service.TradeAmendmentService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TradeAmendmentController {
 
     private final TradeAmendmentService tradeAmendmentService;
+    private final TradeAmendmentPreview tradeAmendmentPreview;
     private final RecordedDaySetOff recordedDaySetOff;
     private final ChargesByCodeEntry chargesByCodeEntry;
 
@@ -37,6 +40,12 @@ public class TradeAmendmentController {
     public TradeAmendmentResponse amend(@CallerEmail String email, @PathVariable String id,
                                         @Valid @RequestBody TradeAmendmentRequest request) {
         return tradeAmendmentService.amend(UserMail.from(email), id, request);
+    }
+
+    /** What the same correction would do; nothing is changed (W-717). */
+    @PostMapping("/{id}/amendments/preview")
+    public CorrectionEffect preview(@CallerEmail String email, @PathVariable String id, @Valid @RequestBody TradeAmendmentRequest request) {
+        return tradeAmendmentPreview.effectOf(UserMail.from(email), id, request);
     }
 
     @PostMapping("/{id}/charges-by-code")

@@ -63,6 +63,15 @@ public class ControllerAdviser {
         return problem(HttpStatus.BAD_REQUEST.value(), quotingTheRequestId("The request could not be accepted."), request);
     }
 
+    /** A refusal with its facts beside the sentence, so a front end can say it in its own words (W-718). */
+    @ExceptionHandler(ExplainedRefusalException.class)
+    public ResponseEntity<ProblemDetail> handleExplainedRefusal(ExplainedRefusalException ex, HttpServletRequest request) {
+        refused(ex);
+        ResponseEntity<ProblemDetail> answer = problem(HttpStatus.BAD_REQUEST.value(), ex.getMessage(), request);
+        answer.getBody().setProperty("refusal", ex.getFacts());
+        return answer;
+    }
+
     /**
      * A body the server cannot read is the caller's to correct; the answer names the field and what it accepts, never the
      * parser's own text, which names library settings and controller signatures (W-305).

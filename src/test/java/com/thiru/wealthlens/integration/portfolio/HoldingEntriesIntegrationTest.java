@@ -107,6 +107,27 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
                 .getStatusCode().value()).isEqualTo(400);
     }
 
+    @Test
+    void totals_whenNarrowed_addUpEveryMatchingTrade() {
+        // Given: 10 at 100 bought in January, 4 at 110 sold in March, 5 at 50 bought in April
+        trade("BOUGHT", "BUY", 10, 100, "2025-01-10");
+        trade("BOUGHT", "SELL", 4, 110, "2025-03-10");
+        trade("BOUGHT", "BUY", 5, 50, "2025-04-01");
+
+        // When
+        JsonNode all = get(PORTFOLIO + "/holding-entries/totals");
+        JsonNode firstQuarter = get(PORTFOLIO + "/holding-entries/totals?from=2025-01-01&to=2025-03-31");
+
+        // Then: bought 1,000 + 250 = 1,250, sold 440
+        assertThat(all.get("entries").asInt()).isEqualTo(3);
+        assertMoney(1250.0, all.get("boughtRupees").asDouble());
+        assertMoney(440.0, all.get("soldRupees").asDouble());
+        assertThat(all.get("quarters").size()).isEqualTo(2);
+        assertThat(firstQuarter.get("entries").asInt()).isEqualTo(2);
+        assertMoney(1000.0, firstQuarter.get("boughtRupees").asDouble());
+        assertThat(firstQuarter.get("lastDate").asString()).isEqualTo("2025-03-10");
+    }
+
     private void assertNarrowedTo(String query, List<String> stockCodes) throws IOException {
         List<String> listed = new ArrayList<>();
         get(PORTFOLIO + "/holding-entries?" + query).get("content").forEach(entry -> listed.add(entry.get("stockCode").asString()));
