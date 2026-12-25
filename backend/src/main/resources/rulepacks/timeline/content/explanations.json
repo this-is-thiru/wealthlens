@@ -1016,6 +1016,10 @@
       "what": "With its cost indexed for inflation, the {in} gain is {out}."
     },
     {
+      "rule": "CG-INDEXED-COST-LONG-TERM",
+      "what": "Sold before the index was withdrawn, so its cost is raised for inflation: the {in} gain becomes {out}."
+    },
+    {
       "rule": "CG-TERM-BOND-LISTED",
       "what": "This line decides whether the {in} gain on a listed bond or debenture is short-term or long-term, from how long it was held."
     },

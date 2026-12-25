@@ -71,6 +71,7 @@ class TimelineReaderTest {
             new RuleId("CG-DEPOSIT"),
             new RuleId("CG-FULL-VALUE-STAMPDUTY"),
             new RuleId("CG-INDEXED-COST-LAND-BUILDING"),
+            new RuleId("CG-INDEXED-COST-LONG-TERM"),
             new RuleId("CG-PART-LONG-LISTED"),
             new RuleId("CG-PART-LONG-OTHER"),
             new RuleId("CG-PART-LONG-OTHER-LAND-BUILDING"),

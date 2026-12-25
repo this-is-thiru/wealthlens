@@ -30,11 +30,12 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The gain of a capital-gains bucket recomputed with its cost lifted by the Cost Inflation Index — the second measure
+ * The gain of a capital-gains bucket recomputed with its cost lifted by the Cost Inflation Index: as the gain itself,
+ * where a row of {@code RS-CG-INDEXED-GAIN} says so (1961 s.48 second proviso; W-640, D-1612), and as the second measure
  * the cap on the tax on land or building compares against (1961 s.112(1)(a) second proviso; 2025 s.197(3); W-088g,
  * D-426).
  *
- * <p>Whether a bucket has this measure at all is {@code RS-CG-INDEXED-COST}'s: its row states the asset kind, the
+ * <p>Whether a bucket has the second measure at all is {@code RS-CG-INDEXED-COST}'s: its row states the asset kind, the
  * acquisition date, who the gain belongs to and the year indexation starts from at the latest, so no legal boundary is
  * written here. A bucket no row meets has none — which is what keeps a non-resident's land, and land acquired on or
  * after 23-7-2024, at the single 12.5 per cent of {@code RATE-CG-LONG-OTHER}.
@@ -51,13 +52,15 @@ import java.util.Optional;
  * charge deducted at face value beside an indexed price would measure the cap on too large a gain, and so charge too much
  * tax.
  *
- * <p>The facts handed to the row are the asset kind and the acquisition date alone, because those are the facts the
+ * <p>The facts handed to the second measure's row are the asset kind and the acquisition date alone, because those are the facts the
  * row may name: {@link ItemFacts} throws on a fact the item does not carry, so a row that came to read the term would
  * refuse the computation rather than silently find no measure.
  */
 final class CapitalGainsIndexation {
 
     static final RuleSetId QUALIFIER = RuleSetIds.RS_CG_INDEXED_COST;
+
+    static final RuleSetId GAIN = RuleSetIds.RS_CG_INDEXED_GAIN;
 
     private static final RuleSetId INDEX = RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX;
 
@@ -105,7 +108,32 @@ final class CapitalGainsIndexation {
         if (qualifying.isEmpty()) {
             return Optional.empty();
         }
-        RuleRow row = qualifying.get();
+        return Optional.of(indexedBy(ctx, qualifying.get(), bucket, measured, lines));
+    }
+
+    /** Whether the year holds a row that measures any gain with its indexed cost, so the facts it reads are needed. */
+    static boolean isGainIndexedInTheYear(NodeContext ctx) {
+        return !ctx.pack().ruleSet(GAIN).members().isEmpty();
+    }
+
+    /**
+     * The gain with its costs indexed where the row of {@link #GAIN} the facts meet says so, else as it was. The indexed cost
+     * takes the cost's place with no floor, so one above the consideration leaves a loss (D-1612 C1a).
+     */
+    static CapitalGainsCharges.Gain appliedTo(NodeContext ctx, CapitalGainsInput.Bucket bucket, ItemFacts facts,
+            CapitalGainsCharges.Gain measured, List<TraceLine> lines) {
+        Optional<RuleRow> row = ctx.optionalRuleOf(GAIN, facts);
+        if (row.isEmpty()) {
+            return measured;
+        }
+        Indexed indexed = indexedBy(ctx, row.get(), bucket, measured, lines);
+        return new CapitalGainsCharges.Gain(indexed.gain(), measured.netConsideration(), measured.value(),
+                indexed.costOfAcquisition(), CapitalGainsImprovement.indexed(measured.improvements(), index(ctx),
+                        TaxYearId.containing(bucket.facts().transferredOn())));
+    }
+
+    private static Indexed indexedBy(NodeContext ctx, RuleRow row, CapitalGainsInput.Bucket bucket,
+            CapitalGainsCharges.Gain measured, List<TraceLine> lines) {
         TaxYearId floor = RuleDefinitions.require(TemporallyApportionedCap.governingVersion(row, ctx.inputs().temporal())
                 .definition(), IndexedCost.class, row.id()).floorYear();
         IndexByYear index = index(ctx);
@@ -125,7 +153,7 @@ final class CapitalGainsIndexation {
                 .withReason(new Reason(ReasonCodes.CG_COST_INDEXED, Map.of("cost", new ReasonFact.MoneyFact(cost),
                         "from", new ReasonFact.TaxYearFact(divisorYear), "to", new ReasonFact.TaxYearFact(saleYear),
                         "indexed", new ReasonFact.MoneyFact(indexedCost)))));
-        return Optional.of(new Indexed(indexedCost, indexedImprovementCost, indexedGain));
+        return new Indexed(indexedCost, indexedImprovementCost, indexedGain);
     }
 
     /** The cost of improvement and its indexed cost, each improvement from its own year; nothing where there is none. */

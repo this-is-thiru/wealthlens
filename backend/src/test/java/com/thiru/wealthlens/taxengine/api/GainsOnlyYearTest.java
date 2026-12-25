@@ -64,30 +64,31 @@ class GainsOnlyYearTest {
     @ParameterizedTest(name = "{0} {1}: {2} to {3} is {4}")
     @CsvSource({
         // 1-1-2022 to 22-7-2024 is 30 months: not more than 36, but more than the 24 that apply a day later
-        "MUTUAL_FUND, 4000, 2022-01-01, 2024-07-22, SHORT_TERM, CG-TERM-UNIT-OTHER-EARLIER",
-        "MUTUAL_FUND, 4000, 2022-01-01, 2024-07-23, LONG_TERM, CG-TERM-UNIT-OTHER",
+        "MUTUAL_FUND, 4000, 2022-01-01, 2024-07-22, SHORT_TERM, CG-TERM-UNIT-OTHER-EARLIER, 500",
+        "MUTUAL_FUND, 4000, 2022-01-01, 2024-07-23, LONG_TERM, CG-TERM-UNIT-OTHER, 500",
         // 36 months to the day is not more than 36; one day longer is
-        "MUTUAL_FUND, 4000, 2021-07-22, 2024-07-22, SHORT_TERM, CG-TERM-UNIT-OTHER-EARLIER",
-        "MUTUAL_FUND, 4000, 2021-07-21, 2024-07-22, LONG_TERM, CG-TERM-UNIT-OTHER-EARLIER",
+        "MUTUAL_FUND, 4000, 2021-07-22, 2024-07-22, SHORT_TERM, CG-TERM-UNIT-OTHER-EARLIER, 500",
+        // and its cost is indexed (W-640): 1,000 × 363 (2024-25) ÷ 317 (2021-22) = 1,145.11
+        "MUTUAL_FUND, 4000, 2021-07-21, 2024-07-22, LONG_TERM, CG-TERM-UNIT-OTHER-EARLIER, 354.89",
         // 35% in shares is a Specified Mutual Fund, 35.01% is not; bought a day before 1-4-2023, neither is deemed
-        "MUTUAL_FUND, 3500, 2023-04-01, 2025-03-31, SHORT_TERM, CG-TERM-UNIT-SPECIFIED",
-        "MUTUAL_FUND, 3501, 2023-04-01, 2025-03-31, SHORT_TERM, CG-TERM-UNIT-OTHER",
-        "MUTUAL_FUND, 3500, 2023-03-30, 2025-03-31, LONG_TERM, CG-TERM-UNIT-OTHER",
+        "MUTUAL_FUND, 3500, 2023-04-01, 2025-03-31, SHORT_TERM, CG-TERM-UNIT-SPECIFIED, 500",
+        "MUTUAL_FUND, 3501, 2023-04-01, 2025-03-31, SHORT_TERM, CG-TERM-UNIT-OTHER, 500",
+        "MUTUAL_FUND, 3500, 2023-03-30, 2025-03-31, LONG_TERM, CG-TERM-UNIT-OTHER, 500",
         // an equity-oriented fund's unit takes twelve months on both sides of the day
-        "MUTUAL_FUND, 6500, 2023-07-01, 2024-07-22, LONG_TERM, CG-TERM-UNIT-EQUITY-ORIENTED",
-        "MUTUAL_FUND, 6500, 2023-07-24, 2024-07-24, SHORT_TERM, CG-TERM-UNIT-EQUITY-ORIENTED"
+        "MUTUAL_FUND, 6500, 2023-07-01, 2024-07-22, LONG_TERM, CG-TERM-UNIT-EQUITY-ORIENTED, 500",
+        "MUTUAL_FUND, 6500, 2023-07-24, 2024-07-24, SHORT_TERM, CG-TERM-UNIT-EQUITY-ORIENTED, 500"
     })
     void gains_whenAFundUnitIsSold_readsThePeriodOfTheDayOfSale(String asset, long equity, LocalDate bought, LocalDate sold, String term,
-            String row) {
+            String row, String gained) {
         // When
         List<ComputedTax.Bucket> gains = CALCULATOR.gains(inputs(2024, sale(asset, bought, sold, "OFF_EXCHANGE", fundWithEquity(equity),
                 Optional.empty())));
 
-        // Then — 1,500 less 1,000
+        // Then — 1,500 less 1,000, or less the indexed cost
         assertThat(gains).singleElement().satisfies(gain -> {
             assertThat(gain.term()).contains(term);
             assertThat(gain.termRow()).contains(row);
-            assertThat(gain.gain()).isEqualTo(Money.of("500"));
+            assertThat(gain.gain()).isEqualTo(Money.of(gained));
         });
     }
 

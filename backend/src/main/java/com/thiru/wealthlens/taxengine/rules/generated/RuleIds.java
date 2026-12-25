@@ -43,6 +43,7 @@ public final class RuleIds {
     public static final RuleId CG_FULL_VALUE_STAMPDUTY = new RuleId("CG-FULL-VALUE-STAMPDUTY");
     public static final RuleId CG_GOLD_BOND_REDEMPTION = new RuleId("CG-GOLD-BOND-REDEMPTION");
     public static final RuleId CG_INDEXED_COST_LAND_BUILDING = new RuleId("CG-INDEXED-COST-LAND-BUILDING");
+    public static final RuleId CG_INDEXED_COST_LONG_TERM = new RuleId("CG-INDEXED-COST-LONG-TERM");
     public static final RuleId CG_PART_LONG_LISTED = new RuleId("CG-PART-LONG-LISTED");
     public static final RuleId CG_PART_LONG_NOTIFIED = new RuleId("CG-PART-LONG-NOTIFIED");
     public static final RuleId CG_PART_LONG_OTHER = new RuleId("CG-PART-LONG-OTHER");

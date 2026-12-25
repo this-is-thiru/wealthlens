@@ -91,10 +91,16 @@ final class CapitalGainsImprovement {
 
     /** Each taken improvement's cost indexed from the year it was made to {@code saleYear}, added together. */
     static Money indexedCostOf(List<CapitalGainsInput.Improvement> taken, IndexByYear index, TaxYearId saleYear) {
+        return costOf(indexed(taken, index, saleYear));
+    }
+
+    /** The taken improvements, each at its cost indexed from the year it was made to {@code saleYear}. */
+    static List<CapitalGainsInput.Improvement> indexed(List<CapitalGainsInput.Improvement> taken, IndexByYear index,
+            TaxYearId saleYear) {
         return taken.stream()
-                .map(improvement -> improvement.cost().scaledBy(index.of(saleYear),
-                        index.of(TaxYearId.containing(improvement.improvedOn()))))
-                .reduce(Money.ZERO, Money::plus);
+                .map(improvement -> new CapitalGainsInput.Improvement(improvement.improvedOn(), improvement.cost()
+                        .scaledBy(index.of(saleYear), index.of(TaxYearId.containing(improvement.improvedOn())))))
+                .toList();
     }
 
     private static Reason reasonOf(CapitalGainsInput.Improvement improvement, boolean counts, CostOfImprovement counting) {

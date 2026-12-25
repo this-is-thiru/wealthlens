@@ -3,7 +3,7 @@ package com.thiru.wealthlens.taxengine.rules.definition;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 
 /**
- * What a row of {@code RS-CG-INDEXED-COST} says of a capital asset: whether its cost is lifted by the Cost Inflation
+ * What a row of {@code RS-CG-INDEXED-COST} or {@code RS-CG-INDEXED-GAIN} says of a capital asset: whether its cost is lifted by the Cost Inflation
  * Index, and from which year at the latest — the later of the first year it was held and the year beginning 1-4-2001
  * (2025 s.72(8)(b); 1961 s.48 Explanation (iii); W-088g, D-426).
  *

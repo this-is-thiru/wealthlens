@@ -66,7 +66,8 @@ import java.util.function.Predicate;
  *
  * <p>Each part's gain is carried twice: as it is, and with the cost of the buckets {@code RS-CG-INDEXED-COST} qualifies
  * lifted by the Cost Inflation Index (W-088g, D-426). The second measure is what {@code RATE-CG-LONG-OTHER}'s cap
- * uses for the indexed limb of the comparison.
+ * uses for the indexed limb of the comparison. Where a row of {@code RS-CG-INDEXED-GAIN} meets a bucket, its gain is
+ * itself measured with the indexed cost, before any exemption (1961 s.48 second proviso; W-640, D-1612).
  */
 public final class CapitalGainsNode implements ComputationNode {
 
@@ -111,7 +112,7 @@ public final class CapitalGainsNode implements ComputationNode {
     public Set<RuleSetId> ruleSets() {
         return Set.of(ROW, RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS, PARTS, RuleSetIds.RS_RATE_CG_SPECIAL, DeclaredCapitalGainsParts.PARTS, CapitalGainsStt.CHARGEABILITY,
                 CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER, CapitalGainsScope.EXEMPT_INCOME,
-                CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
+                CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER, CapitalGainsIndexation.GAIN,
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
                 NOT_MODELLED, CapitalGainsFullValue.DEEMING, RuleSetIds.RS_CG_BUYBACK, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION,
                 CapitalGainsPreviousOwner.STANDING, CapitalGainsPreviousOwner.VALUE,
@@ -254,13 +255,27 @@ public final class CapitalGainsNode implements ComputationNode {
                 CapitalGainsCharges.Gain adjusted = CapitalGainsGrandfathering.apply(ctx, position, facts,
                         () -> partOf(ctx, bucket, gain.gain(), term,
                                 CapitalGainsStt.of(ctx, bucket, gain.gain(), term, new ArrayList<>())), gain, lines);
-                outcomes.add(outcome(ctx, bucket, adjusted, Optional.of(decision), Optional.empty()));
-                taken.add(new ReinvestmentExemption.BucketGain(bucket, adjusted, term));
+                CapitalGainsCharges.Gain indexed = indexed(ctx, bucket, term, adjusted, lines);
+                outcomes.add(outcome(ctx, bucket, indexed, Optional.of(decision), Optional.empty()));
+                taken.add(new ReinvestmentExemption.BucketGain(bucket, indexed, term));
                 noticesOf(ctx, bucket).ifPresent(notices ->
                         annotations.add(new TraceAnnotation(lines.getLast().sequence(), notices)));
             }
         }
         return taken;
+    }
+
+    /** The bucket's gain measured with its indexed cost where the year's rows say so; the part tells a s.112A gain apart. */
+    private static CapitalGainsCharges.Gain indexed(NodeContext ctx, CapitalGainsInput.Bucket bucket, Term term,
+            CapitalGainsCharges.Gain gain, List<TraceLine> lines) {
+        if (!CapitalGainsIndexation.isGainIndexedInTheYear(ctx)) {
+            return gain;
+        }
+        CapitalGainsPart part = partOf(ctx, bucket, gain.gain(), term,
+                CapitalGainsStt.of(ctx, bucket, gain.gain(), term, new ArrayList<>()));
+        ItemFacts facts = new ItemFacts(Map.of(TERM, term.name(), ASSET, bucket.facts().assetKind(),
+                CapitalGainsPart.FACT, part.value()), Map.of(), Map.of(TRANSFERRED_ON, bucket.facts().transferredOn()));
+        return CapitalGainsIndexation.appliedTo(ctx, bucket, facts, gain, lines);
     }
 
     private static ItemFacts grandfatheringFacts(CapitalGainsInput.Bucket bucket, Term term) {

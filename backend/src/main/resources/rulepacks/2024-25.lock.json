@@ -3,8 +3,8 @@
   "taxYear": "2024-25",
   "layers": {
     "law": {
-      "version": "2024-25.law.2",
-      "checksum": "sha256:44208a2fd25b0f760f59919413f1762ec51c5ca4585048d0674b1c89c38c98b3"
+      "version": "2024-25.law.3",
+      "checksum": "sha256:c0cfa016364805a11c5549886e76472d39fceca652c68571e5f206bcc836cb0c"
     },
     "exec": {
       "version": "2024-25.exec.1",
@@ -15,8 +15,8 @@
       "checksum": "sha256:2feac77c6b5768c2b181499d2c2fcb2633a7917b7ff7536545f8cc42a86afc5e"
     },
     "content": {
-      "version": "2024-25.content.1",
-      "checksum": "sha256:1f7cab5a6f01abbc5ca486303a87304673da6a53558e90d889131141ff5d33ea"
+      "version": "2024-25.content.2",
+      "checksum": "sha256:c8a7eaaf01de50e554367f12e19d0399bd20ae6cad9c127520efc07a4559a8f7"
     }
   },
   "rules": {
@@ -39,6 +39,7 @@
     "CG-EXEMPT-RESIDENTIAL-HOUSE": "sha256:530c5f79d90402116b80b44d98479ff2e041fe85b7861bbd39caf1868f35cafa",
     "CG-FULL-VALUE-STAMPDUTY": "sha256:b6b72d3d6c7ef6bbd23bd22467a669e3c194902857be7ba824f225eb860ab703",
     "CG-GOLD-BOND-REDEMPTION": "sha256:fa64bbf69c9ec8f3300a33591eccef11dfcb65d7d53a837bd659bda6871ae8b8",
+    "CG-INDEXED-COST-LONG-TERM": "sha256:1fe541377b4c4993872954916703600c38edd6bd94d5829658dbb13cade9318d",
     "CG-PART-LONG-LISTED": "sha256:728fbea456f412b6e1a5c4057075c18f99c49609820837a5e16ee772d5a83807",
     "CG-PART-LONG-NOTIFIED": "sha256:eff10386b006fa966d7c9cc1c0cdea6e04582f9ed11b6b9a20ac107a369131d8",
     "CG-PART-LONG-OTHER": "sha256:c89d82e784eabc8d1dedaa42ef5be59badc4e12f7104e019aa565e7bddb8f458",

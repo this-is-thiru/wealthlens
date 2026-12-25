@@ -1195,6 +1195,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "CG-INDEXED-COST-LONG-TERM",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "CG-COST-FAIR-MARKET-VALUE",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

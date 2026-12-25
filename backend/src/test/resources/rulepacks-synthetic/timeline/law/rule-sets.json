@@ -32,6 +32,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-INDEXED-GAIN",
+      "_note": "Whether a bucket's gain is itself measured with its cost lifted by the Cost Inflation Index (1961 s.48 second proviso; W-640, D-1612): its term, asset kind, date of transfer and part (capitalgains.term, capitalgains.asset, capitalgains.transferred.on, capitalgains.part) and IsResident. Apart from RS-CG-INDEXED-COST, whose measure is only the cap's. A bucket no row meets keeps the cost it was measured with; a year with no row measures none",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-FULL-VALUE",
       "_note": "Whether a bucket's stamp duty value stands in place of what its sale fetched as the full value of the consideration (2025 s.78(1); 1961 s.50C(1); W-088g6): the asset kind (capitalgains.asset) and, in the definition, the tolerance within which the price stands. A bucket no row meets is computed on its price",
       "selection": "AT_MOST_ONE",
