@@ -104,7 +104,8 @@ missing, or a purpose lapse not longer than the erasure hold, is refused (`:34` 
 - **A request holds the account at once.** Sign-in, every token and the AMC billing ask `HeldAccounts`, and each holder's `hold` runs. A
   second request returns the same receipt.
 - **The erasure runs** once `erasure-hold` (P1Y) has passed. The job calls `erase` on every holder in order, the login last
-  (`PersonalDataHolder.java:43` – `:47`), then stamps `erased_at`.
+  (`PersonalDataHolder.java:43` – `:47`), then stamps `erased_at` and writes `unknown` over the email wherever a row that stays names the
+  person as its author, in every entity that embeds `AuditColumns` (`AuthorErasure.java`, W-689).
 - **A purpose lapse:** an account not signed in to for `purpose-lapse` (P3Y) gets a `PURPOSE_LAPSED` request and is erased in the same
   run, with no hold. An account with no sign-in recorded starts counting from the first run.
 - **Reapply after a restore:** every account erased at or after the snapshot is erased again, every hold asked then is held again, and

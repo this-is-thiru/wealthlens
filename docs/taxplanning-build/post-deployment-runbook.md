@@ -47,8 +47,8 @@ Every SQL step runs `psql` from the `postgres:18` image, in a folder of your own
 (`/w` inside). One host per database (W-337h, D-936, D-980); each has one role used by you, Flyway and the app, over TLS.
 Passwords are in your password manager only, never in the repo. The app works in schema `wealthlens` and never makes it (W-413,
 D-989); from V25 (W-399, D-1190) each module's tables are in a schema named after the module, and `wealthlens` holds Flyway's
-history only. `PSQL` puts `wealthlens` and the six module schemas on the search path, so a table name here finds its table
-before V25 and after it (a schema not yet made is skipped); a step that must name one schema names it.
+history only; V81 (W-694, D-1659) made them three. `PSQL` puts `wealthlens` and the three module schemas on the search path, so a table
+name here finds its table; a step that must name one schema names it.
 
 | Database | Host | Database, role | TLS |
 |---|---|---|---|
@@ -58,12 +58,12 @@ before V25 and after it (a schema not yet made is skipped); a step that must nam
 
 ```zsh
 set -a; source ~/wealthlens-runs/<env>.env; set +a
-PSQL() { docker run --rm -i -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" -e PGOPTIONS='-c search_path=wealthlens,auth,portfolio,brokercharges,corporate,shared,taxplanning' postgres:18 psql "host=<host> port=<port> dbname=<database> user=<role> sslmode=require" -v ON_ERROR_STOP=1 "$@"; }
+PSQL() { docker run --rm -i -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" -e PGOPTIONS='-c search_path=wealthlens,identity,portfolio,tax' postgres:18 psql "host=<host> port=<port> dbname=<database> user=<role> sslmode=require" -v ON_ERROR_STOP=1 "$@"; }
 ```
 
 `<env>` is `dev`, `staging` or `prod`; the host, port, database and role are the table's (prod: no `port=`, and
 `channel_binding=require` added). `-v email='<email>'` reaches a query as `:'email'`; `-v id=…` likewise. A step's SQL goes in as
-`<<< "…"` or `<<'EOF' … EOF` (`-c` does not substitute variables). `PSQL <<< "SHOW search_path;"` reads back the seven
+`<<< "…"` or `<<'EOF' … EOF` (`-c` does not substitute variables). `PSQL <<< "SHOW search_path;"` reads back the four
 schemas; if a host answers otherwise, name each table's schema by hand. Afterwards `unset DATABASE_PASSWORD JWT_SECURITY_KEY APP_PASSWORD`.
 
 ---
@@ -171,6 +171,13 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 |---|---|---|---|
 | W-694 | A, #201 | V81 | §1.93; this release, m1.92, carries it alone |
 
+The release after it, m1.93:
+
+| Item | Session, PR | Migration | What a database needs |
+|---|---|---|---|
+| W-689, W-701, W-702 | B, `m1.75` | none | Nothing. An import takes about a quarter less time |
+| W-700 | B, `m1.75` | none | §1.85 |
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
 **Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a
@@ -221,6 +228,25 @@ To remove aliases posted by mistake, back up first, then delete by the time of t
 PSQL <<< "\copy (SELECT * FROM instrument_aliases) TO '/w/instrument-aliases-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_aliases WHERE created_at >= :'since';"
 ```
+
+### 1.85 W-700 (D-1682) — traders' emails on company events · whoever runs the release · **every database · once, after V81**
+
+**Why.** Until `m1.91` a trade in a stock with a bonus or split wrote the trader's email on that event as `updated_by` (W-686). Only an administrator
+can change an event, so a row naming any other login names a trader.
+
+**Before (read-only, `PSQL`, §0.2).** Expected 0 on dev, 14 on staging and 14 on prod, unless a role changed since:
+
+```zsh
+PSQL <<< "SELECT count(*) FROM portfolio.corporate_action a JOIN identity.user_details u ON u.email = a.updated_by WHERE u.roles NOT LIKE '%SUPER_USER%';"
+```
+
+**Run it.** Back the database up first (the release's own dump serves):
+
+```zsh
+PSQL <<< "UPDATE portfolio.corporate_action a SET updated_by = 'unknown' FROM identity.user_details u WHERE u.email = a.updated_by AND u.roles NOT LIKE '%SUPER_USER%';"
+```
+
+**After.** The count is 0, and nothing else in the rows has changed. **A second run is safe:** it updates 0 rows. **Way back:** the backup.
 
 ### 1.93 W-694 (D-1659, V81) — one schema for each module · whoever runs the release · **every database · in a release of its own**
 

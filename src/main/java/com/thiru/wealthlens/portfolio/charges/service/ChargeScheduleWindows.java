@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 /**
  * Refuses two rate cards that would both price the same trade on the same day.
  *
- * <p>{@code findCandidates} matches {@code start_date <= d <= end_date}, inclusive at both ends. Two
+ * <p>{@code ChargeScheduleResolver} matches {@code start_date <= d <= end_date}, inclusive at both ends. Two
  * cards of one scope whose windows overlap are therefore both candidates for every day in the
  * overlap, and which one prices the trade is decided by the resolver's tie-break rather than by
  * anything a human intended. A rate is wrong by whatever the two cards disagree about, silently.

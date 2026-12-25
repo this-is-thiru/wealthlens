@@ -1282,7 +1282,7 @@ class ChargeSeederServiceTest {
     // ========================================
 
     /**
-     * {@code findCandidates} matches {@code start_date <= d <= end_date}, inclusive at both ends, so
+     * {@code ChargeScheduleResolver} matches {@code start_date <= d <= end_date}, inclusive at both ends, so
      * a card ending on the day its successor starts makes both candidates for that day. The
      * validator checks one card in isolation and cannot see it; publishing supersedes and cannot
      * produce it. Seeding several files can, and the result is a day priced by whichever card the

@@ -11,18 +11,15 @@ import org.springframework.data.repository.query.Param;
 
 public interface ChargeScheduleRepository extends JpaRepository<ChargeScheduleEntity, String> {
 
+    /** Every card of a broker that may price a trade, closed ones too: a backdated trade is priced by the card of its day (ADR-12). */
     @Query("SELECT s FROM ChargeScheduleEntity s WHERE s.brokerName = :brokerName"
-            + " AND (s.status IS NULL OR s.status <> com.thiru.wealthlens.shared.dto.enums.EntityStatus.INACTIVE)"
-            + " AND s.startDate <= :transactionDate"
-            + " AND (s.endDate IS NULL OR s.endDate >= :transactionDate)")
-    List<ChargeScheduleEntity> findCandidates(
-            @Param("brokerName") BrokerName brokerName, @Param("transactionDate") LocalDate transactionDate);
+            + " AND (s.status IS NULL OR s.status <> com.thiru.wealthlens.shared.dto.enums.EntityStatus.INACTIVE)")
+    List<ChargeScheduleEntity> findUsableByBroker(@Param("brokerName") BrokerName brokerName);
 
+    /** The same for the cards naming no broker, the statutory charges (D-380). */
     @Query("SELECT s FROM ChargeScheduleEntity s WHERE s.brokerName IS NULL"
-            + " AND (s.status IS NULL OR s.status <> com.thiru.wealthlens.shared.dto.enums.EntityStatus.INACTIVE)"
-            + " AND s.startDate <= :transactionDate"
-            + " AND (s.endDate IS NULL OR s.endDate >= :transactionDate)")
-    List<ChargeScheduleEntity> findStatutoryCandidates(@Param("transactionDate") LocalDate transactionDate);
+            + " AND (s.status IS NULL OR s.status <> com.thiru.wealthlens.shared.dto.enums.EntityStatus.INACTIVE)")
+    List<ChargeScheduleEntity> findUsableStatutory();
 
     Optional<ChargeScheduleEntity> findByScheduleCode(String scheduleCode);
 

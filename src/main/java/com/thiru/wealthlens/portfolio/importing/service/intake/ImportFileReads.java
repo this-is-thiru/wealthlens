@@ -7,12 +7,14 @@ import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.service.OpeningPositions.Checkpoint;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
+import com.thiru.wealthlens.portfolio.profitloss.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.trade.dto.StockLastTrade;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -50,14 +52,27 @@ public class ImportFileReads {
         }
     }
 
+    /** Reads every action of a file's stocks at once, so that each stock is not asked for by itself (W-702). */
+    public void readActionsOf(Collection<String> stockCodes) {
+        Map<String, List<CorporateActionEntity>> actions = current.get().actions();
+        stockCodes.forEach(stockCode -> actions.put(stockCode, new ArrayList<>()));
+        corporateActionRepository.findByStockCodeIn(stockCodes).forEach(action -> actions.get(action.getStockCode()).add(action));
+    }
+
     public List<CorporateActionEntity> actions(String stockCode, List<CorporateActionType> types) {
         FileReads reads = current.get();
         if (reads == null) {
             return corporateActionRepository.findByStockCodeAndTypeIn(stockCode, types);
         }
-        ActionKey key = new ActionKey(stockCode, List.copyOf(types));
-        return reads.actions().computeIfAbsent(key, lookup ->
-                corporateActionRepository.findByStockCodeAndTypeIn(lookup.stockCode(), lookup.types()));
+        return reads.actions().computeIfAbsent(stockCode, code -> corporateActionRepository.findByStockCodeIn(List.of(code))).stream()
+                .filter(action -> types.contains(action.getType())).toList();
+    }
+
+    /** One holder's year of profit and loss, read once by a group and folded into by each of its trades (W-702). */
+    public ProfitAndLossEntity year(String email, String holderId, String financialYear, Supplier<ProfitAndLossEntity> read) {
+        GroupReads reads = group.get();
+        return reads == null ? read.get()
+                : reads.years().computeIfAbsent(new YearKey(email, holderId, financialYear), ignored -> read.get());
     }
 
     public AccountHolderEntity holder(String email, String holderId, Supplier<AccountHolderEntity> resolve) {
@@ -72,7 +87,8 @@ public class ImportFileReads {
 
     /** Scopes facts that would be invalid after a rollback to one group attempt. */
     public <T> T duringGroup(Set<String> settled, Supplier<T> record) {
-        group.set(new GroupReads(settled, new HashSet<>(), new HashMap<>(), new HashSet<>(), new HashMap<>(), new HashMap<>()));
+        group.set(new GroupReads(settled, new HashSet<>(), new HashMap<>(), new HashSet<>(), new HashMap<>(), new HashMap<>(),
+                new HashMap<>()));
         try {
             return record.get();
         } finally {
@@ -166,13 +182,13 @@ public class ImportFileReads {
         return reads != null && reads.createdTransactions().remove(transactionId);
     }
 
-    private record FileReads(Map<ActionKey, List<CorporateActionEntity>> actions, Map<HolderKey, AccountHolderEntity> holders,
+    private record FileReads(Map<String, List<CorporateActionEntity>> actions, Map<HolderKey, AccountHolderEntity> holders,
                              Map<String, List<InstrumentAliasEntity>> isinAliases) {
     }
 
     private record GroupReads(Set<String> settled, Set<HoldingKey> locks, Map<TradeAccount, Map<String, LocalDate>> lastDates,
                               Set<String> createdTransactions, Map<HoldingKey, IntakeRows> intake,
-                              Map<HoldingKey, Optional<Checkpoint>> openings) {
+                              Map<HoldingKey, Optional<Checkpoint>> openings, Map<YearKey, ProfitAndLossEntity> years) {
     }
 
     private record IntakeRows(List<PendingTradeEntity> pending, Map<LocalDate, List<TransactionEntity>> trades) {
@@ -185,7 +201,7 @@ public class ImportFileReads {
         }
     }
 
-    private record ActionKey(String stockCode, List<CorporateActionType> types) {
+    private record YearKey(String email, String holderId, String financialYear) {
     }
 
     private record HolderKey(String email, String holderId) {

@@ -27,6 +27,7 @@ public class AccountErasureService {
 
     private final AccountErasureRequestRepository requests;
     private final List<PersonalDataHolder> holders;
+    private final AuthorErasure authorErasure;
     private final PrivacySettings privacy;
     private final RegisteredUsers registeredUsers;
     private final Clock clock;
@@ -84,7 +85,9 @@ public class AccountErasureService {
     public void erase(AccountErasureRequest request, LocalDateTime nowUtc) {
         holders.forEach(holder -> holder.erase(request.getEmail()));
         request.setErasedAt(nowUtc);
-        requests.save(request);
+        requests.saveAndFlush(request);
+        // Last, since saving the request writes back the author it was read with
+        authorErasure.erase(request.getEmail());
         log.info("Account erasure {} done", request.getId());
     }
 
@@ -102,7 +105,10 @@ public class AccountErasureService {
         }
         List<String> erased = requests.findByErasedAtGreaterThanEqual(snapshotTakenAt).stream()
                 .map(AccountErasureRequest::getEmail).distinct().toList();
-        erased.forEach(email -> holders.forEach(holder -> holder.erase(email)));
+        erased.forEach(email -> {
+            holders.forEach(holder -> holder.erase(email));
+            authorErasure.erase(email);
+        });
         List<AccountErasureRequest> open = requests.findByErasedAtIsNullAndRequestedAtGreaterThanEqual(snapshotTakenAt);
         open.forEach(request -> holders.forEach(holder -> holder.hold(request.getEmail(), request.getRequestedAt())));
         List<String> parts = holders.stream().flatMap(holder -> holder.reapply(snapshotTakenAt).stream()).toList();

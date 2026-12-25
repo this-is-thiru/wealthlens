@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.charges.entity.model.ChargeSummaryReport;
 import com.thiru.wealthlens.portfolio.charges.entity.model.MonthlyChargeSummary;
 import com.thiru.wealthlens.portfolio.charges.entity.model.YearlyChargeSummary;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.profitloss.dto.FinancialReportResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.ProfitAndLossResponse;
@@ -67,6 +68,7 @@ public class ProfitAndLossService {
     private final ProfitAndLossRepository profitAndLossRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final ChargeRecordingGateway chargeRecordingGateway;
+    private final ImportFileReads importFileReads;
     private final Clock clock;
 
     /** A P&L document's last-updated time, stored in UTC as every stored time is (W-402). */
@@ -320,8 +322,9 @@ public class ProfitAndLossService {
             throw new IllegalStateException("The trade " + profitLossContext.transactionId() + " names no account holder,"
                     + " so its profit and loss has no row to fold into");
         }
-        return profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(email, holderId, financialYear)
-                .orElse(new ProfitAndLossEntity(email, holderId, financialYear));
+        return importFileReads.year(email, holderId, financialYear, () -> profitAndLossRepository
+                .findByEmailAndAccountHolderIdAndFinancialYear(email, holderId, financialYear)
+                .orElseGet(() -> new ProfitAndLossEntity(email, holderId, financialYear)));
     }
 
     private static void foldGains(ProfitAndLossEntity profitAndLossEntity, InternalContext internalContext, LocalDateTime nowUtc) {

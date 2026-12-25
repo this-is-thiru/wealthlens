@@ -3,11 +3,11 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : Session A: W-694 (D-1659, V81), one schema for each module, in a release of its own, m1.92 (runbook §1.93), rehearsed on a copy of prod. Merged (#201); everything before it, both sessions', is released with m1.91.
+Item            : Session B: W-689, W-700 to W-702 (D-1681 to D-1684): an erased account's email leaves the rows that stay, and an import reads cards, events and the year once. Session A: W-695, W-696, W-697, W-699 on m1.101. W-694 (#201, V81) is release m1.92, alone.
 Stage           : The next release, both sessions, is the table in runbook §1. m1.91 is released; dev's four days of §1.81 and the old sales' charges of §1.82 wait for the owner.
-Last item commit: "docs: record release m1.91 on dev, staging and prod — the run log says what ran"
-Branch / PR     : none open.
-Current position: m1.91 (master at a9fdea3e5) on dev, staging, prod, at Flyway V80, with the same static data on each (runbook §1.92). Session A uses W-695 – W-699, D-1700 – D-1719, runbook §1.94 on, Flyway V82 on; B has its own ranges (W-680 – W-689, D-1672 – D-1699, runbook §1.85 – §1.89).
+Last item commit: "identity W-689, portfolio W-700 to W-702: take an erased account's email off the rows that stay, and read an import's cards, events and year once — each trade asked again (D-1681 to D-1684)"
+Branch / PR     : B: m1.75. A: m1.101.
+Current position: m1.91 (master at a9fdea3e5) on dev, staging, prod, at Flyway V80, with the same static data on each (runbook §1.92). Session A uses W-695 – W-699, D-1700 – D-1719, runbook §1.94 on, Flyway V82 on; B has its own ranges (W-689, W-700 – W-709, D-1681 – D-1699, runbook §1.85 – §1.89).
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
 Next step       : B: release m1.92 on the owner's word; A: an item of BACKLOG.md. B merges each green PR and prepares each release, both sessions' (owner, 2026-12-25). 4 to 5 items per PR. W-622c waits, as the owner's broker files hold no futures or options trade (to be ruled). Waiting on the owner: a CDSL or NSDL statement (W-588, then W-589).
 Rules learned   : Before staging or batching trade-path writes, map every write to one step from the code (8 revision rounds in e2/e3a). Test-only fixes are the builder's, reported (D-1454). Guard a check by locking what it reads, never by listing writers (D-1458). A change to lock order runs every *ConcurrencyIntegrationTest (D-1463). A plan names every delete by table and method, leaves no point a read can settle, and refolds only the rows the original writer wrote (W-586g g3).
