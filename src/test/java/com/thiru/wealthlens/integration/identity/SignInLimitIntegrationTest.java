@@ -3,10 +3,10 @@ package com.thiru.wealthlens.integration.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
-import com.thiru.wealthlens.auth.entity.UserDetail;
+import com.thiru.wealthlens.identity.auth.entity.UserDetail;
+import com.thiru.wealthlens.identity.privacy.AccountErasureRequest;
+import com.thiru.wealthlens.identity.privacy.AccountErasureRequestRepository;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.shared.privacy.AccountErasureRequest;
-import com.thiru.wealthlens.shared.privacy.AccountErasureRequestRepository;
 import com.thiru.wealthlens.testsupport.SettableClock;
 import java.io.IOException;
 import java.net.URI;

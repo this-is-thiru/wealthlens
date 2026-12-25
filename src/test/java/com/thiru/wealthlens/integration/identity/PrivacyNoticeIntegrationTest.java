@@ -2,11 +2,11 @@ package com.thiru.wealthlens.integration.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.identity.privacy.AccountErasureReceipt;
+import com.thiru.wealthlens.identity.privacy.GrievanceReceipt;
+import com.thiru.wealthlens.identity.privacy.PrivacyNotice;
+import com.thiru.wealthlens.identity.privacy.PrivacyRight;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.shared.privacy.AccountErasureReceipt;
-import com.thiru.wealthlens.shared.privacy.GrievanceReceipt;
-import com.thiru.wealthlens.shared.privacy.PrivacyNotice;
-import com.thiru.wealthlens.shared.privacy.PrivacyRight;
 import com.thiru.wealthlens.taxplanning.erasure.ErasureReceipt;
 import java.io.IOException;
 import java.net.URI;

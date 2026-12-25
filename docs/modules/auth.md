@@ -1,4 +1,4 @@
-# Module `auth` — accounts, sign-in, tokens
+# `identity.auth` — accounts, sign-in, tokens
 
 > W-357b4 (D-905), written from the code at `review/taxplanning` on 2026-11-22. Every claim cites the line it was read from. Template:
 > `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a.
@@ -12,8 +12,9 @@ server, configured here.
 
 ## 2. Boundaries
 
-- `OPEN` module, `allowedDependencies = {"shared"}` (`src/main/java/com/thiru/wealthlens/auth/package-info.java:1` – `:5`).
-- **From `shared` it uses:**
+- A package of the `identity` module (`OPEN`, `allowedDependencies = {"shared"}`), beside `privacy`; it was the module `auth` until W-679
+  (D-1654). Its tables stay in the schema `auth`.
+- **From `shared` and `identity.privacy` it uses:**
   - `ApiZones` (`config/AuthConfig.java:4`);
   - `ProcessingLogFilter` (`:3`);
   - `HeldAccounts`, `PrivacyConsents` and `PrivacyNotice` (`service/AuthService.java:10` – `:12`);

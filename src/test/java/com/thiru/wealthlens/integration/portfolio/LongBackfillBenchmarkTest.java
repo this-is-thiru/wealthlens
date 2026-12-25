@@ -7,7 +7,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
 
-import com.thiru.wealthlens.auth.config.AccessTokenConfig;
+import com.thiru.wealthlens.identity.auth.config.AccessTokenConfig;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuild;

@@ -12,8 +12,7 @@ merger, a segregated portfolio, a rights issue, a buyback, a dividend, or a chan
 once, for everyone. Each user then **performs** a quarter's actions on their own lots, broker by
 broker. A trade never waits for one (W-540d3c): a split, bonus, demerger or conversion due before a new trade is performed first, from the trade
 path, through `DueCorporateActions` (an event `portfolio` publishes, `CorporateActionsDue`); a trade dated before one already
-performed rebuilds its holding to take it, or is refused naming it (`portfolio`). Trades held `TEMPORARY` before W-540d3c wait for a
-redrive until W-540m removes it.
+performed rebuilds its holding to take it, or is refused naming it (`portfolio`).
 
 ## 2. Boundaries
 
@@ -136,13 +135,12 @@ staged again. A refused recording throws inside the transaction and leaves the s
 1. **The quarter** is that `month` (JANUARY, APRIL, JULY or OCTOBER) of `year`, to the day before the next quarter starts (`:147` – `:157`).
 2. **The actions:** those performable types with a record date inside it, oldest record date first, then priority (W-314;
    `repository/CorporateActionRepository.java:26` – `:28`).
-3. **Skipped:** an action on a stock this user holds a `TEMPORARY` trade in from before its record date (`:184` – `:194`).
-4. **Skipped:** an action already performed for this broker, where the guard row's `action_date` is on or after the action's
-   **ex-date**, the date step 5 writes there (`:208` – `:216`; W-381a). The trade block (`TemporaryTransactionService.isCorporateActionToPerform`)
+3. **Skipped:** an action already performed for this broker, where the guard row's `action_date` is on or after the action's
+   **ex-date**, the date step 4 writes there (`:208` – `:216`; W-381a). The trade block (`TemporaryTransactionService.isCorporateActionToPerform`)
    reads the guard the same way.
-5. **Applied:** the rest, to this broker's lots bought **before** the record date (`portfolio`'s `stocksForCorporateActions`). Then a guard row
+4. **Applied:** the rest, to this broker's lots bought **before** the record date (`portfolio`'s `stocksForCorporateActions`). Then a guard row
    is written with the **ex-date** as its `action_date` (`:297`, `:449`, `:477`, `:656`).
-6. **No lots:** a user with none still gets the guard row (`:646` – `:652`).
+5. **No lots:** a user with none still gets the guard row (`:646` – `:652`).
 
 **A bonus** (`:269` – `:413`), per **account holder** at the broker (W-312, `:297` – `:317`):
 - **Count:** the holder's whole shares × new ÷ old, rounded down to whole shares (`:323` – `:327`).
@@ -269,5 +267,5 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 
 ## 9. Not covered here
 
-- How a trade is held `TEMPORARY` and redriven, the lots: `portfolio`.
+- The lots: `portfolio`.
 - A bonus's holding period in tax: `taxengine` (D-307).

@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.service;
 
+import com.thiru.wealthlens.identity.privacy.PersonalDataHolder;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.privacy.PersonalDataHolder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

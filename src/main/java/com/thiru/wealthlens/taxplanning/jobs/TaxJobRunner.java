@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.jobs;
 
-import com.thiru.wealthlens.auth.config.SecurityAuditorAware;
+import com.thiru.wealthlens.identity.auth.config.SecurityAuditorAware;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;

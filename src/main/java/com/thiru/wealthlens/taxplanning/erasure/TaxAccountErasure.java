@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.erasure;
 
-import com.thiru.wealthlens.shared.privacy.PersonalDataHolder;
+import com.thiru.wealthlens.identity.privacy.PersonalDataHolder;
 import com.thiru.wealthlens.taxplanning.compute.DraftComputationRepository;
 import com.thiru.wealthlens.taxplanning.jobs.ProfileRemoval;
 import com.thiru.wealthlens.taxplanning.profile.ProfileErasure;

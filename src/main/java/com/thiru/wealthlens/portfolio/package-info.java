@@ -1,6 +1,6 @@
 @ApplicationModule(
     type = ApplicationModule.Type.OPEN,
-    allowedDependencies = {"shared", "auth"}
+    allowedDependencies = {"shared", "identity"}
 )
 package com.thiru.wealthlens.portfolio;
 

@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.erasure;
 
-import com.thiru.wealthlens.shared.privacy.PrivacySettings;
+import com.thiru.wealthlens.identity.privacy.PrivacySettings;
 import com.thiru.wealthlens.taxplanning.profile.ProfileErasure;
 import com.thiru.wealthlens.taxplanning.profile.ProfileErasureRepository;
 import com.thiru.wealthlens.taxplanning.profile.TaxProfileService;

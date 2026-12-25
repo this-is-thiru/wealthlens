@@ -16,8 +16,8 @@ Each module is a package under `com.thiru.wealthlens` whose `package-info.java` 
 | `portfolio.charges` | the charge engine: rate cards, the charge catalogue, charges recorded per trade, AMC |
 | `taxplanning` | taxpayer profiles, tax-year workspaces, filing drafts, computations, documents |
 | `taxengine` | the tax computation itself, from versioned rule packs (`src/main/resources/rulepacks/`) |
-| `auth` | registration, sign-in, access and refresh tokens |
-| `shared` | errors, route zones, privacy records, audit columns, utilities |
+| `identity` | registration, sign-in, tokens (`auth`); consent, grievances, breach notices, erasure (`privacy`) |
+| `shared` | errors, route zones, audit columns, utilities |
 
 ## Build, run, test
 

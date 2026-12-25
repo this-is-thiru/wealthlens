@@ -172,7 +172,8 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | W-675 | A, #190 | none | Nothing: classes and tests moved, routes and tables unchanged |
 | W-676 | A, #191 | none | Nothing. The jar is built with `./mvnw clean package` and is `target/wealthlens.jar`, no longer under `backend/`: a deploy script that names the old path needs the new one |
 | W-677 | A, #193 | none | Nothing: classes moved, routes, tables and schemas unchanged |
-| W-678 | A, `m1.94` | none | Nothing: classes moved, routes, tables and schemas unchanged |
+| W-678 | A, #194 | none | Nothing: classes moved, routes, tables and schemas unchanged |
+| W-679 | A, `m1.95` | none | Nothing: classes moved, routes, tables and schemas unchanged |
 | W-666a | B, `m1.75` | none | Nothing: the one-time review of charge gaps is gone |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**

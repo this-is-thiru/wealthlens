@@ -3,9 +3,9 @@ package com.thiru.wealthlens.integration.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
-import com.thiru.wealthlens.auth.dto.LoginRequest;
-import com.thiru.wealthlens.auth.entity.UserDetail;
-import com.thiru.wealthlens.auth.service.LoginErasure;
+import com.thiru.wealthlens.identity.auth.dto.LoginRequest;
+import com.thiru.wealthlens.identity.auth.entity.UserDetail;
+import com.thiru.wealthlens.identity.auth.service.LoginErasure;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import java.io.IOException;
 import java.net.URI;
