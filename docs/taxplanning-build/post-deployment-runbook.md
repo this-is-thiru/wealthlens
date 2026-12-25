@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.92` (PR #201, merge c4a8cc4b9), at Flyway v81.
+hosted. Dev, staging and prod run `m1.93` (PRs #203 and #204, merge fccaecc81), at Flyway v81.
 
 | § | What | When |
 |---|---|---|
@@ -165,17 +165,17 @@ refuse share trades. A sale of a fund with no holdings figures is recorded as no
 each module, every row kept. It was removed (run log; its text is in git at `c4a8cc4b9`). `m1.91` and older do not start on this layout: run
 `docs/taxplanning-build/tools/undo_v81.sql` first, as that text says.
 
+§1.85 (W-700, D-1682) ran on dev, staging and prod with `m1.93` on 2026-12-25 via `deploy-m1.93.sh`: traders' emails on company events 0, 14 and 14 → 0.
+It was removed (run log; its text is in git at `fccaecc81`). Way back: each database's dump taken before the release.
+
 W-654 (D-1639) made the static data the same on dev, staging and prod on 2026-12-25 via `align-w654.sh` (run log): each dumped first, 186, 94 and 93
 differences → 0 on each, users' rows and the rebuild differences unchanged. Keeping it so is §1.92.
 
-**The next release, both sessions.** One release carries everything on `master` after `c4a8cc4b9`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `fccaecc81`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-689, W-701, W-702 | B, #203 | none | Nothing. An import takes about a quarter less time |
-| W-700 | B, #203 | none | §1.85 |
-| W-695, W-696, W-697, W-699 | A, `m1.101` | none | Nothing: no figure changes; the instruments list also takes `stockCodes` |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -227,25 +227,6 @@ To remove aliases posted by mistake, back up first, then delete by the time of t
 PSQL <<< "\copy (SELECT * FROM instrument_aliases) TO '/w/instrument-aliases-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_aliases WHERE created_at >= :'since';"
 ```
-
-### 1.85 W-700 (D-1682) — traders' emails on company events · whoever runs the release · **every database · once, after V81**
-
-**Why.** Until `m1.91` a trade in a stock with a bonus or split wrote the trader's email on that event as `updated_by` (W-686). Only an administrator
-can change an event, so a row naming any other login names a trader.
-
-**Before (read-only, `PSQL`, §0.2).** Expected 0 on dev, 14 on staging and 14 on prod, unless a role changed since:
-
-```zsh
-PSQL <<< "SELECT count(*) FROM portfolio.corporate_action a JOIN identity.user_details u ON u.email = a.updated_by WHERE u.roles NOT LIKE '%SUPER_USER%';"
-```
-
-**Run it.** Back the database up first (the release's own dump serves):
-
-```zsh
-PSQL <<< "UPDATE portfolio.corporate_action a SET updated_by = 'unknown' FROM identity.user_details u WHERE u.email = a.updated_by AND u.roles NOT LIKE '%SUPER_USER%';"
-```
-
-**After.** The count is 0, and nothing else in the rows has changed. **A second run is safe:** it updates 0 rows. **Way back:** the backup.
 
 ### 1.92 W-654 (D-1639) — the static data is the same on every database · whoever runs the release or load · **after every release and every load of static data**
 
@@ -793,3 +774,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-25 | staging | start `m1.92` (c4a8cc4b9; PR #201: W-694, V81; §1.93), `deploy-m1.92.sh` | session B, on the owner's word | dump `staging-pre-m1.92.dump` 902178 B; v80 → v81, 0 failed; tables identity 10, portfolio 32, tax 26, wealthlens 1; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rate cards 86; the searches match the database's counts; rebuild differences 251, as before; sign-in 200 — OK |
 | 2026-12-25 | prod | start `m1.92` (c4a8cc4b9; PR #201: W-694, V81; §1.93), `deploy-m1.92.sh` | session B, on the owner's word | dump `prod-pre-m1.92.dump` 908168 B; v80 → v81, 0 failed; tables identity 10, portfolio 32, tax 26, wealthlens 1; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rate cards 86; the searches match the database's counts; rebuild differences 272, as before; sign-in 200 — OK |
 | 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.92` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-25 | dev | start `m1.93` (fccaecc81; PRs #203 and #204: W-689, W-700 to W-702, W-695 to W-697, W-699; no migration) and §1.85, `deploy-m1.93.sh` | session B, on the owner's word | dump `dev-pre-m1.93.dump` 1582902 B; v81, 0 failed; company events naming a trader 0 → 0, a second statement 0, their other columns unchanged; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before — OK |
+| 2026-12-25 | staging | start `m1.93` (fccaecc81; PRs #203 and #204: W-689, W-700 to W-702, W-695 to W-697, W-699; no migration) and §1.85, `deploy-m1.93.sh` | session B, on the owner's word | dump `staging-pre-m1.93.dump` 902170 B; v81, 0 failed; company events naming a trader 14 → 0, a second statement 0, their other columns unchanged; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before — OK |
+| 2026-12-25 | prod | start `m1.93` (fccaecc81; PRs #203 and #204: W-689, W-700 to W-702, W-695 to W-697, W-699; no migration) and §1.85, `deploy-m1.93.sh` | session B, on the owner's word | dump `prod-pre-m1.93.dump` 908204 B; v81, 0 failed; company events naming a trader 14 → 0, a second statement 0, their other columns unchanged; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before — OK |
+| 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.93` | session B | `static data: 0 differences between dev, staging, prod` — OK |
