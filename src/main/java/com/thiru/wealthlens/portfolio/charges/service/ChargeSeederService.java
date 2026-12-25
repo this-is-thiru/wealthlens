@@ -19,10 +19,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -211,11 +214,12 @@ public class ChargeSeederService {
      */
     public List<ChargeScheduleDrift> findDrift() {
         List<ChargeScheduleDrift> drift = new ArrayList<>();
+        Map<String, ChargeScheduleEntity> cards = chargeScheduleRepository.findAll().stream()
+                .collect(Collectors.toMap(ChargeScheduleEntity::getScheduleCode, Function.identity()));
 
         for (Resource file : scheduleFiles()) {
             ChargeScheduleEntity shipped = read(file, ChargeScheduleEntity::new);
-            ChargeScheduleEntity onFile =
-                    chargeScheduleRepository.findByScheduleCode(shipped.getScheduleCode()).orElse(null);
+            ChargeScheduleEntity onFile = cards.get(shipped.getScheduleCode());
 
             if (onFile == null) {
                 drift.add(ChargeScheduleDrift.absent(shipped.getScheduleCode(), file.getFilename()));
@@ -381,10 +385,11 @@ public class ChargeSeederService {
      */
     public List<ChargeInstrumentDrift> findInstrumentDrift() {
         List<ChargeInstrumentDrift> drift = new ArrayList<>();
+        Map<ProfileVersion, ChargeInstrumentEntity> profiles = chargeInstrumentRepository.findAll().stream()
+                .collect(Collectors.toMap(ProfileVersion::of, Function.identity()));
         for (Resource file : instrumentFiles()) {
             ChargeInstrumentEntity shipped = read(file, ChargeInstrumentEntity::new);
-            ChargeInstrumentEntity onFile = chargeInstrumentRepository
-                    .findByStockCodeAndStartDate(shipped.getStockCode(), shipped.getStartDate()).orElse(null);
+            ChargeInstrumentEntity onFile = profiles.get(ProfileVersion.of(shipped));
 
             if (onFile == null) {
                 drift.add(ChargeInstrumentDrift.absent(shipped.getStockCode(), shipped.getStartDate(), file.getFilename()));
@@ -397,6 +402,14 @@ public class ChargeSeederService {
             }
         }
         return drift;
+    }
+
+    /** What names one scheme profile: a scheme that changed its load has one for each start date. */
+    private record ProfileVersion(String stockCode, LocalDate startDate) {
+
+        private static ProfileVersion of(ChargeInstrumentEntity profile) {
+            return new ProfileVersion(profile.getStockCode(), profile.getStartDate());
+        }
     }
 
     /**

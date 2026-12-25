@@ -7,7 +7,9 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.holding.dto.OpenLot;
@@ -211,8 +213,8 @@ class HeldAssetsViewServiceTest {
         // Given
         when(openLotsService.openLots(EMAIL, ASHA)).thenReturn(List.of(lot("UNIT", "2025-06-01", 4)));
         when(instrumentService.kindsOf(Set.of("UNIT"))).thenReturn(Map.of("UNIT", kind));
-        lenient().when(instrumentFundSharesService.sharesFor("UNIT", new FinancialYear(2026)))
-                .thenReturn(Optional.of(new FundShares(9_990, 10, 0, 0, 0)));
+        lenient().when(instrumentFundSharesService.sharesByYear(Set.of("UNIT")))
+                .thenReturn(Map.of("UNIT", Map.of(new FinancialYear(2026), new FundShares(9_990, 10, 0, 0, 0))));
         when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null && facts.assetKind().equals(asset)
                 && Objects.equals(facts.counts().get("capitalgains.fund.equity.listed"), listedEquity))))
                 .thenReturn(new TaxCalculator.HeldTerm("LONG_TERM", ROW, Optional.of(12), Optional.of(LocalDate.of(2026, 6, 2))));
@@ -229,7 +231,7 @@ class HeldAssetsViewServiceTest {
         // Given — a fund unit's term turns on the fund's shares for the year read (W-437a2, D-1073)
         OpenLot fund = lot("FUND", AssetType.MUTUAL_FUND, "2025-06-01", 4);
         when(openLotsService.openLots(EMAIL, ASHA)).thenReturn(List.of(fund));
-        when(instrumentFundSharesService.sharesFor(eq("FUND"), any())).thenReturn(Optional.empty());
+        when(instrumentFundSharesService.sharesByYear(Set.of("FUND"))).thenReturn(Map.of());
 
         // When
         HeldAssetsView.Lot lot = service.view(EMAIL, "p1", Optional.of(READ_ON), Optional.empty()).lots().getFirst();
@@ -246,9 +248,8 @@ class HeldAssetsViewServiceTest {
         // Given — read on 6 November 2026, in TY 2026-27
         OpenLot fund = lot("FUND", AssetType.MUTUAL_FUND, "2025-06-01", 4);
         when(openLotsService.openLots(EMAIL, ASHA)).thenReturn(List.of(fund));
-        when(instrumentFundSharesService.sharesFor("FUND", new FinancialYear(2026))).thenReturn(Optional.empty());
-        when(instrumentFundSharesService.sharesFor("FUND", new FinancialYear(2025)))
-                .thenReturn(Optional.of(new FundShares(9_650, 350, 0, 0, 0)));
+        when(instrumentFundSharesService.sharesByYear(Set.of("FUND")))
+                .thenReturn(Map.of("FUND", Map.of(new FinancialYear(2025), new FundShares(9_650, 350, 0, 0, 0))));
         when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null
                 && facts.counts().get("capitalgains.fund.equity.listed") == 9_650L)))
                 .thenReturn(new TaxCalculator.HeldTerm("LONG_TERM", ROW, Optional.of(12), Optional.of(LocalDate.of(2026, 6, 2))));
@@ -267,8 +268,8 @@ class HeldAssetsViewServiceTest {
         // Given
         OpenLot fund = lot("FUND", AssetType.MUTUAL_FUND, "2025-06-01", 4);
         when(openLotsService.openLots(EMAIL, ASHA)).thenReturn(List.of(fund));
-        when(instrumentFundSharesService.sharesFor("FUND", new FinancialYear(2026)))
-                .thenReturn(Optional.of(new FundShares(9_650, 350, 0, 0, 0)));
+        when(instrumentFundSharesService.sharesByYear(Set.of("FUND")))
+                .thenReturn(Map.of("FUND", Map.of(new FinancialYear(2026), new FundShares(9_650, 350, 0, 0, 0))));
         engineAnswers("2025-06-01", READ_ON, "LONG_TERM", "2026-06-02");
 
         // When
@@ -276,6 +277,23 @@ class HeldAssetsViewServiceTest {
 
         // Then
         assertThat(lot.estimatedFromYear()).isNull();
+    }
+
+    /** W-685: read for each lot, they took a holder of 344 lots a minute and a half. */
+    @Test
+    void view_whenManyLotsAreHeld_readsThePersonAndTheStocksFactsOnce() {
+        // Given
+        when(openLotsService.openLots(EMAIL, ASHA)).thenReturn(List.of(lot("FUND", AssetType.MUTUAL_FUND, "2025-06-01", 4),
+                lot("FUND", AssetType.MUTUAL_FUND, "2025-07-01", 5), lot("DEBT", AssetType.MUTUAL_FUND, "2025-08-01", 6)));
+
+        // When
+        service.view(EMAIL, "p1", Optional.of(READ_ON), Optional.empty());
+
+        // Then
+        verify(assembler).onFile(profile);
+        verify(instrumentService).kindsOf(Set.of("FUND", "DEBT"));
+        verify(instrumentFundSharesService).sharesByYear(Set.of("FUND", "DEBT"));
+        verifyNoMoreInteractions(instrumentService, instrumentFundSharesService);
     }
 
     @Test
@@ -317,8 +335,8 @@ class HeldAssetsViewServiceTest {
         // Given — a Specified Mutual Fund's unit bought on or after 1-4-2023 (s.76(2)(a)): the row names no period
         OpenLot fund = lot("DEBT", AssetType.MUTUAL_FUND, "2023-06-01", 4);
         when(openLotsService.openLots(EMAIL, ASHA)).thenReturn(List.of(fund));
-        when(instrumentFundSharesService.sharesFor(eq("DEBT"), any()))
-                .thenReturn(Optional.of(new FundShares(0, 9_000, 0, 0, 0)));
+        when(instrumentFundSharesService.sharesByYear(Set.of("DEBT")))
+                .thenReturn(Map.of("DEBT", Map.of(new FinancialYear(2026), new FundShares(0, 9_000, 0, 0, 0))));
         when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null
                 && facts.counts().get("capitalgains.fund.debt") == 9_000L)))
                 .thenReturn(new TaxCalculator.HeldTerm("SHORT_TERM", "CG-TERM-UNIT-SPECIFIED", Optional.empty(), Optional.empty()));

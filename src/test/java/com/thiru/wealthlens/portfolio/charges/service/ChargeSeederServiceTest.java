@@ -45,6 +45,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -382,6 +383,7 @@ class ChargeSeederServiceTest {
         });
         when(chargeScheduleRepository.findByScheduleCode(anyString()))
                 .thenAnswer(call -> shipped(call.getArgument(0)));
+        cardsOnFile(_ -> { });
         when(chargeInstrumentRepository.findByStockCodeAndStartDate(anyString(), any()))
                 .thenReturn(Optional.of(new ChargeInstrumentEntity()));
 
@@ -399,8 +401,7 @@ class ChargeSeederServiceTest {
     @Test
     void findDrift_whenTheDatabaseMatchesTheShippedFiles_reportsNothing() {
         // Given — the ordinary state. Every shipped card is on file exactly as shipped.
-        when(chargeScheduleRepository.findByScheduleCode(anyString())).thenAnswer(call ->
-                shipped(call.getArgument(0)));
+        cardsOnFile(_ -> { });
 
         // When / Then
         assertThat(seeder.findDrift()).isEmpty();
@@ -413,17 +414,13 @@ class ChargeSeederServiceTest {
         // silently, for ever, with the repository and the database disagreeing about what every
         // user is charged. Skipping is right — an operator's correction must survive a restart —
         // but doing it without saying so is not.
-        when(chargeScheduleRepository.findByScheduleCode(anyString())).thenAnswer(call -> {
-            Optional<ChargeScheduleEntity> onFile = shipped(call.getArgument(0));
-            onFile.ifPresent(card -> {
-                if ("ZERODHA_EQ_DELIVERY_2025_04".equals(card.getScheduleCode())) {
-                    card.getRules().stream()
-                            .filter(rule -> "DP".equals(rule.getCode()))
-                            .forEach(rule -> rule.setFlatAmount(99.0));
-                    card.setVerifiedOn(null);
-                }
-            });
-            return onFile;
+        cardsOnFile(card -> {
+            if ("ZERODHA_EQ_DELIVERY_2025_04".equals(card.getScheduleCode())) {
+                card.getRules().stream()
+                        .filter(rule -> "DP".equals(rule.getCode()))
+                        .forEach(rule -> rule.setFlatAmount(99.0));
+                card.setVerifiedOn(null);
+            }
         });
 
         // When
@@ -440,7 +437,7 @@ class ChargeSeederServiceTest {
     void findDrift_whenAShippedCardIsNotOnFileAtAll_reportsItAsAbsent() {
         // Given — a card that a deployment has not applied yet, which is a different problem from a
         // card that was applied and then changed, and needs a different fix
-        when(chargeScheduleRepository.findByScheduleCode(anyString())).thenReturn(Optional.empty());
+        when(chargeScheduleRepository.findAll()).thenReturn(List.of());
 
         // When
         List<ChargeScheduleDrift> drift = seeder.findDrift();
@@ -459,13 +456,9 @@ class ChargeSeederServiceTest {
         // The id is not enough to prove this. It is @JsonIgnore'd on the entity, so it never reaches
         // the comparison whatever this method does — which is exactly what mutation testing said
         // when deleting the exclusion left every test green.
-        when(chargeScheduleRepository.findByScheduleCode(anyString())).thenAnswer(call -> {
-            Optional<ChargeScheduleEntity> onFile = shipped(call.getArgument(0));
-            onFile.ifPresent(card -> {
-                card.setId("database-generated-id");
-                stampAuditMetadata(card);
-            });
-            return onFile;
+        cardsOnFile(card -> {
+            card.setId("database-generated-id");
+            stampAuditMetadata(card);
         });
 
         // When / Then
@@ -644,26 +637,47 @@ class ChargeSeederServiceTest {
 
     /** The shipped file, parsed fresh, standing in for a database that seeded it earlier. */
     private Optional<ChargeScheduleEntity> shipped(String scheduleCode) {
+        return shippedCards().stream().filter(card -> card.getScheduleCode().equals(scheduleCode)).findFirst();
+    }
+
+    private List<ChargeScheduleEntity> shippedCards() {
         try {
             return Arrays.stream(new PathMatchingResourcePatternResolver()
                             .getResources("classpath*:data/charges/*.json"))
                     .filter(resource -> !"charge-catalogue.json".equals(resource.getFilename()))
                     .map(resource -> seeder.read(resource, ChargeScheduleEntity::new))
-                    .filter(card -> card.getScheduleCode().equals(scheduleCode))
-                    .findFirst();
+                    .toList();
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
     }
 
+    /** Every shipped card on file, each edited as a database's own might have been since. */
+    private void cardsOnFile(Consumer<ChargeScheduleEntity> edit) {
+        List<ChargeScheduleEntity> cards = shippedCards();
+        cards.forEach(edit);
+        when(chargeScheduleRepository.findAll()).thenReturn(cards);
+    }
+
+    /** Every shipped scheme profile on file, each edited as a database's own might have been since. */
+    private void profilesOnFile(Consumer<ChargeInstrumentEntity> edit) {
+        List<ChargeInstrumentEntity> profiles = shippedProfiles();
+        profiles.forEach(edit);
+        when(chargeInstrumentRepository.findAll()).thenReturn(profiles);
+    }
+
     /** The shipped scheme profile, parsed fresh, standing in for a database that seeded it earlier. */
     private Optional<ChargeInstrumentEntity> shippedProfile(String stockCode, LocalDate startDate) {
+        return shippedProfiles().stream()
+                .filter(profile -> profile.getStockCode().equals(stockCode) && profile.getStartDate().equals(startDate)).findFirst();
+    }
+
+    private List<ChargeInstrumentEntity> shippedProfiles() {
         try {
             return Arrays.stream(new PathMatchingResourcePatternResolver()
                             .getResources("classpath*:data/charges/instruments/*.json"))
                     .map(resource -> seeder.read(resource, ChargeInstrumentEntity::new))
-                    .filter(profile -> profile.getStockCode().equals(stockCode) && profile.getStartDate().equals(startDate))
-                    .findFirst();
+                    .toList();
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -674,8 +688,7 @@ class ChargeSeederServiceTest {
     @Test
     void findInstrumentDrift_whenTheDatabaseMatchesTheShippedFiles_reportsNothing() {
         // Given — every shipped profile is on file exactly as shipped
-        when(chargeInstrumentRepository.findByStockCodeAndStartDate(anyString(), any()))
-                .thenAnswer(call -> shippedProfile(call.getArgument(0), call.getArgument(1)));
+        profilesOnFile(_ -> { });
 
         // When / Then
         assertThat(seeder.findInstrumentDrift()).isEmpty();
@@ -686,14 +699,10 @@ class ChargeSeederServiceTest {
         // Given — the seeder is idempotent by scrip and start date, so a profile already on file is skipped however
         // far it has drifted from the file that ships beside it: silently, with the repository and the database
         // disagreeing about what a fund's redemptions cost
-        when(chargeInstrumentRepository.findByStockCodeAndStartDate(anyString(), any())).thenAnswer(call -> {
-            Optional<ChargeInstrumentEntity> onFile = shippedProfile(call.getArgument(0), call.getArgument(1));
-            onFile.ifPresent(profile -> {
-                if ("HDFCLIQUID".equals(profile.getStockCode())) {
-                    profile.setSourceUrl("https://someone-edited-this.test");
-                }
-            });
-            return onFile;
+        profilesOnFile(profile -> {
+            if ("HDFCLIQUID".equals(profile.getStockCode())) {
+                profile.setSourceUrl("https://someone-edited-this.test");
+            }
         });
 
         // When
@@ -711,7 +720,7 @@ class ChargeSeederServiceTest {
     void findInstrumentDrift_whenAShippedProfileIsNotOnFileAtAll_reportsItAsAbsent() {
         // Given — a profile a deployment has not applied yet, a different problem from one that was applied and then
         // changed, needing a different fix
-        when(chargeInstrumentRepository.findByStockCodeAndStartDate(anyString(), any())).thenReturn(Optional.empty());
+        when(chargeInstrumentRepository.findAll()).thenReturn(List.of());
 
         // When
         List<ChargeInstrumentDrift> drift = seeder.findInstrumentDrift();
