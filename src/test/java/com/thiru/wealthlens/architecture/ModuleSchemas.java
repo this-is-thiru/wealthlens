@@ -19,8 +19,9 @@ final class ModuleSchemas {
 
     private static final String ROOT = "com.thiru.wealthlens.";
 
-    /** Modules that became folders of portfolio (W-677) and kept their schemas, so that no table moved. */
-    private static final Map<String, String> SCHEMAS_KEPT = Map.of("portfolio.event", "corporate", "portfolio.charges", "brokercharges");
+    /** Modules that became folders of another (W-677, W-679) and kept their schemas, so that no table moved. */
+    private static final Map<String, String> SCHEMAS_KEPT = Map.of("portfolio.event", "corporate", "portfolio.charges", "brokercharges",
+            "identity.auth", "auth", "identity.privacy", "shared");
 
     private ModuleSchemas() {
     }

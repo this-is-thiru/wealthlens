@@ -2,9 +2,9 @@ package com.thiru.wealthlens.integration.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.auth.entity.RefreshToken;
-import com.thiru.wealthlens.auth.entity.UserDetail;
-import com.thiru.wealthlens.auth.repository.RefreshTokenRepository;
+import com.thiru.wealthlens.identity.auth.entity.RefreshToken;
+import com.thiru.wealthlens.identity.auth.entity.UserDetail;
+import com.thiru.wealthlens.identity.auth.repository.RefreshTokenRepository;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;

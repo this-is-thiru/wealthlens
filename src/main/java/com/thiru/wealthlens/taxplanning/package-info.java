@@ -7,7 +7,7 @@
  */
 @ApplicationModule(
     type = ApplicationModule.Type.CLOSED,
-    allowedDependencies = {"shared", "auth", "taxengine :: *", "portfolio"}
+    allowedDependencies = {"shared", "identity", "taxengine :: *", "portfolio"}
 )
 package com.thiru.wealthlens.taxplanning;
 

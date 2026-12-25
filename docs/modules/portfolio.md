@@ -54,8 +54,6 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `GET /api/v1/me/portfolio/holding-entries/{id}` | me | → one entry of any kind, by the id a holding's `acquisitions` names; 404 for an unknown, voided or other user's | the same |
 | `GET /api/v1/me/portfolio/transactions` | me | → trades only (shares also arrive by allotment, gift and transfer: `holding-entries`): a page of `TransactionResponse`, newest first, each with its charges | `trade/controller/TransactionController.java:32` – `:35`; `trade/service/TransactionService.java:128` – `:163` |
 | `POST /api/v1/me/portfolio/transactions/search` | me | `BulkGetRequest` → a page of matches | `TransactionController.java:26` – `:30` |
-| `GET /api/v1/me/portfolio/temporary-transactions` | me | → the held trades | `controller/TemporaryTransactionsController.java:26` – `:30` |
-| `POST /api/v1/me/portfolio/temporary-transactions/redrive` | me | → `RedriveResult` (`succeeded`, `failed`, `stillFiltered`, `filteredOut`, `message`) | `TemporaryTransactionsController.java:39` – `:42`; `PortfolioService.java:334` – `:391` |
 | `GET /api/v1/admin/portfolio/users/{email}/stocks`, `…/mutual-funds` | admin | one user's holdings | `holding/controller/HoldingsAdminController.java:21` – `:37` |
 | `GET /api/v1/me/portfolio/profit-and-loss?financialYear=` | me | → `ProfitAndLossResponse` for that year, empty when none | `PortfolioController.java:53` – `:57`; `profitloss/service/ProfitAndLossService.java:239` – `:249` |
 | `GET /api/v1/me/portfolio/analytics/portfolio-summary`, `…/asset-allocation`, `…/performance-metrics` | me | → the summary, the split by asset type, the win and loss figures, the best and worst stock by name (W-662) | `profitloss/controller/AnalyticsController.java:30` – `:43`; `profitloss/service/AnalyticsService.java:49` – `:200` |
@@ -73,11 +71,10 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
 **Refusals (400 unless said)**, all in `PortfolioService.validateAssetRequest` unless named (`PortfolioService.java:189` – `:269`), so the JSON routes, every
-upload row and a redrive all meet them:
+upload row and an answered held trade all meet them:
 
 | When | Message | Where |
 |---|---|---|
-| An upload while a trade set aside for a corporate action waits | "There are pending temporary transactions. Please redrive them before …" | `PortfolioService.java:263` – `:265` |
 | A body `email` other than the caller's | "Email does not match" | `:190` – `:193` |
 | No stock code, broker, side or date | "A trade must name its stock code" / "… its broker" / "… whether it is a BUY or a SELL" / "… carry its transaction date; it is not taken to be today" | `:240` – `:253` |
 | A security that is not on file, or a record of another type than its instrument's (W-650g); an instrument with no type yet takes its first record's, and a deposit or policy goes on file with its first trade | "GHOSTCO is not on file; confirm the instrument at …"; "ACME is on file as EQUITY, so it cannot be recorded as MUTUAL_FUND" | `instrument/service/InstrumentService.java` (`requireType`) |
@@ -323,12 +320,10 @@ the `CorporateActionsDue` event (`portfolio.event`'s `DueCorporateActions`); the
 that cannot be performed (a bonus with no allotment date) refuses the trade with its own reason. A trade dated **before** an action
 already performed (`performedActionsAfter`) has `LateTradeRebuild` name its holder in the applied-action ledger and rebuild its key so the
 action reaches it; a key the rebuild refuses (a V1-era trade on it) refuses the trade naming the action, "… would miss it". Nothing new
-is stored `TEMPORARY`; rows stored so before wait for the redrive below, which W-540m removes (runbook §1.48 drains them).
+is stored `TEMPORARY`; rows stored so before were drained, and the redrive removed, by W-540m (D-1360).
 
 "Performed" means a guard row of that type whose `action_date` is on or after the action's ex-date, the date performing writes there
-(`TemporaryTransactionService.java:125` – `:138`; W-381a, D-1078). **Redrive** replays each held trade through V2, whatever flow it records (W-416c)
-(`PortfolioService.java:350` – `:406`). One still blocked is left as it is. A refusal fails only its own item; any other failure rolls the
-whole redrive back. The ones that ran are marked `PROCESSED`.
+(`TemporaryTransactionService.java:125` – `:138`; W-381a, D-1078).
 
 **The flow** (`PortfolioService.java:74` – `:134`, V2; W-416c removed V1, D-1193).
 - **A buy** is always a lot of its own (`:425` – `:441`).

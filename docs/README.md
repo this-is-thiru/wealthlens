@@ -34,11 +34,12 @@ One current doc per module, written from the code and citing it (W-357b, D-901; 
 |---|---|
 | `portfolio.calculator` — loan, SIP and chit calculators | [`modules/calculator.md`](modules/calculator.md) |
 | `portfolio.template` — the upload template | [`modules/template.md`](modules/template.md) |
-| `auth` — accounts, sign-in, tokens | [`modules/auth.md`](modules/auth.md) |
+| `identity.auth` — accounts, sign-in, tokens | [`modules/auth.md`](modules/auth.md) |
 | `portfolio.event` — corporate actions, recorded then applied per user and broker | [`modules/event.md`](modules/event.md) |
 | `portfolio.charges` — rate cards, the charge engine, what each trade cost | [`modules/charges.md`](modules/charges.md) |
 | `portfolio` — trades, holdings, outcomes and reports | [`modules/portfolio.md`](modules/portfolio.md) |
-| `shared` — the privacy duties, and what every module stands on | [`modules/shared.md`](modules/shared.md) |
+| `identity.privacy` — consent, grievances, breach notices, erasure | [`modules/privacy.md`](modules/privacy.md) |
+| `shared` — what every module stands on | [`modules/shared.md`](modules/shared.md) |
 | `taxengine` — income tax as data, and the engine | [`modules/taxengine.md`](modules/taxengine.md) |
 | `taxplanning` — profiles, drafts, computations, documents and tax operations (boundary, profiles, workspaces, drafts, salary import, assembly, portfolio bridge, computation, advisory views, report, documents and isolation, protection, erasure, jobs and the Gazette watch) | [`modules/taxplanning.md`](modules/taxplanning.md) |
 

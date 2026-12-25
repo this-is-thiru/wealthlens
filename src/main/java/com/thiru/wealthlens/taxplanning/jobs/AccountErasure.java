@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.taxplanning.jobs;
 
-import com.thiru.wealthlens.shared.privacy.AccountErasureRequest;
-import com.thiru.wealthlens.shared.privacy.AccountErasureService;
+import com.thiru.wealthlens.identity.privacy.AccountErasureRequest;
+import com.thiru.wealthlens.identity.privacy.AccountErasureService;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;

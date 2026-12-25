@@ -1,8 +1,8 @@
 package com.thiru.wealthlens.integration;
 
-import com.thiru.wealthlens.auth.config.AccessTokenConfig;
-import com.thiru.wealthlens.auth.entity.UserDetail;
-import com.thiru.wealthlens.auth.repository.UserDetailsRepository;
+import com.thiru.wealthlens.identity.auth.config.AccessTokenConfig;
+import com.thiru.wealthlens.identity.auth.entity.UserDetail;
+import com.thiru.wealthlens.identity.auth.repository.UserDetailsRepository;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeAccountRepository;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeCatalogueRepository;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeInstrumentRepository;

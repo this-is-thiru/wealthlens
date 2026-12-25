@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.jobs;
 
-import com.thiru.wealthlens.shared.privacy.PrivacySettings;
+import com.thiru.wealthlens.identity.privacy.PrivacySettings;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.profile.ProfileErasureRepository;

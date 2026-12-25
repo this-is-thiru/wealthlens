@@ -653,10 +653,10 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 
 ## 9. Not covered here
 
-- **Whole-account erasure, the privacy notice, log retention and `AccountErasureService`:** `docs/modules/shared.md`; this module holds only `TaxAccountErasure`, the tax part of it.
+- **Whole-account erasure, the privacy notice, log retention and `AccountErasureService`:** `docs/modules/privacy.md`; this module holds only `TaxAccountErasure`, the tax part of it.
 - **Tax rules, nodes, inputs, rule packs, filing forms and optimiser:** `docs/modules/taxengine.md`.
 - **Portfolio lots, trade outcomes and capital-gains summary:** `docs/modules/portfolio.md`.
-- **Zones, `@CallerEmail`, `ProblemDetail`, `EncryptedField` / `SearchableIdentifier`, whole-account erasure:** `docs/modules/shared.md`.
+- **Zones, `@CallerEmail`, `ProblemDetail`, `EncryptedField` / `SearchableIdentifier`:** `docs/modules/shared.md`.
 - **Sign-in, tokens and roles:** `docs/modules/auth.md`.
 
 ## 11. Hand-worked figures the tests cite

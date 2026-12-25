@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.jobs;
 
-import com.thiru.wealthlens.shared.privacy.LogRetention;
+import com.thiru.wealthlens.identity.privacy.LogRetention;
 import com.thiru.wealthlens.taxplanning.profile.ProfileErasureRepository;
 import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
 import java.time.Duration;

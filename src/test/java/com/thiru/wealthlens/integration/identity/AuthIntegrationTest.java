@@ -6,12 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.jayway.jsonpath.JsonPath;
-import com.thiru.wealthlens.auth.dto.LoginRequest;
-import com.thiru.wealthlens.auth.dto.PasswordChangeRequest;
-import com.thiru.wealthlens.auth.dto.RegistrationRequest;
-import com.thiru.wealthlens.auth.entity.UserDetail;
+import com.thiru.wealthlens.identity.auth.dto.LoginRequest;
+import com.thiru.wealthlens.identity.auth.dto.PasswordChangeRequest;
+import com.thiru.wealthlens.identity.auth.dto.RegistrationRequest;
+import com.thiru.wealthlens.identity.auth.entity.UserDetail;
+import com.thiru.wealthlens.identity.privacy.PrivacySettings;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.shared.privacy.PrivacySettings;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
