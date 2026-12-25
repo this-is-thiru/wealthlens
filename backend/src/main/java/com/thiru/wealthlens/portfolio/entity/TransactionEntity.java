@@ -206,6 +206,7 @@ public class TransactionEntity {
 			"account_holder_id", SearchableField.text("accountHolderId"),
 			"exchange_name", SearchableField.text("exchangeName"),
 			"stock_code", SearchableField.text("stockCode"),
+			"stock_name", SearchableField.text("stockName"),
 			"broker_name", SearchableField.constant("brokerName", BrokerName.class),
 			"asset_type", SearchableField.constant("assetType", AssetType.class));
 

@@ -48,9 +48,18 @@ Each fund's Scheme Information Document (SID) was downloaded and read as text on
 | C29 | DSP Healthcare Fund (INF740KA1LG1): www.dspim.com/insights-and-downloads/file/2219/SID-DSP-Healthcare-Fund | Scheme Information Document of 30 November 2026, item XI: 0.50 % up to and including 1 month from allotment, nil after; that of 29 November 2024 (www.sebi.gov.in/sebi_data/mutualfundfile/jan-2025/1735816893302.pdf) states the same | READ (W-303e) |
 | C30 | DSP notices: www.dspim.com/insights-and-downloads/file/3778/Change-in-exit-load-of-equity-schemes-of-fund (3 December 2026) and www.dspim.com/media/pages/downloads/c3dcdf0fbd-1787664178/46.-notice-cum-addendum-to-sidkim-exit-load-changes-in-three-schemes.pdf (25 August 2026) | December: DSP Healthcare's load becomes nil for investments from 7 December 2026 (profile from 2026-12-07). August: three other schemes, Healthcare not among them | READ (W-303e) |
 
+**Terms of 2024 (W-667), read 2026-12-25**
+
+| # | Document | What it says | Status |
+|---|---|---|---|
+| E1 | ICICI Prudential's passive fund factsheets as on 31 August, 30 September, 30 November and 31 December 2024: www.icicipruamc.com/blob/downloads/Files/Historic%20Factsheets/2024-2025/Passive%20Fund%20Factsheet%20August%202024.pdf, and the same name with September, November and December | Nifty 50 Index Fund: exit load for redemption or switch out, lump sum and SIP / STP / SWP, nil. Nifty IT Index Fund: exit load nil. Alike in all four | READ |
+| E2 | Nippon India Nifty Midcap 150 Index Fund: www.sebi.gov.in/sebi_data/mutualfundfile/jul-2024/1720775769346.pdf | Scheme Information Document of 30 June 2024, item XI: exit load nil | READ |
+| E3 | Navi Nifty Bank Index Fund: navi.com/static/media/doc10.02b255d8.pdf | Scheme Information Document of 4 January 2022: exit load nil, as in that of 29 November 2024 (C13's document) | READ |
+| E4 | Edelweiss Nifty Smallcap 250 Index Fund, before 29 November 2024 | The fund house's site refused the download and SEBI's list the search | NOT READ |
+
 - **Which load a sale pays:** the one in force when the units were bought. ICICI Prudential's document of 18 April 2023 says so in terms, and quant's notices apply each change to later investments only.
 - **A limit in months or years** counts completed calendar months. The documents of quant (March 2026) and ICICI Prudential each work a 12-month example: bought on 1 April, charged until 31 March, free on 1 April. A limit in days counts the last day as charged ("on or before").
-- **Every profile starts on 1 April 2025**, the day the broker cards start. A lot bought earlier takes the sale day's load.
+- **Every profile starts on 1 April 2025**, the first broker cards' day, but the four of W-667, which start on the day of the document read and end on 31 March 2025. A lot bought earlier takes the sale day's load.
 - **Not modelled:** Mirae's 15 % free units under a systematic withdrawal plan, which no trade records.
 - **DSP writes “<= 1 month”** where it writes “< 12 months” for its other schemes, so it may charge a unit sold on the very day the month completes. The app does not, by the rule above; no DSP document works an example. It can matter only for units bought before 7 December 2026.
 - **ISINs** are those registered for the funds in the app.

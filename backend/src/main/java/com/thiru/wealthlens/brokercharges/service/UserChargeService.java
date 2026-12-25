@@ -175,20 +175,25 @@ public class UserChargeService {
         row.setOrderId(context.orderId());
         row.setEvent(context.event());
         row.setTransactionDate(context.transactionDate());
-        row.setComputedOn(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
+        row.setTurnover(context.amount(AmountBasis.TURNOVER));
+        row.setQuantity(context.quantity());
+        write(computation, row, LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
+
+        userChargeRepository.save(row);
+        return computation;
+    }
+
+    /** Everything a row holds of a computation; the rest of the row is the trade's. */
+    static void write(ChargeComputation computation, UserChargeEntity row, LocalDateTime computedOn) {
+        row.setComputedOn(computedOn);
         row.setResolution(computation.resolution());
         row.setScheduleId(computation.scheduleId());
         row.setScheduleCode(computation.scheduleCode());
         row.setStatutoryScheduleId(computation.statutoryScheduleId());
         row.setStatutoryScheduleCode(computation.statutoryScheduleCode());
         row.setInstrumentId(computation.instrumentId());
-        row.setTurnover(context.amount(AmountBasis.TURNOVER));
-        row.setQuantity(context.quantity());
         row.setLines(new ArrayList<>(computation.lines()));
         row.setAmountByCode(computation.amountByCode());
         row.setTotalCharges(computation.total());
-
-        userChargeRepository.save(row);
-        return computation;
     }
 }

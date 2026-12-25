@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service.ledger;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -25,8 +26,10 @@ import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -79,6 +82,36 @@ class HoldingLedgerTest {
         assertThat(entries).extracting(HoldingEntry::id).containsExactly("allotment", "transfer", "buy", "sale");
         assertThat(ledger.newestFirst(USER, PageRequest.of(1, 3)).getContent()).extracting(HoldingEntry::id)
                 .containsExactly("allotment");
+    }
+
+    @Test
+    void newestFirst_whenIdsAreNamed_answersThoseLiveEntriesOfTheUserAlone() {
+        // Given — one of each kind, beside a voided movement, another user's transfer and a held trade
+        List<String> ids = List.of("buy", "held", "allotment", "voided", "transfer", "theirs");
+        TransactionEntity held = trade("held", TransactionType.BUY, JAN_1);
+        held.setStatus(TransactionStatus.TEMPORARY);
+        SecurityMovementEntity voided = movement("voided", MovementReasonCode.IPO_CREDIT);
+        voided.setVoided(true);
+        CustodyTransferEntity theirs = transfer();
+        theirs.setId("theirs");
+        theirs.setEmail("other@example.com");
+        when(transactionRepository.findAllById(ids)).thenReturn(List.of(trade("buy", TransactionType.BUY, JAN_1.plusDays(1)), held));
+        when(securityMovementRepository.findAllById(ids)).thenReturn(List.of(movement("allotment", MovementReasonCode.IPO_CREDIT), voided));
+        when(custodyTransferRepository.findAllById(ids)).thenReturn(List.of(transfer(), theirs));
+
+        // When / Then
+        assertThat(ledger.newestFirst(USER, ids, PageRequest.of(0, 50)).getContent()).extracting(HoldingEntry::id)
+                .containsExactly("buy", "transfer", "allotment");
+    }
+
+    @Test
+    void newestFirst_whenTooManyIdsAreNamed_isRefused() {
+        // Given
+        List<String> ids = Collections.nCopies(201, "id");
+
+        // When / Then
+        assertThatThrownBy(() -> ledger.newestFirst(USER, ids, PageRequest.of(0, 50)))
+                .isInstanceOf(BadRequestException.class).hasMessage("Ask for at most 200 entries at once, not 201");
     }
 
     @Test
