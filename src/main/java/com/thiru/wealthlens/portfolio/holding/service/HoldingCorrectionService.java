@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.holding.service;
 
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrected;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrectionDraft;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrectionFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrectionResponse;
 import com.thiru.wealthlens.portfolio.holding.entity.HoldingCorrectionEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.HoldingCorrectionRepository;
@@ -71,9 +72,10 @@ public class HoldingCorrectionService {
                 .toList();
     }
 
-    /** The caller's corrections, newest first. */
-    public Page<HoldingCorrectionResponse> page(UserMail userMail, Pageable pageable) {
-        return holdingCorrectionRepository.pageForEmail(userMail.getEmail(), pageable).map(HoldingCorrectionResponse::from);
+    /** The caller's corrections the filter keeps, newest first. */
+    public Page<HoldingCorrectionResponse> page(UserMail userMail, HoldingCorrectionFilter filter, Pageable pageable) {
+        return holdingCorrectionRepository.pageForEmail(userMail.getEmail(), filter.stockCode(), filter.brokerName(),
+                filter.accountHolderId(), pageable).map(HoldingCorrectionResponse::from);
     }
 
     public void deleteByEmail(String email) {

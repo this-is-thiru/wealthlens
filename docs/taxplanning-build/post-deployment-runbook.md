@@ -176,6 +176,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
+| W-725, W-727, W-728, W-729 | B, `m1.75` | none | Nothing: three new reads and optional parameters on two lists |
 | W-710 to W-713 | A, `m1.102` | none | Nothing: two new lists, a workbook route and optional parameters on three lists |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**

@@ -78,12 +78,12 @@ public class PropertySaleService {
         return "Property sale recorded: " + row.getStockCode();
     }
 
-    /** The user's property sales, the latest sale first, the id breaking a tie. */
+    /** The user's property sales that hold {@code search} and were acquired in {@code acquisitionMode}, where given (W-729): the latest sale first, the id breaking a tie. */
     @Transactional(readOnly = true)
-    public Page<PropertySaleResponse> sales(UserMail userMail, Pageable pageable) {
+    public Page<PropertySaleResponse> sales(UserMail userMail, Optional<String> search, Optional<AcquisitionMode> acquisitionMode, Pageable pageable) {
         Pageable latestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Order.desc("sellDate"), Sort.Order.asc("id")));
-        return tradeOutcomeRepository.findByEmailAndAssetType(userMail.getEmail(), AssetType.LAND_OR_BUILDING, latestFirst)
+        return tradeOutcomeRepository.findAll(new PropertySaleSearch(userMail, search, acquisitionMode).matching(), latestFirst)
                 .map(PropertySaleResponse::from);
     }
 

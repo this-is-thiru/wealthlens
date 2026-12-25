@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.holding.service.OpeningSuggestions;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartRequest;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartResponse;
+import com.thiru.wealthlens.portfolio.importing.dto.TradebookCheck;
 import com.thiru.wealthlens.portfolio.importing.dto.TradebookImportAnswer;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerTradebookImport;
@@ -66,6 +67,15 @@ public class BrokerImportController {
                                @ParameterObject @ModelAttribute(binding = false) BrokerImportPeriod period) {
         return brokerTradebookImport.importTrades(UserMail.from(email), brokerName, accountHolderId, exchangeName,
                 ipoCreditDates == null ? List.of() : ipoCreditDates, file, period);
+    }
+
+    /** What importing the file would find, recording nothing (W-725). */
+    @PostMapping("/tradebook-checks")
+    public TradebookCheck checkTradebook(@CallerEmail String email, @RequestParam("file") MultipartFile file,
+                               @RequestParam("brokerName") BrokerName brokerName,
+                               @RequestParam("accountHolderId") Optional<String> accountHolderId,
+                               @RequestParam("exchangeName") Optional<String> exchangeName) {
+        return brokerTradebookImport.check(UserMail.from(email), brokerName, accountHolderId, exchangeName, file);
     }
 
     @GetMapping("/covered-periods")

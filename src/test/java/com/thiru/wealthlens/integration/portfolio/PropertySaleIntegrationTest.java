@@ -458,6 +458,39 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         assertEquals("Plot 8", content.get(1).get("propertyName").asString());
     }
 
+    /** The page holds one sale, so a search of the loaded page alone would miss the rest (W-729). */
+    @Test
+    void sales_whenSearched_expectedEveryMatchCountedWhateverThePage() throws IOException, InterruptedException {
+        // Given — bought on 2015-06-01, sold in 2025, 2024 and 2023; another user's of the same name
+        post(SALE).expectStatus().isEqualTo(200);
+        post(SALE.replace("Plot 7", "Farm House").replace("2025-09-01", "2024-01-10")).expectStatus().isEqualTo(200);
+        post(SALE.replace("Plot 7", "Plot 8").replace("2025-09-01", "2023-05-20")).expectStatus().isEqualTo(200);
+        post(OTHER, SALE.replace("Plot 7", "Plot 9")).expectStatus().isEqualTo(200);
+
+        // When / Then
+        assertFound("search=plot", 2, "Plot 7");
+        assertFound("search=PLOT%202023-05", 1, "Plot 8");
+        assertFound("search=2024-01-10", 1, "Farm House");
+        assertFound("search=2015-06", 3, "Plot 7");
+        assertFound("search=purchase%20farm", 1, "Farm House");
+        assertFound("acquisitionMode=PURCHASE&search=", 3, "Plot 7");
+        assertEquals(0, found("acquisitionMode=GIFT").get("page").get("totalElements").asInt());
+        assertEquals(0, found("search=villa").get("page").get("totalElements").asInt());
+        assertEquals(400, send(EMAIL, "GET", "/properties/sales?acquisitionMode=FOUND").statusCode());
+    }
+
+    private void assertFound(String query, int total, String latest) throws IOException, InterruptedException {
+        JsonNode page = found(query);
+        assertEquals(total, page.get("page").get("totalElements").asInt(), query);
+        assertEquals(latest, page.get("content").get(0).get("propertyName").asString(), query);
+    }
+
+    private JsonNode found(String query) throws IOException, InterruptedException {
+        HttpResponse<String> response = send(EMAIL, "GET", "/properties/sales?size=1&" + query);
+        assertEquals(200, response.statusCode(), response.body());
+        return JsonMapper.builder().build().readTree(response.body());
+    }
+
     @Test
     void sales_whenAnotherUserHasOne_expectedOnlyYourOwn() throws IOException, InterruptedException {
         // Given
