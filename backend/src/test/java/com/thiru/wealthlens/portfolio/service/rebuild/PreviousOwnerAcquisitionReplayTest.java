@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Merger previous-owner acquisition derivation in {@link HoldingReplay} (W-582, D-1492): ON_EXCHANGE for a buy with
- * STT paid, ALLOTMENT for IPO/BONUS/DEMERGER, carried through a chain of mergers, else UNSTATED.
+ * STT levied, ALLOTMENT for IPO/BONUS/DEMERGER, carried through a chain of mergers, else UNSTATED.
  */
 class PreviousOwnerAcquisitionReplayTest {
 
@@ -47,6 +47,39 @@ class PreviousOwnerAcquisitionReplayTest {
         // Then
         assertThat(replayed.rowsBySale().get("sell-1")).singleElement()
                 .satisfies(row -> assertThat(row.getPreviousOwnerAcquisition()).isEqualTo(PreviousOwnerAcquisition.ON_EXCHANGE));
+    }
+
+    @Test
+    void replay_whenTheBuysSttRoundedToNil_setsOnExchangeOnChildLotAndSaleRow() {
+        // Given — W-653: 4 shares at ₹100 bear 0.1% of ₹400 = ₹0.40, ₹0 to the rupee, a line the charges keep
+        TransactionEntity buy = trade("buy-1", "OLDCO", TransactionType.BUY, 4, 100, LocalDate.of(2019, 6, 3));
+        TransactionEntity sell = trade("sell-1", "MERGEDCO", TransactionType.SELL, 4, 200, LocalDate.of(2026, 8, 10));
+        UserChargeEntity buyCharge = charge("buy-1", Map.of("BROKERAGE", 0.0, "STT", 0.0));
+        ReplayedAction merger = mergerAction("ca-m1", "OLDCO", "MERGEDCO", "INE000000002", LocalDate.of(2023, 7, 1));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(
+                List.of(buy, sell), Map.of("buy-1", buyCharge), List.of(merger)));
+
+        // Then
+        assertThat(replayed.rowsBySale().get("sell-1")).singleElement()
+                .satisfies(row -> assertThat(row.getPreviousOwnerAcquisition()).isEqualTo(PreviousOwnerAcquisition.ON_EXCHANGE));
+    }
+
+    @Test
+    void replay_whenTheBuysChargesHoldNoSttLine_setsUnstatedOnChildLot() {
+        // Given — charges recorded, the tax not among them: nothing says how the share was bought
+        TransactionEntity buy = trade("buy-1", "OLDCO", TransactionType.BUY, 4, 100, LocalDate.of(2019, 6, 3));
+        UserChargeEntity buyCharge = charge("buy-1", Map.of("BROKERAGE", 0.0));
+        ReplayedAction merger = mergerAction("ca-m1", "OLDCO", "MERGEDCO", "INE000000002", LocalDate.of(2023, 7, 1));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(
+                List.of(buy), Map.of("buy-1", buyCharge), List.of(merger)));
+
+        // Then
+        assertThat(replayed.lots().stream().filter(lot -> lot.getQuantity() > 0)).singleElement()
+                .satisfies(lot -> assertThat(lot.getPreviousOwnerAcquisition()).isEqualTo(PreviousOwnerAcquisition.UNSTATED));
     }
 
     @Test

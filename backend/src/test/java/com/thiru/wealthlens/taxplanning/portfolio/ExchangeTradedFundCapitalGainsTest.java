@@ -7,9 +7,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
@@ -84,6 +87,22 @@ class ExchangeTradedFundCapitalGainsTest {
 
         // Then
         assertThat(head.parts()).containsEntry(new CapitalGainsPart(part), Money.of("500"));
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void compute_whenTheUnitCameFromAMergerOfUnstatedRoute_keepsTheListedPart(int year) {
+        // Given — W-653: how the old unit was bought is asked of a share alone, so a fund's unit loses nothing by not saying
+        TradeOutcomeEntity sale = sale(LocalDate.of(2024, 5, 10), LocalDate.of(year, 8, 11), TradeSegment.DELIVERY);
+        sale.setAcquisitionMode(AcquisitionMode.CORPORATE_ACTION);
+        sale.setAcquisitionCorporateAction(CorporateActionType.MERGER);
+        sale.setPreviousOwnerAcquisition(PreviousOwnerAcquisition.UNSTATED);
+
+        // When
+        CapitalGainsHead head = compute(year, Optional.of(SHARES_OF_COMPANIES), sale);
+
+        // Then
+        assertThat(head.parts()).containsEntry(new CapitalGainsPart("LONG_TERM_LISTED_EQUITY"), Money.of("500"));
     }
 
     @ParameterizedTest(name = "TY {0}")
