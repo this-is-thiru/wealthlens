@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.181",
-      "checksum": "sha256:6d7925cd97e7169b1311543bc4c600912a0088eda89dd0905840ab13d69cdf67"
+      "version": "2026-27.law.182",
+      "checksum": "sha256:5d4770b1ece43d23cc6cd4fbfd0d64562fc2c35fcc83f931064fe8b567fe3588"
     },
     "exec": {
       "version": "2026-27.exec.45",
@@ -15,8 +15,8 @@
       "checksum": "sha256:36fd638b924934a0dd94038abe5ac4648c64cc8f003741e767fe3de1c537557a"
     },
     "content": {
-      "version": "2026-27.content.62",
-      "checksum": "sha256:ba60fc8da36bbfd96e28a42ee9e18ddd6f6c9b43abc8e77e51b24609e9914501"
+      "version": "2026-27.content.63",
+      "checksum": "sha256:e2fdb02a94acfc939bf785dcac8f0803c7b056152c38bdedfe38352c04a6a7f9"
     }
   },
   "rules": {
@@ -65,6 +65,7 @@
     "CG-TERM-LISTED-SECURITY": "sha256:fe81044cb2acb327f58a8e71f098f7228d3f33d397e15d3fca0d5533e5b994cd",
     "CG-TERM-UNIT-EQUITY-ORIENTED": "sha256:408cb869d57bd06e4bd39717fe157dfc87c20fb8f3cc1b623b14ae45c0cfeefe",
     "CG-TERM-UNIT-OTHER": "sha256:e296ae605cb8e68e90411a5540ce4c46501e7024913c986577f8c1ddf02c9e7b",
+    "CG-TERM-UNIT-OTHER-LISTED": "sha256:6f1181adcd8b6b713daabf33518820cd2fca68eecbcb12c1f17c0efb02e04220",
     "CG-TERM-UNIT-SPECIFIED": "sha256:204bdc8700db0059482862b14bc4b9685cca73bcae753efd3ed929f9693daf54",
     "CREDIT-TAX-PAID": "sha256:b3c480dd0bc53a385029ead6487a3b28ec581073df46830a6281680ea5599a38",
     "DED-AGNIVEER-GOVERNMENT": "sha256:c879cebcf268eb0010d60e4ec11b7b6e94cb13821b6ed697c1212b4dd76a1975",

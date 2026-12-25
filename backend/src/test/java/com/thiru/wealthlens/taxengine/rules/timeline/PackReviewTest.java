@@ -57,7 +57,7 @@ class PackReviewTest {
     }
 
     @Test
-    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtyNineLawChangesAndTwoHundredTwentyOneResourced() {
+    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtyNineLawChangesAndTwoHundredTwentyTwoResourced() {
         // When — the counts a script over every rule file found (docs/modules/taxengine.md §11, W-139a), and INT-REFUND's two versions, which
         // state the same rate and share and differ only in instrument and source (W-112b); W-437b adds one law change (CG-GOLD-BOND-REDEMPTION, FA 2026
         // s.43 adds two conditions) and two re-sourced rows (CG-TERM-GOLD-BOND-LISTED, CG-TERM-GOLD-BOND-OTHER); W-437c three re-sourced rows (CG-TERM-BOND-LISTED,
@@ -76,12 +76,13 @@ class PackReviewTest {
         // Table in both Acts), which W-629 moves to the law changes: 1961 s.139(1), (4) and 2025 s.263(1), (4) are different kinds of return,
         // and only 2025-26's late one has a form; W-631 one law change (FEE-REVISED-RETURN: the same fee, but 1961 s.234-I counts its
         // nine months from another day, so only that year's row carries a reading); W-622a one law change (SETOFF-CARRIED-BUSINESS: s.536(2)(m)
-        // carries the older losses too) and two re-sourced rows (BUS-DERIVATIVE, SETOFF-BUSINESS: the same law in both Acts)
+        // carries the older losses too) and two re-sourced rows (BUS-DERIVATIVE, SETOFF-BUSINESS: the same law in both Acts);
+        // W-638 one re-sourced row (CG-TERM-UNIT-OTHER-LISTED: 1961 s.2(42A) and 2025 s.2(101)(b)(i) both give twelve months)
         String review = shippedReview();
 
         // Then
         assertThat(review).contains("## Law changed at the boundary — 39 version(s)",
-                "## Re-sourced only — 221 version(s)");
+                "## Re-sourced only — 222 version(s)");
         assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(39);
     }
 

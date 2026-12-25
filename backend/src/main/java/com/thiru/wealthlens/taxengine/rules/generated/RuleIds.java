@@ -41,6 +41,7 @@ public final class RuleIds {
     public static final RuleId CG_DERIVATIVE = new RuleId("CG-DERIVATIVE");
     public static final RuleId CG_EXEMPT_RESIDENTIAL_HOUSE = new RuleId("CG-EXEMPT-RESIDENTIAL-HOUSE");
     public static final RuleId CG_FULL_VALUE_STAMPDUTY = new RuleId("CG-FULL-VALUE-STAMPDUTY");
+    public static final RuleId CG_GIFT_ESOP = new RuleId("CG-GIFT-ESOP");
     public static final RuleId CG_GOLD_BOND_REDEMPTION = new RuleId("CG-GOLD-BOND-REDEMPTION");
     public static final RuleId CG_INDEXED_COST_LAND_BUILDING = new RuleId("CG-INDEXED-COST-LAND-BUILDING");
     public static final RuleId CG_INDEXED_COST_LONG_TERM = new RuleId("CG-INDEXED-COST-LONG-TERM");
@@ -67,6 +68,7 @@ public final class RuleIds {
     public static final RuleId CG_TERM_UNIT_EQUITY_ORIENTED = new RuleId("CG-TERM-UNIT-EQUITY-ORIENTED");
     public static final RuleId CG_TERM_UNIT_OTHER = new RuleId("CG-TERM-UNIT-OTHER");
     public static final RuleId CG_TERM_UNIT_OTHER_EARLIER = new RuleId("CG-TERM-UNIT-OTHER-EARLIER");
+    public static final RuleId CG_TERM_UNIT_OTHER_LISTED = new RuleId("CG-TERM-UNIT-OTHER-LISTED");
     public static final RuleId CG_TERM_UNIT_SPECIFIED = new RuleId("CG-TERM-UNIT-SPECIFIED");
     public static final RuleId CREDIT_TAX_PAID = new RuleId("CREDIT-TAX-PAID");
     public static final RuleId DED_AGNIVEER_GOVERNMENT = new RuleId("DED-AGNIVEER-GOVERNMENT");

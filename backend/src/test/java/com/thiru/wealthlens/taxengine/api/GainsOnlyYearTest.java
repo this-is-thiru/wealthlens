@@ -18,6 +18,7 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
@@ -55,10 +56,14 @@ class GainsOnlyYearTest {
     }
 
     private static EngineInputs inputs(int year, CapitalGainsInput.Bucket bucket) {
+        return inputs(year, CapitalGainsHarness.inputOf(bucket));
+    }
+
+    private static EngineInputs inputs(int year, CapitalGainsInput gains) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
         TaxYearId taxYear = TaxYearId.of(year);
         return new EngineInputs(taxYear, plain.regime(), TemporalContext.forTaxYear(taxYear, taxYear.endsOn()), plain.entered(),
-                plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), CapitalGainsHarness.inputOf(bucket), plain.filing());
+                plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), gains, plain.filing());
     }
 
     @ParameterizedTest(name = "{0} {1}: {2} to {3} is {4}")
@@ -212,6 +217,24 @@ class GainsOnlyYearTest {
             assertThat(gain.leftOutBy()).isEmpty();
             assertThat(gain.gain()).isEqualTo(Money.ZERO.minus(Money.of("1000")));
         });
+    }
+
+    @ParameterizedTest(name = "TY {0}, {1} acquired as {2}: refused {3}")
+    @CsvSource({"2023, EQUITY, ESOP, true", "2024, EQUITY, ESOP, true", "2024, BOND, ESOP, true", "2023, EQUITY, PURCHASE, false",
+        "2024, EQUITY, PURCHASE, false", "2024, EQUITY, IPO, false"})
+    void gains_whenAGiftIsMade_refusesOnlyWhatAnEmployeeStockOptionPlanGave(int year, String asset, String acquiredAs, boolean refused) {
+        // Given — 1961 s.47(iii)'s proviso, which ends on 1-4-2025 (W-609): shares, debentures or warrants under the plan
+        CapitalGainsInput gift = new CapitalGainsInput(List.of(), Instant.parse("2025-04-15T10:00:00Z"), "run-1", Map.of(),
+                List.of(new CapitalGainsInput.GiftMade(asset, acquiredAs, 10.0, LocalDate.of(year, 6, 1))));
+
+        // When / Then
+        if (refused) {
+            assertThatThrownBy(() -> CALCULATOR.gains(inputs(year, gift))).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("The gift of 10 " + asset + " acquired as ESOP on " + year + "-06-01 is a transfer under this year's law; its gain is"
+                            + " not computed yet");
+        } else {
+            assertThat(CALCULATOR.gains(inputs(year, gift))).isEmpty();
+        }
     }
 
     @Test

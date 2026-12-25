@@ -44,7 +44,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * Hand-worked W-650h examples (D-1632): an exchange-traded fund's unit is stored and charged as a share, and taxed as a fund's by its
  * holdings shares for the year of sale. A fund with 99.9% in listed equity is equity-oriented (at least 65%): twelve months, and the listed
- * part with STT on the sale alone. One holding silver has no rule for its listed unit, so its sale is refused.
+ * part with STT on the sale alone. One holding silver is not: its listed unit has twelve months too, and the other or the slab part (W-638).
  */
 class ExchangeTradedFundCapitalGainsTest {
 
@@ -105,13 +105,21 @@ class ExchangeTradedFundCapitalGainsTest {
         assertThat(head.parts()).containsEntry(new CapitalGainsPart("LONG_TERM_LISTED_EQUITY"), Money.of("500"));
     }
 
-    @ParameterizedTest(name = "TY {0}")
-    @ValueSource(ints = {2025, 2026})
-    void compute_whenTheFundHoldsSilver_isRefusedForWantOfARule(int year) {
-        // When / Then
-        assertThatThrownBy(() -> compute(year, Optional.of(SILVER), sale(LocalDate.of(2024, 1, 10), LocalDate.of(year, 8, 11), TradeSegment.DELIVERY)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("No rule on file says how long MUTUAL_FUND sold at NSE is held before it is long-term");
+    @ParameterizedTest(name = "TY {0}: bought {1}, sold {2} → {3}")
+    @CsvSource({
+        "2025, 2024-01-10, 2025-08-11, LONG_TERM_OTHER",
+        "2025, 2025-05-05, 2025-08-11, SHORT_TERM_SLAB",
+        "2026, 2024-01-10, 2026-08-11, LONG_TERM_OTHER",
+        "2026, 2026-01-05, 2026-08-10, SHORT_TERM_SLAB"
+    })
+    void compute_whenTheFundHoldsSilver_takesTwelveMonthsAndNoListedPart(int year, LocalDate boughtOn, LocalDate soldOn, String part) {
+        // Given — W-638: 3,500 − 3,000 = 500, on a unit listed on NSE
+
+        // When
+        CapitalGainsHead head = compute(year, Optional.of(SILVER), sale(boughtOn, soldOn, TradeSegment.DELIVERY));
+
+        // Then
+        assertThat(head.parts()).containsEntry(new CapitalGainsPart(part), Money.of("500"));
     }
 
     @Test

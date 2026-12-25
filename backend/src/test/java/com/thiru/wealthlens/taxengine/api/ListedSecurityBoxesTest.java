@@ -56,6 +56,8 @@ class ListedSecurityBoxesTest {
         "ITR-2, SHARE, B2.a=300000 B2.b.i=240000 B2.e=60000 B3.c=0 B8.a.iii=0 B8.e=0 B12=60000, 2b=7500",
         // a gold bond sold on NSE, 80,000 − 50,000 = 30,000 (C1a): 12.5 % is 3,750
         "ITR-2, GOLD_BOND, B2.a=80000 B2.b.i=50000 B2.e=30000 B8.a.iii=0 B8.e=0 B12=30000, 2b=3750",
+        // a silver fund's unit sold on NSE, 1,30,000 − 1,00,000 = 30,000: listed, but a unit, so outside it (W-638): 12.5 % is 3,750
+        "ITR-2, SILVER_FUND, B2.a=0 B2.e=0 B8.a.iii=130000 B8.b.i=100000 B8.c=30000 B8.e=30000 B12=30000, 2b=3750",
         // a plot, 50,00,000 − 20,00,000 − 10,00,000 of improvement = 20,00,000, is in neither (W-634): 12.5 % is 2,50,000
         "ITR-2, PLOT, B1.g=2000000 B2.a=0 B2.e=0 B8.a.iii=0 B8.b.i=0 B8.b.ii=0 B8.b.iv=0 B8.e=0 B12=2000000, 2b=250000"})
     void chooseForm_whenALongTermGainIsChargedUnderSection112_putsItInItsOwnSection(String form, String sold, String gains, String tax) {
@@ -83,6 +85,10 @@ class ListedSecurityBoxesTest {
             case "FUND" -> bucket("MUTUAL_FUND", LocalDate.of(2022, 6, 1), "130000", "100000",
                     Map.of("capitalgains.fund.equity.listed", 0L, "capitalgains.fund.debt", 10000L, "capitalgains.fund.etf.units", 0L,
                             "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L), List.of());
+            case "SILVER_FUND" -> bucket("MUTUAL_FUND", new SideVenue(Optional.of("NSE"), Optional.empty()), LocalDate.of(2024, 6, 1),
+                    "130000", "100000", Map.of("capitalgains.fund.equity.listed", 0L, "capitalgains.fund.debt", 0L,
+                            "capitalgains.fund.etf.units", 0L, "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L),
+                    List.of());
             case "SHARE" -> bucket("EQUITY", LocalDate.of(2023, 6, 1), "300000", "240000", Map.of(), List.of());
             case "GOLD_BOND" -> bucket("GOLD_BOND", LocalDate.of(2023, 6, 1), "80000", "50000", Map.of(), List.of());
             case "PLOT" -> bucket("LAND_OR_BUILDING", LocalDate.of(2022, 6, 1), "5000000", "2000000",
@@ -95,9 +101,14 @@ class ListedSecurityBoxesTest {
     /** An asset sold on NSE with no STT paid on either side and no charges; land and a fund unit are sold off it, land bearing no STT. */
     private static CapitalGainsInput.Bucket bucket(String asset, LocalDate acquired, String consideration, String cost,
             Map<String, Long> counts, List<CapitalGainsInput.Improvement> improvements) {
-        String stt = "LAND_OR_BUILDING".equals(asset) ? "NOT_APPLICABLE" : "NOT_PAID";
         SideVenue soldOn = Set.of("LAND_OR_BUILDING", "MUTUAL_FUND").contains(asset)
                 ? SideVenue.UNRECORDED : new SideVenue(Optional.of("NSE"), Optional.empty());
+        return bucket(asset, soldOn, acquired, consideration, cost, counts, improvements);
+    }
+
+    private static CapitalGainsInput.Bucket bucket(String asset, SideVenue soldOn, LocalDate acquired, String consideration, String cost,
+            Map<String, Long> counts, List<CapitalGainsInput.Improvement> improvements) {
+        String stt = "LAND_OR_BUILDING".equals(asset) ? "NOT_APPLICABLE" : "NOT_PAID";
         BucketFacts facts = new BucketFacts(asset, stt, stt, "PURCHASE", Optional.empty(), acquired, SOLD, SideVenue.UNRECORDED,
                 soldOn, counts, Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(),
