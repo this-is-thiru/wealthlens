@@ -131,6 +131,15 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(codesOf(listed("?search=" + isinFor("ZED").toLowerCase(Locale.ROOT)))).containsExactly("ZED");
     }
 
+    @Test
+    void instruments_whenCodesAreNamed_listsThoseOnFileAndNoOther() {
+        // When — "ALPH" is part of a code, and GONE is not on file
+        List<String> codes = codesOf(listed("?stockCodes=ALPHA,ZED,ALPH,GONE"));
+
+        // Then
+        assertThat(codes).containsExactly("ZED", "ALPHA");
+    }
+
     private static InstrumentConfirmationRequest confirmation(String stockCode, String name, InstrumentKind kind, Identifier... identifiers) {
         return new InstrumentConfirmationRequest(stockCode, name, kind, null, List.of(identifiers), null, null);
     }

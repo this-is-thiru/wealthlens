@@ -51,11 +51,11 @@ class AppliedCorporateActionIntegrationTest extends AbstractChargeAuditIntegrati
         CorporateActionEntity newer = saveSplit("SPLITCO", LocalDate.of(2024, 6, 15), "2:1");
         corporateActionService.performPendingCorporateActions(EMAIL, new CorporateActionPerformDto("APRIL", 2024, BrokerName.ZERODHA), false);
         assertThat(portfolioRepository.findByEmail(EMAIL)).singleElement().extracting(AssetEntity::getQuantity).isEqualTo(20.0);
-        assertThat(temporaryTransactionService.isCorporateActionToPerform(UserMail.from(EMAIL), newer, BrokerName.ZERODHA)).isFalse();
+        assertThat(dueOnSplitCo()).isEmpty();
 
         // When — an older 2023-09-10 split (2:1) is entered afterwards (E10: a date watermark would have suppressed it)
         CorporateActionEntity older = saveSplit("SPLITCO", LocalDate.of(2023, 9, 10), "2:1");
-        assertThat(temporaryTransactionService.isCorporateActionToPerform(UserMail.from(EMAIL), older, BrokerName.ZERODHA)).isTrue();
+        assertThat(dueOnSplitCo()).containsExactly(older.getId());
         corporateActionService.performPendingCorporateActions(EMAIL, new CorporateActionPerformDto("JULY", 2023, BrokerName.ZERODHA), false);
 
         // Then — the older split applied too (20 -> 40), and both actions are in the ledger
@@ -122,8 +122,13 @@ class AppliedCorporateActionIntegrationTest extends AbstractChargeAuditIntegrati
             assertThat(row.getBrokerName()).isEqualTo(BrokerName.ZERODHA);
             assertThat(row.getAccountHolderId()).isNull();
         });
-        assertThat(appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(
-                after.getId(), USER, BrokerName.ZERODHA)).isFalse();
+        assertThat(appliedCorporateActionRepository.appliedAmong(List.of(before, after), USER, BrokerName.ZERODHA))
+                .containsExactly(before.getId());
+    }
+
+    private List<String> dueOnSplitCo() {
+        return temporaryTransactionService.dueActions(UserMail.from(EMAIL), "SPLITCO", LocalDate.of(2024, 12, 31), BrokerName.ZERODHA)
+                .stream().map(CorporateActionEntity::getId).toList();
     }
 
     private CorporateActionEntity saveSplit(String stockCode, LocalDate date, String ratio) {

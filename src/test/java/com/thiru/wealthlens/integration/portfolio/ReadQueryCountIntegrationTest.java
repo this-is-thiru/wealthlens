@@ -3,6 +3,9 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.testsupport.UploadForm;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDate;
@@ -36,12 +39,14 @@ class ReadQueryCountIntegrationTest extends AbstractChargeAuditIntegrationTest {
     private static final int ADDED = 15;
     private static final List<String> STOCKS = IntStream.range(0, FEW + 8).mapToObj(number -> "STOCK" + number).toList();
     private static final long DRIFT_QUERIES = 12;
+    private static final long REGIMES_OF_A_YEAR = 2;
     /** The access log's row is written after the answer, so a count can hold the row of the call before. */
     private static final long LATE_LOG_ROWS = 2;
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
 
+    private String profileRoute;
     private String heldAssets;
 
     @BeforeEach
@@ -52,7 +57,8 @@ class ReadQueryCountIntegrationTest extends AbstractChargeAuditIntegrationTest {
                 "residentialStatus", "RESIDENT", "accountHolderId", ownHolderId(EMAIL));
         ResponseEntity<String> created = call(HttpMethod.POST, "/api/v1/me/tax/profiles", generateToken(EMAIL), profile);
         assertThat(created.getStatusCode().value()).as(created.getBody()).isEqualTo(200);
-        heldAssets = "/api/v1/me/tax/profiles/" + json(created).get("id").asString() + "/held-assets?asOf=2025-12-01";
+        profileRoute = "/api/v1/me/tax/profiles/" + json(created).get("id").asString();
+        heldAssets = profileRoute + "/held-assets?asOf=2025-12-01";
     }
 
     @Test
@@ -130,6 +136,71 @@ class ReadQueryCountIntegrationTest extends AbstractChargeAuditIntegrationTest {
     private static long queriesNaming(Statistics statistics, String entity) {
         return Arrays.stream(statistics.getQueries()).filter(query -> Pattern.compile("\\b" + entity + "\\b").matcher(query).find())
                 .mapToLong(query -> statistics.getQueryStatistics(query).getExecutionCount()).sum();
+    }
+
+    /** A trade asks which of its stock's splits, bonuses and demergers are applied; one query answers for all of them (W-695). */
+    @Test
+    void trade_whenItsStockHasManyMoreActions_asksTheDatabaseNoMoreOften() {
+        // Given — each stock's first buy performs its actions, all before the trades
+        splits(STOCKS.getFirst(), FEW);
+        splits(STOCKS.getLast(), FEW + ADDED);
+        buy(STOCKS.getFirst(), 0);
+        buy(STOCKS.getLast(), 0);
+
+        // When
+        long few = statementsOfABuy(STOCKS.getFirst());
+        long many = statementsOfABuy(STOCKS.getLast());
+
+        // Then
+        assertThat(appliedCorporateActionRepository.findAll()).hasSize(FEW + FEW + ADDED);
+        assertThat(many).as("queries of a buy, %d with few actions", few).isLessThanOrEqualTo(few + LATE_LOG_ROWS);
+    }
+
+    /** A first figure compares the year's regimes and computes each, from one read of the draft and its trades (W-697). */
+    @Test
+    void firstFigure_whenItComputesEachRegime_readsTheTradesOnce() {
+        // Given
+        String workspace = profileRoute + "/workspaces/2026";
+        Map<String, Object> firstFigure = Map.of("label", "First figure", "grossPay", Map.of("amountInRupees", 1200000), "dueDate", "2027-07-31");
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        ResponseEntity<String> made = call(HttpMethod.POST, workspace + "/first-figure", generateToken(EMAIL), firstFigure);
+        String draft = "/api/v1/me/tax/drafts/" + json(made).get("draftId").asString();
+
+        // When
+        statistics.clear();
+        ResponseEntity<String> compared = call(HttpMethod.POST, draft + "/compare-regimes", generateToken(EMAIL), null);
+        long readingOnce = statistics.getPrepareStatementCount();
+        statistics.clear();
+        ResponseEntity<String> answer = call(HttpMethod.POST, workspace + "/first-figure", generateToken(EMAIL), firstFigure);
+        long queries = statistics.getPrepareStatementCount();
+
+        // Then
+        assertThat(compared.getStatusCode().value()).as(compared.getBody()).isEqualTo(200);
+        assertThat(json(answer).get("figures").size()).as(answer.getBody()).isEqualTo((int) REGIMES_OF_A_YEAR);
+        assertThat(queries).as("queries of a first figure, %d to compare the regimes", readingOnce)
+                .isLessThan((1 + REGIMES_OF_A_YEAR) * readingOnce);
+    }
+
+    private void splits(String stock, int count) {
+        for (int year = 0; year < count; year++) {
+            CorporateActionEntity split = new CorporateActionEntity();
+            split.setStockCode(stock);
+            split.setStockName(stock);
+            split.setType(CorporateActionType.STOCK_SPLIT);
+            split.setAssetType(AssetType.EQUITY);
+            split.setRecordDate(LocalDate.of(2001 + year, 6, 1));
+            split.setExDate(LocalDate.of(2001 + year, 6, 1));
+            split.setRatio("2:1");
+            split.setPriority(1);
+            corporateActionRepository.save(split);
+        }
+    }
+
+    private long statementsOfABuy(String stock) {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        buy(stock, 1);
+        return statistics.getPrepareStatementCount();
     }
 
     private static void assertNoMoreQueries(Map<String, Long> few, Map<String, Long> many) {

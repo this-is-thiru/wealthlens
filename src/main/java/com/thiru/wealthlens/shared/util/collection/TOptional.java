@@ -15,10 +15,6 @@ public class TOptional {
         return map1(object, mapper, null);
     }
 
-    public static <T, U, V> V map2(T object, Function<T, U> mapper1, Function<U, V> mapper2) {
-        return optional(object).map(mapper1).map(mapper2).orElse(null);
-    }
-
     public static <T, U> U map1(T object, Function<T, U> mapper, U defaultValue) {
         return optional(object).map(mapper).orElse(defaultValue);
     }

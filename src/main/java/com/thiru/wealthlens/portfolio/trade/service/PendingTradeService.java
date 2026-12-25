@@ -176,17 +176,6 @@ public class PendingTradeService {
         return pendingTradeRepository.saveAll(rows);
     }
 
-    public void markRecorded(String id, String resolvedBy, PendingTradeResolution resolution, String note, String correctionsJson) {
-        PendingTradeEntity row = pendingTradeRepository.findById(id).orElseThrow();
-        row.setStatus(PendingTradeStatus.RECORDED);
-        row.setResolution(resolution);
-        row.setResolvedBy(resolvedBy);
-        row.setResolvedAt(LocalDateTime.now(ZoneOffset.UTC));
-        row.setResolutionNote(note);
-        row.setResolutionCorrectionsJson(correctionsJson);
-        pendingTradeRepository.save(row);
-    }
-
     public static String serializeCorrections(PendingTradeResolutionRequest request) {
         Map<String, Object> corrections = new LinkedHashMap<>();
         if (request.quantity() != null) {

@@ -14,6 +14,7 @@ import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -42,9 +43,10 @@ public class TemporaryTransactionService {
      * its boundary (W-556, E4), so only trades on or after it are refused until the ex-date is added.
      */
     public List<CorporateActionEntity> dueActions(UserMail userMail, String stockCode, LocalDate txnDate, BrokerName brokerName) {
-        return importFileReads.actions(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream()
-                .filter(action -> !boundaryOf(action).isAfter(txnDate))
-                .filter(action -> isCorporateActionToPerform(userMail, action, brokerName))
+        List<CorporateActionEntity> reached = importFileReads.actions(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS)
+                .stream().filter(action -> !boundaryOf(action).isAfter(txnDate)).toList();
+        Set<String> performed = appliedCorporateActionRepository.appliedAmong(reached, userMail.getEmail(), brokerName);
+        return reached.stream().filter(action -> !performed.contains(action.getId()))
                 .sorted(Comparator.comparing(TemporaryTransactionService::boundaryOf,
                                 Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparingInt(CorporateActionEntity::getPriority))
@@ -63,9 +65,10 @@ public class TemporaryTransactionService {
      */
     public List<CorporateActionEntity> performedActionsAfter(UserMail userMail, String stockCode, LocalDate tradeDate,
                                                              BrokerName brokerName) {
-        return importFileReads.actions(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream()
-                .filter(action -> action.getExDate() != null && action.getExDate().isAfter(tradeDate))
-                .filter(action -> !isCorporateActionToPerform(userMail, action, brokerName))
+        List<CorporateActionEntity> later = importFileReads.actions(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS)
+                .stream().filter(action -> action.getExDate() != null && action.getExDate().isAfter(tradeDate)).toList();
+        Set<String> performed = appliedCorporateActionRepository.appliedAmong(later, userMail.getEmail(), brokerName);
+        return later.stream().filter(action -> performed.contains(action.getId()))
                 .sorted(Comparator.comparing(CorporateActionEntity::getExDate)).toList();
     }
 
@@ -83,11 +86,6 @@ public class TemporaryTransactionService {
                 .collect(Collectors.joining(", "));
         throw new BadRequestException("A corporate action " + named + " due on or before " + date + " for " + stockCode
                 + " has not been performed at " + brokerName + "; perform it there before recording the " + operation);
-    }
-
-    public boolean isCorporateActionToPerform(UserMail userMail, CorporateActionEntity corporateAction, BrokerName brokerName) {
-        return !appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(
-                corporateAction.getId(), userMail.getEmail(), brokerName);
     }
 
     public void deleteTemporaryTransaction(UserMail userMail) {

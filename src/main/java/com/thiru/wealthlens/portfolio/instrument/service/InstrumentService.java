@@ -61,11 +61,12 @@ public class InstrumentService {
      * Instruments with their identifiers, those still to be confirmed first, then by stock code (W-684).
      *
      * @param search kept where the code, the name or an identifier contains it, whatever its case
+     * @param stockCodes kept where the code is one of these; empty keeps every one (W-696)
      */
     @Transactional(readOnly = true)
-    public Page<InstrumentResponse> instruments(Optional<String> search, boolean unconfirmedOnly, Pageable pageable) {
-        Page<InstrumentEntity> page = instrumentRepository.search(search.orElse("").strip().toLowerCase(Locale.ROOT), unconfirmedOnly,
-                TYPES_WITH_A_KIND, PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+    public Page<InstrumentResponse> instruments(Optional<String> search, List<String> stockCodes, boolean unconfirmedOnly, Pageable pageable) {
+        Page<InstrumentEntity> page = instrumentRepository.search(search.orElse("").strip().toLowerCase(Locale.ROOT), stockCodes.isEmpty(),
+                stockCodes, unconfirmedOnly, TYPES_WITH_A_KIND, PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
         Map<String, List<InstrumentAliasEntity>> aliases = instrumentAliasRepository
                 .findByStockCodeIn(page.map(InstrumentEntity::getStockCode).toList()).stream()
                 .collect(Collectors.groupingBy(InstrumentAliasEntity::getStockCode));

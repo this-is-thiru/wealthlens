@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * A hash of everything that can change the answer.
@@ -74,6 +75,14 @@ public record InputsFingerprint(String sha256) {
 
     private static final String ABSENT = "~";
 
+    /** Kept per record type: Java looks a type's components up afresh on every call, and one salary search fingerprints thousands of records (W-697). */
+    private static final ClassValue<List<RecordComponent>> COMPONENTS_BY_NAME = new ClassValue<>() {
+        @Override
+        protected List<RecordComponent> computeValue(Class<?> type) {
+            return Stream.of(type.getRecordComponents()).sorted(Comparator.comparing(RecordComponent::getName)).toList();
+        }
+    };
+
     public InputsFingerprint {
         if (sha256 == null || !HEX.matcher(sha256).matches()) {
             throw new IllegalArgumentException(
@@ -130,12 +139,8 @@ public record InputsFingerprint(String sha256) {
     /** Components sorted by name, so a declaration reorder does not invalidate every cache. */
     private static void appendRecord(StringBuilder out, Object record) {
         out.append("T:").append(record.getClass().getSimpleName()).append('{');
-        List<RecordComponent> components =
-                new ArrayList<>(List.of(record.getClass().getRecordComponents()));
-        components.sort(Comparator.comparing(RecordComponent::getName));
-
         boolean first = true;
-        for (RecordComponent component : components) {
+        for (RecordComponent component : COMPONENTS_BY_NAME.get(record.getClass())) {
             Object componentValue = read(record, component);
             if (component.isAnnotationPresent(OmittedFromFingerprintWhenEmpty.class) && isEmpty(componentValue)) {
                 continue;

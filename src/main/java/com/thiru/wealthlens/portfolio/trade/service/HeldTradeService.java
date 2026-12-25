@@ -561,15 +561,6 @@ public class HeldTradeService {
                         PendingTradeStatus.PENDING, reasons);
     }
 
-    public void answerSameTrade(String id) {
-        PendingTradeEntity held = pendingTradeRepository.findById(id).orElseThrow();
-        held.setStatus(PendingTradeStatus.SAME_TRADE);
-        held.setResolution(PendingTradeResolution.SAME_TRADE);
-        held.setResolvedBy(held.getEmail());
-        held.setResolvedAt(LocalDateTime.now(ZoneOffset.UTC));
-        pendingTradeRepository.save(held);
-    }
-
     /** A waiting row that, on release, resembles a trade entered by hand: held, so the rows after it keep waiting. */
     public String holdOnRelease(String id, TransactionEntity resembled) {
         PendingTradeEntity held = pendingTradeRepository.findById(id).orElseThrow();

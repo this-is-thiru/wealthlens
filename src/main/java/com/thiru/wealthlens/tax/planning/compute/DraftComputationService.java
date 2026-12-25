@@ -88,7 +88,25 @@ public class DraftComputationService {
         if (regimeCode == null || regimeCode.isBlank()) {
             throw new BadRequestException("A computation needs a regime");
         }
-        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, draftId, new RegimeCode(regimeCode), LocalDate.now(clock));
+        return computeAndStore(email, draftId, assembler.assemble(email, draftId, new RegimeCode(regimeCode), LocalDate.now(clock)));
+    }
+
+    /**
+     * Computes and stores the draft under every regime its year compares, the default first, from one read of the draft and
+     * its trades (W-697).
+     */
+    public List<DraftComputationView> computeEachRegime(String email, String draftId) {
+        DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
+        RegimeCode standard = taxLaw.defaultRegime(TaxYearId.of(owned.draft().getTaxYearStart()));
+        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned, standard, LocalDate.now(clock));
+        RegimeComparison comparison = taxCalculator.compareRegimes(assembled.inputs());
+        return Stream.concat(Stream.of(comparison.chosen()), comparison.priced().stream().map(RegimeComparison.Priced::regime))
+                .distinct()
+                .map(regime -> computeAndStore(email, draftId, assembled.under(new RegimeCode(regime))))
+                .toList();
+    }
+
+    private DraftComputationView computeAndStore(String email, String draftId, EngineInputsAssembler.Assembled assembled) {
         requireStillOpen(assembled);
         ComputedTax tax = taxCalculator.compute(assembled.inputs());
         Set<OnboardingStep> answered = DraftInputs.of(assembled.draft()).onboarding().answered();

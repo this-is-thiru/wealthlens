@@ -175,6 +175,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 |---|---|---|---|
 | W-689, W-701, W-702 | B, #203 | none | Nothing. An import takes about a quarter less time |
 | W-700 | B, #203 | none | §1.85 |
+| W-695, W-696, W-697, W-699 | A, `m1.101` | none | Nothing: no figure changes; the instruments list also takes `stockCodes` |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

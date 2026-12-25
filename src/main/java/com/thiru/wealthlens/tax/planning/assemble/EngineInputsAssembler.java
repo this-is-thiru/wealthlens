@@ -159,6 +159,11 @@ public class EngineInputsAssembler {
      * @param capitalGainsIncluded whether the profile's trades' gains were read (W-485)
      */
     public record Assembled(EngineInputs inputs, FilingDraft draft, boolean capitalGainsIncluded) {
+
+        /** The same read of the draft, computed under {@code regime}. */
+        public Assembled under(RegimeCode regime) {
+            return new Assembled(inputs.under(regime), draft, capitalGainsIncluded);
+        }
     }
 
     /** What the holder's trades of the year come to: the capital gains, and the intraday trades taxed as business (W-621). */

@@ -53,11 +53,6 @@ public record ConditionSet(
         }
     }
 
-    /** Whether every condition holds. */
-    public boolean isSatisfiedBy(ConditionContext ctx) {
-        return conditions.stream().allMatch(condition -> condition.holds(ctx));
-    }
-
     /**
      * The first condition that does not hold, for an explanation.
      *

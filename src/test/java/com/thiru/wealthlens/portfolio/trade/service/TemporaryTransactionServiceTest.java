@@ -22,6 +22,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -62,8 +63,8 @@ class TemporaryTransactionServiceTest {
     void dueActions_whenAnUnappliedActionHasItsExDateOnOrBeforeTheTrade_isDue() {
         // Given -- a split with ex-date 20 Dec 2024, unperformed for this broker (W-540e3 E1)
         when(corporateActionRepository.findByStockCodeAndTypeIn(eq("RELIANCE"), any())).thenReturn(List.of(earlierSplit()));
-        when(appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(any(), eq("test@example.com"),
-                eq(BrokerName.ZERODHA))).thenReturn(false);
+        when(appliedCorporateActionRepository.appliedAmong(any(), eq("test@example.com"), eq(BrokerName.ZERODHA)))
+                .thenReturn(Set.of());
 
         // When / Then -- a 15 Jan 2025 trade applies it first
         assertFalse(service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA).isEmpty());
@@ -73,8 +74,8 @@ class TemporaryTransactionServiceTest {
     void dueActions_whenTheActionWasAlreadyApplied_isNotDue() {
         // Given -- the same split, already applied for this broker
         when(corporateActionRepository.findByStockCodeAndTypeIn(eq("RELIANCE"), any())).thenReturn(List.of(earlierSplit()));
-        when(appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(any(), eq("test@example.com"),
-                eq(BrokerName.ZERODHA))).thenReturn(true);
+        when(appliedCorporateActionRepository.appliedAmong(any(), eq("test@example.com"), eq(BrokerName.ZERODHA)))
+                .thenReturn(Set.of("split"));
 
         // When / Then
         assertTrue(service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA).isEmpty());
@@ -110,8 +111,8 @@ class TemporaryTransactionServiceTest {
         split.setExDate(null);
         split.setRecordDate(LocalDate.of(2025, 6, 20));
         when(corporateActionRepository.findByStockCodeAndTypeIn(eq("RELIANCE"), any())).thenReturn(List.of(split));
-        when(appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(any(), eq("test@example.com"),
-                eq(BrokerName.ZERODHA))).thenReturn(false);
+        when(appliedCorporateActionRepository.appliedAmong(any(), eq("test@example.com"), eq(BrokerName.ZERODHA)))
+                .thenReturn(Set.of());
 
         // When / Then
         assertEquals(1, service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 6, 20), BrokerName.ZERODHA).size());
@@ -119,6 +120,7 @@ class TemporaryTransactionServiceTest {
 
     private static CorporateActionEntity earlierSplit() {
         CorporateActionEntity split = new CorporateActionEntity();
+        split.setId("split");
         split.setStockCode("RELIANCE");
         split.setType(CorporateActionType.STOCK_SPLIT);
         split.setAssetType(AssetType.EQUITY);
