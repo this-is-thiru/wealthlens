@@ -16,9 +16,6 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
-import java.time.Clock;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +44,6 @@ public class ProfileGapReview {
     private final UserChargeRepository userChargeRepository;
     private final HoldingLedger holdingLedger;
     private final TradeOutcomeRepository tradeOutcomeRepository;
-    private final Clock clock;
 
     public ProfileGapReport review() {
         List<ProfileGapReport.Left> left = new ArrayList<>();
@@ -81,7 +77,9 @@ public class ProfileGapReview {
         if (enteredChargeCounts || !charged(charge.getAmountByCode()).equals(charged(computation.amountByCode()))) {
             return Optional.of(ProfileGapReason.AMOUNT_WOULD_CHANGE);
         }
-        UserChargeService.write(computation, charge, LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
+        // The lines stay as recorded: a sale's own record holds a copy, which a new line of nothing would no longer match
+        charge.setResolution(computation.resolution());
+        charge.setInstrumentId(computation.instrumentId());
         userChargeRepository.save(charge);
         return Optional.empty();
     }
@@ -115,7 +113,7 @@ public class ProfileGapReview {
                 CASH_SEGMENT_LOT_SIZE, Map.of(AmountBasis.TURNOVER, charge.getTurnover()), lots, Map.of());
     }
 
-    /** A line of nothing is no charge: a sale priced with its profile gains a nil exit load. */
+    /** A line of nothing is no charge: priced with its profile, a sale has a nil exit load that the stored charge lacks. */
     private static Map<String, Double> charged(Map<String, Double> amountByCode) {
         return amountByCode.entrySet().stream().filter(line -> line.getValue() != 0)
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));

@@ -25,11 +25,7 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.service.ledger.HoldingLedger;
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -61,12 +57,11 @@ class ProfileGapReviewTest {
 
     @BeforeEach
     void setUp() {
-        review = new ProfileGapReview(chargeEngine, userChargeRepository, holdingLedger, tradeOutcomeRepository,
-                Clock.fixed(Instant.parse("2026-12-25T04:30:00Z"), ZoneOffset.UTC));
+        review = new ProfileGapReview(chargeEngine, userChargeRepository, holdingLedger, tradeOutcomeRepository);
     }
 
     @Test
-    void review_whenAPurchaseIsPricedAlike_settlesItAndStampsTheDay() {
+    void review_whenAPurchaseIsPricedAlike_settlesIt() {
         // Given
         UserChargeEntity buy = given(charge(ChargeEvent.BUY, Map.of("STAMP_DUTY", 0.0), 0.0), 0.0);
         priced(ChargeResolution.RESOLVED, Map.of("STAMP_DUTY", 0.0));
@@ -77,24 +72,24 @@ class ProfileGapReviewTest {
         // Then
         assertThat(report).isEqualTo(new ProfileGapReport(1, List.of()));
         assertThat(buy.getResolution()).isEqualTo(ChargeResolution.RESOLVED);
-        assertThat(buy.getComputedOn()).isEqualTo(LocalDateTime.of(2026, 12, 25, 4, 30));
         assertMoney(0.0, buy.getTotalCharges());
         verify(userChargeRepository).save(buy);
     }
 
     @Test
-    void review_whenASaleGainsANilExitLoad_settlesItFromTheLotsItTook() {
+    void review_whenASaleGainsANilExitLoad_settlesItFromTheLotsItTookAndAddsNoLine() {
         // Given — 30 units bought on 4 September 2023
-        UserChargeEntity sale = given(charge(ChargeEvent.SELL, Map.of(), 0.0), 0.0);
+        UserChargeEntity sale = given(charge(ChargeEvent.SELL, Map.of("BROKERAGE", 0.0), 0.0), 0.0);
         lots(lot(BOUGHT, 30.0));
-        priced(ChargeResolution.RESOLVED, Map.of("EXIT_LOAD", 0.0));
+        priced(ChargeResolution.RESOLVED, Map.of("BROKERAGE", 0.0, "EXIT_LOAD", 0.0));
 
         // When
         ProfileGapReport report = review.review();
 
         // Then — no unit is taken to go free, since what earlier sales used of the lot is not on the record
         assertThat(report.settled()).isEqualTo(1);
-        assertThat(sale.getAmountByCode()).containsOnlyKeys("EXIT_LOAD");
+        assertThat(sale.getAmountByCode()).containsOnlyKeys("BROKERAGE");
+        assertThat(sale.getInstrumentId()).isEqualTo("profile");
         ArgumentCaptor<ChargeContext> context = ArgumentCaptor.forClass(ChargeContext.class);
         verify(chargeEngine).compute(context.capture());
         assertThat(context.getValue().lots()).containsExactly(new LotSlice(30.0, BOUGHT, 100.0, 30.0, 30.0));
@@ -200,7 +195,7 @@ class ProfileGapReviewTest {
         }).toList();
         double total = amounts.values().stream().mapToDouble(Double::doubleValue).sum();
         lenient().when(chargeEngine.compute(any()))
-                .thenReturn(new ChargeComputation("card", "CARD", "law", "LAW", null, resolution, lines, total));
+                .thenReturn(new ChargeComputation("card", "CARD", "law", "LAW", "profile", resolution, lines, total));
     }
 
     private static UserChargeEntity charge(ChargeEvent event, Map<String, Double> amounts, double total) {
