@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.trade.dto;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import java.util.Collection;
 import java.util.Optional;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * Where and how one side of a disposal was traded, as recorded — the facts securities transaction tax turns on: whether
@@ -17,6 +18,7 @@ import java.util.Optional;
  * @param exchange the exchange the side was recorded on; empty where the row does not say
  * @param segment the segment the side was recorded in; empty where the row does not say
  */
+@NamedInterface(name = "gains", propagate = false)
 public record TradeVenue(Optional<String> exchange, Optional<TradeSegment> segment) {
 
     /** A side whose record says nothing of where or how it was traded — rows written before W-088j2b. */

@@ -19,8 +19,10 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 
 ## 2. Boundaries
 
-- `OPEN` module, `allowedDependencies = {"shared", "identity :: erasure"}`
-  (`src/main/java/com/thiru/wealthlens/portfolio/package-info.java:1` – `:5`).
+- `CLOSED` module, `allowedDependencies = {"shared", "identity :: erasure"}` (`package-info.java`; W-693, D-1658).
+- **`tax` sees only three named interfaces**, marked on the types: `holdings` (`OpenLotsService`, `AccountHolders`, `HeldTradeService`
+  and the three events), `instruments` (`InstrumentService`, `InstrumentFundSharesService`) and `gains` (`CapitalGainsSummaryService`,
+  `IntradayTradesService`), each with the values it answers. No repository and no stored row is among them.
 - **It calls** `portfolio.event`'s repositories to hold trades (`trade/service/TemporaryTransactionService.java:37` – `:40`); `portfolio.charges` through `ChargeRecordingGateway`
   (`trade/service/PortfolioService.java:70`, `:480`, `:663`); `portfolio.charges`' `UserChargeService` and `ChargeAccountService` on erasure
   (`trade/service/UserRecordsErasureService.java:50` – `:51`).
@@ -28,7 +30,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
   `portfolio.event` (it rewrites lots and transactions on a perform), and `portfolio.charges` (it reads `transactions` for the
   reconciliation).
 - **Read by** `tax.planning`, which takes a year's capital gains from `CapitalGainsSummaryService.summaryFor`
-  (`tax/planning/portfolio/CapitalGainsAdapter.java:46`, `:51`).
+  (`CapitalGainsAdapter`) and what is still held from `OpenLotsService.openLots` (`HeldAssetsViewService`).
 - URL segment `portfolio` (`shared/web/ApiZones.java:26` – `:27`).
 
 ## 3. Routes

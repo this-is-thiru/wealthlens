@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.portfolio.instrument.dto;
 
+import org.springframework.modulith.NamedInterface;
+
 /**
  * A fund's holdings shares for one tax year, as its factsheet states them, in basis points (W-437a, D-1073): facts, not a
  * class — which of them make a unit equity-oriented or a Specified Mutual Fund's is the tax side's rule data (1961 s.112A
@@ -15,6 +17,7 @@ package com.thiru.wealthlens.portfolio.instrument.dto;
  * @param debtFundUnitsBasisPoints its total proceeds invested in units of funds investing more than 65% in debt and
  *         money-market instruments; 0 when none
  */
+@NamedInterface(name = "instruments", propagate = false)
 public record FundShares(int listedEquityBasisPoints, int debtAndMoneyMarketBasisPoints, int exchangeTradedFundUnitsBasisPoints,
         int exchangeTradedFundEquityBasisPoints, int debtFundUnitsBasisPoints) {
 

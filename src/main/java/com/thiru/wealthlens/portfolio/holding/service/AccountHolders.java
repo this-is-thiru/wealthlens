@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Log4j2
 @Transactional
 @RequiredArgsConstructor
+@NamedInterface(name = "holdings", propagate = false)
 public class AccountHolders {
 
     /** What the login's own holder is called until its owner renames it. */
@@ -94,6 +96,11 @@ public class AccountHolders {
         String id = named.get();
         return importFileReads.holder(email, id, () ->
                 accountHolderRepository.findByIdAndEmail(id, email).orElseThrow(() -> new BadRequestException(UNKNOWN)));
+    }
+
+    /** Refuses an id that names no holder of the login, for a module that keeps the id alone (W-693). */
+    public void requireOnFile(String email, String holderId) {
+        resolve(email, Optional.of(holderId));
     }
 
     /** Names a trade's holder on it, by id and by the register's name: the id the request gave, or the login's own. */

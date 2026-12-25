@@ -59,6 +59,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -82,6 +83,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Log4j2
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
+@NamedInterface(name = "gains", propagate = false)
 public class CapitalGainsSummaryService {
 
     /** The charge catalogue's code for securities transaction tax. */

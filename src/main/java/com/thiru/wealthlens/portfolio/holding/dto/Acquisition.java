@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
 import java.util.Collection;
 import java.util.Optional;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * How a lot came to be held, as recorded — the mode and, for a corporate action, which one, carried as itself so a
@@ -13,6 +14,7 @@ import java.util.Optional;
  * @param corporateAction the corporate action that created the lot; present exactly when {@code mode} is
  *     {@code CORPORATE_ACTION}
  */
+@NamedInterface(name = "gains", propagate = false)
 public record Acquisition(AcquisitionMode mode, Optional<CorporateActionType> corporateAction) {
 
     /** A lot whose record says nothing of how it was acquired. */

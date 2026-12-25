@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
 import java.util.Optional;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * A property's fair market value on a date, entered with its sale (W-088g8), and its stamp-duty value on that date where
@@ -16,6 +17,7 @@ import java.util.Optional;
  * @param fairMarketValueRupees the property's fair market value on that date; above nil
  * @param stampDutyValueRupees its stamp-duty value on that date, where one is available; above nil where given
  */
+@NamedInterface(name = "gains", propagate = false)
 public record PropertyValuation(@NotNull LocalDate valuedOn, @Positive double fairMarketValueRupees,
         @Positive Double stampDutyValueRupees) {
 

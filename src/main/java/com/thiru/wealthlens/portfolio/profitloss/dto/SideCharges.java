@@ -4,6 +4,7 @@ import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * What one side of a set of disposals was charged, as recorded: the charge engine's lines by catalogue code, and the
@@ -14,6 +15,7 @@ import java.util.Map;
  * @param rupeesByCode each code's amount, to the paisa; empty where no breakdown was recorded
  * @param miscRupees the hand-entered charge, to the paisa
  */
+@NamedInterface(name = "gains", propagate = false)
 public record SideCharges(Map<String, Double> rupeesByCode, double miscRupees) {
 
     /** A side that bore no charge. */

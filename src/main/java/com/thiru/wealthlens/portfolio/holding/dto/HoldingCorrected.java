@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.holding.dto;
 
 import java.util.List;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * A holding rebuild changed one key's figures (W-540d4): published by {@code HoldingCorrectionService.record} after the
@@ -14,6 +15,7 @@ import java.util.List;
  * @param correctionId the {@code HoldingCorrectionEntity} that records the change, or the {@code TradeAmendmentEntity} of an intraday trade
  * @param financialYears the financial years, as labels such as {@code 2025-2026}, whose sales or intraday trades differ
  */
+@NamedInterface(name = "holdings", propagate = false)
 public record HoldingCorrected(String email, String accountHolderId, String correctionId, List<String> financialYears) {
 
     public HoldingCorrected {
