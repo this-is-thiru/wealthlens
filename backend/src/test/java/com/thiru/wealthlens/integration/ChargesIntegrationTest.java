@@ -986,6 +986,26 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void reconciliationRowsEndpoint_whenAPageOfOneKindIsAsked_answersItBesideTheWholeTotals() {
+        // Given — one trade entered 5 rupees below the engine's figure, and one from before any card
+        ChargeComputation computation = userChargeService.computeAndRecord(sell("txn-1", "INFY", HOLDER, TRADE_DATE));
+        saveTransaction(transaction("txn-1", computation.total() - 5.00));
+        userChargeService.computeAndRecord(sell("txn-old", "INFY", HOLDER, LocalDate.of(2019, 4, 1)));
+        saveTransaction(transaction("txn-old", 120.00));
+
+        // When
+        ResponseEntity<String> rows = get("/api/v1/me/charges/user-charges/reconciliation/rows?only=DIFFERENT&size=1", token(EMAIL));
+        ResponseEntity<String> totals = get("/api/v1/me/charges/user-charges/reconciliation/totals", token(EMAIL));
+        ResponseEntity<String> gaps = get("/api/v1/me/charges/user-charges?gapsOnly=true", token(EMAIL));
+
+        // Then
+        assertThat(rows.getBody()).contains("txn-1").doesNotContain("txn-old").contains("\"totalElements\":1");
+        assertThat(totals.getBody()).contains("\"totalDelta\":5.0").contains("\"comparableCount\":1").contains("\"unresolvedCount\":1")
+                .doesNotContain("rows");
+        assertThat(gaps.getBody()).contains("txn-old").doesNotContain("txn-1").contains("\"totalElements\":1");
+    }
+
+    @Test
     void reconciliationEndpoint_refusesAnUnauthenticatedRequest() {
         // When
         ResponseEntity<String> response = get("/api/v1/me/charges/user-charges/reconciliation", null);

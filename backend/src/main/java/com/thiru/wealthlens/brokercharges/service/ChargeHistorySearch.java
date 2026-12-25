@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.brokercharges.service;
 
+import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
@@ -14,10 +15,11 @@ import java.util.stream.Stream;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * One user's charge rows whose stock, trade id, broker or rate card contains a text, whatever its case, within the history's other
- * filters (W-660). Matched by the database, so a page of matches is a full page.
+ * One user's charge rows within the history's filters: those whose stock, trade id, broker or rate card contains a text, whatever its
+ * case (W-660), and those the engine could not fully price (W-664). Matched by the database, so a page of matches is a full page.
  */
-record ChargeHistorySearch(String email, Optional<DatePeriod> period, Optional<AssetType> assetType, String text) {
+record ChargeHistorySearch(String email, Optional<DatePeriod> period, Optional<AssetType> assetType, Optional<String> text,
+        boolean gapsOnly) {
 
     Specification<UserChargeEntity> matching() {
         List<QueryFilter> filters = new ArrayList<>();
@@ -26,8 +28,13 @@ record ChargeHistorySearch(String email, Optional<DatePeriod> period, Optional<A
             filters.add(filter("transaction_date", FilterOperation.LESSER_THAN_OR_EQUAL_TO, days.to()));
         });
         assetType.ifPresent(type -> filters.add(filter("asset_type", FilterOperation.EQUALS, type.name())));
-        filters.add(QueryFilter.builder().anyOf(Stream.of("stock_code", "transaction_id", "schedule_code", "broker_name")
-                .map(key -> filter(key, FilterOperation.CONTAINS_TEXT, text)).toList()).build());
+        text.ifPresent(wanted -> filters.add(QueryFilter.builder()
+                .anyOf(Stream.of("stock_code", "transaction_id", "schedule_code", "broker_name")
+                        .map(key -> filter(key, FilterOperation.CONTAINS_TEXT, wanted)).toList()).build()));
+        if (gapsOnly) {
+            filters.add(QueryFilter.builder().filterKey("resolution").operation(FilterOperation.CONTAINS)
+                    .values(List.copyOf(ChargeResolution.UNRESOLVED)).build());
+        }
         return QueryBuilder.build(UserMail.from(email), UserChargeEntity.SEARCHABLE_FIELDS, filters);
     }
 

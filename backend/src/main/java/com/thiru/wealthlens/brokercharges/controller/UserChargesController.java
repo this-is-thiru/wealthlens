@@ -1,7 +1,9 @@
 package com.thiru.wealthlens.brokercharges.controller;
 
+import com.thiru.wealthlens.brokercharges.dto.enums.ReconciliationRowKind;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeBreakdownResponse;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeReconciliationResponse;
+import com.thiru.wealthlens.brokercharges.dto.response.ChargeReconciliationTotals;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeTotalsResponse;
 import com.thiru.wealthlens.brokercharges.dto.response.UserChargeResponse;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
@@ -15,6 +17,7 @@ import com.thiru.wealthlens.shared.web.MeApi;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -46,7 +49,8 @@ public class UserChargesController {
      * <p>Both date bounds or neither: a half-open range is rejected rather than interpreted,
      * because guessing which end was meant returns a short list that looks like missing charges.
      *
-     * @param search kept where the stock, trade id, broker or rate card contains it, whatever its case (W-660)
+     * @param search   kept where the stock, trade id, broker or rate card contains it, whatever its case (W-660)
+     * @param gapsOnly kept where the charges could not be fully assessed, as {@link #gaps} lists them (W-664)
      */
     @GetMapping
     public PagedModel<UserChargeResponse> history(
@@ -55,8 +59,9 @@ public class UserChargesController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate to,
             @RequestParam(required = false) AssetType assetType,
             @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "false") boolean gapsOnly,
             Pageable pageable) {
-        Page<UserChargeEntity> charges = userChargeService.searchHistory(email, from, to, assetType, search, pageable);
+        Page<UserChargeEntity> charges = userChargeService.searchHistory(email, from, to, assetType, search, gapsOnly, pageable);
         Map<String, String> names = accountHolders.names(charges.map(UserChargeEntity::getAccountHolderId).getContent());
         return new PagedModel<>(charges.map(charge -> UserChargeResponse.from(charge, names)));
     }
@@ -104,5 +109,22 @@ public class UserChargesController {
     @GetMapping("/reconciliation")
     public ChargeReconciliationResponse reconciliation(@CallerEmail String email) {
         return chargeReconciliationService.reconcile(email);
+    }
+
+    /** What {@link #reconciliation} adds up to, so its rows can be read a page at a time (W-665). */
+    @GetMapping("/reconciliation/totals")
+    public ChargeReconciliationTotals reconciliationTotals(@CallerEmail String email) {
+        return ChargeReconciliationTotals.of(chargeReconciliationService.reconcile(email));
+    }
+
+    /**
+     * The rows of {@link #reconciliation}, newest first, a page at a time (W-665).
+     *
+     * @param only the rows of one kind; every row when left out
+     */
+    @GetMapping("/reconciliation/rows")
+    public PagedModel<ChargeReconciliationResponse.Row> reconciliationRows(@CallerEmail String email,
+            @RequestParam Optional<ReconciliationRowKind> only, Pageable pageable) {
+        return new PagedModel<>(chargeReconciliationService.rows(email, only, pageable));
     }
 }

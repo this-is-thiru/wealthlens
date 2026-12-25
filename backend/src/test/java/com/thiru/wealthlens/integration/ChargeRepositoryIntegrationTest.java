@@ -338,7 +338,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
         userChargeRepository.save(another);
 
         // When
-        Page<UserChargeEntity> second = userChargeService.searchHistory(EMAIL, null, null, AssetType.EQUITY, "infy", PageRequest.of(1, 2));
+        Page<UserChargeEntity> second = userChargeService.searchHistory(EMAIL, null, null, AssetType.EQUITY, "infy", false, PageRequest.of(1, 2));
 
         // Then
         assertThat(second.getTotalElements()).isEqualTo(3);
@@ -346,7 +346,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
     }
 
     private List<String> found(LocalDate from, LocalDate to, String text) {
-        return userChargeService.searchHistory(EMAIL, from, to, null, text, PageRequest.of(0, 50)).map(UserChargeEntity::getId).getContent();
+        return userChargeService.searchHistory(EMAIL, from, to, null, text, false, PageRequest.of(0, 50)).map(UserChargeEntity::getId).getContent();
     }
 
     private UserChargeEntity searched(String id, String stockCode, String transactionId, BrokerName broker, String scheduleCode,
@@ -371,6 +371,31 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(gaps).extracting(UserChargeEntity::getId).containsExactly("gap-y", "gap-z", "gap-a");
+    }
+
+    @Test
+    void searchHistory_whenOnlyGapsAreAsked_pagesOverTheGapsWithinTheOtherFilters() {
+        // Given — three gaps, one a year earlier, a priced row, and another user's gap
+        userChargeRepository.save(gap("gap-a", IN_2024));
+        userChargeRepository.save(gap("gap-b", IN_2024));
+        userChargeRepository.save(gap("gap-old", IN_2024.minusYears(1)));
+        userChargeRepository.save(searched("priced", "INFY", "t-priced", BrokerName.ZERODHA, "CARD", IN_2024));
+        UserChargeEntity another = gap("gap-another", IN_2024);
+        another.setEmail("another@example.com");
+        userChargeRepository.save(another);
+
+        // When / Then
+        assertThat(gapsFound(null, null, null)).containsExactly("gap-a", "gap-b", "gap-old");
+        assertThat(gapsFound(IN_2024, IN_2024, " ")).containsExactly("gap-a", "gap-b");
+        assertThat(gapsFound(null, null, "t-gap-b")).containsExactly("gap-b");
+        Page<UserChargeEntity> second = userChargeService.searchHistory(EMAIL, null, null, null, null, true, PageRequest.of(1, 2));
+        assertThat(second.getTotalElements()).isEqualTo(3);
+        assertThat(second.getContent()).extracting(UserChargeEntity::getId).containsExactly("gap-old");
+    }
+
+    private List<String> gapsFound(LocalDate from, LocalDate to, String text) {
+        return userChargeService.searchHistory(EMAIL, from, to, null, text, true, PageRequest.of(0, 50)).map(UserChargeEntity::getId)
+                .getContent();
     }
 
     private UserChargeEntity gap(String id, LocalDate tradeDate) {

@@ -95,14 +95,16 @@ public class UserChargeService {
 
     /**
      * A page of {@link #findHistory(String, LocalDate, LocalDate, AssetType, Pageable)} narrowed to the rows whose stock, trade id,
-     * broker or rate card contains {@code text}; every row when it is null or blank (W-660).
+     * broker or rate card contains {@code text}, every row when it is null or blank (W-660), and with {@code gapsOnly} to the rows
+     * {@link #findGaps} lists (W-664).
      */
     public Page<UserChargeEntity> searchHistory(String email, LocalDate from, LocalDate to, AssetType assetType, String text,
-            Pageable pageable) {
-        if (text == null || text.isBlank()) {
+            boolean gapsOnly, Pageable pageable) {
+        Optional<String> wanted = Optional.ofNullable(text).map(String::strip).filter(typed -> !typed.isEmpty());
+        if (wanted.isEmpty() && !gapsOnly) {
             return findHistory(email, from, to, assetType, pageable);
         }
-        ChargeHistorySearch search = new ChargeHistorySearch(email, DatePeriod.of(from, to), Optional.ofNullable(assetType), text.strip());
+        ChargeHistorySearch search = new ChargeHistorySearch(email, DatePeriod.of(from, to), Optional.ofNullable(assetType), wanted, gapsOnly);
         return userChargeRepository.findAll(search.matching(), newestFirst(pageable));
     }
 
