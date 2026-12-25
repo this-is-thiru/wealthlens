@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -60,14 +60,14 @@ jobs:
       # The jobs share one Maven cache, saved by the first to finish, normally this one. Running the gate's report here puts its plugin in
       # that cache; the gate fetched it on every run and failed when Central refused it (W-614).
       - name: Fetch what the gate's report needs into the cache
-        run: ./mvnw -B -pl test-report compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java@generate-consolidated-report
+        run: ./mvnw -B -pl test-report compile org.codehaus.mojo:exec-maven-plugin:3.8.0:java@generate-consolidated-report
 
   integration:
     runs-on: [ubuntu-latest]
     timeout-minutes: 30
     steps:
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         # ApiCollectionContractIntegrationTest reads the api-collection submodule.
         with:
           submodules: true
@@ -102,7 +102,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
@@ -133,7 +133,7 @@ jobs:
         # A bare `jacoco:` prefix reads Central's plugin-group metadata, which failed the gate of run 48986465314.
         run: >-
           ./mvnw -B -pl backend
-          org.jacoco:jacoco-maven-plugin:0.8.14:merge@merge-tiers org.jacoco:jacoco-maven-plugin:0.8.14:report@report
+          org.jacoco:jacoco-maven-plugin:0.8.16:merge@merge-tiers org.jacoco:jacoco-maven-plugin:0.8.16:report@report
           jacoco:check@check-charges-engine jacoco:check@check-trade-ledger
           jacoco:check@check-taxengine jacoco:check@check-taxengine-rules
 
@@ -178,8 +178,8 @@ jobs:
 
       - name: Generate the consolidated report
         if: always()
-        # Fully-qualified: exec-maven-plugin 3.5.0 must match the version test-report/pom.xml declares (test-report/pom.xml:67).
-        run: ./mvnw -B -pl test-report compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java@generate-consolidated-report
+        # Fully-qualified: exec-maven-plugin 3.8.0 must match the version test-report/pom.xml declares (test-report/pom.xml:67).
+        run: ./mvnw -B -pl test-report compile org.codehaus.mojo:exec-maven-plugin:3.8.0:java@generate-consolidated-report
 
       - name: Upload consolidated test report
         uses: actions/upload-artifact@v7
@@ -239,7 +239,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up JDK 25
         uses: actions/setup-java@v6
