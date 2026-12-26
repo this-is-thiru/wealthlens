@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.holding.service.EntryPreview;
 import com.thiru.wealthlens.portfolio.holding.service.SecurityMovementService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.service.ShareArrival;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
@@ -35,12 +36,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class SecurityMovementController {
 
     private final SecurityMovementService securityMovementService;
+    private final ShareArrival shareArrival;
     private final EntryPreview entryPreview;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public SecurityMovementResponse record(@CallerEmail String email, @Valid @RequestBody SecurityMovementRequest request) {
-        return securityMovementService.record(UserMail.from(email), request);
+        return shareArrival.record(UserMail.from(email), request);
     }
 
     @PostMapping("/{id}/void")

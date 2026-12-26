@@ -37,6 +37,7 @@ import com.thiru.wealthlens.portfolio.instrument.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
+import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease.SharesArrived;
 import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -305,6 +306,7 @@ class SecurityMovementServiceTest {
         SecurityMovementResponse answer = service.record(USER, ipoCredit(167.55));
 
         // Then
+        verify(eventPublisher).publishEvent(new SharesArrived(new HoldingKey(EMAIL, "MEESHO", BrokerName.ZERODHA, "own-id")));
         assertThat(answer.stockCode()).isEqualTo("MEESHO");
         assertThat(answer.reasonCode()).isEqualTo(MovementReasonCode.IPO_CREDIT);
         assertThat(answer.movementDate()).isEqualTo(CREDIT_DATE);
@@ -353,6 +355,7 @@ class SecurityMovementServiceTest {
         SecurityMovementResponse answer = service.record(USER, esop);
 
         // Then
+        verify(eventPublisher).publishEvent(new SharesArrived(new HoldingKey(EMAIL, "INFY", BrokerName.ZERODHA, "own-id")));
         assertThat(answer.reasonCode()).isEqualTo(MovementReasonCode.ESOP_CREDIT);
         assertThat(answer.unitCost()).isEqualTo(1500.0);
         assertThat(answer.allotmentOrTransferDate()).isEqualTo(CREDIT_DATE);

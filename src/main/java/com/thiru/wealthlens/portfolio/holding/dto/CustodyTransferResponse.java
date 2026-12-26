@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferLotEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDate;
@@ -12,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import lombok.With;
 
 /** One custody transfer as recorded (W-525a), with its source-to-destination lot links; never an entity. */
 public record CustodyTransferResponse(
@@ -31,7 +33,12 @@ public record CustodyTransferResponse(
         LocalDateTime createdAt,
         List<CustodyTransferLotResponse> lots,
         LocalDateTime voidedAt,
-        String voidReason) {
+        String voidReason,
+        @With List<PendingTradeResponse> released) {
+
+    public CustodyTransferResponse {
+        released = List.copyOf(released);
+    }
 
     /** One moved lot link, with the copied cost and charge facts. */
     public record CustodyTransferLotResponse(
@@ -59,6 +66,6 @@ public record CustodyTransferResponse(
                 row.getAssetType(), row.getStockCode(), row.getStockName(), row.getIsin(), row.getQuantity(),
                 row.getTransferDate(), row.getDpCharge(), row.getNotes(), row.isVoided(),
                 row.getAuditMetadata() == null ? null : row.getAuditMetadata().getCreatedAt(), lots,
-                row.getVoidedAt(), row.getVoidReason());
+                row.getVoidedAt(), row.getVoidReason(), List.of());
     }
 }
