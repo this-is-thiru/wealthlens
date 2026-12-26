@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.charges.controller;
 
+import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountChanges;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountRequest;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeAccountResponse;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
@@ -12,7 +13,9 @@ import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,6 +37,13 @@ public class ChargeAccountController {
     @PostMapping
     public ChargeAccountResponse register(@CallerEmail String email, @Valid @RequestBody ChargeAccountRequest account) {
         return named(List.of(chargeAccountService.register(email, account))).getFirst();
+    }
+
+    /** Changes a registered account; what it was billed stays (W-772). */
+    @PutMapping("/{accountId}")
+    public ChargeAccountResponse change(@CallerEmail String email, @PathVariable String accountId,
+            @Valid @RequestBody ChargeAccountChanges changes) {
+        return named(List.of(chargeAccountService.change(email, accountId, changes))).getFirst();
     }
 
     @GetMapping

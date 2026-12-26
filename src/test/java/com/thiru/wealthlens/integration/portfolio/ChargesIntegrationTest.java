@@ -3,6 +3,7 @@ package com.thiru.wealthlens.integration.portfolio;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertBreakdown;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeComputation;
@@ -20,6 +21,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.FundCategory;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.PlanType;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.RoundingPolicy;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.SlabBandBasis;
+import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountChanges;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountRequest;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeScheduleRequest;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
@@ -37,6 +39,8 @@ import com.thiru.wealthlens.portfolio.charges.service.AmcChargeService;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeSeederService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
+import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
@@ -58,6 +62,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -67,6 +73,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -121,6 +128,9 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private ChargeInstrumentRepository instrumentRepository;
+
+    @Autowired
+    private InstrumentRepository instruments;
 
     @Autowired
     private ChargeSeederService chargeSeederService;
@@ -676,6 +686,54 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void simulateBrokersEndpoint_whenOneBrokerHasNoCard_givesTheOtherItsBreakEvenPrice() {
+        // Given — W-771: 100 shares at 1,000, no stock named. Buying costs STT 100; selling STT 100, DP 13.50 and its GST 2.43
+        long before = userChargeRepository.count();
+
+        // When
+        ResponseEntity<String> response = post("/api/v1/me/charges/simulate/brokers", token(EMAIL), Map.of(
+                "brokerNames", List.of("ZERODHA", "UPSTOX"), "trade", Map.of("assetType", "EQUITY", "segment", "DELIVERY",
+                        "event", "BUY", "price", 1000, "quantity", 100, "transactionDate", "2025-06-02")));
+
+        // Then — 215.93 over 100 shares is 2.1593 a share
+        assertThat(response.getStatusCode().value()).isEqualTo(HttpStatus.OK.value());
+        JsonNode compared = mvcMapper.readTree(response.getBody());
+        assertThat(compared).hasSize(2);
+        assertMoney(100.00, compared.get(0).get("charges").get("totalCharges").asDouble());
+        assertMoney(115.93, compared.get(0).get("sellingCharges").asDouble());
+        assertThat(compared.get(0).get("breakEvenPrice").asDouble()).isCloseTo(1_002.1593, within(0.00001));
+        assertThat(compared.get(1).get("brokerName").asString()).isEqualTo("UPSTOX");
+        assertThat(compared.get(1).path("breakEvenPrice").isNumber()).isFalse();
+        assertThat(userChargeRepository.count()).isEqualTo(before);
+    }
+
+    @Test
+    void userCharges_whenTheStockIsNamedAndAChargeWasTyped_showsBothAndWhatWasTraded() {
+        // Given — two sales of ₹1,00,000 each: INFY is named and its charge was typed, TCS has neither
+        InstrumentEntity infosys = InstrumentEntity.of("INFY");
+        infosys.setName("Infosys Limited");
+        instruments.save(infosys);
+        instruments.save(InstrumentEntity.of("TCS"));
+        userChargeService.computeAndRecord(sell("txn-1", "INFY", HOLDER, TRADE_DATE));
+        userChargeService.computeAndRecord(sell("txn-2", "TCS", HOLDER, TRADE_DATE.minusDays(1)));
+        saveTransaction(transaction("txn-1", 120.00));
+
+        // When
+        JsonNode rows = mvcMapper.readTree(get("/api/v1/me/charges/user-charges", token(EMAIL)).getBody()).get("content");
+        JsonNode typed = mvcMapper.readTree(get("/api/v1/me/charges/user-charges/transaction/txn-1", token(EMAIL)).getBody());
+        JsonNode notTyped = mvcMapper.readTree(get("/api/v1/me/charges/user-charges/transaction/txn-2", token(EMAIL)).getBody());
+        JsonNode totals = mvcMapper.readTree(get("/api/v1/me/charges/user-charges/totals", token(EMAIL)).getBody());
+
+        // Then
+        assertThat(rows.get(0).get("stockName").asString()).isEqualTo("Infosys Limited");
+        assertThat(rows.get(1).path("stockName").isString()).isFalse();
+        assertMoney(120.00, typed.get("enteredCharges").asDouble());
+        assertThat(notTyped.path("enteredCharges").isNumber()).isFalse();
+        assertMoney(2_00_000.00, totals.get("turnover").asDouble());
+        assertMoney(0, totals.get("turnoverWithoutFigure").asDouble());
+    }
+
+    @Test
     void publishEndpoint_overAnOpenCard_closesTheIncumbent() {
         // Given — AC-8. The superseded implementation threw unless the incumbent was closed by hand.
         ChargeScheduleEntity successor = equityCard("IT_EQ_2026", LocalDate.of(2026, 1, 1), null, 5.0);
@@ -862,7 +920,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void registeringAChargeAccount_storesItAgainstTheCaller() {
         // Given — the token owns the email (D-855 C4a); the request carries none
-        ChargeAccountRequest account = new ChargeAccountRequest(holderId(EMAIL, HOLDER), BrokerName.ZERODHA, "DEMAT-1", null, LocalDate.of(2024, 1, 1),
+        ChargeAccountRequest account = new ChargeAccountRequest(holderId(EMAIL, HOLDER), BrokerName.ZERODHA, "1208160000000001", null, LocalDate.of(2024, 1, 1),
                 AmcChargeFrequency.ANNUALLY, EntityStatus.ACTIVE);
 
         // When
@@ -875,9 +933,50 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void register_whenTheAccountIsOnFile_answers400AndItIsChangedByItsOwnRoute() {
+        // Given — W-772: adding it again replaced its holder and plan unasked
+        ChargeAccountRequest account = new ChargeAccountRequest(holderId(EMAIL, HOLDER), BrokerName.ZERODHA, "IN30001112345678", null,
+                LocalDate.of(2024, 1, 1), AmcChargeFrequency.ANNUALLY, EntityStatus.ACTIVE);
+        String id = mvcMapper.readTree(post("/api/v1/me/charges/charge-accounts", token(EMAIL), account).getBody()).get("id").asString();
+        ChargeAccountChanges changes = new ChargeAccountChanges(holderId(EMAIL, OTHER_HOLDER), "PLAN_A", null, AmcChargeFrequency.QUARTERLY,
+                EntityStatus.INACTIVE);
+
+        // When
+        ResponseEntity<String> again = post("/api/v1/me/charges/charge-accounts", token(EMAIL), account);
+        ResponseEntity<String> byAnother = exchange("/api/v1/me/charges/charge-accounts/" + id, HttpMethod.PUT, token(OTHER_EMAIL), changes);
+        ResponseEntity<String> changed = exchange("/api/v1/me/charges/charge-accounts/" + id, HttpMethod.PUT, token(EMAIL), changes);
+
+        // Then
+        assertThat(again.getStatusCode().value()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(again.getBody()).contains("already registered");
+        assertThat(byAnother.getStatusCode().value()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(changed.getStatusCode().value()).isEqualTo(HttpStatus.OK.value());
+        ChargeAccountEntity stored = chargeAccountRepository.findByEmail(EMAIL).getFirst();
+        assertThat(stored.getDematAccountId()).isEqualTo("IN30001112345678");
+        assertThat(stored.getPlanCode()).isEqualTo("PLAN_A");
+        assertThat(stored.getAccountHolderId()).isEqualTo(holderId(EMAIL, OTHER_HOLDER));
+        assertThat(stored.getStatus()).isEqualTo(EntityStatus.INACTIVE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DEMAT-1", "120816000000001", "12081600000000011", "IN3000111234567", "in30001112345678"})
+    void register_whenTheNumberIsNotADematAccounts_answers400NamingIt(String number) {
+        // Given — W-772: CDSL numbers are 16 digits, NSDL's IN and 14
+        ChargeAccountRequest account = new ChargeAccountRequest(null, BrokerName.ZERODHA, number, null, null, AmcChargeFrequency.ANNUALLY, null);
+
+        // When
+        ResponseEntity<String> response = post("/api/v1/me/charges/charge-accounts", token(EMAIL), account);
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(response.getBody()).contains("dematAccountId").contains("16 digits");
+        assertThat(chargeAccountRepository.findByEmail(EMAIL)).isEmpty();
+    }
+
+    @Test
     void register_whenTheBodyNamesABilledThroughDate_answers400AndStoresNothing() {
         // Given — W-206: the AMC run owns an account's billing state; a user who set it would skip every cycle up to it
-        String body = "{\"accountHolderId\":\"" + holderId(EMAIL, HOLDER) + "\",\"brokerName\":\"ZERODHA\",\"dematAccountId\":\"DEMAT-1\",\"openedOn\":\"2024-01-01\",\"amcFrequency\":\"ANNUALLY\",\"status\":\"ACTIVE\",\"lastBilledThrough\":\"2099-12-31\"}";
+        String body = "{\"accountHolderId\":\"" + holderId(EMAIL, HOLDER) + "\",\"brokerName\":\"ZERODHA\",\"dematAccountId\":\"1208160000000001\",\"openedOn\":\"2024-01-01\",\"amcFrequency\":\"ANNUALLY\",\"status\":\"ACTIVE\",\"lastBilledThrough\":\"2099-12-31\"}";
 
         // When
         ResponseEntity<String> response = post("/api/v1/me/charges/charge-accounts", token(EMAIL), body);
@@ -891,7 +990,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void register_whenTheBodyNamesAnotherUser_answers400AndStoresNothing() {
         // Given — the token owns the email (D-855 C4a), so a body naming one is a caller's mistake, said out loud
-        String body = "{\"accountHolderId\":\"" + holderId(EMAIL, HOLDER) + "\",\"brokerName\":\"ZERODHA\",\"dematAccountId\":\"DEMAT-1\",\"openedOn\":\"2024-01-01\",\"amcFrequency\":\"ANNUALLY\",\"status\":\"ACTIVE\",\"email\":\"" + OTHER_EMAIL + "\"}";
+        String body = "{\"accountHolderId\":\"" + holderId(EMAIL, HOLDER) + "\",\"brokerName\":\"ZERODHA\",\"dematAccountId\":\"1208160000000001\",\"openedOn\":\"2024-01-01\",\"amcFrequency\":\"ANNUALLY\",\"status\":\"ACTIVE\",\"email\":\"" + OTHER_EMAIL + "\"}";
 
         // When
         ResponseEntity<String> response = post("/api/v1/me/charges/charge-accounts", token(EMAIL), body);
@@ -1275,7 +1374,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         account.setEmail(EMAIL);
         account.setAccountHolderId(holderId(EMAIL, HOLDER));
         account.setBrokerName(BrokerName.ZERODHA);
-        account.setDematAccountId("DEMAT-1");
+        account.setDematAccountId("1208160000000001");
         account.setOpenedOn(LocalDate.of(2024, 1, 1));
         account.setAmcFrequency(AmcChargeFrequency.ANNUALLY);
         account.setStatus(EntityStatus.ACTIVE);

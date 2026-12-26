@@ -42,7 +42,9 @@ public class ChargeTotalsService {
                 .sorted(Comparator.comparingDouble(ChargeCodeTotal::amount).reversed().thenComparing(ChargeCodeTotal::code))
                 .toList();
         return new ChargeTotalsResponse(charges.size(), charges.stream().filter(charge -> !charge.hasFigure()).count(),
-                charges.stream().mapToDouble(UserChargeEntity::getTotalCharges).sum(), byCode);
+                charges.stream().mapToDouble(UserChargeEntity::getTotalCharges).sum(),
+                charges.stream().mapToDouble(UserChargeEntity::getTurnover).sum(),
+                charges.stream().filter(charge -> !charge.hasFigure()).mapToDouble(UserChargeEntity::getTurnover).sum(), byCode);
     }
 
     private static ChargeCodeTotal codeTotal(String code, double amount, Optional<ChargeCatalogueEntity> entry) {

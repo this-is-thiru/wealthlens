@@ -1,16 +1,22 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmcChargeFrequency;
+import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountChanges;
+import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountRequest;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeAccountRepository;
+import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,80 +42,79 @@ class ChargeAccountServiceTest {
     @Mock
     private ChargeAccountRepository chargeAccountRepository;
 
+    @Mock
+    private AccountHolders accountHolders;
+
     @InjectMocks
     private ChargeAccountService service;
 
     @Test
-    void register_savesAnAccountThatDoesNotExistYet() {
+    void register_whenTheAccountIsNew_savesItAsActive() {
         // Given
-        ChargeAccountEntity account = account(DEMAT);
-        givenNoExistingAccount();
+        givenHolder("own-id", Optional.empty());
+        when(chargeAccountRepository.findByEmailAndBrokerNameAndDematAccountId(EMAIL, BrokerName.ZERODHA, DEMAT)).thenReturn(Optional.empty());
         when(chargeAccountRepository.save(any())).thenAnswer(call -> call.getArgument(0));
-
-        // When / Then
-        assertThat(service.register(account)).isSameAs(account);
-    }
-
-    @Test
-    void register_whenTheAccountCarriesNoStatus_marksItActive() {
-        ChargeAccountEntity account = account(DEMAT);
-        account.setStatus(null);
-        givenNoExistingAccount();
-        when(chargeAccountRepository.save(any())).thenAnswer(call -> call.getArgument(0));
-
-        assertThat(service.register(account).getStatus()).isEqualTo(EntityStatus.ACTIVE);
-    }
-
-    @Test
-    void register_whenTheAccountAlreadyExists_updatesItRatherThanDuplicating() {
-        // Given — the same demat account registered again, with a corrected holder
-        ChargeAccountEntity existing = account(DEMAT);
-        existing.setId("acct-1");
-        existing.setAccountHolderId("own-id");
-        when(chargeAccountRepository.findByEmailAndBrokerNameAndDematAccountId(EMAIL, BrokerName.ZERODHA, DEMAT))
-                .thenReturn(Optional.of(existing));
-        when(chargeAccountRepository.save(any())).thenAnswer(call -> call.getArgument(0));
-
-        ChargeAccountEntity resubmitted = account(DEMAT);
-        resubmitted.setAccountHolderId("spouse-id");
-        resubmitted.setAmcFrequency(AmcChargeFrequency.QUARTERLY);
-        resubmitted.setPlanCode("PLAN_A");
-        resubmitted.setOpenedOn(LocalDate.of(2023, 7, 1));
-        resubmitted.setStatus(EntityStatus.INACTIVE);
 
         // When
-        ChargeAccountEntity saved = service.register(resubmitted);
+        ChargeAccountEntity saved = service.register(EMAIL, request());
 
-        // Then — one document, and every editable field carried over. Anything silently dropped here
-        // would leave the stored account disagreeing with what was submitted.
-        assertThat(saved.getId()).isEqualTo("acct-1");
-        assertThat(saved.getAccountHolderId()).isEqualTo("spouse-id");
-        assertThat(saved.getAmcFrequency()).isEqualTo(AmcChargeFrequency.QUARTERLY);
-        assertThat(saved.getPlanCode()).isEqualTo("PLAN_A");
-        assertThat(saved.getOpenedOn()).isEqualTo(LocalDate.of(2023, 7, 1));
-        assertThat(saved.getStatus()).isEqualTo(EntityStatus.INACTIVE);
-        verify(chargeAccountRepository, times(1)).save(any());
+        // Then
+        assertThat(saved.getDematAccountId()).isEqualTo(DEMAT);
+        assertThat(saved.getAccountHolderId()).isEqualTo("own-id");
+        assertThat(saved.getStatus()).isEqualTo(EntityStatus.ACTIVE);
     }
 
     @Test
-    void register_whenTheAccountAlreadyExists_keepsItsBillingHistory() {
-        // Given — re-registering an account must not make it billable for periods already charged.
-        // Resetting lastBilledThrough would silently re-levy every past cycle.
+    void register_whenTheAccountIsAlreadyRegistered_isRefusedAndChangesNothing() {
+        // Given -- W-772: adding it again silently replaced its holder, plan and frequency
+        givenHolder("own-id", Optional.empty());
+        when(chargeAccountRepository.findByEmailAndBrokerNameAndDematAccountId(EMAIL, BrokerName.ZERODHA, DEMAT))
+                .thenReturn(Optional.of(account(DEMAT)));
+
+        // When / Then
+        assertThatThrownBy(() -> service.register(EMAIL, request())).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("already registered");
+        verify(chargeAccountRepository, never()).save(any());
+    }
+
+    @Test
+    void change_whenTheAccountIsTheCallers_changesItAndKeepsWhatItWasBilled() {
+        // Given -- resetting lastBilledThrough would silently levy every past cycle again
         ChargeAccountEntity existing = account(DEMAT);
         existing.setId("acct-1");
         existing.setLastBilledThrough(LocalDate.of(2025, 3, 31));
         existing.setBillingEvents(new ArrayList<>(List.of(new ChargeAccountEntity.BillingEvent(
                 "row-1", LocalDate.of(2024, 4, 1), LocalDate.of(2025, 3, 31), LocalDate.of(2025, 4, 1), 300.0))));
-        when(chargeAccountRepository.findByEmailAndBrokerNameAndDematAccountId(EMAIL, BrokerName.ZERODHA, DEMAT))
-                .thenReturn(Optional.of(existing));
+        givenHolder("spouse-id", Optional.of("spouse-id"));
+        when(chargeAccountRepository.findById("acct-1")).thenReturn(Optional.of(existing));
         when(chargeAccountRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
         // When
-        ChargeAccountEntity saved = service.register(account(DEMAT));
+        ChargeAccountEntity saved = service.change(EMAIL, "acct-1", changes());
 
         // Then
+        assertThat(saved.getId()).isEqualTo("acct-1");
+        assertThat(saved.getDematAccountId()).isEqualTo(DEMAT);
+        assertThat(saved.getAccountHolderId()).isEqualTo("spouse-id");
+        assertThat(saved.getAmcFrequency()).isEqualTo(AmcChargeFrequency.QUARTERLY);
+        assertThat(saved.getPlanCode()).isEqualTo("PLAN_A");
+        assertThat(saved.getOpenedOn()).isEqualTo(LocalDate.of(2023, 7, 1));
+        assertThat(saved.getStatus()).isEqualTo(EntityStatus.INACTIVE);
         assertThat(saved.getLastBilledThrough()).isEqualTo(LocalDate.of(2025, 3, 31));
         assertThat(saved.getBillingEvents()).hasSize(1);
+    }
+
+    @Test
+    void change_whenTheAccountIsAnotherUsers_isRefused() {
+        // Given
+        ChargeAccountEntity others = account(DEMAT);
+        others.setEmail("other@example.com");
+        when(chargeAccountRepository.findById("acct-9")).thenReturn(Optional.of(others));
+
+        // When / Then
+        assertThatThrownBy(() -> service.change(EMAIL, "acct-9", changes())).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("no such demat account");
+        verify(chargeAccountRepository, never()).save(any());
     }
 
     @Test
@@ -129,9 +134,18 @@ class ChargeAccountServiceTest {
         verify(chargeAccountRepository).deleteByEmail(EMAIL);
     }
 
-    private void givenNoExistingAccount() {
-        when(chargeAccountRepository.findByEmailAndBrokerNameAndDematAccountId(any(), any(), any()))
-                .thenReturn(Optional.empty());
+    private void givenHolder(String holderId, Optional<String> asked) {
+        AccountHolderEntity holder = new AccountHolderEntity();
+        holder.setId(holderId);
+        when(accountHolders.resolve(EMAIL, asked)).thenReturn(holder);
+    }
+
+    private static ChargeAccountRequest request() {
+        return new ChargeAccountRequest(null, BrokerName.ZERODHA, DEMAT, null, LocalDate.of(2024, 4, 1), AmcChargeFrequency.ANNUALLY, null);
+    }
+
+    private static ChargeAccountChanges changes() {
+        return new ChargeAccountChanges("spouse-id", "PLAN_A", LocalDate.of(2023, 7, 1), AmcChargeFrequency.QUARTERLY, EntityStatus.INACTIVE);
     }
 
     private static ChargeAccountEntity account(String dematAccountId) {

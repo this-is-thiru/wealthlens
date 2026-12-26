@@ -3,6 +3,8 @@ package com.thiru.wealthlens.portfolio.charges.service;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -15,7 +17,9 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeCategory;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeRuleSource;
+import com.thiru.wealthlens.portfolio.charges.dto.request.BrokerComparisonRequest;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeSimulationRequest;
+import com.thiru.wealthlens.portfolio.charges.dto.response.BrokerComparison;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeBreakdownResponse;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeLine;
@@ -34,6 +38,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -482,12 +488,112 @@ class ChargeSimulationServiceTest {
     void simulate_whenASellNamesNoStock_isRejectedNamingTheField() {
         // Given — W-365: with no stock code no instrument is found, so a fund's exit load would be silently absent
         ChargeSimulationRequest request = sellRequest();
+        request.setAssetType(AssetType.MUTUAL_FUND);
         request.setStockCode(" ");
 
         // When / Then
         assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("stockCode");
+    }
+
+    @Test
+    void simulate_whenAShareIsNotNamed_isPricedWithNoStock() {
+        // Given -- W-771: a share has no charge of its own
+        when(chargeEngine.compute(any())).thenReturn(computation(line("STT", 100.00)));
+        ChargeSimulationRequest request = sellRequest();
+        request.setStockCode(" ");
+
+        // When
+        ChargeBreakdownResponse response = chargeSimulationService.simulate(CALLER, request);
+
+        // Then -- a blank name is none, and a trade nobody made carries no charge typed for it
+        assertMoney(100.00, response.getTotalCharges());
+        assertThat(capturedContext().stockCode()).isNull();
+        assertThat(response.getEnteredCharges()).isEmpty();
+    }
+
+    @Test
+    void compareBrokers_whenBuying_answersEachBrokerOnceWithThePriceThatCoversBothTrades() {
+        // Given -- 100 units at 1,000: buying costs 100, selling 115.93, so 215.93 over 100 units is 2.1593 on the price
+        when(chargeEngine.compute(any())).thenAnswer(call -> {
+            ChargeContext context = call.getArgument(0);
+            return computation(line("STT", context.event() == ChargeEvent.BUY ? 100.00 : 115.93));
+        });
+
+        // When
+        List<BrokerComparison> compared = chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.UPSTOX, BrokerName.ZERODHA, BrokerName.UPSTOX), unplaced(ChargeEvent.BUY)));
+
+        // Then
+        assertThat(compared).extracting(BrokerComparison::brokerName).containsExactly(BrokerName.UPSTOX, BrokerName.ZERODHA);
+        assertMoney(100.00, compared.getFirst().charges().getTotalCharges());
+        assertMoney(115.93, compared.getFirst().sellingCharges().orElseThrow());
+        assertThat(compared.getFirst().breakEvenPrice().orElseThrow()).isCloseTo(1_002.1593, within(0.00001));
+    }
+
+    @Test
+    void compareBrokers_whenBuyingAFund_sellsItAsOneLotBoughtThatDay() {
+        // Given -- an exit load is charged per lot by how long it was held, so a sale with no lot would leave it out
+        when(chargeEngine.compute(any())).thenReturn(computation(line("EXIT_LOAD", 1.00)));
+        ChargeSimulationRequest fund = unplaced(ChargeEvent.BUY);
+        fund.setAssetType(AssetType.MUTUAL_FUND);
+
+        // When
+        chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.ZERODHA), fund));
+
+        // Then
+        ArgumentCaptor<ChargeContext> priced = ArgumentCaptor.forClass(ChargeContext.class);
+        Mockito.verify(chargeEngine, Mockito.times(2)).compute(priced.capture());
+        ChargeContext sale = priced.getAllValues().getLast();
+        assertThat(sale.event()).isEqualTo(ChargeEvent.SELL);
+        assertThat(sale.lots()).extracting(LotSlice::quantity, LotSlice::acquisitionDate)
+                .containsExactly(tuple(100.0, LocalDate.of(2025, 6, 2)));
+    }
+
+    @Test
+    void compareBrokers_whenSelling_hasNoBreakEvenPrice() {
+        // Given
+        when(chargeEngine.compute(any())).thenReturn(computation(line("STT", 100.00)));
+
+        // When
+        List<BrokerComparison> compared = chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.ZERODHA), unplaced(ChargeEvent.SELL)));
+
+        // Then
+        assertThat(compared.getFirst().sellingCharges()).isEmpty();
+        assertThat(compared.getFirst().breakEvenPrice()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ChargeEvent.class, names = {"BUY", "SELL"})
+    void compareBrokers_whenOneSideHasNoRateCard_hasNoBreakEvenPrice(ChargeEvent unpriced) {
+        // Given -- a nil nobody stands behind is not a free trade
+        when(chargeEngine.compute(any())).thenAnswer(call -> {
+            ChargeContext context = call.getArgument(0);
+            return context.event() == unpriced
+                    ? new ChargeComputation(null, null, null, null, null, ChargeResolution.NO_SCHEDULE, List.of(), 0)
+                    : computation(line("STT", 100.00));
+        });
+
+        // When
+        List<BrokerComparison> compared = chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.ZERODHA), unplaced(ChargeEvent.BUY)));
+
+        // Then
+        assertThat(compared.getFirst().sellingCharges()).isEmpty();
+        assertThat(compared.getFirst().breakEvenPrice()).isEmpty();
+    }
+
+    @Test
+    void compareBrokers_whenTheTradeNamesABrokerToo_isRejected() {
+        // Given
+        BrokerComparisonRequest request = new BrokerComparisonRequest(List.of(BrokerName.UPSTOX), sellRequest());
+
+        // When / Then
+        assertThatThrownBy(() -> chargeSimulationService.compareBrokers(CALLER, request))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("brokerNames");
     }
 
     @Test
@@ -526,6 +632,14 @@ class ChargeSimulationServiceTest {
         ArgumentCaptor<ChargeContext> captor = ArgumentCaptor.forClass(ChargeContext.class);
         Mockito.verify(chargeEngine).compute(captor.capture());
         return captor.getValue();
+    }
+
+    /** The trade with no broker chosen yet. */
+    private static ChargeSimulationRequest unplaced(ChargeEvent event) {
+        ChargeSimulationRequest request = sellRequest();
+        request.setBrokerName(null);
+        request.setEvent(event);
+        return request;
     }
 
     private static ChargeSimulationRequest sellRequest() {
