@@ -402,6 +402,7 @@ anything is left (`trade/service/PortfolioRecordErasure.java:25` – `:31`).
 - **STT evidence:** `PAID` when the breakdown has STT above nil, `LEVIED_NIL` when its line is ₹0 (a small trade's tax rounds to nothing, D-1633), `NOT_PAID` when it has no line, `UNKNOWN` when there is no breakdown or a fund unit's has no line. The tax side asks the law about a nil or unknown side.
 - **A sale without its charges by code** (W-643): one that bore broker charges but kept no breakdown joins no bucket and is listed under
   `salesWithoutFacts`, once however many lots it took, with the amounts to enter; a tax is refused while one is listed.
+- **A sale that rests on an opening of unknown cost** (W-741) is listed the same way, with the units of unknown cost.
 
 **Analytics** (`AnalyticsService.java:49` – `:283`), from the stored rows, held trades left out:
 - **The summary:** invested (price × quantity of lots), realised profit (the own account's capital gains), and trade counts.

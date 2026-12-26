@@ -149,6 +149,7 @@ public class UserChargeEntity {
     public static final Map<String, SearchableField> SEARCHABLE_FIELDS = Map.of(
             "transaction_date", SearchableField.date("transactionDate"),
             "asset_type", SearchableField.constant("assetType", AssetType.class),
+            "account_holder_id", SearchableField.text("accountHolderId"),
             "stock_code", SearchableField.text("stockCode"),
             "transaction_id", SearchableField.text("transactionId"),
             "schedule_code", SearchableField.text("scheduleCode"),

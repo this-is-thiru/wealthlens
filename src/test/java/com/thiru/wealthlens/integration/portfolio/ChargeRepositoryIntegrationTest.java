@@ -10,6 +10,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeCategory;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeSide;
+import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeHistoryFilter;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeInstrumentEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeRule;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeScheduleEntity;
@@ -18,6 +19,7 @@ import com.thiru.wealthlens.portfolio.charges.repository.ChargeInstrumentReposit
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeScheduleService;
+import com.thiru.wealthlens.portfolio.charges.service.ChargeTotalsService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -54,6 +56,9 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private UserChargeService userChargeService;
+
+    @Autowired
+    private ChargeTotalsService chargeTotalsService;
 
     @Autowired
     private ChargeInstrumentRepository instrumentRepository;
@@ -329,7 +334,8 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
         userChargeRepository.save(another);
 
         // When
-        Page<UserChargeEntity> second = userChargeService.searchHistory(EMAIL, null, null, AssetType.EQUITY, "infy", false, PageRequest.of(1, 2));
+        Page<UserChargeEntity> second = userChargeService.searchHistory(EMAIL,
+                new ChargeHistoryFilter(null, null, AssetType.EQUITY, null, "infy", null), PageRequest.of(1, 2));
 
         // Then
         assertThat(second.getTotalElements()).isEqualTo(3);
@@ -337,7 +343,8 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
     }
 
     private List<String> found(LocalDate from, LocalDate to, String text) {
-        return userChargeService.searchHistory(EMAIL, from, to, null, text, false, PageRequest.of(0, 50)).map(UserChargeEntity::getId).getContent();
+        return userChargeService.searchHistory(EMAIL, new ChargeHistoryFilter(from, to, null, null, text, false),
+                PageRequest.of(0, 50)).map(UserChargeEntity::getId).getContent();
     }
 
     private UserChargeEntity searched(String id, String stockCode, String transactionId, BrokerName broker, String scheduleCode,
@@ -379,13 +386,41 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
         assertThat(gapsFound(null, null, null)).containsExactly("gap-a", "gap-b", "gap-old");
         assertThat(gapsFound(IN_2024, IN_2024, " ")).containsExactly("gap-a", "gap-b");
         assertThat(gapsFound(null, null, "t-gap-b")).containsExactly("gap-b");
-        Page<UserChargeEntity> second = userChargeService.searchHistory(EMAIL, null, null, null, null, true, PageRequest.of(1, 2));
+        Page<UserChargeEntity> second = userChargeService.searchHistory(EMAIL,
+                new ChargeHistoryFilter(null, null, null, null, null, true), PageRequest.of(1, 2));
         assertThat(second.getTotalElements()).isEqualTo(3);
         assertThat(second.getContent()).extracting(UserChargeEntity::getId).containsExactly("gap-old");
     }
 
+    @Test
+    void searchHistory_whenOneHolderIsAsked_keepsTheirRowsAndTheTotalsAgree() {
+        // Given — Ravi's two trades, one of them a gap, and one of the caller's own; ₹1 charged on each
+        UserChargeEntity priced = searched("ravi-1", "INFY", "t-1", BrokerName.ZERODHA, "CARD", IN_2024);
+        priced.setAccountHolderId(holderId(EMAIL, "Ravi"));
+        UserChargeEntity gap = gap("ravi-2", IN_2024);
+        gap.setAccountHolderId(holderId(EMAIL, "Ravi"));
+        UserChargeEntity own = searched("own-1", "INFY", "t-3", BrokerName.ZERODHA, "CARD", IN_2024);
+        userChargeRepository.saveAll(List.of(priced, gap, own));
+        ChargeHistoryFilter ravi = new ChargeHistoryFilter(null, null, null, holderId(EMAIL, "Ravi"), null, null);
+        ChargeHistoryFilter ravisGaps = new ChargeHistoryFilter(null, null, null, holderId(EMAIL, "Ravi"), null, true);
+        ChargeHistoryFilter searched = new ChargeHistoryFilter(null, null, null, null, "t-3", null);
+
+        // When / Then
+        assertThat(idsOf(ravi)).containsExactly("ravi-1", "ravi-2");
+        assertThat(idsOf(ravisGaps)).containsExactly("ravi-2");
+        assertThat(chargeTotalsService.totals(EMAIL, ravi).charges()).isEqualTo(2);
+        assertThat(chargeTotalsService.totals(EMAIL, ravisGaps).charges()).isEqualTo(1);
+        assertThat(chargeTotalsService.totals(EMAIL, searched).charges()).isEqualTo(1);
+        assertThat(chargeTotalsService.totals(EMAIL, new ChargeHistoryFilter(null, null, null, " ", " ", null)).charges()).isEqualTo(3);
+    }
+
+    private List<String> idsOf(ChargeHistoryFilter filter) {
+        return userChargeService.searchHistory(EMAIL, filter, PageRequest.of(0, 50)).map(UserChargeEntity::getId).getContent();
+    }
+
     private List<String> gapsFound(LocalDate from, LocalDate to, String text) {
-        return userChargeService.searchHistory(EMAIL, from, to, null, text, true, PageRequest.of(0, 50)).map(UserChargeEntity::getId)
+        return userChargeService.searchHistory(EMAIL, new ChargeHistoryFilter(from, to, null, null, text, true),
+                PageRequest.of(0, 50)).map(UserChargeEntity::getId)
                 .getContent();
     }
 
