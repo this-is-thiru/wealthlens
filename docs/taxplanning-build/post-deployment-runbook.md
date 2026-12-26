@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.95 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.96 for session A; §1.81 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -183,6 +183,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | W-768 to W-772 | A, `m1.108` | none | Nothing |
 | W-773 to W-777 | A, `m1.109` | none | Nothing |
 | W-778 to W-781 | A, `m1.110` | none | Nothing |
+| W-782 to W-786 | A, `m1.111` | V84 | §1.95: a kind for every stock before the start, or V84 stops it; what each fund holds after it |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -276,6 +277,39 @@ An event already performed, or on a recorded trade, refuses all but its stock na
 one is settled by hand. An event dated differently on two databases is named and not sent, since it would be there twice.
 
 A fact stated differently on two databases is named and never filled: settle it from its source first. A rate card goes through §3. **A second run is safe:** what is on file is skipped. **Way back:** the backup.
+
+### 1.95 W-782, W-784 (D-1750) — a kind for every stock, and what each fund holds · owner · **every database · once, before and after the start with V84**
+
+**Why.** V84 refuses a stock, fund or bond with no kind. A database holding one keeps the old version running and starts the new one only once each has a
+kind. After the start, each fund already on file has yet to say what it holds; until then the split by underlying shows it as not stated.
+
+**Before the start (read-only, `PSQL`, §0.2).** The codes with no kind:
+
+```zsh
+PSQL <<< "SELECT stock_code, name, asset_type, (SELECT count(*) FROM portfolio.transactions t WHERE t.stock_code = i.stock_code) AS trades FROM portfolio.instruments i WHERE asset_type IS NULL OR (kind IS NULL AND asset_type NOT IN ('FD', 'INSURANCE')) ORDER BY stock_code;"
+```
+
+No row: nothing to do. For each real stock, confirm it as in §1.3 with its `kind`, on the version now running. For a test code nothing uses, back up (§0.2's
+folder, `pg_dump` as before every start) and remove it; a code any trade, sale or lot uses is refused by the database and nothing is removed:
+
+```zsh
+PSQL -1 -v code='<stock code>' <<'EOF'
+DELETE FROM portfolio.instrument_aliases WHERE stock_code = :'code';
+DELETE FROM portfolio.instruments WHERE stock_code = :'code' AND kind IS NULL;
+EOF
+```
+
+Run the first query again: it must give no row. **A second run is safe.** **Way back:** confirm the code again with its ISIN, or restore the backup.
+
+**After the start.** The funds that do not say what they hold:
+
+```zsh
+PSQL <<< "SELECT stock_code, name, kind, category FROM portfolio.instruments WHERE kind IN ('EXCHANGE_TRADED_FUND', 'MUTUAL_FUND') AND fund_underlying IS NULL ORDER BY stock_code;"
+```
+
+Send NSE's and AMFI's lists to `POST /api/v1/admin/portfolio/instruments/proposals`, fill in `underlying` where the answer leaves it null, and post the
+proposals to `…/instruments/confirmations`. The query then gives no row. **A second run is safe:** a fund already stated is not proposed again.
+**Way back:** confirm the fund again with the right `underlying`; the last one stated stands.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 

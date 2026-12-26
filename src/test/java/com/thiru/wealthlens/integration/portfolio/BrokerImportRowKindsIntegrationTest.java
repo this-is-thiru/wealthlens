@@ -203,6 +203,7 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
     void importTrades_whenAnUpstoxStatementHoldsAllotments_recordsThemAsCreditsWithoutCharges() {
         // Given — newest first: 5 allotted shares sold on BSE, then their allotment, then a gold bond's; neither has a number or a time
         setStart("UPSTOX");
+        putOnFile("GOLDBOND", AssetType.GOLD_BOND);
         register("GOLDBOND", "UPSTOX", "SCRIP_CODE", BOND_SCRIP);
         register("NEWCO", "UPSTOX", "SCRIP_CODE", IPO_SCRIP);
         byte[] file = upstox(new Object[] {45781.0, "Newco Ltd", 600.0, "BSE", "EQ", IPO_SCRIP, "Equity", "1001", "10:00:00", "Sell", 5.0, 120.0},
@@ -249,6 +250,7 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         // Given — layout B, newest first: a sale to the company timed 00:00, a fund bought for 500.03, the shares bought
         setStart("UPSTOX");
         register("ACME", "UPSTOX", "SCRIP_CODE", SHARE_SCRIP);
+        putOnFile("ACME_FUND", AssetType.MUTUAL_FUND);
         register("ACME_FUND", "UPSTOX", "SCRIP_CODE", FUND_SCRIP);
         byte[] file = upstoxWorkbook(FUND_HEADER_B, List.of(
                 new Object[] {45781.0, "Acme Ltd", 440.0, "NSE", "EQ", SHARE_SCRIP, "Equity", 0.0, "", "2002", "00:00", "Sell", 4.0, 110.0},

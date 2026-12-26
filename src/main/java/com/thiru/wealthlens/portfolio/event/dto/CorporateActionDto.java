@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.model.DemergerDetail;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
@@ -103,9 +104,10 @@ public class CorporateActionDto {
     ) {
     }
 
-    public record DemergerStockDto(String stockCode, String stockName, String isin) {
+    /** @param instrumentKind what the allotted stock is; needed with its ISIN where the stock is not on file yet, which keeps it (W-783) */
+    public record DemergerStockDto(String stockCode, String stockName, String isin, InstrumentKind instrumentKind) {
         public DemergerStockDto(String stockCode, String stockName) {
-            this(stockCode, stockName, null);
+            this(stockCode, stockName, null, null);
         }
     }
 }

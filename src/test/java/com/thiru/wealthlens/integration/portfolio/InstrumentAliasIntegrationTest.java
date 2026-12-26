@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasRequest;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
@@ -13,6 +14,8 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -35,6 +38,17 @@ class InstrumentAliasIntegrationTest extends AbstractIntegrationTest {
     private static InstrumentAliasRequest isin(String value, String stockCode, String from, String to) {
         return new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null, value, stockCode, from == null ? null : LocalDate.parse(from),
                 to == null ? null : LocalDate.parse(to));
+    }
+
+    @BeforeEach
+    void putTheCodesOnFile() {
+        Stream.of("ACME", "ACMENEW", "ACMEINFRA", "BETA", "OTHER").forEach(code -> putOnFile(code, AssetType.EQUITY));
+    }
+
+    @Test
+    void register_whenTheCodeIsNotOnFile_refusesSinceNothingSaysWhatItIs() {
+        // When / Then
+        assertRefused(List.of(isin(ISIN, "NOWHERE", null, null)), "Not on file: NOWHERE");
     }
 
     private static InstrumentAliasRequest named(InstrumentAliasKind kind, BrokerName broker, String value, String stockCode) {

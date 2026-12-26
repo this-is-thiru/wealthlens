@@ -52,6 +52,8 @@ import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -728,7 +730,9 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         post("/api/v1/admin/charges/seed", adminToken(), null);
         ChargeAccountEntity quarterly = account();
         quarterly.setAmcFrequency(AmcChargeFrequency.QUARTERLY);
-        quarterly.setLastBilledThrough(LocalDate.of(2025, 9, 30));
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        LocalDate quarterStart = today.with(IsoFields.DAY_OF_QUARTER, 1);
+        quarterly.setLastBilledThrough(quarterStart.minusDays(1));
         chargeAccountRepository.save(quarterly);
         long before = userChargeRepository.count();
 
@@ -736,10 +740,10 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         JsonNode estimate = mvcMapper.readTree(get("/api/v1/me/charges/charge-accounts", token(EMAIL)).getBody()).get(0).get("nextFee");
 
         // Then
-        assertThat(estimate.get("billedThrough").asString()).isEqualTo("2025-12-31");
+        assertThat(estimate.get("billedThrough").asString()).isEqualTo(quarterStart.plusMonths(3).minusDays(1).toString());
         assertMoney(88.50, estimate.get("amount").asDouble());
         assertThat(userChargeRepository.count()).isEqualTo(before);
-        assertThat(chargeAccountRepository.findByEmail(EMAIL).getFirst().getLastBilledThrough()).isEqualTo(LocalDate.of(2025, 9, 30));
+        assertThat(chargeAccountRepository.findByEmail(EMAIL).getFirst().getLastBilledThrough()).isEqualTo(quarterStart.minusDays(1));
     }
 
     @Test
@@ -766,11 +770,13 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void userCharges_whenNarrowedByKind_matchesTheRegisterBeforePagingAndAddingTurnover() {
-        // Given — an older trust trade and a newer unclassified equity of the same value
+        // Given — an older trust trade and a newer company's share of the same value
         InstrumentEntity trust = InstrumentEntity.of("TRUST");
         trust.is(InstrumentKind.INVIT);
         instruments.save(trust);
-        instruments.save(InstrumentEntity.of("OTHER"));
+        InstrumentEntity other = InstrumentEntity.of("OTHER");
+        other.is(InstrumentKind.COMPANY_SHARE);
+        instruments.save(other);
         userChargeService.computeAndRecord(sell("txn-1", "TRUST", HOLDER, TRADE_DATE.minusDays(1)));
         userChargeService.computeAndRecord(sell("txn-2", "OTHER", HOLDER, TRADE_DATE));
         String history = "/api/v1/me/charges/user-charges";
@@ -791,9 +797,11 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     void userCharges_whenTheStockIsNamedAndAChargeWasTyped_showsBothAndWhatWasTraded() {
         // Given — two sales of ₹1,00,000 each: INFY is named and its charge was typed, TCS has neither
         InstrumentEntity infosys = InstrumentEntity.of("INFY");
+        infosys.is(InstrumentKind.COMPANY_SHARE);
         infosys.setName("Infosys Limited");
-        instruments.save(infosys);
-        instruments.save(InstrumentEntity.of("TCS"));
+        InstrumentEntity tcs = InstrumentEntity.of("TCS");
+        tcs.is(InstrumentKind.COMPANY_SHARE);
+        instruments.saveAll(List.of(infosys, tcs));
         userChargeService.computeAndRecord(sell("txn-1", "INFY", HOLDER, TRADE_DATE));
         userChargeService.computeAndRecord(sell("txn-2", "TCS", HOLDER, TRADE_DATE.minusDays(1)));
         saveTransaction(transaction("txn-1", 120.00));

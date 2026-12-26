@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * V75, V78 and V79 over a database of its own with rows written before them (W-650), by hand: ACME has two EQUITY trades and one
+ * V75, V78, V79 and V84 over a database of its own with rows written before them (W-650), by hand: ACME has two EQUITY trades and one
  * MUTUAL_FUND, so EQUITY, named as its latest trade names it, its kind left to the owner; FUND's type settles its kind; TRUST is a registered
  * REIT; NCD's facts and day become its own; ONLYVALUE has no record, so nothing but its code; a deposit goes on file, a property does not.
  */
@@ -74,5 +74,11 @@ class InstrumentMigrationIntegrationTest extends AbstractIntegrationTest {
         assertThat(instruments).containsExactly("ACME|Acme New|EQUITY|-", "FUND|A Fund|MUTUAL_FUND|MUTUAL_FUND", "MYFD|A Deposit|FD|-",
                 "NCD|A Bond|BOND|BOND|t|f|2032-02-28", "ONLYVALUE|-|-|-", "TRUST|A Trust|EQUITY|REIT");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM portfolio.instruments WHERE confirmed_at IS NOT NULL", Integer.class)).isZero();
+
+        // When / Then — V84 stops while a stock has no kind and changes nothing, then runs once each has one; the deposit needs none (W-782)
+        assertThatThrownBy(() -> migrate(dataSource, "84")).isInstanceOf(FlywayException.class).hasMessageContaining("V84__");
+        jdbc.update("UPDATE portfolio.instruments SET asset_type = 'EQUITY', kind = 'COMPANY_SHARE' WHERE stock_code IN ('ACME', 'ONLYVALUE')");
+        migrate(dataSource, "84");
+        assertThat(jdbc.queryForList("SELECT stock_code FROM portfolio.instruments WHERE kind IS NULL", String.class)).containsExactly("MYFD");
     }
 }

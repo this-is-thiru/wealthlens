@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.instrument.service.parser;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,17 +57,19 @@ public final class InstrumentListReader {
                 InstrumentKind kind = category != null && AMFI_ETF.matcher(category).find() ? InstrumentKind.EXCHANGE_TRADED_FUND
                         : InstrumentKind.MUTUAL_FUND;
                 String name = String.join(" - ", row.subList(2, row.size()).stream().filter(part -> !part.isEmpty()).toList());
-                yield row.subList(0, 2).stream().map(isin -> new ListedInstrument(list, isin, name, kind, category, null, null)).toList();
+                Underlying underlying = category == null ? null : ListedUnderlying.ofAmfi(category).orElse(null);
+                yield row.subList(0, 2).stream().map(isin -> new ListedInstrument(list, isin, name, kind, category, underlying, null, null))
+                        .toList();
             }
-            case NSE_SECURITIES -> List.of(new ListedInstrument(list, row.get(3), row.get(1), nseKind(row.get(2)), null,
+            case NSE_SECURITIES -> List.of(new ListedInstrument(list, row.get(3), row.get(1), nseKind(row.get(2)), null, null,
                     InstrumentAliasKind.NSE_SYMBOL, row.get(0)));
             case NSE_ETFS -> List.of(new ListedInstrument(list, row.get(2), row.get(1), InstrumentKind.EXCHANGE_TRADED_FUND, row.get(3),
-                    InstrumentAliasKind.NSE_SYMBOL, row.get(0)));
+                    ListedUnderlying.ofNse(row.get(3), row.get(4)).orElse(null), InstrumentAliasKind.NSE_SYMBOL, row.get(0)));
             case BSE_DAILY -> {
                 if (!"BSE".equals(row.get(0))) {
                     throw new BadRequestException(fileName + " holds the daily prices of " + row.get(0) + ", not of BSE");
                 }
-                yield List.of(new ListedInstrument(list, row.get(2), row.get(3), null, null, InstrumentAliasKind.BSE_NUMBER, row.get(1)));
+                yield List.of(new ListedInstrument(list, row.get(2), row.get(3), null, null, null, InstrumentAliasKind.BSE_NUMBER, row.get(1)));
             }
         };
         return named.stream().filter(instrument -> ISIN.matcher(instrument.isin()).matches()).toList();

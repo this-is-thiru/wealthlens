@@ -7,7 +7,9 @@ import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import java.io.IOException;
@@ -32,6 +34,9 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
 
     private static final String ADMIN = "ca-isin-admin@example.com";
     private static final String USER = "ca-isin-user@example.com";
+
+    @Autowired
+    private InstrumentService instrumentService;
 
     @Autowired
     private InstrumentAliasService instrumentAliasService;
@@ -70,6 +75,7 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         childStock.put("stockCode", "CHILD");
         childStock.put("stockName", "Child Ltd");
         childStock.put("isin", "INE000C01011");
+        childStock.put("instrumentKind", "COMPANY_SHARE");
 
         Map<String, Object> demergerDetail = new HashMap<>();
         demergerDetail.put("demergerRatio", "1:1");
@@ -118,6 +124,38 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         HttpResponse<String> perform = putPerform(id);
         assertThat(perform.statusCode()).isEqualTo(400);
         assertThat(perform.body()).contains("recorded, not performed");
+    }
+
+    /** A demerger that brings a new stock says what it is (W-783); one on file already needs no kind, and may not be given another. */
+    @Test
+    void addCorporateAction_whenADemergedStocksKindIsMissingOrDiffers_refusesAndRecordsNothing() {
+        // Given
+        registerIsin("PARENT", "INE000P01011");
+        registerIsin("ONFILE", "INE000F01011");
+
+        // When / Then
+        postAction(demergerOf(Map.of("stockCode", "CHILD", "stockName", "Child Ltd", "isin", "INE000C01011"))).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("CHILD is not on file")
+                        .contains("instrumentKind"));
+        postAction(demergerOf(Map.of("stockCode", "ONFILE", "stockName", "On File Ltd", "instrumentKind", "REIT"))).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("on file as COMPANY_SHARE, not REIT"));
+        assertThat(corporateActionRepository.findAll()).isEmpty();
+        postAction(demergerOf(Map.of("stockCode", "ONFILE", "stockName", "On File Ltd"))).expectStatus().isEqualTo(200);
+        Map<String, Object> second = demergerOf(Map.of("stockCode", "CHILD", "stockName", "Child Ltd", "isin", "INE000C01011",
+                "instrumentKind", "INVIT"));
+        second.putAll(Map.of("recordDate", "2024-07-01", "exDate", "2024-07-01", "allotmentDate", "2024-07-05"));
+        postAction(second).expectStatus().isEqualTo(200);
+        assertThat(instrumentService.kindOf("CHILD")).contains(InstrumentKind.INVIT);
+        assertThat(instrumentAliasService.isinOn("CHILD", LocalDate.of(2024, 7, 5))).contains("INE000C01011");
+        assertThat(instrumentAliasService.isinOn("CHILD", LocalDate.of(2024, 7, 4))).isEmpty();
+    }
+
+    private static Map<String, Object> demergerOf(Map<String, Object> stock) {
+        Map<String, Object> demerger = action("PARENT", "Parent Ltd", "DEMERGER", "2024-06-01", "2024-06-01");
+        demerger.put("allotmentDate", "2024-06-05");
+        demerger.put("demergerDetail", Map.of("demergerRatio", "1:1", "demergerPriceRatio", "80:20", "mainStockCode", "PARENT",
+                "mainStockName", "Parent Ltd", "demergerStocks", List.of(stock)));
+        return demerger;
     }
 
     @Test

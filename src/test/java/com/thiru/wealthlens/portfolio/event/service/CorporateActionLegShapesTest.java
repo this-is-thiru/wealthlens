@@ -29,7 +29,7 @@ class CorporateActionLegShapesTest {
         dto.setAllotmentDate(LocalDate.of(2025, 1, 29));
         dto.setDemergerDetail(new CorporateActionDto.DemergerDetailDto(
                 "1:10", "86.49:13.51", "ITC", "ITC Ltd",
-                List.of(new CorporateActionDto.DemergerStockDto("ITCHOTELS", "ITC Hotels", "INE379A01028"))));
+                List.of(new CorporateActionDto.DemergerStockDto("ITCHOTELS", "ITC Hotels", "INE379A01028", null))));
 
         // When
         List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(dto, "ca-1", isin -> { });

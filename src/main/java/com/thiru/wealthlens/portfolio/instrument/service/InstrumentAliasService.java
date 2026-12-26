@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -70,7 +71,7 @@ public class InstrumentAliasService {
             }
         }
         requireOneIsinPerDay(toWrite);
-        instrumentService.addMissing(toWrite.stream().map(InstrumentAliasEntity::getStockCode).toList());
+        instrumentService.requireOnFile(toWrite.stream().map(InstrumentAliasEntity::getStockCode).collect(Collectors.toSet()));
         instrumentAliasRepository.saveAll(toWrite);
         if (!toWrite.isEmpty()) {
             applicationEventPublisher.publishEvent(new InstrumentAliasesRegistered());
@@ -218,7 +219,7 @@ public class InstrumentAliasService {
         if (closed != null) {
             instrumentAliasRepository.save(closed);
         }
-        instrumentService.addMissing(List.of(stockCode));
+        instrumentService.requireOnFile(Set.of(stockCode));
         instrumentAliasRepository.save(new InstrumentAliasEntity(null, InstrumentAliasKind.ISIN, null, toIsin, stockCode,
                 effectiveDate, null, null));
         applicationEventPublisher.publishEvent(new InstrumentAliasesRegistered());

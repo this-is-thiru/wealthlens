@@ -135,8 +135,8 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void allocation_whenAnEquityKindIsMissing_keepsItSeparateFromSharesAndFunds() {
-        // Given — 300 in shares, 100 in an ETF and 100 unclassified, all bought before the register was updated
+    void allocation_whenEquitiesDifferByKind_splitsThemAndKeepsTheTypeTotal() {
+        // Given — 300 in shares, 100 in an ETF and 100 in an InvIT, all bought before the register was updated
         buyEquities();
 
         // When
@@ -150,7 +150,7 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
         assertMoney(300, ofKind(split, "COMPANY_SHARE").get("investedValue").asDouble());
         assertThat(ofKind(split, "COMPANY_SHARE").get("percentage").asDouble()).isEqualTo(60.0);
         assertThat(ofKind(split, "EXCHANGE_TRADED_FUND").get("percentage").asDouble()).isEqualTo(20.0);
-        assertThat(split.valueStream().filter(row -> !row.path("instrumentKind").isString()).count()).isOne();
+        assertThat(ofKind(split, "INVIT").get("percentage").asDouble()).isEqualTo(20.0);
     }
 
     @Test
@@ -164,7 +164,7 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(holdingOf(stocks, "FUND", "ZERODHA").get("instrumentKind").asString()).isEqualTo("EXCHANGE_TRADED_FUND");
-        assertThat(holdingOf(stocks, "OTHER", "ZERODHA").path("instrumentKind").isString()).isFalse();
+        assertThat(holdingOf(stocks, "OTHER", "ZERODHA").get("instrumentKind").asString()).isEqualTo("INVIT");
         assertThat(lots.get(0).get("instrumentKind").asString()).isEqualTo("EXCHANGE_TRADED_FUND");
     }
 
@@ -211,6 +211,7 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
         trade("OTHER", "BUY", 1, 100, "2025-01-12");
         classify("BOUGHT", InstrumentKind.COMPANY_SHARE);
         classify("FUND", InstrumentKind.EXCHANGE_TRADED_FUND);
+        classify("OTHER", InstrumentKind.INVIT);
     }
 
     private void classify(String code, InstrumentKind kind) {

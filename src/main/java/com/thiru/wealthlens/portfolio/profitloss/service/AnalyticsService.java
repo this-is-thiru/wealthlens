@@ -10,6 +10,7 @@ import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentGroup;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.CashFlow;
@@ -17,6 +18,7 @@ import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.MarketPriceEntry;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.PerformanceMetricsResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.PortfolioSummaryResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.StockPerformance;
+import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.UnderlyingAllocation;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrCoverage;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrResponse;
@@ -141,6 +143,23 @@ public class AnalyticsService {
                             unknownCostStocks(e.getValue()));
                 })
                 .collect(Collectors.toList());
+    }
+
+    /** What the user's money is in, at cost, the largest first: a gold fund and a gold bond are both gold (W-785). */
+    public List<UnderlyingAllocation> allocationByUnderlying(UserMail userMail, Optional<String> holderId) {
+        String email = userMail.getEmail();
+        List<AssetEntity> lots = lotsOf(email, accountHolders.narrowedTo(email, holderId)).stream()
+                .filter(lot -> lot.getStockCode() != null).toList();
+        Map<String, Underlying> underlyings = instrumentService.underlyingsOf(lots.stream().map(AssetEntity::getStockCode)
+                .collect(Collectors.toSet()));
+        Map<Optional<Underlying>, List<AssetEntity>> held = lots.stream()
+                .collect(Collectors.groupingBy(lot -> Optional.ofNullable(underlyings.get(lot.getStockCode()))));
+        double total = held.values().stream().mapToDouble(AnalyticsService::knownCost).sum();
+        return held.entrySet().stream().map(group -> {
+            double invested = knownCost(group.getValue());
+            return new UnderlyingAllocation(group.getKey().orElse(null), invested, total > 0 ? invested / total * 100 : 0,
+                    unknownCostStocks(group.getValue()));
+        }).sorted(Comparator.comparingDouble(UnderlyingAllocation::investedRupees).reversed()).toList();
     }
 
     private static double knownCost(List<AssetEntity> lots) {
@@ -280,11 +299,12 @@ public class AnalyticsService {
             if (unpriced.contains(entry.stockCode()) || leftOut.contains(entry.stockCode())) {
                 continue;
             }
-            if (entry.cash() instanceof HoldingEntry.Cash.Flow(double amount)) {
-                cashFlows.add(new CashFlow(amount, entry.date()));
-                included.add(entry.stockCode());
-            } else {
-                noCashFlow.add(entry.stockCode());
+            switch (entry.cash()) {
+                case HoldingEntry.Cash.Flow(double amount) -> {
+                    cashFlows.add(new CashFlow(amount, entry.date()));
+                    included.add(entry.stockCode());
+                }
+                case HoldingEntry.Cash.None _, HoldingEntry.Cash.NotRecorded _ -> noCashFlow.add(entry.stockCode());
             }
         }
         double currentValue = holdings.stream()

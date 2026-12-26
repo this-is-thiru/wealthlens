@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentResponse;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
@@ -35,8 +36,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The instruments themselves (W-650, D-1631): the one place that says what a stock code is. A code enters when an identifier of it is
- * registered, not yet confirmed; {@link InstrumentConfirmationService} holds what the owner then says of it.
+ * The instruments themselves (W-650, D-1631): the one place that says what a stock code is. A stock, fund or bond
+ * enters only with its kind, through {@link InstrumentConfirmationService} (W-782).
  */
 @Service
 @Transactional
@@ -49,16 +50,6 @@ public class InstrumentService {
 
     private final InstrumentRepository instrumentRepository;
     private final InstrumentAliasRepository instrumentAliasRepository;
-
-    /** Adds each code not on file, with nothing known of it but the code. */
-    public void addMissing(Collection<String> stockCodes) {
-        Set<String> onFile = instrumentRepository.findAllById(stockCodes).stream().map(InstrumentEntity::getStockCode)
-                .collect(Collectors.toSet());
-        List<InstrumentEntity> missing = stockCodes.stream().distinct().filter(code -> !onFile.contains(code))
-                .map(InstrumentEntity::of).toList();
-        // Written at once: the identifiers saved next reference these rows
-        instrumentRepository.saveAllAndFlush(missing);
-    }
 
     /**
      * Instruments with their identifiers, those still to be confirmed first, then by stock code (W-684).
@@ -99,23 +90,22 @@ public class InstrumentService {
     }
 
     /**
-     * Refuses a record of another type than its instrument's, before the database does; an instrument whose type nobody has stated takes its
-     * first record's. A deposit or a policy, which no list names, goes on file with its first trade.
+     * Refuses a record of another type than its instrument's, before the database does. A deposit or a policy, which no list names, goes on
+     * file with its first trade.
      *
      * @throws BadRequestException naming both types, or a security that is not on file
      */
     public void requireType(String stockCode, AssetType assetType) {
-        InstrumentEntity instrument = instrumentRepository.findById(stockCode).orElseGet(() -> {
+        Optional<InstrumentEntity> onFile = instrumentRepository.findById(stockCode);
+        if (onFile.isEmpty()) {
             if (assetType.hasIsin()) {
                 throw new BadRequestException(stockCode + " is not on file; confirm the instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE);
             }
-            return InstrumentEntity.of(stockCode);
-        });
-        if (instrument.getAssetType() == null) {
+            InstrumentEntity instrument = InstrumentEntity.of(stockCode);
             instrument.setAssetType(assetType);
             instrumentRepository.saveAndFlush(instrument);
-        } else if (instrument.getAssetType() != assetType) {
-            throw new BadRequestException(stockCode + " is on file as " + instrument.getAssetType() + ", so it cannot be recorded as " + assetType);
+        } else if (onFile.get().getAssetType() != assetType) {
+            throw new BadRequestException(stockCode + " is on file as " + onFile.get().getAssetType() + ", so it cannot be recorded as " + assetType);
         }
     }
 
@@ -158,6 +148,13 @@ public class InstrumentService {
     public Map<String, InstrumentKind> kindsOf(Collection<String> stockCodes) {
         return instrumentRepository.findAllById(stockCodes).stream().filter(instrument -> instrument.getKind() != null)
                 .collect(Collectors.toMap(InstrumentEntity::getStockCode, InstrumentEntity::getKind));
+    }
+
+    /** What money put in each is in, by stock code; a fund nobody has asked about yet is left out (W-785). */
+    @Transactional(readOnly = true)
+    public Map<String, Underlying> underlyingsOf(Collection<String> stockCodes) {
+        return instrumentRepository.findAllById(stockCodes).stream().filter(instrument -> instrument.underlying().isPresent())
+                .collect(Collectors.toMap(InstrumentEntity::getStockCode, instrument -> instrument.underlying().orElseThrow()));
     }
 
     /** Read the name and kind for a page of charges together (W-769, W-777). */
@@ -207,6 +204,9 @@ public class InstrumentService {
         take(from, to, InstrumentEntity::getAssetType, InstrumentEntity::setAssetType);
         take(from, to, InstrumentEntity::getKind, InstrumentEntity::setKind);
         take(from, to, InstrumentEntity::getCategory, InstrumentEntity::setCategory);
+        if (from.getKind() == to.getKind()) {
+            take(from, to, InstrumentEntity::getFundUnderlying, InstrumentEntity::setFundUnderlying);
+        }
         take(from, to, InstrumentEntity::getListed, InstrumentEntity::setListed);
         take(from, to, InstrumentEntity::getMarketLinked, InstrumentEntity::setMarketLinked);
         take(from, to, InstrumentEntity::getMaturesOn, InstrumentEntity::setMaturesOn);

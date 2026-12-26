@@ -13,9 +13,11 @@ import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartRequest;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
-import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasRequest;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentConfirmationRequest;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentConfirmationRequest.Identifier;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
-import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentConfirmationService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.testsupport.FakeClamd;
@@ -106,7 +108,7 @@ class LongBackfillBenchmarkTest {
     private Clock clock;
 
     @Autowired
-    private InstrumentAliasService instrumentAliasService;
+    private InstrumentConfirmationService instrumentConfirmationService;
 
     @Autowired
     private AccountHolders accountHolders;
@@ -127,12 +129,13 @@ class LongBackfillBenchmarkTest {
     @BeforeAll
     void setUpBenchmark() {
         client = RestTestClient.bindToServer(new JdkClientHttpRequestFactory()).baseUrl("http://localhost:" + port).build();
-        List<InstrumentAliasRequest> aliases = new ArrayList<>(KEYS);
+        List<InstrumentConfirmationRequest> stocks = new ArrayList<>(KEYS);
         for (int k = 0; k < KEYS; k++) {
             String code = stockCode(k);
-            aliases.add(new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null, isin(k), code, null, null));
+            stocks.add(new InstrumentConfirmationRequest(code, code, InstrumentKind.COMPANY_SHARE, null, null,
+                    List.of(new Identifier(InstrumentAliasKind.ISIN, null, isin(k), null, null)), null, null));
         }
-        instrumentAliasService.register(aliases);
+        instrumentConfirmationService.confirm(stocks);
         holder = accountHolders.register(EMAIL, "Bench Holder").getId();
         starts.setStart(UserMail.from(EMAIL), new BrokerImportStartRequest(BrokerName.ZERODHA, holder, LocalDate.of(2015, 1, 1)));
     }

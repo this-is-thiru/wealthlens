@@ -93,6 +93,7 @@ public class CorporateActionService {
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final InstrumentAliasService instrumentAliasService;
     private final InstrumentService instrumentService;
+    private final DemergedStocks demergedStocks;
     private final StockCodeReferences stockCodeReferences;
     private final CorporateActionUse corporateActionUse;
     private final HoldingRebuild holdingRebuild;
@@ -114,7 +115,9 @@ public class CorporateActionService {
         if (!legs.isEmpty()) {
             corporateActionLegRepository.saveAll(legs);
         }
-        IssuedIsin.of(saved).forEach(this::putOnFile);
+        List<IssuedIsin> issued = IssuedIsin.of(saved);
+        demergedStocks.putOnFile(actionWrapper, issued);
+        issued.forEach(this::putOnFile);
         return "Corporate action: " + actionWrapper.getType() + " added successfully for stock: " + actionWrapper.getStockCode();
     }
 
@@ -144,6 +147,7 @@ public class CorporateActionService {
         // Hibernate writes inserts before deletes, and a leg's index is unique within its action.
         corporateActionLegRepository.flush();
         corporateActionLegRepository.saveAll(legs);
+        demergedStocks.putOnFile(correction, IssuedIsin.of(corrected));
         added.forEach(this::putOnFile);
         return "Corporate action: " + recorded.getType() + " corrected for stock: " + recorded.getStockCode();
     }

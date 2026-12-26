@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.instrument.entity;
 import com.thiru.wealthlens.portfolio.instrument.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -40,12 +41,11 @@ public class InstrumentEntity {
     @Column(name = "name")
     private String name;
 
-    /** Null while only its identifiers are registered and nothing says what it is. */
-    @Column(name = "asset_type")
+    @Column(name = "asset_type", nullable = false)
     @Enumerated(EnumType.STRING)
     private AssetType assetType;
 
-    /** Null where the stored trades do not tell it: a share, an exchange-traded fund and a trust all trade as {@code EQUITY}. */
+    /** Null for a deposit or a policy alone, which have none (W-782). */
     @Column(name = "kind")
     @Enumerated(EnumType.STRING)
     private InstrumentKind kind;
@@ -53,6 +53,11 @@ public class InstrumentEntity {
     /** What a fund or an exchange-traded fund invests in, in its list's own words (NSE's "COMMODITY", AMFI's "Index Funds - Debt Funds"). */
     @Column(name = "category")
     private String category;
+
+    /** What a fund or an exchange-traded fund holds, as the owner confirmed it; null for one not yet asked, and for every other kind (W-784). */
+    @Column(name = "fund_underlying")
+    @Enumerated(EnumType.STRING)
+    private Underlying fundUnderlying;
 
     /** Whether a bond is listed in a recognised stock exchange in India; null for one whose facts nobody has stated, as for every other kind. */
     @Column(name = "listed")
@@ -81,17 +86,22 @@ public class InstrumentEntity {
         return instrument;
     }
 
-    /** What the instrument is; a fact only another kind has goes with the kind it was stated for. */
+    /** What the instrument is, and so the type its trades are of. */
     public void is(InstrumentKind stated) {
         this.kind = stated;
         this.assetType = stated.assetType();
-        if (stated != InstrumentKind.BOND) {
-            this.listed = null;
-            this.marketLinked = null;
+    }
+
+    /** What money put in it is in; empty for a fund nobody has asked about yet. */
+    public Optional<Underlying> underlying() {
+        if (kind != null) {
+            return kind.underlying().or(() -> Optional.ofNullable(fundUnderlying));
         }
-        if (stated != InstrumentKind.BOND && stated != InstrumentKind.GOLD_BOND) {
-            this.maturesOn = null;
-        }
+        return switch (assetType) {
+            case FD -> Optional.of(Underlying.DEPOSIT);
+            case INSURANCE -> Optional.of(Underlying.INSURANCE);
+            case EQUITY, MUTUAL_FUND, BOND, GOLD_BOND, LAND_OR_BUILDING -> Optional.empty();
+        };
     }
 
     public Optional<BondFacts> bondFacts() {

@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals.Unsettled;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
@@ -19,6 +20,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -90,13 +92,13 @@ public class InstrumentProposalService {
         private void settle(InstrumentEntity instrument, List<ListedInstrument> listed, List<Identifier> identifiers) {
             List<InstrumentKind> kinds = Stream.concat(listed.stream().map(ListedInstrument::kind),
                     Stream.of(instrument).map(InstrumentEntity::getKind)).filter(Objects::nonNull).distinct().toList();
-            Optional<String> problem = problem(instrument, listed, kinds);
+            Optional<String> problem = problem(listed, kinds);
             if (problem.isPresent()) {
                 unsettled.add(new Unsettled(instrument.getStockCode(), problem.get()));
                 return;
             }
             InstrumentConfirmationRequest proposal = new InstrumentConfirmationRequest(instrument.getStockCode(), name(instrument, listed),
-                    kinds.getFirst(), category(listed), identifiers, null, null);
+                    kinds.getFirst(), category(listed), underlying(instrument, listed).orElse(null), identifiers, null, null);
             if (isConfirmedAs(instrument, proposal)) {
                 unchanged++;
             } else {
@@ -106,7 +108,7 @@ public class InstrumentProposalService {
     }
 
     /** Why the lists cannot settle the instrument, its kind on file counting as one of them; empty where they can. */
-    private static Optional<String> problem(InstrumentEntity instrument, List<ListedInstrument> listed, List<InstrumentKind> kinds) {
+    private static Optional<String> problem(List<ListedInstrument> listed, List<InstrumentKind> kinds) {
         if (listed.isEmpty()) {
             return Optional.of("None of its ISINs is in the lists sent");
         }
@@ -115,9 +117,6 @@ public class InstrumentProposalService {
         }
         if (kinds.size() > 1) {
             return Optional.of("Its kind is given as each of " + kinds);
-        }
-        if (instrument.getAssetType() != null && instrument.getAssetType() != kinds.getFirst().assetType()) {
-            return Optional.of("Its trades are recorded as " + instrument.getAssetType() + ", but the lists say " + kinds.getFirst());
         }
         return Optional.empty();
     }
@@ -146,6 +145,12 @@ public class InstrumentProposalService {
                 .map(ListedInstrument::category).orElse(null);
     }
 
+    /** What the owner confirmed stays; else NSE's word before AMFI's. Empty for a fund whose list does not settle it, which the owner states. */
+    private static Optional<Underlying> underlying(InstrumentEntity instrument, List<ListedInstrument> listed) {
+        return Optional.ofNullable(instrument.getFundUnderlying()).or(() -> listed.stream().filter(row -> row.underlying() != null)
+                .min(Comparator.comparing(row -> row.list() != InstrumentList.NSE_ETFS)).map(ListedInstrument::underlying));
+    }
+
     private static List<Identifier> newIdentifiers(List<ListedInstrument> listed, List<InstrumentAliasEntity> onFile) {
         return listed.stream().filter(row -> row.identifier() != null)
                 .filter(row -> onFile.stream().noneMatch(alias -> alias.getKind() == row.identifierKind()
@@ -154,7 +159,7 @@ public class InstrumentProposalService {
     }
 
     private static boolean isConfirmedAs(InstrumentEntity instrument, InstrumentConfirmationRequest proposal) {
-        return instrument.getConfirmedAt() != null && Objects.equals(instrument.getCategory(), proposal.category())
+        return instrument.getConfirmedAt() != null && instrument.underlying().isPresent() && Objects.equals(instrument.getCategory(), proposal.category())
                 && proposal.identifiers().isEmpty();
     }
 

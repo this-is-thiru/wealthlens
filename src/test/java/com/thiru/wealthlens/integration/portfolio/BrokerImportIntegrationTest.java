@@ -115,6 +115,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> fyersSymbol = alias("ACME LTD", "ACME");
         fyersSymbol.put("kind", "BROKER_SYMBOL");
         fyersSymbol.put("brokerName", "FYERS");
+        putOnFile("ACME_FUND", AssetType.MUTUAL_FUND);
         putOnFile(List.of(alias(ACME_ISIN, "ACME"), alias(FUND_ISIN, "ACME_FUND"), scripCode, fundCode, fyersSymbol));
     }
 

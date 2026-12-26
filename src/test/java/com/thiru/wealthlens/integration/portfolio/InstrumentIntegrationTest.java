@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals.Unsettl
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentConfirmationService;
@@ -84,7 +85,8 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(page.get("content")).hasSize(1);
         JsonNode acme = page.at("/content/0");
         assertThat(acme.get("stockCode").asString()).isEqualTo("ACME");
-        assertThat(acme.get("assetType").isNull()).isTrue();
+        assertThat(acme.get("kind").asString()).isEqualTo("COMPANY_SHARE");
+        assertThat(acme.get("underlying").asString()).isEqualTo("SHARES");
         assertThat(acme.get("confirmedAt").isNull()).isTrue();
         assertThat(acme.get("aliases")).extracting(alias -> alias.get("value").asString())
                 .containsExactlyInAnyOrder(isinFor("ACME"), "500001");
@@ -173,7 +175,7 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static InstrumentConfirmationRequest confirmation(String stockCode, String name, InstrumentKind kind, Identifier... identifiers) {
-        return new InstrumentConfirmationRequest(stockCode, name, kind, null, List.of(identifiers), null, null);
+        return new InstrumentConfirmationRequest(stockCode, name, kind, null, null, List.of(identifiers), null, null);
     }
 
     @Test
@@ -197,6 +199,45 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
                 .containsExactlyInAnyOrder(isinFor("ACME"), "ACMEREIT", "500001");
     }
 
+    /** A fund says what it holds (W-784): the list's word where it has one, else the owner's; a share's kind already says it. */
+    @Test
+    void confirm_whenAFundDoesNotSayWhatItHoldsOrAShareDoes_refuses() {
+        // Given — AMFI's heading for a fund of funds does not say what it holds
+        registerIsins("ACME");
+        registerIsins(AssetType.MUTUAL_FUND, "VAGUE");
+        List<InstrumentConfirmationRequest> proposed = instrumentProposalService.propose(List.of(
+                list("Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option\n"
+                        + "Open Ended Schemes(Other Scheme - FoF Domestic)\n1;%s;-;Vague Fund;;\n", "VAGUE"))).proposals();
+        assertThat(proposed).singleElement().satisfies(fund -> assertThat(fund.underlying()).isNull());
+
+        // When / Then
+        assertThatThrownBy(() -> instrumentConfirmationService.confirm(proposed)).isInstanceOf(BadRequestException.class)
+                .hasMessage("VAGUE is a MUTUAL_FUND, so say what it holds as underlying. Nothing was confirmed");
+        assertThatThrownBy(() -> instrumentConfirmationService.confirm(List.of(holding("ACME", InstrumentKind.COMPANY_SHARE, Underlying.GOLD))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("ACME is a COMPANY_SHARE, whose kind says what it holds; leave underlying out. Nothing was confirmed");
+        assertThat(instrumentConfirmationService.confirm(List.of(holding("VAGUE", InstrumentKind.MUTUAL_FUND, Underlying.MIXED)))).singleElement()
+                .satisfies(fund -> assertThat(fund.underlying()).isEqualTo(Underlying.MIXED));
+    }
+
+    @Test
+    void propose_whenAFundWasConfirmedBeforeItsHoldingWasAsked_proposesIt() {
+        // Given
+        registerIsins(AssetType.MUTUAL_FUND, "FUND");
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Acme Fund', category = 'Debt Scheme - Gilt Fund',"
+                + " confirmed_at = TIMESTAMP '2026-01-01 00:00:00' WHERE stock_code = 'FUND'");
+
+        // When / Then
+        assertThat(instrumentProposalService.propose(List.of(list("Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;"
+                + "Plan;Option\nOpen Ended Schemes(Debt Scheme - Gilt Fund)\n1;%s;-;Acme Fund;;\n", "FUND"))).proposals()).containsExactly(
+                        new InstrumentConfirmationRequest("FUND", "Acme Fund", InstrumentKind.MUTUAL_FUND, "Debt Scheme - Gilt Fund",
+                                Underlying.DEBT, List.of(), null, null));
+    }
+
+    private static InstrumentConfirmationRequest holding(String stockCode, InstrumentKind kind, Underlying underlying) {
+        return new InstrumentConfirmationRequest(stockCode, stockCode, kind, null, underlying, List.of(), null, null);
+    }
+
     @Test
     void confirm_whenTheCallerIsNotTheOwner_isForbidden() {
         // When / Then
@@ -209,7 +250,8 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     void confirm_whenOneOfTwoIsOfAnotherAssetTypeThanItsTrades_confirmsNeither() {
         // Given — trades of ACME are kept as EQUITY
         new JdbcTemplate(postgresDataSource).update(
-                "INSERT INTO portfolio.instruments (stock_code, asset_type) VALUES ('ACME', 'EQUITY'), ('OTHER', 'EQUITY')");
+                "INSERT INTO portfolio.instruments (stock_code, asset_type, kind)"
+                        + " VALUES ('ACME', 'EQUITY', 'COMPANY_SHARE'), ('OTHER', 'EQUITY', 'COMPANY_SHARE')");
 
         // When / Then
         assertThatThrownBy(() -> instrumentConfirmationService.confirm(List.of(confirmation("OTHER", "Other", InstrumentKind.COMPANY_SHARE),
@@ -233,7 +275,7 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     @Test
     void confirm_whenABondsFactsAreStated_keepsThemUntilStatedAgain() {
         // Given
-        registerIsins("NCD");
+        registerIsins(AssetType.BOND, "NCD");
 
         // When
         call(HttpMethod.POST, "/confirmations", "SUPER_USER", bond("\"bondFacts\": {\"listed\": true, \"marketLinked\": false}, \"maturesOn\": \"2032-02-28\""));
@@ -249,19 +291,6 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(corrected.get("maturesOn").asString()).isEqualTo("2032-02-21");
     }
 
-    @Test
-    void confirm_whenABondWasReallyAGoldBond_dropsTheListingAndKeepsTheDay() {
-        // Given
-        registerIsins("NCD");
-        instrumentConfirmationService.confirm(List.of(new InstrumentConfirmationRequest("NCD", "Acme", InstrumentKind.BOND, null, List.of(),
-                new BondFacts(true, false), LocalDate.of(2032, 2, 28))));
-        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET asset_type = NULL, kind = NULL, confirmed_at = NULL");
-
-        // When / Then
-        assertThat(instrumentConfirmationService.confirm(List.of(confirmation("NCD", "Acme", InstrumentKind.GOLD_BOND)))).singleElement()
-                .satisfies(gold -> assertThat(gold.bondFacts() + "|" + gold.maturesOn()).isEqualTo("null|2032-02-28"));
-    }
-
     private static String bond(String facts) {
         return "{\"instruments\": [{\"stockCode\": \"NCD\", \"name\": \"Acme NCD\", \"kind\": \"BOND\", \"identifiers\": [], " + facts + "}]}";
     }
@@ -269,14 +298,14 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     @Test
     void confirm_whenABondsFactsAreGivenForAShareOrOneIsMissing_refuses() {
         // Given
-        registerIsins("ACME", "NCD");
+        registerIsins("ACME");
 
         // When / Then
         assertThatThrownBy(() -> instrumentConfirmationService.confirm(List.of(new InstrumentConfirmationRequest("ACME", "Acme",
-                InstrumentKind.COMPANY_SHARE, null, List.of(), null, LocalDate.of(2032, 2, 28))))).isInstanceOf(BadRequestException.class)
+                InstrumentKind.COMPANY_SHARE, null, null, List.of(), null, LocalDate.of(2032, 2, 28))))).isInstanceOf(BadRequestException.class)
                 .hasMessage("ACME is a COMPANY_SHARE, which has no bond's facts; nothing was confirmed");
         assertThatThrownBy(() -> instrumentConfirmationService.confirm(List.of(new InstrumentConfirmationRequest("ACME", "Acme",
-                InstrumentKind.GOLD_BOND, null, List.of(), new BondFacts(true, false), null)))).isInstanceOf(BadRequestException.class);
+                InstrumentKind.GOLD_BOND, null, null, List.of(), new BondFacts(true, false), null)))).isInstanceOf(BadRequestException.class);
         assertThat(instrumentRepository.findAll()).allSatisfy(instrument -> assertThat(instrument.getConfirmedAt()).isNull());
     }
 
@@ -314,22 +343,25 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
 
     /**
      * By hand: SHARE is on NSE's and BSE's lists, so it is a company's share with NSE's name, symbol and BSE's number; SILVER is an
-     * exchange-traded fund to both NSE and AMFI, with AMFI's name and NSE's category; FUND is AMFI's alone; ONLYBSE has no kind there, but a
-     * gold bond's type gave GBOND its own; CLASH trades as a fund; GONE is in no list; a held trade's ISIN is NEW to NSE, another's nowhere.
+     * exchange-traded fund to both NSE and AMFI, with AMFI's name and NSE's category; FUND is AMFI's alone; BSE gives no kind,
+     * so ONLYBSE and GBOND keep their own; CLASH trades as a fund; GONE is in no list; a held trade's ISIN is NEW to NSE, another's nowhere.
      */
     @Test
     void propose_whenTheListsNameInstrumentsOnFile_answersWhatToConfirmAndASecondRunAnswersNothing() {
         // Given
-        registerIsins("SHARE", "SILVER", "FUND", "ONLYBSE", "GBOND", "CLASH", "GONE");
+        registerIsins("SHARE", "ONLYBSE", "GONE");
+        registerIsins(AssetType.MUTUAL_FUND, "FUND", "CLASH");
+        registerIsins(AssetType.GOLD_BOND, "GBOND");
+        registerIsins("SILVER");
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        jdbc.update("UPDATE portfolio.instruments SET name = 'My gold bond', asset_type = 'GOLD_BOND', kind = 'GOLD_BOND' WHERE stock_code = 'GBOND'");
-        jdbc.update("UPDATE portfolio.instruments SET asset_type = 'MUTUAL_FUND' WHERE stock_code = 'CLASH'");
+        jdbc.update("UPDATE portfolio.instruments SET name = 'My gold bond' WHERE stock_code = 'GBOND'");
+        jdbc.update("UPDATE portfolio.instruments SET kind = 'EXCHANGE_TRADED_FUND' WHERE stock_code = 'SILVER'");
         held(jdbc, "p1", isinFor("NEWCO"));
         held(jdbc, "p2", isinFor("NOWHERE"));
         List<MultipartFile> lists = List.of(
                 list("SYMBOL,NAME OF COMPANY, SERIES, ISIN NUMBER\nSHR,Share Limited,EQ,%s\nCLS,Clash Limited,EQ,%s\nNEW,New Limited,EQ,%s\n", "SHARE", "CLASH",
                         "NEWCO"),
-                list("Symbol,SecurityName,ISINNumber,ETF Underlying\nSLV,ACMESLV,%s,COMMODITY\n", "SILVER"),
+                list("Symbol,SecurityName,ISINNumber,ETF Underlying,Underlying Key\nSLV,ACMESLV,%s,COMMODITY,SILVER\n", "SILVER"),
                 list("Src,FinInstrmId,ISIN,FinInstrmNm\nBSE,500001,%s,SHARE LTD\nBSE,500002,%s,ONLY\nBSE,800001,%s,SOVEREIGN GO\n", "SHARE",
                         "ONLYBSE", "GBOND"),
                 list("Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option\n"
@@ -342,16 +374,17 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(first.proposals()).containsExactly(
                 new InstrumentConfirmationRequest("FUND", "Acme Index Fund - Direct Plan - Growth", InstrumentKind.MUTUAL_FUND,
-                        "Index Funds - Equity Funds", List.of(), null, null),
-                new InstrumentConfirmationRequest("GBOND", "My gold bond", InstrumentKind.GOLD_BOND, null, List.of(bse("800001")), null, null),
-                new InstrumentConfirmationRequest("SHARE", "Share Limited", InstrumentKind.COMPANY_SHARE, null, List.of(nse("SHR"), bse("500001")), null, null),
-                new InstrumentConfirmationRequest("SILVER", "Acme Silver ETF", InstrumentKind.EXCHANGE_TRADED_FUND, "COMMODITY", List.of(nse("SLV")), null, null),
-                new InstrumentConfirmationRequest("NEW", "New Limited", InstrumentKind.COMPANY_SHARE, null,
+                        "Index Funds - Equity Funds", Underlying.SHARES, List.of(), null, null),
+                new InstrumentConfirmationRequest("GBOND", "My gold bond", InstrumentKind.GOLD_BOND, null, null, List.of(bse("800001")), null, null),
+                new InstrumentConfirmationRequest("ONLYBSE", "ONLY", InstrumentKind.COMPANY_SHARE, null, null, List.of(bse("500002")), null, null),
+                new InstrumentConfirmationRequest("SHARE", "Share Limited", InstrumentKind.COMPANY_SHARE, null, null, List.of(nse("SHR"), bse("500001")), null, null),
+                new InstrumentConfirmationRequest("SILVER", "Acme Silver ETF", InstrumentKind.EXCHANGE_TRADED_FUND, "COMMODITY", Underlying.SILVER,
+                        List.of(nse("SLV")), null, null),
+                new InstrumentConfirmationRequest("NEW", "New Limited", InstrumentKind.COMPANY_SHARE, null, null,
                         List.of(new Identifier(InstrumentAliasKind.ISIN, null, isinFor("NEWCO"), null, null), nse("NEW")), null, null));
         assertThat(first.unsettled()).containsExactly(
-                new Unsettled("CLASH", "Its trades are recorded as MUTUAL_FUND, but the lists say COMPANY_SHARE"),
+                new Unsettled("CLASH", "Its kind is given as each of [COMPANY_SHARE, MUTUAL_FUND]"),
                 new Unsettled("GONE", "None of its ISINs is in the lists sent"),
-                new Unsettled("ONLYBSE", "Only a list that does not say its kind names it"),
                 new Unsettled(isinFor("NOWHERE"), "A held trade names this ISIN, and neither NSE's nor AMFI's lists sent do"));
 
         // When — the owner confirms them all, and sends the lists again
@@ -360,7 +393,7 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(second.proposals()).isEmpty();
-        assertThat(second.unchanged()).isEqualTo(5);
+        assertThat(second.unchanged()).isEqualTo(6);
     }
 
     /** A trade held since its ISIN is not on file. */
@@ -405,7 +438,7 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void requireType_whenTheInstrumentsTypeIsUnknown_takesTheFirstRecordsAndRefusesAnother() {
+    void requireType_whenTheInstrumentIsOfAnotherTypeOrNotOnFile_refusesButTakesADeposit() {
         // Given
         registerIsins("ACME");
 
@@ -423,15 +456,18 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void instrumentsTable_whenAnIdentifierNamesNoInstrumentOrAKindIsOfAnotherType_refusesTheRow() {
+    void instrumentsTable_whenAnIdentifierNamesNoInstrumentOrTheKindIsMissingOrOfAnotherType_refusesTheRow() {
         // Given
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
 
         // When / Then
         assertThatThrownBy(() -> jdbc.update("INSERT INTO portfolio.instrument_aliases (id, kind, value, stock_code)"
                 + " VALUES ('a1', 'ISIN', 'INE000A01011', 'NOWHERE')")).isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO portfolio.instruments (stock_code, asset_type, kind)"
-                + " VALUES ('ACME', 'MUTUAL_FUND', 'REIT')")).isInstanceOf(DataIntegrityViolationException.class);
+        for (String wrong : List.of("'MUTUAL_FUND', 'REIT', NULL", "'EQUITY', NULL, NULL", "NULL, NULL, NULL", "'EQUITY', 'COMPANY_SHARE', 'GOLD'",
+                "'FD', NULL, 'GOLD'")) {
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO portfolio.instruments (stock_code, asset_type, kind, fund_underlying)"
+                    + " VALUES ('ACME', " + wrong + ")")).as(wrong).isInstanceOf(DataIntegrityViolationException.class);
+        }
     }
 
     private static void trade(JdbcTemplate jdbc, String id, String stockCode, String name, String assetType, String date) {

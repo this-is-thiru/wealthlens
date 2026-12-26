@@ -26,7 +26,9 @@ import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeAccountRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +74,27 @@ class AmcChargeServiceTest {
     @BeforeEach
     void setUp() {
         service = new AmcChargeService(chargeAccountRepository, userChargeService,
-                heldAccounts, chargeEngine);
+                heldAccounts, chargeEngine, on(LocalDate.of(2024, 12, 1)));
+    }
+
+    private static Clock on(LocalDate day) {
+        return Clock.fixed(day.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
+    }
+
+    @Test
+    void nextFee_whenYearsAreUnbilled_givesTheFirstPeriodToEndFromToday() {
+        // Given — opened on 1 April 2024, billed annually, never billed: years end on 31 March 2025, 2026 and 2027
+        ChargeAccountEntity account = account(DEMAT, null);
+        when(chargeEngine.compute(any())).thenReturn(ChargeComputation.empty(ChargeResolution.NO_SCHEDULE));
+
+        // When / Then — the last day of a period still counts as in it
+        assertThat(nextFeeOn(LocalDate.of(2026, 12, 26), account)).isEqualTo(LocalDate.of(2027, 3, 31));
+        assertThat(nextFeeOn(LocalDate.of(2026, 3, 31), account)).isEqualTo(LocalDate.of(2026, 3, 31));
+    }
+
+    private LocalDate nextFeeOn(LocalDate today, ChargeAccountEntity account) {
+        return new AmcChargeService(chargeAccountRepository, userChargeService, heldAccounts, chargeEngine, on(today)).nextFee(account)
+                .orElseThrow().billedThrough();
     }
 
     @Test

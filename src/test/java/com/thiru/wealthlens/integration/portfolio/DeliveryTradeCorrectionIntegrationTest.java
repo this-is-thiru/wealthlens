@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.testsupport.UploadForm;
@@ -31,7 +32,8 @@ class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
 
     @BeforeEach
     void registerTheTradedIsins() {
-        registerIsins("INFY", FUND);
+        registerIsins("INFY");
+        registerIsins(AssetType.MUTUAL_FUND, FUND);
     }
 
     @Test

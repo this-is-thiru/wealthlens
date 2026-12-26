@@ -999,6 +999,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
         AssetRequest request = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
         request.setAssetType(AssetType.GOLD_BOND);
+        putOnFile(TEST_STOCK_CODE, AssetType.GOLD_BOND);
 
         String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
@@ -1020,6 +1021,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         LocalDate maturityDate = LocalDate.of(2032, 2, 20);
         AssetRequest request = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
         request.setAssetType(AssetType.GOLD_BOND);
+        putOnFile(TEST_STOCK_CODE, AssetType.GOLD_BOND);
         request.setMaturityDate(maturityDate);
 
         String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";

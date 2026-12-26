@@ -34,7 +34,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
     /** The codes these tests trade, so each trade carries an ISIN (W-522). */
     @BeforeEach
     void registerTheTradedIsins() {
-        registerIsins("SGB-1");
+        registerIsins(AssetType.GOLD_BOND, "SGB-1");
     }
 
     private static final String EMAIL = "bondholder@example.com";
