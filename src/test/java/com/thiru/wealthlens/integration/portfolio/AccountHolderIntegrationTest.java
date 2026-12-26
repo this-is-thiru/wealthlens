@@ -3,11 +3,13 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMergeEffect;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.AccountHolderRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.importing.entity.BrokerImportStartEntity;
 import com.thiru.wealthlens.portfolio.importing.repository.BrokerImportStartRepository;
+import jakarta.persistence.EntityManager;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +22,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -44,6 +47,12 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private SecurityMovementRepository securityMovementRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private ResponseEntity<String> call(String email, HttpMethod method, String path, Object body) {
         HttpHeaders headers = new HttpHeaders();
@@ -231,6 +240,92 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
         });
     }
 
+    /**
+     * By hand, in 2025-26: the own holder sells 2 bought at 100 for 150, so 100; "Me" sells 4 bought at 100 for 130, so 120; together
+     * 220. In 2024-25 only "Me" sold, 5 bought at 100 for 110, so 50. The brokerage of one purchase each, 10 and 7, makes 17.
+     */
+    @Test
+    void merge_whenBothHoldersSoldInOneYear_joinsThatYearAndMovesTheOther() {
+        // Given
+        String mistaken = register("Me");
+        String own = ownHolderId(OWNER);
+        trade(mistaken, "BUY", 5, 100, "2024-05-10");
+        trade(mistaken, "SELL", 5, 110, "2024-06-10");
+        trade(mistaken, "BUY", 10, 100, "2026-01-05");
+        trade(mistaken, "SELL", 4, 130, "2026-01-21");
+        trade(own, "BUY", 10, 100, "2026-01-05");
+        trade(own, "SELL", 2, 150, "2026-01-20");
+        brokerageOfThePurchase(own, 10);
+        brokerageOfThePurchase(mistaken, 7);
+        assertThat(profit(own, "2025-2026")).isEqualTo(100.0);
+
+        // When
+        ok(call(OWNER, HttpMethod.POST, ROUTE + "/" + mistaken + "/merge", Map.of("intoId", own)));
+
+        // Then
+        assertThat(profit(own, "2025-2026")).isEqualTo(220.0);
+        assertThat(profit(own, "2024-2025")).isEqualTo(50.0);
+        assertThat(profitAndLossRepository.findAllByEmail(OWNER)).hasSize(2)
+                .allSatisfy(year -> assertThat(year.getAccountHolderId()).isEqualTo(own));
+        assertThat(jdbcTemplate.queryForObject("SELECT realised_profits_json::jsonb #>> '{yearlyChargeSummary,amountByCode,BROKERAGE}'"
+                + " FROM portfolio.profit_and_loss WHERE email = ? AND financial_year = '2025-2026'", Double.class, OWNER)).isEqualTo(17.0);
+    }
+
+    @Test
+    void merge_whenTheMergedHolderHasAHeldTradeAndACorrection_movesBoth() {
+        // Given
+        String mistaken = register("Me");
+        String own = ownHolderId(OWNER);
+        jdbcTemplate.update("INSERT INTO portfolio.held_trades (id, email, status, source, trade_flow, reason, stock_code, broker_name,"
+                + " account_holder_id, transaction_type, quantity, price, transaction_date, asset_request_json) VALUES"
+                + " ('held-1', ?, 'HELD', 'BY_HAND', 'V2', 'Resembles another', 'INFY', 'ZERODHA', ?, 'BUY', 1, 100, '2026-01-05', '{}')",
+                OWNER, mistaken);
+        jdbcTemplate.update("INSERT INTO portfolio.holding_corrections (id, email, account_holder_id, stock_code, broker_name, from_date,"
+                + " quantity_before, quantity_after, realised_gain_before_json, realised_gain_after_json) VALUES"
+                + " ('correction-1', ?, ?, 'INFY', 'ZERODHA', '2026-01-05', 1, 2, '{}', '{}')", OWNER, mistaken);
+
+        // When
+        ok(call(OWNER, HttpMethod.POST, ROUTE + "/" + mistaken + "/merge", Map.of("intoId", own)));
+
+        // Then
+        assertThat(jdbcTemplate.queryForList("SELECT account_holder_id FROM portfolio.held_trades WHERE email = ?"
+                + " UNION ALL SELECT account_holder_id FROM portfolio.holding_corrections WHERE email = ?", String.class, OWNER, OWNER))
+                .containsExactly(own, own);
+    }
+
+    /** A new table naming a holder is moved by a merge, and so counted by its preview, before this passes (W-750). */
+    @Test
+    void previewMerge_whenATableNamesAHolder_countsIt() {
+        // When
+        long tablesNamingAHolder = entityManager.getMetamodel().getEntities().stream()
+                .filter(entity -> entity.getJavaType().getName().startsWith("com.thiru.wealthlens.portfolio."))
+                .filter(entity -> entity.getAttributes().stream().anyMatch(attribute -> "accountHolderId".equals(attribute.getName())))
+                .count();
+
+        // Then
+        assertThat(AccountHolderMergeEffect.Moved.class.getRecordComponents()).hasSize((int) tablesNamingAHolder);
+    }
+
+    private void trade(String holderId, String side, double quantity, double price, String date) {
+        Map<String, Object> body = buy(quantity);
+        body.put("accountHolderId", holderId);
+        body.put("transactionType", side);
+        body.put("price", price);
+        body.put("transactionDate", date);
+        ok(call(OWNER, HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", body));
+    }
+
+    private void brokerageOfThePurchase(String holderId, double rupees) {
+        assertThat(jdbcTemplate.update("INSERT INTO portfolio.user_charge_amounts (user_charge_id, charge_code, amount)"
+                + " SELECT id, 'BROKERAGE', ? FROM portfolio.user_charges WHERE account_holder_id = ? AND event = 'BUY'"
+                + " AND transaction_date = '2026-01-05'", rupees, holderId)).isOne();
+    }
+
+    private double profit(String holderId, String financialYear) {
+        return json(call(OWNER, HttpMethod.GET, "/api/v1/me/portfolio/profit-and-loss?financialYear=" + financialYear
+                + "&accountHolderId=" + holderId, null)).at("/realisedProfits/gainsByAssetAndSegment/EQUITY/DELIVERY/profit").asDouble();
+    }
+
     @Test
     void merge_whenRunAgain_answers400AndChangesNothing() {
         // Given
@@ -267,7 +362,7 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void previewMerge_whenTheHolderHasRecords_countsWhatMovesAndWhatStaysAndMovesNothing() {
+    void previewMerge_whenTheHolderHasRecords_countsWhatMovesAndMovesNothing() {
         // Given — "Me" bought 10 and sold 4 in 2025-26
         String mistaken = register("Me");
         String own = ownHolderId(OWNER);
@@ -289,7 +384,7 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
         assertThat(effect.at("/moved/lots").asLong()).isEqualTo(1L);
         assertThat(effect.at("/moved/transactions").asLong()).isEqualTo(2L);
         assertThat(effect.at("/moved/tradeOutcomes").asLong()).isEqualTo(1L);
-        assertThat(effect.at("/leftBehind/profitAndLossYears").asLong()).isEqualTo(1L);
+        assertThat(effect.at("/moved/profitAndLossYears").asLong()).isEqualTo(1L);
         assertThat(lots()).extracting(AssetEntity::getAccountHolderId).containsOnly(mistaken);
         assertThat(accountHolderRepository.findByIdAndEmail(mistaken, OWNER)).isPresent();
     }
