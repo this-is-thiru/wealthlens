@@ -1,16 +1,16 @@
 package com.thiru.wealthlens.portfolio.trade.service;
 
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.portfolio.trade.dto.CorrectionEffect;
-import com.thiru.wealthlens.portfolio.trade.dto.CorrectionRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeAmendmentRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeAmendmentResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.AmendmentKind;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.CorrectionRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeAmendmentEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -18,7 +18,6 @@ import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
-import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.web.RequestIdFilter;
 import java.time.Clock;
@@ -26,7 +25,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -61,11 +59,11 @@ public class TradeAmendmentService {
                 .filter(row -> userMail.getEmail().equals(row.getEmail()))
                 .orElseThrow(() -> new BadRequestException("No trade " + transactionId + " of yours"));
         if (trade.getCorporateActionType() != null) {
-            throw refusal(CorrectionRefusalReason.MADE_BY_CORPORATE_ACTION, "Trade " + transactionId
+            throw EntryRefusal.of(EntryRefusalReason.MADE_BY_CORPORATE_ACTION, "Trade " + transactionId
                     + " was derived from a corporate action; correct it through its action");
         }
         if (trade.getVoidedAt() != null) {
-            throw refusal(CorrectionRefusalReason.ALREADY_VOIDED, "Trade " + transactionId + " is already voided");
+            throw EntryRefusal.of(EntryRefusalReason.ALREADY_VOIDED, "Trade " + transactionId + " is already voided");
         }
         HoldingKey key = new HoldingKey(trade.getEmail(), trade.getStockCode(), trade.getBrokerName(),
                 trade.getAccountHolderId());
@@ -89,26 +87,12 @@ public class TradeAmendmentService {
         }
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
-            throw new ExplainedRefusalException("Trade " + transactionId + " not corrected: " + result.reason(),
-                    new CorrectionRefusal(reasonOf(result), result.shortSales()));
+            throw EntryRefusal.of(result, "Trade " + transactionId + " not corrected: " + result.reason());
         }
         if (intraday) {
             intradayTradeCorrection.apply(userMail, trade, tradedOnBefore, saved.getId());
         }
         return TradeAmendmentResponse.of(saved, trade, CorrectionEffect.of(result));
-    }
-
-    private static CorrectionRefusalReason reasonOf(HoldingRebuildResult refused) {
-        return switch (refused.status()) {
-            case REFUSED_V1_FLOW -> CorrectionRefusalReason.RECORDED_IN_FIRST_FLOW;
-            case REFUSED_MOVED_LOTS -> CorrectionRefusalReason.SHARES_GIVEN_OR_MOVED;
-            case REFUSED_NOT_REPLAYED, REBUILT, UNCHANGED -> refused.shortSales().isEmpty()
-                    ? CorrectionRefusalReason.HISTORY_NOT_REPLAYED : CorrectionRefusalReason.SALE_SHORT_OF_SHARES;
-        };
-    }
-
-    private static ExplainedRefusalException refusal(CorrectionRefusalReason reason, String message) {
-        return new ExplainedRefusalException(message, new CorrectionRefusal(reason, List.of()));
     }
 
     /** Adds one correction of {@code trade} to the log. */
@@ -153,7 +137,7 @@ public class TradeAmendmentService {
         }
         if (request.transactionDate() != null) {
             if (request.transactionDate().isAfter(LocalDate.now(clock))) {
-                throw refusal(CorrectionRefusalReason.DATED_IN_THE_FUTURE, "A trade cannot be dated in the future: " + request.transactionDate());
+                throw EntryRefusal.of(EntryRefusalReason.DATED_IN_THE_FUTURE, "A trade cannot be dated in the future: " + request.transactionDate());
             }
             trade.setTransactionDate(request.transactionDate());
         }

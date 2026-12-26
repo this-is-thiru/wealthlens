@@ -26,7 +26,10 @@ import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +44,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -76,8 +80,23 @@ class PropertySaleServiceTest {
         lenient().when(accountHolders.resolve(any(), any())).thenReturn(own);
     }
 
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-12-26T00:00:00Z"), ZoneOffset.UTC);
+
     @InjectMocks
     private PropertySaleService propertySaleService;
+
+    @Test
+    void recordSale_whenSoldAfterToday_refusesAndSavesNothing() {
+        // Given: today is 26 Dec 2026
+        PropertySaleRequest tomorrow = sale();
+        tomorrow.setTransferredOn(LocalDate.of(2026, 12, 27));
+
+        // When / Then
+        assertThatThrownBy(() -> propertySaleService.recordSale(USER, tomorrow)).isInstanceOf(BadRequestException.class)
+                .hasMessage("A property sale cannot be dated in the future: 2026-12-27");
+        verify(tradeOutcomeRepository, never()).save(any());
+    }
 
     private static PropertySaleRequest sale() {
         PropertySaleRequest request = new PropertySaleRequest();

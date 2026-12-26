@@ -21,6 +21,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -153,6 +154,14 @@ public class SecurityMovementEntity {
     /** Whether the movement is voided; a voided movement is not replayed. */
     @Column(name = "voided", nullable = false)
     private boolean voided;
+
+    /** When it was voided; null for one that is not, or that was voided before W-730. */
+    @Column(name = "voided_at")
+    private LocalDateTime voidedAt;
+
+    /** Why, in its owner's words; null where none were given, as when the app replaced an opening. */
+    @Column(name = "void_reason")
+    private String voidReason;
 
     @Embedded
     @Setter(value = AccessLevel.NONE)

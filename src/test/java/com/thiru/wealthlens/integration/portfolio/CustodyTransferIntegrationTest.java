@@ -123,6 +123,65 @@ class CustodyTransferIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void preview_whenATransferWouldMoveShares_saysBothBrokersAndKeepsNothing() {
+        // Given — 10 held at Zerodha
+        AssetEntity source = sourceLot(10.0);
+
+        // When
+        JsonNode effect = JSON.readTree(call(OWNER, HttpMethod.POST, ROUTE + "/preview", request(4.0)).getBody());
+
+        // Then — 4 would go to Upstox, and no year's gain changes
+        assertThat(effect.get("holdings").size()).isEqualTo(2);
+        for (JsonNode held : effect.get("holdings")) {
+            boolean sender = "ZERODHA".equals(held.get("brokerName").asString());
+            assertThat(held.get("quantityBefore").asDouble()).isEqualTo(sender ? 10.0 : 0.0);
+            assertThat(held.get("quantityAfter").asDouble()).isEqualTo(sender ? 6.0 : 4.0);
+        }
+        assertThat(effect.get("years").size()).isZero();
+        assertThat(portfolioRepository.findByEmail(OWNER)).singleElement()
+                .satisfies(lot -> assertThat(lot.getId()).isEqualTo(source.getId()))
+                .satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(10.0));
+        assertThat(JSON.readTree(call(OWNER, HttpMethod.GET, ROUTE + "?includeVoided=true", null).getBody()).size()).isZero();
+    }
+
+    @Test
+    void voidTransfer_whenAReasonIsGiven_keepsItAndRefusesASecondUndo() {
+        // Given
+        sourceLot(10.0);
+        String id = JSON.readTree(call(OWNER, HttpMethod.POST, ROUTE, request(4.0)).getBody()).get("id").asString();
+
+        // When
+        JsonNode effect = JSON.readTree(call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void/preview", null).getBody());
+        ResponseEntity<String> undone = call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void", Map.of("reason", "never moved"));
+
+        // Then
+        assertThat(effect.get("holdings").size()).isEqualTo(2);
+        assertThat(undone.getStatusCode().value()).as(undone.getBody()).isEqualTo(200);
+        JsonNode listed = JSON.readTree(call(OWNER, HttpMethod.GET, ROUTE + "?includeVoided=true", null).getBody()).get(0);
+        assertThat(listed.get("voided").asBoolean()).isTrue();
+        assertThat(listed.get("voidReason").asString()).isEqualTo("never moved");
+        assertThat(listed.hasNonNull("voidedAt")).isTrue();
+        assertRefused(call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void", null), "ALREADY_VOIDED");
+    }
+
+    @Test
+    void record_whenItCannotBeDone_givesTheReasonAsAFact() {
+        // Given
+        sourceLot(10.0);
+        Map<String, Object> tomorrowsWorld = request(4.0);
+        tomorrowsWorld.put("transferDate", "2999-01-01");
+
+        // When / Then
+        assertRefused(call(OWNER, HttpMethod.POST, ROUTE, tomorrowsWorld), "DATED_IN_THE_FUTURE");
+        assertRefused(call(OWNER, HttpMethod.POST, ROUTE, request(11.0)), "NOT_ENOUGH_SHARES");
+    }
+
+    private static void assertRefused(ResponseEntity<String> answer, String reason) {
+        assertThat(answer.getStatusCode().value()).isEqualTo(400);
+        assertThat(JSON.readTree(answer.getBody()).get("refusal").get("reason").asString()).isEqualTo(reason);
+    }
+
+    @Test
     void record_whenWholeLotMovedAndUndone_deletesAndRecreatesTheSourceLot() {
         // Given
         AssetEntity source = sourceLot(5.0);

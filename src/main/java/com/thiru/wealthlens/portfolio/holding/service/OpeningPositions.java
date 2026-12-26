@@ -8,6 +8,8 @@ import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.trade.service.SaleShortfall;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -32,7 +34,10 @@ public class OpeningPositions {
     }
 
     void voidAtCheckpoint(Checkpoint checkpoint) {
-        checkpoint.movements().forEach(row -> row.setVoided(true));
+        checkpoint.movements().forEach(row -> {
+            row.setVoided(true);
+            row.setVoidedAt(LocalDateTime.now(ZoneOffset.UTC));
+        });
         movements.flush();
     }
 

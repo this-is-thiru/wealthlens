@@ -54,8 +54,8 @@ class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
             jdbc.execute(undo);
             assertThat(tablesBySchema(jdbc)).isEqualTo(Map.of("auth", 3, "portfolio", 18, "brokercharges", 8, "corporate", 6,
                     "shared", 7, "taxplanning", 26, "wealthlens", 1));
-            assertThat(jdbc.queryForObject("SELECT max(version::int) FROM wealthlens.flyway_schema_history", Integer.class))
-                    .isEqualTo(80);
+            assertThat(jdbc.queryForList("SELECT version FROM wealthlens.flyway_schema_history WHERE version::int IN (80, 81)", String.class))
+                    .containsExactly("80");
             jdbc.execute(v81);
             assertThat(tablesBySchema(jdbc)).isEqualTo(IN_THREE_SCHEMAS);
         });

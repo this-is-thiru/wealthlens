@@ -43,6 +43,7 @@ import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -56,6 +57,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /** Own-account inter-broker custody transfers: FIFO/named moves, lot facts, refusals and undo (W-525a). */
@@ -107,6 +109,9 @@ class CustodyTransferServiceTest {
 
     @Mock
     private InstrumentService instrumentService;
+
+    @Spy
+    private Clock clock = Clock.systemUTC();
 
     @InjectMocks
     private CustodyTransferService service;
@@ -411,7 +416,7 @@ class CustodyTransferServiceTest {
         when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(source));
 
         // When
-        CustodyTransferResponse response = service.voidTransfer(USER, "t-1");
+        CustodyTransferResponse response = service.voidTransfer(USER, "t-1", Optional.empty());
 
         // Then — source restored, destination deleted, transfer voided
         assertThat(transfer.isVoided()).isTrue();
@@ -439,7 +444,7 @@ class CustodyTransferServiceTest {
         when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of());
 
         // When
-        service.voidTransfer(USER, "t-1");
+        service.voidTransfer(USER, "t-1", Optional.empty());
 
         // Then — the source returns under its buy id at ZERODHA, naming itself
         @SuppressWarnings("unchecked")
@@ -519,7 +524,7 @@ class CustodyTransferServiceTest {
         when(custodyTransferLotRepository.findByTransferId(transfer.getId())).thenReturn(links.getValue());
         when(portfolioRepository.findById(destination.getId())).thenReturn(Optional.of(destination));
         when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of());
-        service.voidTransfer(USER, transfer.getId());
+        service.voidTransfer(USER, transfer.getId(), Optional.empty());
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<AssetEntity>> restored = ArgumentCaptor.forClass(List.class);
         verify(portfolioRepository).saveAll(restored.capture());
@@ -533,7 +538,7 @@ class CustodyTransferServiceTest {
         when(holdingRebuild.rebuild(eq(USER), any())).thenReturn(rebuilt(HoldingRebuildStatus.REBUILT, null));
 
         // When
-        service.voidTransfer(USER, "t-1");
+        service.voidTransfer(USER, "t-1", Optional.empty());
 
         // Then
         assertThat(transfer.isVoided()).isTrue();
@@ -553,7 +558,7 @@ class CustodyTransferServiceTest {
         when(holdingRebuild.rebuild(eq(USER), any())).thenReturn(rebuilt(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "a sale is short"));
 
         // When / Then
-        assertThatThrownBy(() -> service.voidTransfer(USER, "t-1")).isInstanceOf(BadRequestException.class)
+        assertThatThrownBy(() -> service.voidTransfer(USER, "t-1", Optional.empty())).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("not undone").hasMessageContaining("a sale is short");
     }
 
@@ -569,7 +574,7 @@ class CustodyTransferServiceTest {
         when(portfolioRepository.findById("dest-1")).thenReturn(Optional.of(destination));
 
         // When / Then
-        assertThatThrownBy(() -> service.voidTransfer(USER, "t-1")).isInstanceOf(BadRequestException.class)
+        assertThatThrownBy(() -> service.voidTransfer(USER, "t-1", Optional.empty())).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("was acted on");
         assertThat(transfer.isVoided()).isFalse();
         verify(custodyTransferRepository, never()).save(any());
@@ -652,7 +657,7 @@ class CustodyTransferServiceTest {
                 .thenReturn(List.of(split));
 
         // When / Then
-        assertThatThrownBy(() -> service.voidTransfer(USER, "t-1")).isInstanceOf(BadRequestException.class)
+        assertThatThrownBy(() -> service.voidTransfer(USER, "t-1", Optional.empty())).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("STOCK_SPLIT").hasMessageContaining("split-1");
         assertThat(transfer.isVoided()).isFalse();
         verify(portfolioRepository, never()).deleteAllById(anyList());
@@ -666,7 +671,7 @@ class CustodyTransferServiceTest {
         when(custodyTransferRepository.findById("t-1")).thenReturn(Optional.of(transfer));
 
         // When / Then
-        assertThatThrownBy(() -> service.voidTransfer(USER, "t-1")).isInstanceOf(BadRequestException.class)
+        assertThatThrownBy(() -> service.voidTransfer(USER, "t-1", Optional.empty())).isInstanceOf(BadRequestException.class)
                 .hasMessage("Custody transfer t-1 is already undone");
     }
 
