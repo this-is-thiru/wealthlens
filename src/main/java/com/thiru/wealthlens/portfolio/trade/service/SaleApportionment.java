@@ -224,6 +224,8 @@ public final class SaleApportionment {
                 .buyMiscCharges(figures.buyMiscCharges())
                 .buyChargeBreakup(buyBreakup)
                 .sourceBuyLotId(asset.getId())
+                .sourceBuyEntryId(asset.getBuyTransactionIds() != null && asset.getBuyTransactionIds().size() == 1
+                        ? asset.getBuyTransactionIds().getFirst() : null)
                 .corporateActionDerived(asset.getCorporateActionType() != null)
                 .appliedCorporateActions(asset.getCorporateActions())
                 .acquisitionMode(Acquisition.of(asset.getCorporateActionType()).mode())

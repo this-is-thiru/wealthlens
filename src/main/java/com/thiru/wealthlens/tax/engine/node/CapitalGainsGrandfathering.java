@@ -3,8 +3,12 @@ package com.thiru.wealthlens.tax.engine.node;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.Bucket;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.DateBound;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.InstrumentValues;
+import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.OfferForSale;
+import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.ShareChoice;
+import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.Term;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.Valuation;
 import com.thiru.wealthlens.tax.engine.node.CapitalGainsCharges.Gain;
+import com.thiru.wealthlens.tax.engine.pipeline.BucketOutcome;
 import com.thiru.wealthlens.tax.engine.pipeline.NodeContext;
 import com.thiru.wealthlens.tax.engine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.tax.engine.rules.definition.CapitalGainsPart;
@@ -36,6 +40,42 @@ final class CapitalGainsGrandfathering {
     private CapitalGainsGrandfathering() {
     }
 
+    /** A subsequent listing cannot determine the holding period at transfer. Only the historic offer case is covered. */
+    static Optional<BucketOutcome.TermDecision> offerTerm(NodeContext ctx, int position, ItemFacts candidate,
+                                                          Money gain, List<TraceLine> lines) {
+        InstrumentValues values = ctx.inputs().capitalGains().valuationsByBucket().get(position);
+        if (values == null || values.offer().isEmpty()) {
+            return Optional.empty();
+        }
+        Bucket bucket = ctx.inputs().capitalGains().buckets().get(position);
+        RuleRow row = ctx.optionalRuleOf(COST, candidate)
+                .orElseThrow(() -> new IllegalArgumentException("The offer falls outside the historical share provision"));
+        GrandfatheredCost definition = definitionOf(ctx, row);
+        OfferForSale offer = values.offer().get();
+        if (!offer.transferredOn().equals(bucket.facts().transferredOn()) || !offer.listedOn().isAfter(offer.transferredOn())
+                || !definition.unlisted().listingExchanges().contains(offer.exchange())
+                || !values.notListedOn().contains(definition.valuedOn())) {
+            throw new IllegalArgumentException("The IPO sale needs an unlisted share and a documented later listing");
+        }
+        if (!definition.indexedAcquisitions().contains(bucket.facts().acquisitionMode())
+                || !bucket.facts().sttOnTransfer().equals("PAID")) {
+            throw new IllegalArgumentException("An IPO offer needs a direct acquisition and recorded seller STT");
+        }
+        if (!offer.transferValue().isGreaterThan(Money.ZERO) || offer.transferValue().isGreaterThan(bucket.consideration())) {
+            throw new IllegalArgumentException("The IPO transfer value must be positive and cannot exceed the recorded price");
+        }
+        BucketOutcome.TermDecision decision = CapitalGainsTerm.measured(ctx, row, bucket, gain, lines, definition.unlisted().months());
+        if (decision.term() != Term.LONG_TERM) {
+            throw new IllegalArgumentException("A short-term IPO offer is not covered by the historic valuation");
+        }
+        return Optional.of(decision);
+    }
+
+    private static GrandfatheredCost definitionOf(NodeContext ctx, RuleRow row) {
+        return RuleDefinitions.require(TemporallyApportionedCap.governingVersion(row,
+                ctx.inputs().temporal()).definition(), GrandfatheredCost.class, row.id());
+    }
+
     static Gain apply(NodeContext ctx, int position, ItemFacts facts, Supplier<CapitalGainsPart> part, Gain gain,
                       List<TraceLine> lines) {
         Optional<RuleRow> rule = ctx.optionalRuleOf(COST, facts);
@@ -43,14 +83,40 @@ final class CapitalGainsGrandfathering {
             return gain;
         }
         RuleRow row = rule.get();
-        GrandfatheredCost definition = RuleDefinitions.require(TemporallyApportionedCap.governingVersion(row,
-                ctx.inputs().temporal()).definition(), GrandfatheredCost.class, row.id());
+        GrandfatheredCost definition = definitionOf(ctx, row);
+        InstrumentValues values = ctx.inputs().capitalGains().valuationsByBucket().getOrDefault(position,
+                new InstrumentValues(List.of(), List.of(), Map.of(), List.of(), List.of()));
         if (!definition.part().equals(part.get())) {
+            if (values.offer().isPresent() || values.choice().isPresent()) {
+                throw new IllegalArgumentException("The stated share evidence does not qualify for the historical cost rule");
+            }
             return gain;
         }
-        Money value = valueOn(ctx, position, definition, gain.costOfAcquisition());
-        Money adjusted = Money.max(gain.costOfAcquisition(), Money.min(value, gain.fullValue()));
-        lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, gain.costOfAcquisition(), adjusted)
+        Bucket bucket = ctx.inputs().capitalGains().buckets().get(position);
+        Money cost = gain.costOfAcquisition();
+        Money value;
+        if (values.notListedOn().contains(definition.valuedOn()) && !values.unavailable().containsKey(definition.valuedOn())) {
+            cost = indexedBasis(bucket, values, definition, cost);
+            TaxYearId year = firstYear(bucket.facts().acquiredOn(), definition);
+            IndexByYear index = CapitalGainsIndexation.index(ctx);
+            value = cost.scaledBy(index.of(definition.indexedToYear()), index.of(year));
+            if (values.choice().isPresent() || values.offer().isPresent()) {
+                lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, cost, value)
+                        .withLimitedBy("Index " + cost + " from " + year.label() + " to " + definition.indexedToYear().label()
+                                + values.choice().flatMap(ShareChoice::valuedOn).map(day -> " using the elected value on " + day).orElse("")
+                                + values.offer().map(offer -> " for an IPO offer listed on " + offer.listedOn()).orElse(""))
+                        .withReason(new Reason(ReasonCodes.CG_COST_INDEXED, Map.of("cost", new ReasonFact.MoneyFact(cost),
+                                "from", new ReasonFact.TaxYearFact(year), "to", new ReasonFact.TaxYearFact(definition.indexedToYear()),
+                                "indexed", new ReasonFact.MoneyFact(value)))));
+            }
+        } else {
+            value = valueOn(bucket, values, definition);
+            if (values.choice().isPresent()) {
+                throw new IllegalArgumentException("An unlisted share election needs an unlisted observation on " + definition.valuedOn());
+            }
+        }
+        Money adjusted = Money.max(cost, Money.min(value, gain.fullValue()));
+        lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, cost, adjusted)
                 .withReason(new Reason(ReasonCodes.CG_GRANDFATHERED_COST, Map.of(
                         "value", new ReasonFact.MoneyFact(value), "on", new ReasonFact.DateFact(definition.valuedOn()),
                         "consideration", new ReasonFact.MoneyFact(gain.fullValue())))));
@@ -58,20 +124,14 @@ final class CapitalGainsGrandfathering {
                 gain.value(), adjusted, gain.improvements());
     }
 
-    private static Money valueOn(NodeContext ctx, int position, GrandfatheredCost definition, Money costOfAcquisition) {
+    private static Money valueOn(Bucket bucket, InstrumentValues values, GrandfatheredCost definition) {
         LocalDate date = definition.valuedOn();
-        Bucket bucket = ctx.inputs().capitalGains().buckets().get(position);
-        InstrumentValues values = ctx.inputs().capitalGains().valuationsByBucket().getOrDefault(position,
-                new InstrumentValues(List.of(), List.of(), Map.of(), List.of(), List.of()));
         String instruments = values.stockCodes().isEmpty() ? bucket.facts().assetKind() : String.join(", ", values.stockCodes());
         String sale = "The sale of " + instruments + " on " + bucket.facts().transferredOn() + " acquired on "
                 + bucket.facts().acquiredOn();
         String refusal = values.unavailable().get(date);
         if (refusal != null) {
             throw new IllegalArgumentException(sale + " needs its value on " + date + "; " + refusal);
-        }
-        if (values.notListedOn().contains(date)) {
-            return indexedValue(ctx, bucket, definition, costOfAcquisition, sale);
         }
         if (values.nilValues().contains(date)) {
             return Money.ZERO;
@@ -97,26 +157,50 @@ final class CapitalGainsGrandfathering {
         };
     }
 
-    private static Money indexedValue(NodeContext ctx, Bucket bucket, GrandfatheredCost definition,
-                                      Money costOfAcquisition, String sale) {
-        LocalDate date = definition.valuedOn();
+    private static TaxYearId firstYear(LocalDate date, GrandfatheredCost definition) {
+        return TaxYearId.containing(date.isBefore(definition.indexedFromDate()) ? definition.indexedFromDate() : date);
+    }
+
+    private static Money indexedBasis(Bucket bucket, InstrumentValues values, GrandfatheredCost definition, Money cost) {
+        LocalDate acquired = bucket.facts().acquiredOn();
+        String mode = bucket.facts().acquisitionMode();
+        String sale = "The sale of " + values.stockCodes() + " acquired on " + acquired + " by " + mode + " (W-599b)";
         if (bucket.facts().acquiredOnBound() != DateBound.EXACT) {
-            throw new IllegalArgumentException(sale + " was not listed on " + date
-                    + " and its acquisition date is bounded (" + bucket.facts().acquiredOnBound()
-                    + "); an exact acquisition date is needed to index its cost (W-599b)");
+            throw new IllegalArgumentException(sale + " needs an exact date instead of " + bucket.facts().acquiredOnBound());
         }
-        if (bucket.facts().acquiredOn().isBefore(definition.indexedFromDate())) {
-            throw new IllegalArgumentException(sale + " was not listed on " + date
-                    + " and was acquired before " + definition.indexedFromDate()
-                    + "; the 1-4-2001 fair-market-value option is not modelled yet (W-599b)");
+        Optional<ShareChoice> choice = values.choice();
+        if (choice.isPresent() && !choice.get().acquiredOn().equals(acquired)) {
+            throw new IllegalArgumentException(sale + " conflicts with the recorded acquisition date");
         }
-        if (!definition.indexedAcquisitions().contains(bucket.facts().acquisitionMode())) {
-            throw new IllegalArgumentException(sale + " was not listed on " + date
-                    + " and acquisition mode " + bucket.facts().acquisitionMode()
-                    + " is not yet covered for indexed valuation (W-599b)");
+        requireSource(bucket, definition, choice, sale);
+        if (acquired.isBefore(definition.indexedFromDate()) && choice.isEmpty()) {
+            throw new IllegalArgumentException(sale + " needs the holder's cost choice for " + definition.indexedFromDate());
         }
-        IndexByYear index = CapitalGainsIndexation.index(ctx);
-        TaxYearId acquiredYear = TaxYearId.containing(bucket.facts().acquiredOn());
-        return costOfAcquisition.scaledBy(index.of(definition.indexedToYear()), index.of(acquiredYear));
+        if (choice.isEmpty()) {
+            return cost;
+        }
+        ShareChoice stated = choice.get();
+        if (stated.valuedOn().isPresent() != stated.electedValue().isPresent()
+                || stated.valuedOn().filter(day -> !day.equals(definition.indexedFromDate()) || !acquired.isBefore(day)).isPresent()
+                || stated.electedValue().filter(amount -> !amount.isGreaterThan(Money.ZERO)).isPresent()) {
+            throw new IllegalArgumentException(sale + " cannot use that valuation for " + definition.indexedFromDate());
+        }
+        return stated.electedValue().orElse(cost);
+    }
+
+    private static void requireSource(Bucket bucket, GrandfatheredCost definition, Optional<ShareChoice> choice, String sale) {
+        String mode = bucket.facts().acquisitionMode();
+        LocalDate acquired = bucket.facts().acquiredOn();
+        Optional<LocalDate> received = choice.flatMap(ShareChoice::receivedOn);
+        if (definition.unlisted().previousOwnerModes().contains(mode)) {
+            LocalDate day = received.orElseThrow(() -> new IllegalArgumentException(sale + " needs the recipient date"));
+            if (day.isBefore(acquired) || day.isAfter(definition.valuedOn())
+                    || !firstYear(acquired, definition).equals(firstYear(day, definition))
+                    || bucket.taxedOnReceipt().isPresent()) {
+                throw new IllegalArgumentException(sale + " needs an unambiguous holding year and previous owner's cost");
+            }
+        } else if (!definition.indexedAcquisitions().contains(mode) || received.isPresent()) {
+            throw new IllegalArgumentException(sale + " is not covered for indexed valuation");
+        }
     }
 }

@@ -161,7 +161,11 @@ public class CapitalGainsAdapter {
                 nilValues.add(obs.valuedOn());
             }
         }
-        return new InstrumentValues(facts.stockCodes(), values, facts.unavailable(), nilValues, facts.notListedOn());
+        return new InstrumentValues(facts.stockCodes(), values, facts.unavailable(), nilValues, facts.notListedOn(),
+                facts.offer().map(offer -> new CapitalGainsInput.OfferForSale(offer.transferredOn(), offer.listedOn(),
+                        offer.exchange(), Money.ofExact(offer.valueRupees()))),
+                facts.choice().map(choice -> new CapitalGainsInput.ShareChoice(choice.acquiredOn(), choice.receivedOn(),
+                        choice.valuedOn(), choice.valueRupees().map(Money::ofExact))));
     }
 
     private static boolean isNil(CapitalGainsAmounts amounts) {

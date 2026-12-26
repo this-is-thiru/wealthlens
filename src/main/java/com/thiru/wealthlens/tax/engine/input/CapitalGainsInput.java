@@ -82,11 +82,29 @@ public record CapitalGainsInput(
         }
     }
 
+    /** A seller's IPO offer, the subsequent listing and the evidenced value of this slice at transfer. */
+    public record OfferForSale(LocalDate transferredOn, LocalDate listedOn, String exchange, Money transferValue) {
+    }
+
+    /** A present choice with no dated value is the holder's explicit actual-cost election. */
+    public record ShareChoice(LocalDate acquiredOn, Optional<LocalDate> receivedOn, Optional<LocalDate> valuedOn,
+                              Optional<Money> electedValue) {
+    }
+
     /** Dated values, not-listed dates and unavailable observations for a bucket, with its instruments for a refusal. */
     public record InstrumentValues(List<String> stockCodes, List<Valuation> values, Map<LocalDate, String> unavailable,
                                    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LocalDate> nilValues,
-                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LocalDate> notListedOn) {
+                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LocalDate> notListedOn,
+                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) @OmittedFromFingerprintWhenEmpty Optional<OfferForSale> offer,
+                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) @OmittedFromFingerprintWhenEmpty Optional<ShareChoice> choice) {
+        public InstrumentValues(List<String> stockCodes, List<Valuation> values, Map<LocalDate, String> unavailable,
+                                List<LocalDate> nilValues, List<LocalDate> notListedOn) {
+            this(stockCodes, values, unavailable, nilValues, notListedOn, Optional.empty(), Optional.empty());
+        }
+
         public InstrumentValues {
+            offer = offer == null ? Optional.empty() : offer;
+            choice = choice == null ? Optional.empty() : choice;
             stockCodes = List.copyOf(stockCodes);
             values = List.copyOf(values);
             unavailable = Map.copyOf(unavailable);

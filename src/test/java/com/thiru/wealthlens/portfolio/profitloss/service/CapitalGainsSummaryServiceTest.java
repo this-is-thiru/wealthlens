@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.holding.dto.Acquisition;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
@@ -22,6 +23,7 @@ import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.instrument.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentValuation;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentFundSharesService;
@@ -184,6 +186,30 @@ class CapitalGainsSummaryServiceTest {
         assertCanonical(1200, buckets.get(0).amounts().considerationRupees());
         assertCanonical(600, buckets.get(1).amounts().considerationRupees());
         assertCanonical(1000, buckets.get(2).amounts().considerationRupees());
+    }
+
+    @Test
+    void summaryFor_whenAnUnlistedShareLaterMerged_marksOnlyTheEarlierObservationUnavailable() {
+        // Given
+        TradeOutcomeEntity sale = row("A", AssetType.EQUITY, 120, 100, 1);
+        LocalDate before = sale.getBuyDate();
+        LocalDate onMerger = before.plusMonths(1);
+        CorporateActionEntity merger = new CorporateActionEntity();
+        merger.setType(CorporateActionType.MERGER);
+        merger.setExDate(onMerger);
+        sale.setAppliedCorporateActions(List.of(merger));
+        String stock = sale.getStockCode();
+        when(instrumentValuationService.forStocks(Set.of(stock))).thenReturn(Map.of(stock, List.of(
+                new InstrumentValuation(stock, before, null, InstrumentValuation.Basis.NOT_LISTED, Optional.empty(), Optional.empty()),
+                new InstrumentValuation(stock, onMerger, null, InstrumentValuation.Basis.NOT_LISTED, Optional.empty(), Optional.empty()))));
+
+        // When
+        var values = summaryOf(List.of(sale)).valuationsByBucket().get(0);
+
+        // Then
+        assertThat(values.notListedOn()).containsExactly(onMerger);
+        assertThat(values.unavailable()).containsOnlyKeys(before);
+        assertThat(values.unavailable().get(before)).contains("MERGER", onMerger.toString(), "W-601b");
     }
 
     private CapitalGainsSummary summaryOf(List<TradeOutcomeEntity> rows) {

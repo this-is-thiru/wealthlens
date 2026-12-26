@@ -175,6 +175,9 @@ public class TradeOutcomeEntity {
     @Column(name = "source_buy_lot_id")
     private String sourceBuyLotId;
 
+    @Column(name = "source_buy_entry_id")
+    private String sourceBuyEntryId;
+
     // CA tracking
     /**
      * Whether this holding arose from a corporate action rather than a purchase — a bonus allotment

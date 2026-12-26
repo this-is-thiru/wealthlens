@@ -301,6 +301,10 @@ public final class DefinitionJson {
                     financialYear(PackJson.text(node, "indexedToYear", path), path + ".indexedToYear"),
                     PackJson.date(node, "indexedFromDate", path),
                     Set.copyOf(PackJson.array(node, "indexedAcquisitions", path, e -> e.node().asString())),
+                    new GrandfatheredCost.UnlistedShares(
+                            Set.copyOf(PackJson.array(node, "previousOwnerModes", path, e -> e.node().asString())),
+                            Set.copyOf(PackJson.array(node, "listingExchanges", path, e -> e.node().asString())),
+                            PackJson.integer(node, "unlistedMonths", path)),
                     PackJson.enumValue(node, "acrossExchanges", path, GrandfatheredCost.AcrossExchanges.class),
                     PackJson.bool(node, "lastTradedBefore", path)));
             case "ReturnDueDates" -> {

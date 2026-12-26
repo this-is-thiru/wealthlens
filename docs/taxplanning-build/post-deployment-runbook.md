@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.96 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.98 for session A; §1.81 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -182,6 +182,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | W-751 | B, `m1.75` | none | Nothing |
 | W-791 to W-795 | A, `m1.113` | none | Nothing |
 | W-796 to W-799 | A, `m1.114` | V85 | §1.96: a check before the start; V85 drops two tables and a column, so the backup is their only copy |
+| W-804 to W-807 | A, `m1.116` | V86 | §1.97 checks the nullable evidence and source columns |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -354,6 +355,24 @@ PSQL -1 -f /w/undo_v85.sql
 ```
 
 The tables come back empty; an older version reads a trade without a status as recorded. Restore the two tables' rows from the backup if they are wanted.
+
+### 1.97 W-805 to W-807 — evidence for unlisted shares · owner · each database on the first start with V86
+
+Take the usual pre-start backup. Run this read-only check with §0.2 before and after startup.
+
+```zsh
+PSQL <<'EOF'
+SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND (table_name, column_name) IN (
+  ('transactions', 'share_evidence_json'), ('security_movements', 'share_evidence_json'),
+  ('trade_outcomes', 'source_buy_entry_id'))
+ORDER BY table_name;
+EOF
+```
+
+Expect no matches on V85 and three nullable text columns on V86. Flyway applies V86 once. Repeating the check is safe.
+No backfill or seed is needed. An earlier binary ignores these columns. Preserve them on rollback and suspend affected
+calculations until the evidence is read again. Restore the backup if a database rollback is required.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 
