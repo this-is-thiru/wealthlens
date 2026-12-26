@@ -266,7 +266,7 @@ class UnknownCostCapitalGainsTest {
         }
         Files.delete(copy.resolve("law/rules/CG-COST-PREVIOUS-OWNER-VALUE.json"));
         strip("content/claim-catalogue.json", ",\\s*\\{\\s*\"rule\": \"CG-COST-PREVIOUS-OWNER-VALUE\",\\s*\"because\": \"[A-Z_]+\"\\s*\\}");
-        strip("content/explanations.json", ",\\s*\\{\\s*\"rule\": \"CG-COST-PREVIOUS-OWNER-VALUE\",\\s*\"what\": \"[^\"]*\"\\s*\\}");
+        strip("content/explanations.json", ",\\s*\\{\\s*\"rule\": \"CG-COST-PREVIOUS-OWNER-VALUE\",\\s*\"name\": \"[^\"]*\",\\s*\"what\": \"[^\"]*\"\\s*\\}");
         strip("content/coverage.json", ", \"CG-COST-PREVIOUS-OWNER-VALUE\"");
         strip("content/sections/SEC-CAPITAL-GAINS-PREVIOUS-OWNER.json",
                 ",\\s*\\{\\s*\"name\": \"The previous owner's value[\\s\\S]*?\\]\\s*\\}(?=\\s*\\])");
