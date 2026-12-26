@@ -161,15 +161,15 @@ class FinancesServiceTest {
     }
 
     @Test
-    void calculate_whenRateOfInterest_returnsPassthrough() {
+    void calculate_whenRateOfInterest_solvesFromPayments() {
         // Given
         FinanceRequest request = new FinanceRequest(
-                CalculationType.RATE_OF_INTEREST, 0, 15.5, 0, 0, 0);
+                CalculationType.RATE_OF_INTEREST, 100000, 15.5, 12, 0, 8885);
 
         // When
         FinanceResponse response = financesService.getFinanceResponse(request);
 
         // Then
-        assertThat(response.getRateOfInterest()).isEqualTo(15.5);
+        assertThat(response.getRateOfInterest()).isEqualTo(12.0026);
     }
 }

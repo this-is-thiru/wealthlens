@@ -4,6 +4,7 @@ package com.thiru.wealthlens.portfolio.calculator.service;
 import com.thiru.wealthlens.portfolio.calculator.dto.FinanceRequest;
 import com.thiru.wealthlens.portfolio.calculator.dto.FinanceResponse;
 import com.thiru.wealthlens.portfolio.calculator.dto.enums.CalculationType;
+import java.math.BigDecimal;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,7 +18,9 @@ public class FinancesService {
             case TOTAL_AMOUNT -> calculateFinalAmount(financeRequest);
             case PRINCIPAL_AMOUNT -> calculatePrincipal(financeRequest);
             case RATE_OF_INTEREST ->
-                    FinanceResponse.builder().rateOfInterest(financeRequest.getRateOfInterest()).build();
+                    FinanceResponse.builder().rateOfInterest(LoanTerms.quotedPercent(LoanTerms.solveRate(
+                            BigDecimal.valueOf(financeRequest.getPrincipalAmount()),
+                            BigDecimal.valueOf(financeRequest.getEmiAmount()), financeRequest.getTimePeriod())).doubleValue()).build();
             case TIME_PERIOD -> calculateTimePeriod(financeRequest);
             case NONE -> throw new IllegalArgumentException("Invalid calculation type");
         };
