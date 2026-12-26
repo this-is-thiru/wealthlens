@@ -3,6 +3,7 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
+import com.thiru.wealthlens.integration.MigrationDatabase;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.PerformedAction;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutcome;
@@ -14,10 +15,11 @@ import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -39,7 +41,7 @@ class AppliedCorporateActionIntegrationTest extends AbstractChargeAuditIntegrati
     private CorporateActionService corporateActionService;
 
     @Autowired
-    private TemporaryTransactionService temporaryTransactionService;
+    private TradeCorporateActions tradeCorporateActions;
 
     @Test
     void performPendingCorporateActions_whenOlderActionEnteredAfterNewerPerformed_appliesTheOlderAction() {
@@ -100,34 +102,48 @@ class AppliedCorporateActionIntegrationTest extends AbstractChargeAuditIntegrati
     }
 
     @Test
-    void v49Backfill_whenRunTwice_migratesWatermarkRowsIdempotently() throws IOException {
+    void v49Backfill_whenRunTwice_migratesWatermarkRowsIdempotently() throws IOException, SQLException {
         // Given — two splits for BACKCO (one on/before watermark 2024-06-15, one after 2024-09-01) and a legacy watermark row
-        CorporateActionEntity before = saveSplit("BACKCO", LocalDate.of(2024, 6, 15), "2:1");
-        CorporateActionEntity after = saveSplit("BACKCO", LocalDate.of(2024, 9, 1), "2:1");
-        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        jdbc.update("INSERT INTO portfolio.lastly_performed_corporate_action (id, email, stock_code, asset_type, action_type,"
+        MigrationDatabase database = MigrationDatabase.atVersion("applied_action_migration", "48");
+        JdbcTemplate jdbc = database.jdbc();
+        jdbc.update("""
+                INSERT INTO corporate.corporate_action (id, stock_code, stock_name, type, asset_type, record_date, ex_date, ratio, priority)
+                VALUES ('before', 'BACKCO', 'BACKCO', 'STOCK_SPLIT', 'EQUITY', DATE '2024-06-15', DATE '2024-06-15', '2:1', 1),
+                       ('after', 'BACKCO', 'BACKCO', 'STOCK_SPLIT', 'EQUITY', DATE '2024-09-01', DATE '2024-09-01', '2:1', 1)
+                """);
+        jdbc.update("INSERT INTO corporate.lastly_performed_corporate_action (id, email, stock_code, asset_type, action_type,"
                 + " action_date, broker_name) VALUES ('lpca-1', ?, 'BACKCO', 'EQUITY', 'STOCK_SPLIT', DATE '2024-06-15', 'ZERODHA')",
                 USER);
 
         String backfillSql = backfillSqlOfV49();
 
         // When — run V49's backfill twice
-        jdbc.execute(backfillSql);
+        database.migrateTo("49");
         jdbc.execute(backfillSql);
 
         // Then — only the split on/before 2024-06-15 is in applied_corporate_actions, once; the later split is untouched
-        List<AppliedCorporateActionEntity> rows = appliedCorporateActionRepository.findByEmail(USER);
-        assertThat(rows).singleElement().satisfies(row -> {
-            assertThat(row.getCorporateActionId()).isEqualTo(before.getId());
-            assertThat(row.getBrokerName()).isEqualTo(BrokerName.ZERODHA);
-            assertThat(row.getAccountHolderId()).isNull();
-        });
+        assertThat(jdbc.queryForList("SELECT corporate_action_id, broker_name, account_holder_id FROM corporate.applied_corporate_actions WHERE email = ?", USER))
+                .singleElement().satisfies(row -> {
+                    assertThat(row.get("corporate_action_id")).isEqualTo("before");
+                    assertThat(row.get("broker_name")).isEqualTo("ZERODHA");
+                    assertThat(row.get("account_holder_id")).isNull();
+                });
+    }
+
+    @Test
+    void appliedAmong_whenTheBackfilledActionNamesNoHolder_findsOnlyThatAction() {
+        // Given
+        CorporateActionEntity before = saveSplit("BACKCO", LocalDate.of(2024, 6, 15), "2:1");
+        CorporateActionEntity after = saveSplit("BACKCO", LocalDate.of(2024, 9, 1), "2:1");
+        saveAppliedAction(USER, before, BrokerName.ZERODHA);
+
+        // When / Then
         assertThat(appliedCorporateActionRepository.appliedAmong(List.of(before, after), USER, BrokerName.ZERODHA))
                 .containsExactly(before.getId());
     }
 
     private List<String> dueOnSplitCo() {
-        return temporaryTransactionService.dueActions(UserMail.from(EMAIL), "SPLITCO", LocalDate.of(2024, 12, 31), BrokerName.ZERODHA)
+        return tradeCorporateActions.dueActions(UserMail.from(EMAIL), "SPLITCO", LocalDate.of(2024, 12, 31), BrokerName.ZERODHA)
                 .stream().map(CorporateActionEntity::getId).toList();
     }
 
@@ -146,8 +162,8 @@ class AppliedCorporateActionIntegrationTest extends AbstractChargeAuditIntegrati
 
     private static String backfillSqlOfV49() throws IOException {
         String full = new ClassPathResource("db/migration/corporate/V49__applied_corporate_actions.sql")
-                .getContentAsString(StandardCharsets.UTF_8).replace("corporate.", "portfolio."); // the schema V81 moved it to
-        int start = full.indexOf("INSERT INTO portfolio.applied_corporate_actions");
+                .getContentAsString(StandardCharsets.UTF_8);
+        int start = full.indexOf("INSERT INTO corporate.applied_corporate_actions");
         assertThat(start).isGreaterThan(0);
         return full.substring(start);
     }

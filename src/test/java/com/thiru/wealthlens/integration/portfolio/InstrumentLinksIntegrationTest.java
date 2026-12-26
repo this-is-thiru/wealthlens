@@ -20,7 +20,6 @@ class InstrumentLinksIntegrationTest extends AbstractIntegrationTest {
     private static final Map<String, String> NOT_LINKED = Map.ofEntries(
             Map.entry("portfolio.instruments.stock_code", "the instrument itself"),
             Map.entry("portfolio.trade_outcomes.stock_code", "a property sold is kept under its own name; instrument_code, worked out from it, is linked"),
-            Map.entry("portfolio.held_trades.stock_code", AS_WRITTEN),
             Map.entry("portfolio.pending_trades.stock_code", AS_WRITTEN),
             Map.entry("portfolio.holding_corrections.stock_code", "a log of what a rebuild changed, kept as it was"),
             Map.entry("portfolio.charge_instruments.stock_code", "a shipped scheme, found by its ISIN; most are of funds nobody here holds"),
@@ -31,7 +30,6 @@ class InstrumentLinksIntegrationTest extends AbstractIntegrationTest {
             Map.entry("portfolio.corporate_action_demerger_stocks.stock_code", AN_EVENT),
             Map.entry("portfolio.corporate_action_legs.target_stock_code", AN_EVENT),
             Map.entry("portfolio.applied_corporate_actions.stock_code", AN_EVENT),
-            Map.entry("portfolio.lastly_performed_corporate_action.stock_code", AN_EVENT),
             Map.entry("portfolio.staged_corporate_actions.exchange_code", "the exchange's own code; the stock is worked out when read"));
 
     private static final String UNLINKED_COLUMNS = """

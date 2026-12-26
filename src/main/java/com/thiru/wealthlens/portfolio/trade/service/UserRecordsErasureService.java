@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.trade.service;
 
 import com.thiru.wealthlens.portfolio.charges.service.ChargeAccountService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
+import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
@@ -47,7 +48,7 @@ public class UserRecordsErasureService {
     private final TradeOutcomeService tradeOutcomeService;
     private final TransactionService transactionService;
     private final ProfitAndLossService profitAndLossService;
-    private final TemporaryTransactionService temporaryTransactionService;
+    private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final HoldingCorrectionService holdingCorrectionService;
     private final UserChargeService userChargeService;
     private final ChargeAccountService chargeAccountService;
@@ -69,9 +70,8 @@ public class UserRecordsErasureService {
         tradeOutcomeService.deleteByEmail(userMail);
         transactionService.deleteTransactions(userMail);
         profitAndLossService.deleteProfitAndLoss(userMail);
-        // Temporary transactions are `transactions` rows carrying status = TEMPORARY. This also clears
-        // lastly_performed_corporate_action, which would otherwise suppress corporate actions when the same data is uploaded again.
-        temporaryTransactionService.deleteTemporaryTransaction(userMail);
+        // Left behind, these would mark the actions as performed when the same trades are uploaded again.
+        appliedCorporateActionRepository.deleteByEmail(email);
         holdingCorrectionService.deleteByEmail(email);
         tradeAmendmentService.deleteByEmail(email);
         securityMovementService.deleteByEmail(email);

@@ -8,6 +8,6 @@ public record AccountHolderMergeEffect(String mergedId, String intoId, Moved mov
 
     public record Moved(long lots, long transactions, long tradeOutcomes, long pendingTrades, long coveredPeriods, long brokerImportStarts,
             long securityMovements, long custodyTransfers, long appliedCorporateActions, long userCharges, long chargeAccounts,
-            long profitAndLossYears, long heldTrades, long holdingCorrections) {
+            long profitAndLossYears, long holdingCorrections) {
     }
 }

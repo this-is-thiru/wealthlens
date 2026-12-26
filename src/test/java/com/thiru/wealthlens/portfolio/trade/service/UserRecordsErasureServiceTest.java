@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 
 import com.thiru.wealthlens.portfolio.charges.service.ChargeAccountService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
+import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
@@ -43,7 +44,7 @@ class UserRecordsErasureServiceTest {
     @Mock private TradeOutcomeService tradeOutcomeService;
     @Mock private TransactionService transactionService;
     @Mock private ProfitAndLossService profitAndLossService;
-    @Mock private TemporaryTransactionService temporaryTransactionService;
+    @Mock private AppliedCorporateActionRepository appliedCorporateActionRepository;
     @Mock private HoldingCorrectionService holdingCorrectionService;
     @Mock private UserChargeService userChargeService;
     @Mock private ChargeAccountService chargeAccountService;
@@ -69,7 +70,7 @@ class UserRecordsErasureServiceTest {
         verify(tradeOutcomeService).deleteByEmail(USER);
         verify(transactionService).deleteTransactions(USER);
         verify(profitAndLossService).deleteProfitAndLoss(USER);
-        verify(temporaryTransactionService).deleteTemporaryTransaction(USER);
+        verify(appliedCorporateActionRepository).deleteByEmail(EMAIL);
         verify(holdingCorrectionService).deleteByEmail(EMAIL);
         verify(userChargeService).deleteByEmail(EMAIL);
         verify(chargeAccountService).deleteByEmail(EMAIL);

@@ -17,7 +17,6 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -270,7 +269,6 @@ public class BrokerCreditImport {
                 .filter(trade -> trade.getCorporateActionType() == null)
                 .filter(trade -> !HeldTradeService.isImported(trade))
                 .filter(trade -> trade.getVoidedAt() == null)
-                .filter(trade -> trade.getStatus() == null || trade.getStatus() == TransactionStatus.PROCESSED)
                 .filter(trade -> trade.getQuantity() != null && DoubleUtil.equal(trade.getQuantity(), quantity))
                 .filter(trade -> Math.abs(trade.getPrice() - unitPrice)
                         <= HeldTradeService.SAME_TRADE_PRICE_MARGIN_RUPEES + PRICE_ROUNDING_SLACK)

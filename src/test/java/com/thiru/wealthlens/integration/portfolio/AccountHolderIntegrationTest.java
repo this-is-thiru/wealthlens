@@ -272,14 +272,10 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void merge_whenTheMergedHolderHasAHeldTradeAndACorrection_movesBoth() {
+    void merge_whenTheMergedHolderHasACorrection_movesIt() {
         // Given
         String mistaken = register("Me");
         String own = ownHolderId(OWNER);
-        jdbcTemplate.update("INSERT INTO portfolio.held_trades (id, email, status, source, trade_flow, reason, stock_code, broker_name,"
-                + " account_holder_id, transaction_type, quantity, price, transaction_date, asset_request_json) VALUES"
-                + " ('held-1', ?, 'HELD', 'BY_HAND', 'V2', 'Resembles another', 'INFY', 'ZERODHA', ?, 'BUY', 1, 100, '2026-01-05', '{}')",
-                OWNER, mistaken);
         jdbcTemplate.update("INSERT INTO portfolio.holding_corrections (id, email, account_holder_id, stock_code, broker_name, from_date,"
                 + " quantity_before, quantity_after, realised_gain_before_json, realised_gain_after_json) VALUES"
                 + " ('correction-1', ?, ?, 'INFY', 'ZERODHA', '2026-01-05', 1, 2, '{}', '{}')", OWNER, mistaken);
@@ -288,9 +284,8 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
         ok(call(OWNER, HttpMethod.POST, ROUTE + "/" + mistaken + "/merge", Map.of("intoId", own)));
 
         // Then
-        assertThat(jdbcTemplate.queryForList("SELECT account_holder_id FROM portfolio.held_trades WHERE email = ?"
-                + " UNION ALL SELECT account_holder_id FROM portfolio.holding_corrections WHERE email = ?", String.class, OWNER, OWNER))
-                .containsExactly(own, own);
+        assertThat(jdbcTemplate.queryForList("SELECT account_holder_id FROM portfolio.holding_corrections WHERE email = ?", String.class, OWNER))
+                .containsExactly(own);
     }
 
     /** A new table naming a holder is moved by a merge, and so counted by its preview, before this passes (W-750). */

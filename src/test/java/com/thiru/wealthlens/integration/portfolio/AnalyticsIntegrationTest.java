@@ -20,7 +20,6 @@ import com.thiru.wealthlens.portfolio.profitloss.service.AnalyticsService;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -172,7 +171,6 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         txn.setEmail(TEST_EMAIL);
         txn.setAccountHolderId(ownHolderId(TEST_EMAIL));
         txn.setTransactionType(type);
-        txn.setStatus(TransactionStatus.PROCESSED);
         txn.setStockCode(stockCode);
         txn.setStockName(stockName);
         txn.setPrice(price);
@@ -497,7 +495,6 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         buy.setEmail(TEST_EMAIL);
         buy.setAccountHolderId(ownHolderId(TEST_EMAIL));
         buy.setTransactionType(TransactionType.BUY);
-        buy.setStatus(TransactionStatus.PROCESSED);
         buy.setStockCode("INFY");
         buy.setPrice(100.0);
         buy.setQuantity(10.0);

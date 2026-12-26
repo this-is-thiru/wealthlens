@@ -12,8 +12,6 @@ import org.jspecify.annotations.NonNull;
 @UtilityClass
 public class TLocalDateTime {
 
-    public static final String COMPLETE_DATE_TIME_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS";
-
     public static LocalDateTime atUtc(LocalDateTime dateTime, String timezoneId) {
         return atGivenZone(dateTime, timezoneId, "UTC");
     }

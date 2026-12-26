@@ -22,7 +22,6 @@ import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementReposit
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
@@ -89,16 +88,14 @@ class HoldingLedgerTest {
 
     @Test
     void newestFirst_whenIdsAreNamed_answersThoseLiveEntriesOfTheUserAlone() {
-        // Given — one of each kind, beside a voided movement, another user's transfer and a held trade
-        List<String> ids = List.of("buy", "held", "allotment", "voided", "transfer", "theirs");
-        TransactionEntity held = trade("held", TransactionType.BUY, JAN_1);
-        held.setStatus(TransactionStatus.TEMPORARY);
+        // Given — one of each kind, beside a voided movement, another user's transfer
+        List<String> ids = List.of("buy", "allotment", "voided", "transfer", "theirs");
         SecurityMovementEntity voided = movement("voided", MovementReasonCode.IPO_CREDIT);
         voided.setVoided(true);
         CustodyTransferEntity theirs = transfer();
         theirs.setId("theirs");
         theirs.setEmail("other@example.com");
-        when(transactionRepository.findAllById(ids)).thenReturn(List.of(trade("buy", TransactionType.BUY, JAN_1.plusDays(1)), held));
+        when(transactionRepository.findAllById(ids)).thenReturn(List.of(trade("buy", TransactionType.BUY, JAN_1.plusDays(1))));
         when(securityMovementRepository.findAllById(ids)).thenReturn(List.of(movement("allotment", MovementReasonCode.IPO_CREDIT), voided));
         when(custodyTransferRepository.findAllById(ids)).thenReturn(List.of(transfer(), theirs));
 
@@ -118,18 +115,14 @@ class HoldingLedgerTest {
     }
 
     @Test
-    void entryOf_whenTheEntryIsAnothersOrVoidedOrHeld_isEmpty() {
+    void entryOf_whenTheEntryIsAnothersOrVoided_isEmpty() {
         // Given
-        TransactionEntity held = trade("held", TransactionType.BUY, JAN_1);
-        held.setStatus(TransactionStatus.TEMPORARY);
         SecurityMovementEntity voided = movement("voided", MovementReasonCode.IPO_CREDIT);
         voided.setVoided(true);
-        lenient().when(transactionRepository.findById("held")).thenReturn(Optional.of(held));
         lenient().when(securityMovementRepository.findById("voided")).thenReturn(Optional.of(voided));
         lenient().when(custodyTransferRepository.findById("transfer")).thenReturn(Optional.of(transfer()));
 
         // When / Then
-        assertThat(ledger.entryOf(USER, "held")).isEmpty();
         assertThat(ledger.entryOf(USER, "voided")).isEmpty();
         assertThat(ledger.entryOf("other@example.com", "transfer")).isEmpty();
         assertThat(ledger.entryOf(USER, "transfer")).get().extracting(HoldingEntry::kind).isEqualTo(HoldingEntryKind.TRANSFER);

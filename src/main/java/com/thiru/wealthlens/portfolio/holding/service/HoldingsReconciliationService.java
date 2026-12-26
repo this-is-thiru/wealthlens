@@ -211,7 +211,7 @@ public class HoldingsReconciliationService {
 
     /**
      * An action of the stock due between the key's first held share and today that the ledger has not applied. Its boundary is the
-     * ex-date, else the record date, as {@code TemporaryTransactionService.dueActions} reads it (W-556).
+     * ex-date, else the record date, as {@code TradeCorporateActions.dueActions} reads it (W-556).
      */
     private boolean unappliedActionExists(ReconciliationContext context, String stockCode) {
         Optional<LocalDate> firstHeld = firstHeldDate(context, stockCode);

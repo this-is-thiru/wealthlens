@@ -183,6 +183,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | W-782 to W-786 | A, `m1.111` | V84 | §1.95: a kind for every stock before the start, or V84 stops it; what each fund holds after it |
 | W-787 to W-790 | A, `m1.112` | none | Nothing |
 | W-791 to W-795 | A, `m1.113` | none | Nothing |
+| W-796 to W-799 | A, `m1.114` | V85 | §1.96: a check before the start; V85 drops two tables and a column, so the backup is their only copy |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -321,6 +322,39 @@ Send NSE's and AMFI's lists to `POST /api/v1/admin/portfolio/instruments/proposa
 proposals to `…/instruments/confirmations`. The query then gives no row. **A second run is safe:** a fund already stated is not proposed again.
 **Way back:** confirm the fund again with the right `underlying`; the last one stated stands.
 
+### 1.96 W-796 to W-799 (D-1753) — two unused tables and the trade status go · owner · **every database · once, before and after the start with V85**
+
+**Why.** V85 drops `held_trades`, `lastly_performed_corporate_action` and `transactions.status`. Their rows were copied to `pending_trades` and
+`applied_corporate_actions` by V48 and V49, and nothing reads them. V85 refuses a database holding a trade that was never recorded, and changes nothing there.
+
+**Before the start.** Back the database up (`pg_dump`, as before every start): it is the only copy of the dropped rows. Then, read-only (`PSQL`, §0.2), the
+trades never recorded, which must be 0, and the rows about to go:
+
+```zsh
+PSQL <<'EOF'
+SELECT count(*) AS never_recorded FROM portfolio.transactions t WHERE to_jsonb(t) ->> 'status' <> 'PROCESSED';
+SELECT table_name, (xpath('//rows/text()', query_to_xml('SELECT count(*) AS rows FROM portfolio.' || table_name, false, true, '')))[1]::text AS rows
+FROM information_schema.tables
+WHERE table_schema = 'portfolio' AND table_name IN ('held_trades', 'lastly_performed_corporate_action') ORDER BY table_name;
+SELECT count(*) AS trades FROM portfolio.transactions;
+EOF
+```
+
+Above 0 never recorded: stop, start nothing, and settle those trades first. Any rows in `held_trades`: note the number in the run log; each is in
+`pending_trades` under the same id.
+
+**After the start.** The same block: never recorded 0, neither table listed, the same number of trades. **A second run is safe:** the block only reads, and
+Flyway applies V85 once.
+
+**Way back.** An older version does not start without the tables. Stop the app, copy `docs/taxplanning-build/tools/undo_v85.sql` into the folder `PSQL`
+runs in, then:
+
+```zsh
+PSQL -1 -f /w/undo_v85.sql
+```
+
+The tables come back empty; an older version reads a trade without a status as recorded. Restore the two tables' rows from the backup if they are wanted.
+
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 
 **Why.** V18 (`instrument_fund_shares`; it also dropped the unused `trade_outcomes.instrument_sub_class`) ran with `m1.12` on dev,
@@ -398,7 +432,7 @@ SELECT stock_code, broker_name, account_holder_id, exchange_name, transaction_da
        count(*) FILTER (WHERE trade_flow IS DISTINCT FROM 'V2') AS old_trades
 FROM portfolio.transactions
 WHERE email = :'email' AND asset_type = 'EQUITY' AND voided_at IS NULL AND corporate_action IS NULL
-  AND trade_nature IS DISTINCT FROM 'INTRADAY' AND (status IS NULL OR status = 'PROCESSED')
+  AND trade_nature IS DISTINCT FROM 'INTRADAY'
 GROUP BY 1, 2, 3, 4, 5
 HAVING count(*) FILTER (WHERE transaction_type = 'BUY') > 0 AND count(*) FILTER (WHERE transaction_type = 'SELL') > 0
 ORDER BY transaction_date, stock_code;

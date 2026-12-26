@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
-import com.thiru.wealthlens.portfolio.event.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -16,24 +15,24 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
-import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
+import com.thiru.wealthlens.portfolio.trade.service.UserRecordsErasureService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest {
+public class TradeCorporateActionsIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
-    private TemporaryTransactionService temporaryTransactionService;
+    private TradeCorporateActions tradeCorporateActions;
 
     @Autowired
-    private PendingTradeRepository pendingTradeRepository;
+    private UserRecordsErasureService userRecordsErasureService;
 
     @Test
     void dueActions_whenCaNotPerformed_isDue() {
-        // GIVEN
+        // Given
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
         String stockCode = "SBIN";
@@ -44,16 +43,16 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
 
         // No lastly performed CA exists
 
-        // WHEN
-        boolean result = !temporaryTransactionService.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
+        // When
+        boolean result = !tradeCorporateActions.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
 
-        // THEN
+        // Then
         assertTrue(result);
     }
 
     @Test
     void dueActions_whenCaAlreadyPerformed_isNotDue() {
-        // GIVEN
+        // Given
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
         String stockCode = "SBIN";
@@ -65,16 +64,16 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         // Performing writes a row in the applied-action ledger (W-540c1)
         saveAppliedAction(email, ca, BrokerName.ZERODHA);
 
-        // WHEN
-        boolean result = !temporaryTransactionService.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
+        // When
+        boolean result = !tradeCorporateActions.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
 
-        // THEN
+        // Then
         assertFalse(result);
     }
 
     @Test
     void dueActions_whenPerformedWithItsExDateBeforeItsRecordDate_isNotDue() {
-        // GIVEN — a bonus whose ex-date is the day before its record date, already performed (W-381a)
+        // Given — a bonus whose ex-date is the day before its record date, already performed (W-381a)
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
         String stockCode = "SBIN";
@@ -85,16 +84,16 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         corporateActionRepository.save(ca);
         saveAppliedAction(email, ca, BrokerName.ZERODHA);
 
-        // WHEN
-        boolean result = !temporaryTransactionService.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
+        // When
+        boolean result = !tradeCorporateActions.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
 
-        // THEN — nothing left to perform, so the trade is not held
+        // Then — nothing left to perform, so the trade is not held
         assertFalse(result);
     }
 
     @Test
     void dueActions_whenNoCaInQuarter_isNotDue() {
-        // GIVEN
+        // Given
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
         String stockCode = "NOTHAVE";
@@ -102,42 +101,37 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
 
         // No corporate actions exist in this quarter
 
-        // WHEN
-        boolean result = !temporaryTransactionService.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
+        // When
+        boolean result = !tradeCorporateActions.dueActions(userMail, stockCode, txnDate, BrokerName.ZERODHA).isEmpty();
 
-        // THEN
+        // Then
         assertFalse(result);
     }
 
     @Test
-    void deleteTemporaryTransaction_whenCalled_shouldDeleteTempAndLastPerformed() {
-        // GIVEN
+    void erase_whenPendingTradesAndAppliedActionsExist_deletesBoth() {
+        // Given
         String email = "todelete@example.com";
 
-        pendingTradeRepository.save(createTempTransaction(email, "DELTEST", AssetType.EQUITY, LocalDate.of(2024, 4, 15)));
+        pendingTradeRepository.save(createPendingTrade(email, "DELTEST", AssetType.EQUITY, LocalDate.of(2024, 4, 15)));
 
         CorporateActionEntity ca = corporateActionRepository.save(
                 createCorporateAction("DELTEST", CorporateActionType.BONUS, LocalDate.of(2024, 4, 20)));
         saveAppliedAction(email, ca, BrokerName.ZERODHA);
-        LastlyPerformedCorporateAction performedCa = createLastlyPerformedCa(email, "DELTEST", CorporateActionType.BONUS, LocalDate.now());
-        lastlyPerformedCorporateActionRepo.save(performedCa);
-
         UserMail userMail = UserMail.from(email);
 
         // Verify exists before delete
         assertFalse(pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
                 email, PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION).isEmpty());
         assertTrue(appliedCorporateActionRepository.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
-        assertTrue(lastlyPerformedCorporateActionRepo.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
 
-        // WHEN
-        temporaryTransactionService.deleteTemporaryTransaction(userMail);
+        // When
+        userRecordsErasureService.erase(userMail);
 
-        // THEN
+        // Then
         assertTrue(pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
                 email, PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION).isEmpty());
         assertFalse(appliedCorporateActionRepository.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
-        assertFalse(lastlyPerformedCorporateActionRepo.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
     }
 
     // Helper methods
@@ -175,18 +169,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         return ca;
     }
 
-    private LastlyPerformedCorporateAction createLastlyPerformedCa(String email, String stockCode, CorporateActionType type, LocalDate actionDate) {
-        return LastlyPerformedCorporateAction.builder()
-                .email(email)
-                .stockCode(stockCode)
-                .assetType(AssetType.EQUITY)
-                .actionType(type)
-                .actionDate(actionDate)
-                .brokerName(BrokerName.ZERODHA)
-                .build();
-    }
-
-    private PendingTradeEntity createTempTransaction(String email, String stockCode, AssetType assetType, LocalDate txnDate) {
+    private PendingTradeEntity createPendingTrade(String email, String stockCode, AssetType assetType, LocalDate txnDate) {
         PendingTradeEntity pending = new PendingTradeEntity();
         pending.setEmail(email);
         pending.setStatus(PendingTradeStatus.PENDING);

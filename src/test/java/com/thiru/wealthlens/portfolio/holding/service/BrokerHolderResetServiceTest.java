@@ -13,11 +13,9 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
-import com.thiru.wealthlens.portfolio.event.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolderResetResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReset;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
-import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferRepository;
@@ -32,7 +30,6 @@ import com.thiru.wealthlens.portfolio.profitloss.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
-import com.thiru.wealthlens.portfolio.trade.repository.HeldTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
@@ -63,13 +60,11 @@ class BrokerHolderResetServiceTest {
     @Mock private TradeAmendmentRepository tradeAmendmentRepository;
     @Mock private HoldingCorrectionRepository holdingCorrectionRepository;
     @Mock private SecurityMovementRepository securityMovementRepository;
-    @Mock private HeldTradeRepository heldTradeRepository;
     @Mock private PendingTradeRepository pendingTradeRepository;
     @Mock private CoveredPeriodRepository coveredPeriodRepository;
     @Mock private BrokerImportStartRepository brokerImportStartRepository;
     @Mock private UserChargeRepository userChargeRepository;
     @Mock private AppliedCorporateActionRepository appliedCorporateActionRepository;
-    @Mock private LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
     @Mock private ProfitAndLossService profitAndLossService;
     @Mock private ApplicationEventPublisher events;
     @Mock private EntityManager entityManager;
@@ -80,9 +75,9 @@ class BrokerHolderResetServiceTest {
     void setUp() {
         service = new BrokerHolderResetService(accountHolders, custodyTransferRepository, portfolioRepository,
                 tradeOutcomeRepository, transactionRepository, tradeAmendmentRepository, holdingCorrectionRepository,
-                securityMovementRepository, heldTradeRepository, pendingTradeRepository, coveredPeriodRepository,
+                securityMovementRepository, pendingTradeRepository, coveredPeriodRepository,
                 brokerImportStartRepository, userChargeRepository, appliedCorporateActionRepository,
-                lastlyPerformedCorporateActionRepo, new HolderYearRefold(tradeOutcomeRepository,
+                new HolderYearRefold(tradeOutcomeRepository,
                 new ChargeYearRefold(userChargeRepository, profitAndLossService), profitAndLossService), events, entityManager);
     }
 
@@ -122,7 +117,7 @@ class BrokerHolderResetServiceTest {
     }
 
     @Test
-    void reset_whenAnotherHolderStillHoldsStockAtBroker_keepsWatermarkForThatStockAndDeletesUnusedOne() {
+    void reset_whenAnOutcomeIsDeleted_refoldsItsYearAndPublishesTheReset() {
         // Given
         when(accountHolders.resolve(USER, Optional.of(HOLDER_ID))).thenReturn(holder("Self"));
         when(custodyTransferRepository.findLiveTouchingBroker(USER, HOLDER_ID, BrokerName.ZERODHA)).thenReturn(List.of());
@@ -139,18 +134,6 @@ class BrokerHolderResetServiceTest {
         when(userChargeRepository.findByEmailAndAccountHolderIdAndBrokerNameAndEventIn(
                 USER, HOLDER_ID, BrokerName.ZERODHA, BrokerHolderResetService.TRADE_CHARGE_EVENTS))
                 .thenReturn(List.of());
-        AssetEntity infyLot = new AssetEntity();
-        infyLot.setStockCode("INFY");
-        AssetEntity tcsLot = new AssetEntity();
-        tcsLot.setStockCode("TCS");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(USER, BrokerName.ZERODHA, HOLDER_ID))
-                .thenReturn(List.of(infyLot, tcsLot));
-        when(appliedCorporateActionRepository.findByEmailAndAccountHolderIdAndBrokerName(USER, HOLDER_ID, BrokerName.ZERODHA))
-                .thenReturn(List.of());
-        when(portfolioRepository.existsByEmailAndBrokerNameAndStockCode(USER, BrokerName.ZERODHA, "INFY")).thenReturn(false);
-        when(portfolioRepository.existsByEmailAndBrokerNameAndStockCode(USER, BrokerName.ZERODHA, "TCS")).thenReturn(true);
-        when(lastlyPerformedCorporateActionRepo.deleteByEmailAndBrokerNameAndStockCode(USER, BrokerName.ZERODHA, "INFY"))
-                .thenReturn(1L);
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(USER), any(), any())).thenReturn(List.of());
         when(userChargeRepository.findByEmailAndAccountHolderIdAndEventInAndTransactionDateBetween(
                 eq(USER), eq(HOLDER_ID), eq(BrokerHolderResetService.TRADE_CHARGE_EVENTS), any(), any()))
@@ -160,18 +143,15 @@ class BrokerHolderResetServiceTest {
         BrokerHolderResetResponse response = service.reset(USER, HOLDER_ID, BrokerName.ZERODHA, "Self");
 
         // Then
-        assertThat(response.corporateActionWatermarks()).isEqualTo(1L);
+        verify(entityManager).flush();
         assertThat(response.recomputedFinancialYears()).containsExactly("2023-2024");
-        verify(lastlyPerformedCorporateActionRepo).deleteByEmailAndBrokerNameAndStockCode(USER, BrokerName.ZERODHA, "INFY");
-        verify(lastlyPerformedCorporateActionRepo, never())
-                .deleteByEmailAndBrokerNameAndStockCode(USER, BrokerName.ZERODHA, "TCS");
         verify(profitAndLossService).recomputeGains(USER, HOLDER_ID, "2023-2024", List.of());
         verify(profitAndLossService).recomputeCharges(USER, HOLDER_ID, "2023-2024", List.of());
         verify(events).publishEvent(new HoldingsReset(USER, HOLDER_ID, BrokerName.ZERODHA, List.of("2023-2024")));
     }
 
     @Test
-    void reset_whenHeldTradesExistAtTwoBrokers_deletesOnlyTheResetBrokersHeldTrades() {
+    void reset_whenPendingTradesExistAtTwoBrokers_deletesOnlyTheResetBrokersPendingTrades() {
         // Given
         when(accountHolders.resolve(USER, Optional.of(HOLDER_ID))).thenReturn(holder("Self"));
         when(custodyTransferRepository.findLiveTouchingBroker(USER, HOLDER_ID, BrokerName.ZERODHA)).thenReturn(List.of());
@@ -182,20 +162,16 @@ class BrokerHolderResetServiceTest {
         when(userChargeRepository.findByEmailAndAccountHolderIdAndBrokerNameAndEventIn(
                 USER, HOLDER_ID, BrokerName.ZERODHA, BrokerHolderResetService.TRADE_CHARGE_EVENTS))
                 .thenReturn(List.of());
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(USER, BrokerName.ZERODHA, HOLDER_ID))
-                .thenReturn(List.of());
-        when(appliedCorporateActionRepository.findByEmailAndAccountHolderIdAndBrokerName(USER, HOLDER_ID, BrokerName.ZERODHA))
-                .thenReturn(List.of());
-        when(heldTradeRepository.deleteByEmailAndAccountHolderIdAndBrokerName(USER, HOLDER_ID, BrokerName.ZERODHA))
+        when(pendingTradeRepository.deleteByEmailAndAccountHolderIdAndBrokerName(USER, HOLDER_ID, BrokerName.ZERODHA))
                 .thenReturn(1L);
 
         // When
         BrokerHolderResetResponse response = service.reset(USER, HOLDER_ID, BrokerName.ZERODHA, "Self");
 
         // Then
-        assertThat(response.deletedHeldTrades()).isEqualTo(1L);
-        verify(heldTradeRepository).deleteByEmailAndAccountHolderIdAndBrokerName(USER, HOLDER_ID, BrokerName.ZERODHA);
-        verify(heldTradeRepository, never())
+        assertThat(response.pendingTrades()).isEqualTo(1L);
+        verify(pendingTradeRepository).deleteByEmailAndAccountHolderIdAndBrokerName(USER, HOLDER_ID, BrokerName.ZERODHA);
+        verify(pendingTradeRepository, never())
                 .deleteByEmailAndAccountHolderIdAndBrokerName(USER, HOLDER_ID, BrokerName.UPSTOX);
     }
 
@@ -213,10 +189,6 @@ class BrokerHolderResetServiceTest {
                 .thenReturn(List.of());
         when(userChargeRepository.findByEmailAndAccountHolderIdAndBrokerNameAndEventIn(
                 USER, HOLDER_ID, BrokerName.ZERODHA, BrokerHolderResetService.TRADE_CHARGE_EVENTS))
-                .thenReturn(List.of());
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(USER, BrokerName.ZERODHA, HOLDER_ID))
-                .thenReturn(List.of());
-        when(appliedCorporateActionRepository.findByEmailAndAccountHolderIdAndBrokerName(USER, HOLDER_ID, BrokerName.ZERODHA))
                 .thenReturn(List.of());
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(USER), any(), any())).thenReturn(List.of());
 

@@ -42,7 +42,7 @@ The rest of each module's gaps (W-357b's audits).
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-724 | · | **Remove the import route that answers a sentence** *(W-722)*: `POST /api/v1/me/portfolio/transactions/broker-imports` does what `POST …/tradebook-imports` does and answers text | D-1694, 2026-12-25 | after the front end sends its files to `tradebook-imports` |
+| W-724 | · | **Remove the import route that answers a sentence** *(W-722)*: `POST /api/v1/me/portfolio/transactions/broker-imports` does what `POST …/tradebook-imports` does and answers text. With it, `/api/v1/public/finances/calculate` (now `/finances/loans`) and `/finances/interest-rate` (`/finances/sips` does not yet answer the return a SIP needs) | D-1694, 2026-12-25; D-1753 | after the front end sends its files to `tradebook-imports` and stops calling the two calculators |
 
 ## Phase 5 — Parked and later
 

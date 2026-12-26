@@ -3,12 +3,8 @@ package com.thiru.wealthlens.portfolio.trade.service;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
-import com.thiru.wealthlens.portfolio.event.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
-import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
@@ -17,24 +13,20 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The due and performed corporate actions a trade, a movement or a transfer meets. Since W-540d3c no trade is held back for one: the
- * due actions are applied first. Class-level @{@link Transactional} ensures single-method writes are atomic.
+ * due actions are applied first.
  */
-@Log4j2
 @Service
 @Transactional
 @RequiredArgsConstructor
-public class TemporaryTransactionService {
+public class TradeCorporateActions {
 
     private final ImportFileReads importFileReads;
-    private final PendingTradeRepository pendingTradeRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
-    private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
 
     /**
      * The splits, bonuses and demergers not yet performed for this user and broker and due on or before {@code txnDate}, in the
@@ -47,7 +39,7 @@ public class TemporaryTransactionService {
                 .stream().filter(action -> !boundaryOf(action).isAfter(txnDate)).toList();
         Set<String> performed = appliedCorporateActionRepository.appliedAmong(reached, userMail.getEmail(), brokerName);
         return reached.stream().filter(action -> !performed.contains(action.getId()))
-                .sorted(Comparator.comparing(TemporaryTransactionService::boundaryOf,
+                .sorted(Comparator.comparing(TradeCorporateActions::boundaryOf,
                                 Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparingInt(CorporateActionEntity::getPriority))
                 .toList();
@@ -86,13 +78,5 @@ public class TemporaryTransactionService {
                 .collect(Collectors.joining(", "));
         throw new BadRequestException("A corporate action " + named + " due on or before " + date + " for " + stockCode
                 + " has not been performed at " + brokerName + "; perform it there before recording the " + operation);
-    }
-
-    public void deleteTemporaryTransaction(UserMail userMail) {
-        appliedCorporateActionRepository.deleteByEmail(userMail.getEmail());
-        lastlyPerformedCorporateActionRepo.deleteByEmail(userMail.getEmail());
-        log.info("Deleted applied corporate actions for user: {}", userMail.getEmail());
-        pendingTradeRepository.deleteByEmailAndStatusAndReasonCode(
-                userMail.getEmail(), PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION);
     }
 }

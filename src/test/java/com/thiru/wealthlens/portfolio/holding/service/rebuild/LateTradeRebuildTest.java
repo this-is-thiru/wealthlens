@@ -23,7 +23,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.StockLastTrade;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.Clock;
 import java.time.Instant;
@@ -52,7 +52,7 @@ class LateTradeRebuildTest {
     private HoldingRebuild holdingRebuild;
 
     @Mock
-    private TemporaryTransactionService temporaryTransactionService;
+    private TradeCorporateActions tradeCorporateActions;
 
     @Mock
     private AppliedCorporateActionRepository appliedCorporateActionRepository;
@@ -63,7 +63,7 @@ class LateTradeRebuildTest {
 
     @BeforeEach
     void build() {
-        lateTradeRebuild = new LateTradeRebuild(transactionRepository, holdingRebuild, temporaryTransactionService,
+        lateTradeRebuild = new LateTradeRebuild(transactionRepository, holdingRebuild, tradeCorporateActions,
                 appliedCorporateActionRepository, Clock.fixed(NOW, ZoneOffset.ofHoursMinutes(5, 30)),
                 new ImportFileReads(mock(CorporateActionRepository.class)), mock(DeliveryTradeCorrection.class));
     }
@@ -170,7 +170,7 @@ class LateTradeRebuildTest {
     void rebuildIfLate_whenTheTradeIsBeforeAPerformedSplit_namesTheHolderInTheLedgerAndRebuildsTheKey() {
         // Given — a 2:1 split recorded 1 Feb, performed; the trade is dated 15 Jan and the holder is not named for it yet
         CorporateActionEntity split = split();
-        when(temporaryTransactionService.performedActionsAfter(UserMail.from(EMAIL), "INFY", LocalDate.of(2024, 1, 15),
+        when(tradeCorporateActions.performedActionsAfter(UserMail.from(EMAIL), "INFY", LocalDate.of(2024, 1, 15),
                 BrokerName.ZERODHA)).thenReturn(List.of(split));
         when(holdingRebuild.rebuild(UserMail.from(EMAIL), KEY)).thenReturn(result(HoldingRebuildStatus.REBUILT, null));
 
@@ -191,7 +191,7 @@ class LateTradeRebuildTest {
     void rebuildIfLate_whenAHolderlessLedgerRowCoversTheSplit_writesNoSecondRow() {
         // Given — the perform named no holder (it reached no lot), which covers every holder of the broker
         CorporateActionEntity split = split();
-        when(temporaryTransactionService.performedActionsAfter(any(), any(), any(), any())).thenReturn(List.of(split));
+        when(tradeCorporateActions.performedActionsAfter(any(), any(), any(), any())).thenReturn(List.of(split));
         when(appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerNameAndAccountHolderId(
                 "split-1", EMAIL, BrokerName.ZERODHA, HOLDER)).thenReturn(false);
         when(appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerNameAndAccountHolderId(
@@ -209,7 +209,7 @@ class LateTradeRebuildTest {
     @Test
     void rebuildIfLate_whenTheRebuildRefusesTheKey_refusesTheTradeNamingTheSplit() {
         // Given — a V1-era key: the rebuild cannot replay it, so the lot would miss the split
-        when(temporaryTransactionService.performedActionsAfter(any(), any(), any(), any())).thenReturn(List.of(split()));
+        when(tradeCorporateActions.performedActionsAfter(any(), any(), any(), any())).thenReturn(List.of(split()));
         when(holdingRebuild.rebuild(UserMail.from(EMAIL), KEY)).thenReturn(result(HoldingRebuildStatus.REFUSED_V1_FLOW,
                 "the holding holds a trade of the removed V1 flow"));
 

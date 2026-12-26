@@ -84,11 +84,4 @@ public final class XirrCalculator {
     private static double daysBetween(LocalDate from, LocalDate to) {
         return ChronoUnit.DAYS.between(from, to);
     }
-
-    public static double annualizedReturn(double totalValue, double totalInvestment, double days) {
-        if (totalInvestment <= 0 || days <= 0) {
-            return 0.0;
-        }
-        return Math.pow(totalValue / totalInvestment, 365.0 / days) - 1;
-    }
 }

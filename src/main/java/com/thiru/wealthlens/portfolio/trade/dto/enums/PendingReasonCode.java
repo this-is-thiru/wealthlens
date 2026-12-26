@@ -6,7 +6,7 @@ public enum PendingReasonCode {
     RESEMBLES_RECORDED,
     /** A later row of the same holding key waiting behind an open pending row. */
     WAITING_BEHIND,
-    /** Blocked by a split, bonus or demerger not yet performed. */
+    /** V48 assigned this to trades awaiting an action. No new row gets it since due actions run before a trade. */
     AWAITING_CORPORATE_ACTION,
     /** Refused by validation or lot rules on release; stays pending for the owner. */
     REFUSED_ON_RELEASE,

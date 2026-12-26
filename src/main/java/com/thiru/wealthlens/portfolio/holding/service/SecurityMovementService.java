@@ -33,7 +33,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
 import com.thiru.wealthlens.portfolio.trade.service.LotChargeAllocator;
 import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -86,7 +86,7 @@ public class SecurityMovementService {
     private final DeliveryTradeCorrection deliveryTradeCorrection;
     private final UserChargeService userChargeService;
     private final TradeOutcomeService tradeOutcomeService;
-    private final TemporaryTransactionService temporaryTransactionService;
+    private final TradeCorporateActions tradeCorporateActions;
     private final TransactionRepository transactionRepository;
     private final CustodyTransferRepository custodyTransferRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -171,7 +171,7 @@ public class SecurityMovementService {
     }
 
     private List<String> openingWarnings(UserMail userMail, HoldingKey key, SecurityMovementRequest request) {
-        return temporaryTransactionService.performedActionsAfter(userMail, key.stockCode(), request.acquisitionDate(),
+        return tradeCorporateActions.performedActionsAfter(userMail, key.stockCode(), request.acquisitionDate(),
                         key.brokerName()).stream()
                 .filter(action -> !action.getExDate().isAfter(request.movementDate()))
                 .filter(action -> action.getType() == CorporateActionType.STOCK_SPLIT
@@ -461,7 +461,7 @@ public class SecurityMovementService {
 
     private void requireNoBlockingAction(UserMail userMail, SecurityMovementRequest request, HoldingKey... keys) {
         for (HoldingKey key : keys) {
-            TemporaryTransactionService.requireNoBlockingAction(temporaryTransactionService.dueActions(userMail,
+            TradeCorporateActions.requireNoBlockingAction(tradeCorporateActions.dueActions(userMail,
                     key.stockCode(), request.movementDate(), key.brokerName()), key.brokerName(), request.stockCode(),
                     request.movementDate(), "gift");
         }

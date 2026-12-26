@@ -22,7 +22,6 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.WaitingTradesReason;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
-import com.thiru.wealthlens.portfolio.trade.repository.HeldTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -77,11 +76,6 @@ public class HeldTradeService {
             PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING,
             PendingReasonCode.UNKNOWN_INSTRUMENT, PendingReasonCode.REBUILD_REFUSED);
 
-    private static final Set<PendingReasonCode> ANSWERABLE_REASONS = EnumSet.of(
-            PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE,
-            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING,
-            PendingReasonCode.UNKNOWN_INSTRUMENT, PendingReasonCode.REBUILD_REFUSED);
-
     private static final Set<PendingReasonCode> WAITING_REASONS = EnumSet.of(PendingReasonCode.WAITING_BEHIND);
 
     private static final Set<PendingTradeStatus> KNOWN_KEY_STATUSES = EnumSet.of(
@@ -94,7 +88,6 @@ public class HeldTradeService {
             "Already held for your answer, or answered as a trade already recorded (" + PENDING_TRADES_ROUTE + ")";
 
     private final PendingTradeRepository pendingTradeRepository;
-    private final HeldTradeRepository heldTradeRepository;
     private final TransactionRepository transactionRepository;
     private final ImportFileReads importFileReads;
     private final HoldingKeyLock holdingKeyLock;
@@ -545,29 +538,6 @@ public class HeldTradeService {
                 + PENDING_TRADES_ROUTE + "); answer them before performing its corporate actions");
     }
 
-    /**
-     * The row the owner may answer: one held, or the first one waiting when nothing of its stock, broker and holder is held any
-     * more (a release cut short).
-     */
-    @Transactional(readOnly = true)
-    public PendingTradeEntity answerable(UserMail userMail, String id) {
-        PendingTradeEntity held = pendingTradeRepository.findByIdAndEmail(id, userMail.getEmail())
-                .filter(row -> HELD_REASONS.contains(row.getReasonCode()))
-                .orElseThrow(() -> new BadRequestException("No held trade " + id + " of yours"));
-        if (held.getStatus() == PendingTradeStatus.SAME_TRADE) {
-            throw new BadRequestException("Held trade " + id + " was already answered as the same trade");
-        }
-        if (held.getReasonCode() == PendingReasonCode.WAITING_BEHIND) {
-            boolean firstWithNoneHeld = rowsOf(held, ANSWERABLE_REASONS).isEmpty()
-                    && rowsOf(held, WAITING_REASONS).getFirst().getId().equals(id);
-            if (!firstWithNoneHeld) {
-                throw new BadRequestException("Held trade " + id + " waits behind a held " + held.getStockCode()
-                        + " row; answer that one");
-            }
-        }
-        return held;
-    }
-
     /** The rows waiting behind {@code held}'s stock, broker and holder, in the import's execution order. */
     @Transactional(readOnly = true)
     public List<PendingTradeEntity> waitingBehind(PendingTradeEntity held) {
@@ -636,9 +606,7 @@ public class HeldTradeService {
                 : "row " + held.getFileRow() + " of " + held.getFileName();
     }
 
-    /** Erases both {@code pending_trades} and the legacy {@code held_trades} table (kept read-only until W-540m). */
     public void deleteByEmail(String email) {
         pendingTradeRepository.deleteByEmail(email);
-        heldTradeRepository.deleteByEmail(email);
     }
 }
