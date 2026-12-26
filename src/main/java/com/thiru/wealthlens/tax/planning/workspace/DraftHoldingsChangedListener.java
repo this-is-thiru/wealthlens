@@ -1,7 +1,12 @@
 package com.thiru.wealthlens.tax.planning.workspace;
 
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMoved;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrected;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReset;
+import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSummary;
+import com.thiru.wealthlens.portfolio.profitloss.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.trade.service.IntradayTradesService;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfile;
 import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfileRepository;
@@ -12,6 +17,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,6 +32,8 @@ public class DraftHoldingsChangedListener {
 
     private final TaxpayerProfileRepository taxpayerProfileRepository;
     private final FilingDraftRepository filingDraftRepository;
+    private final CapitalGainsSummaryService capitalGainsSummaryService;
+    private final IntradayTradesService intradayTradesService;
     private final Clock clock;
 
     /** Marks every draft of the corrected holder whose year the correction touched. */
@@ -69,5 +78,35 @@ public class DraftHoldingsChangedListener {
                 }
             }
         }
+    }
+
+    /**
+     * Marks every draft of either holder whose year gains what the other sold, gave away or traded within a day (W-751). It reads each
+     * holder's rows before the portfolio moves them, so it runs first.
+     */
+    @EventListener
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    public void holdersMerged(AccountHolderMoved moved) {
+        markJoined(moved, moved.fromId(), moved.toId());
+        markJoined(moved, moved.toId(), moved.fromId());
+    }
+
+    private void markJoined(AccountHolderMoved moved, String holderId, String otherId) {
+        LocalDateTime nowUtc = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
+        for (TaxpayerProfile profile : taxpayerProfileRepository.findByEmailAndAccountHolderId(moved.email(), holderId)) {
+            for (FilingDraft draft : filingDraftRepository.findByProfileId(profile.getId())) {
+                if (isTaxedOnAny(moved.email(), otherId, new FinancialYear(draft.getTaxYearStart()).label())) {
+                    draft.recordHoldersMerged(nowUtc, moved.toId(), moved.fromId());
+                    filingDraftRepository.save(draft);
+                }
+            }
+        }
+    }
+
+    private boolean isTaxedOnAny(String email, String holderId, String financialYear) {
+        TradeHolder holder = new TradeHolder(holderId);
+        CapitalGainsSummary year = capitalGainsSummaryService.summaryFor(email, financialYear, holder);
+        return !year.buckets().isEmpty() || !year.salesWithoutFacts().isEmpty() || !year.giftsMade().isEmpty()
+                || !intradayTradesService.tradesFor(email, financialYear, holder).isEmpty();
     }
 }

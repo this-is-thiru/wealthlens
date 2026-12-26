@@ -100,20 +100,30 @@ public class FilingDraft implements CreatedWithId {
         }
         List<String> ids = new ArrayList<>(holdingsChanged.correctionIds());
         ids.add(correctionId);
-        holdingsChanged = new DraftHoldingsChanged(holdingsChanged.since(), accountHolderId, ids, holdingsChanged.resets());
+        holdingsChanged = new DraftHoldingsChanged(holdingsChanged.since(), accountHolderId, ids, holdingsChanged.resets(),
+                holdingsChanged.merges());
     }
 
     /** Records that a broker-and-holder reset touched a holding this draft is taxed on (W-586g g3, D-1474). */
     public void recordHoldingsReset(LocalDateTime atUtc, String accountHolderId, BrokerName brokerName) {
         DraftHoldingsChanged.Reset reset = new DraftHoldingsChanged.Reset(brokerName, atUtc);
         if (holdingsChanged == null) {
-            holdingsChanged = new DraftHoldingsChanged(atUtc, accountHolderId, List.of(), List.of(reset));
+            holdingsChanged = new DraftHoldingsChanged(atUtc, accountHolderId, List.of(), List.of(reset), List.of());
             return;
         }
         List<DraftHoldingsChanged.Reset> resets = new ArrayList<>(holdingsChanged.resets());
         resets.add(reset);
         holdingsChanged = new DraftHoldingsChanged(
-                holdingsChanged.since(), accountHolderId, holdingsChanged.correctionIds(), resets);
+                holdingsChanged.since(), accountHolderId, holdingsChanged.correctionIds(), resets, holdingsChanged.merges());
+    }
+
+    /** Records that the holder this draft is taxed on, {@code accountHolderId}, was joined with {@code mergedHolderId} (W-751). */
+    public void recordHoldersMerged(LocalDateTime atUtc, String accountHolderId, String mergedHolderId) {
+        DraftHoldingsChanged before = holdingsChanged == null
+                ? new DraftHoldingsChanged(atUtc, accountHolderId, List.of()) : holdingsChanged;
+        List<DraftHoldingsChanged.Merge> merges = new ArrayList<>(before.merges());
+        merges.add(new DraftHoldingsChanged.Merge(mergedHolderId, atUtc));
+        holdingsChanged = new DraftHoldingsChanged(before.since(), accountHolderId, before.correctionIds(), before.resets(), merges);
     }
 
     /** Whether this instance is not yet stored (W-329b): never stored, never read back. */

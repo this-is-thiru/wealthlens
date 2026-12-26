@@ -243,7 +243,8 @@ Renames, folds and holder merges move `security_movements` and `custody_transfer
 `POST /api/v1/me/portfolio/account-holders/{id}/merge/preview` and `POST …/account-holders/{holderId}/brokers/{broker}/reset/preview`
 (`HolderChangePreview`, W-745, W-746) run the merge or the reset and undo it: the counts by table, or the refusal in the same words. A merge
 moves every table that names a holder (W-750): a `profit_and_loss` year only the merged holder has moves as it is, and one both have is folded again
-from both holders' sales and charges (`HolderYearRefold`, which a reset uses too).
+from both holders' sales and charges (`HolderYearRefold`, which a reset uses too). A tax draft of either holder is marked out of date where the other
+sold, gave away or day-traded in its year (`DraftHoldingsChangedListener.holdersMerged`, W-751).
 `asset_type` is never null, `kind` only for a deposit or a policy, and `fund_underlying` says what a fund or an exchange-traded fund holds (V84,
 W-782, W-784): the proposals fill it where NSE's or AMFI's words settle it (`instrument/service/parser/ListedUnderlying.java`), else the owner
 states it. Every other kind says it by itself (`InstrumentKind.underlying`).

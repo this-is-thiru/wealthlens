@@ -179,6 +179,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
+| W-751 | B, `m1.75` | none | Nothing |
 | W-791 to W-795 | A, `m1.113` | none | Nothing |
 | W-796 to W-799 | A, `m1.114` | V85 | §1.96: a check before the start; V85 drops two tables and a column, so the backup is their only copy |
 
