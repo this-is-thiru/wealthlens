@@ -453,6 +453,11 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         JsonNode deposit = bucketGaining(buckets, "7000");
         assertThat(deposit.get("leftOutBy").asString()).isEqualTo("CG-DEPOSIT");
         assertThat(deposit.get("term").isNull()).isTrue();
+        // Then — the profile's list says the same tax, above nil (W-744)
+        JsonNode listed = JSON.readTree(call(HttpMethod.GET, OWNER, "/profiles/"
+                + taxpayerProfileRepository.findAll().getFirst().getId() + "/computations", null, null).getBody()).at("/content/0");
+        assertThat(listed.at("/bill/amountInRupees").decimalValue()).isPositive().isEqualTo(view.at("/tax/bill/amountInRupees").decimalValue());
+        assertThat(listed.get("finalAmount")).isEqualTo(view.at("/tax/finalAmount"));
     }
 
     private static JsonNode bucketGaining(JsonNode buckets, String rupees) {

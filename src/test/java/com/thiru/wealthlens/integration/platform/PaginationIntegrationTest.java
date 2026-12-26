@@ -126,6 +126,15 @@ class PaginationIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         pagesThree(HttpMethod.GET, USER, "USER", "/api/v1/me/charges/user-charges", null);
+
+        // Then — the list and its totals bind the same filter from the address (W-743)
+        String filter = "?from=2026-01-02&to=2026-01-03&assetType=EQUITY&search=infy&accountHolderId=" + ownHolderId(USER);
+        assertThat(json(call(HttpMethod.GET, USER, "USER", "/api/v1/me/charges/user-charges" + filter, null, null))
+                .at("/page/totalElements").asInt()).isEqualTo(2);
+        assertThat(json(call(HttpMethod.GET, USER, "USER", "/api/v1/me/charges/user-charges/totals" + filter, null, null))
+                .get("charges").asInt()).isEqualTo(2);
+        assertThat(json(call(HttpMethod.GET, USER, "USER", "/api/v1/me/charges/user-charges/totals?accountHolderId=nobody", null, null))
+                .get("charges").asInt()).isZero();
     }
 
     @Test
@@ -221,6 +230,11 @@ class PaginationIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         pagesThree(HttpMethod.GET, USER, "USER", "/api/v1/me/tax/drafts/" + draftId + "/revisions", null);
+
+        // Then — the latest save first, each with its time in UTC (W-744)
+        JsonNode saves = json(call(HttpMethod.GET, USER, "USER", "/api/v1/me/tax/drafts/" + draftId + "/revisions", null, null)).get("content");
+        assertThat(saves).extracting(save -> save.get("revisionNumber").asInt()).containsExactly(2, 1, 0);
+        assertThat(saves).allSatisfy(save -> assertThat(save.get("savedAt").asString()).matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ"));
     }
 
     @Test

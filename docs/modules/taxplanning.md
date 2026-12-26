@@ -56,6 +56,9 @@ Every route in parts one to three, and the erasure route of part four, is in the
 
 ### Profiles and reference records (`profile/controller/`)
 
+Replacing a family member, employer, landlord or lender with `pan` left out or blank keeps the PAN on file, which is only ever shown
+masked; `removePan: true` removes it (`profile/ProfileFacts.java`, W-740).
+
 | Method and path | Body → answer | Where |
 |---|---|---|
 | `POST /api/v1/me/tax/profiles` | `@Valid TaxpayerProfileRequest` → `TaxpayerProfileResponse` (PAN masked) | `profile/controller/TaxProfileController.java:21` – `:31` |
@@ -91,7 +94,7 @@ Every route in parts one to three, and the erasure route of part four, is in the
 | `PATCH /api/v1/me/tax/drafts/{draftId}` | `If-Match: "rev-N"` + `JsonNode` (RFC 6902 patch array) → `DraftView` + new `ETag`, or **409** `DraftConflict` + current `ETag` | `workspace/controller/DraftController.java:72` – `:80`, `:103` – `:121` |
 | `POST /api/v1/me/tax/drafts/{draftId}/status` | `@Valid DraftStatusRequest` (`status`, optional `regimeCode`) → `DraftView` + `ETag` | `workspace/controller/DraftController.java:82` – `:86` |
 | `POST /api/v1/me/tax/drafts/{draftId}/primary` | → `WorkspaceResponse` | `workspace/controller/DraftController.java:88` – `:91` |
-| `GET /api/v1/me/tax/drafts/{draftId}/revisions` | `Pageable` → `PagedModel<RevisionResponse>` (oldest first: `revisionNumber`, then `id`) | `workspace/controller/DraftController.java:93` – `:96`; `workspace/DraftService.java:219` – `:223` |
+| `GET /api/v1/me/tax/drafts/{draftId}/revisions` | `Pageable` → `PagedModel<RevisionResponse>` (the latest save first, each with `savedAt`; W-744) | `workspace/controller/DraftController.java:93` – `:96`; `workspace/DraftService.java:219` – `:223` |
 | `GET /api/v1/me/tax/drafts/{draftId}/revisions/{number}` | → `JsonNode` (inputs from the revision's stored full state, or an old patch replay; logs `DRAFT_REVISION` read; 400 when an old revision predates entry ids and cannot be shown exactly, W-578) | `workspace/controller/DraftController.java:98` – `:101`; `workspace/DraftService.java` |
 | `POST /api/v1/me/tax/drafts/{draftId}/salary-import` | `multipart/form-data` part `file` (`.xlsx`) → `SalaryImportPreview` (stores nothing) | `workspace/controller/SalaryImportController.java:32` – `:36` |
 | `POST /api/v1/me/tax/drafts/{draftId}/salary-import/apply` | `If-Match: "rev-N"` + `multipart/form-data` parts `file` and `decisions` (`SalaryImportDecisions`) → `DraftView` + new `ETag`, or **409** `DraftConflict` + current `ETag` | `workspace/controller/SalaryImportController.java:38` – `:47` |
@@ -116,18 +119,20 @@ Every route in parts one to three, and the erasure route of part four, is in the
 | `POST /api/v1/me/tax/drafts/{draftId}/optimise` | `@Valid DraftOptimisationRequest` → `DraftOptimisation` (engine `Optimisation` + `hrSupport`; read-only) | `compute/controller/DraftComputationController.java:133` – `:137`; `compute/DraftComputationService.java:177` – `:186` |
 | `GET /api/v1/me/tax/profiles/{profileId}/capital-gains/{taxYear}` | `?asOf=yyyy-MM-dd` (optional) → `CapitalGainsView` (portfolio holder only; read-only) | `compute/controller/DraftComputationController.java:139` – `:143`; `compute/CapitalGainsViewService.java:35` – `:49` |
 | `GET /api/v1/me/tax/computations/{receipt}` | → `DraftComputationView` (logs `COMPUTATION` read) | `compute/controller/DraftComputationController.java:145` – `:148`; `compute/DraftComputationService.java:220` – `:226` |
-| `GET /api/v1/me/tax/profiles/{profileId}/computations` | `Pageable` → `PagedModel<ComputationListing>` (newest `computedAt` first, tie by `receipt`; logs `COMPUTATION` read per listed row) | `compute/controller/DraftComputationController.java:151` – `:154`; `compute/DraftComputationService.java:199` – `:213` |
+| `GET /api/v1/me/tax/profiles/{profileId}/computations` | `Pageable` → `PagedModel<ComputationListing>` (newest `computedAt` first, tie by `receipt`; each row with its `bill` and `finalAmount`, W-744; logs `COMPUTATION` read per listed row) | `compute/controller/DraftComputationController.java:151` – `:154`; `compute/DraftComputationService.java:199` – `:213` |
 | `GET /api/v1/me/tax/computations/{receipt}/report` | → `application/pdf` (`attachment; filename="<receipt>.pdf"`, generated on request, kept nowhere) | `compute/controller/DraftComputationController.java:157` – `:162`; `compute/ComputationReportService.java:51` – `:58` |
 | `GET /api/v1/me/tax/profiles/{profileId}/held-assets` | `?asOf=yyyy-MM-dd` (optional, default today), `?term=SHORT_TERM\|LONG_TERM` (optional) → `HeldAssetsView` | `compute/controller/HeldAssetsController.java:35` – `:40`; `compute/HeldAssetsViewService.java:46` – `:57` |
 | `GET /api/v1/me/tax/profiles/{profileId}/held-assets/excel` | same params → `.xlsx` (`attachment; filename=held-assets-<asOf>.xlsx`, sheets `LOTS` and `TOTALS`) | `compute/controller/HeldAssetsController.java:42` – `:50`; `compute/HeldAssetsWorkbook.java:15` – `:42` |
 
 ### Documents (`documents/controller/`)
 
-All three answer **503** `"Uploading documents is switched off (app.tax.documents.enabled=false)"` while `app.tax.documents.enabled` is `false`, which every profile ships (`application.yaml`; `documents/DocumentSwitch.java:12` – `:21`; §6).
+All five answer **503** `"Uploading documents is switched off (app.tax.documents.enabled=false)"` while `app.tax.documents.enabled` is `false`, which every profile ships (`application.yaml`; `documents/DocumentSwitch.java:12` – `:21`; §6).
 
 | Method and path | Body / params → answer | Where |
 |---|---|---|
 | `POST /api/v1/me/tax/documents` | multipart `file`, `profileId`, `taxYear` (`int`, the start year), `documentType` (`DocumentType`) → `DocumentView(documentId, profileId, taxYear "2026-27", documentType, pages, uploadedAt, newlyStored)`; the same bytes under the same profile answer the stored document with `newlyStored = false` | `documents/controller/DocumentController.java:32` – `:36`; `documents/DocumentService.java:69` – `:95`; `documents/DocumentView.java:15` – `:22` |
+| `GET /api/v1/me/tax/documents?profileId=&taxYear=` | → `PagedModel<UploadedDocumentResponse>`, the latest upload first: what each is, how its latest reading ended and whether that is confirmed (W-742) | `documents/UploadedDocuments.java` |
+| `DELETE /api/v1/me/tax/documents/{documentId}` | deletes the file, its readings and any confirmation (W-742); a reading that ends after it is not kept (`jobs/ParseDocuments.java`) | `documents/UploadedDocuments.java` |
 | `GET /api/v1/me/tax/documents/{documentId}/parse` | → `ParseView(documentId, state WAITING / READ, reading, employeePan MATCHES / DIFFERS / NOT_READ, confirmed)`; `reading` is the latest attempt's `(attemptId, outcome, fields, unmappedText, notes)`; records a `DOCUMENT` read | `documents/controller/DocumentController.java:38` – `:41`; `documents/DocumentService.java:97` – `:102`, `:129` – `:139`; `documents/ParseView.java:16` – `:60` |
 | `POST /api/v1/me/tax/documents/{documentId}/confirm` | `@Valid ConfirmationRequest(attemptId, accepted, corrected, rejected)` (a list or map left out is empty) → `ParseView` with `confirmed = true` | `documents/controller/DocumentController.java:43` – `:46`; `documents/DocumentService.java:104` – `:127`; `documents/ConfirmationRequest.java:12` – `:18` |
 
@@ -540,7 +545,7 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 | `data/tax-planning/hr-support.json` | 23 component/fund `HrSupportLikelihood` entries (loaded at startup) | `src/main/resources/data/tax-planning/hr-support.json:1` – `:28`; `compute/HrSupportTable.java:26` |
 | `templates/taxplanning/computation-report.html` + `fonts/NotoSans-{Regular,Bold}.ttf` | PDF report template and embedded rupee-capable fonts | `compute/ComputationReportService.java:38`, `:136` – `:142` |
 | `DraftCompletenessService.SURFACED` | `5` (top surfaced items, Java constant) | `compute/DraftCompletenessService.java:29` |
-| `app.tax.documents.enabled` | `false` in every profile: the three documents routes and part two's reconciliation answer 503 | `application.yaml:103` – `:104` |
+| `app.tax.documents.enabled` | `false` in every profile: the five documents routes and part two's reconciliation answer 503 | `application.yaml:103` – `:104` |
 | `app.tax.documents.max-bytes` / `max-pages` | `20971520` (20 MiB) / `50` | `application.yaml:96` – `:98`; `documents/store/DocumentSettings.java:19` – `:21` |
 | `app.tax.documents.orphan-after` / `parse-budget` | `P1D` / `PT30S` (read by part four's jobs and by the words read) | `application.yaml:99` – `:102` |
 | `app.tax.documents.scan.*` (`enabled` / `host` / `port` / `timeout`) | `true` in `application.yaml`, **`false` in staging and prod** (D-769) / `${CLAMD_HOST:localhost}` / `3310` / `PT60S` | `application.yaml:112` – `:119`; `application-staging.yaml` and `application-prod.yaml` `:7`; `documents/store/DocumentSettings.java:30` |

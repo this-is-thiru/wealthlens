@@ -55,6 +55,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -73,7 +74,8 @@ import org.springframework.transaction.annotation.Transactional;
  * the user-entered misc charge — never a gain: which charges reduce a gain is the law of the year, the tax side's rule
  * data (2025 s.72; 1961 s.48; W-162a, D-375). Each row's sale value and cost are taken to the paisa before they are
  * summed, as a contract note shows them. A sale that bore broker charges but kept no breakdown of them joins
- * no bucket and is listed by name instead, since which of them reduce its gain is unknown (W-643). A row with no breakdown on a
+ * no bucket and is listed by name instead, since which of them reduce its gain is unknown (W-643); so is one that rests on an
+ * opening of unknown cost (W-741). A row with no breakdown on a
  * side says nothing of securities transaction tax there, so that side's STT is {@code UNKNOWN}, never
  * {@code NOT_PAID} (D-292).
  *
@@ -101,7 +103,7 @@ public class CapitalGainsSummaryService {
      * The summary of {@code email}'s disposals sold in {@code financialYear} that {@code holder} takes (W-485).
      *
      * @param financialYear the year as {@link FinancialYear#label()} writes it, such as {@code 2025-2026}
-     * @throws IllegalArgumentException if the year is malformed, or a disposal rests on an unknown cost
+     * @throws IllegalArgumentException if the year is malformed
      */
     public CapitalGainsSummary summaryFor(String email, String financialYear, TradeHolder holder) {
         FinancialYear year = FinancialYear.parse(financialYear);
@@ -110,17 +112,17 @@ public class CapitalGainsSummaryService {
                 year.startsOn().minusDays(1), year.endsOn().plusDays(1)).stream()
                 .filter(row -> holder.includes(row.getAccountHolderId()))
                 .toList();
-        requireKnownCost(rows);
         InstrumentFacts facts = factsOf(rows, year);
-        List<SaleWithoutFacts> withoutFacts = Stream.concat(rows.stream().flatMap(row -> withoutFacts(row, facts, year).stream()),
-                        withoutChargesByCode(rows).stream())
+        List<SaleWithoutFacts> withoutFacts = Stream.of(withoutKnownCost(rows).stream(),
+                        rows.stream().flatMap(row -> withoutFacts(row, facts, year).stream()), withoutChargesByCode(rows).stream())
+                .flatMap(Function.identity())
                 .sorted(Comparator.comparing(SaleWithoutFacts::soldOn)
                         .thenComparing(SaleWithoutFacts::stockCode, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
         Map<String, List<InstrumentValuation>> observations = instrumentValuationService.forStocks(rows.stream()
                 .filter(SaleValuationBasis::carriesValuations).map(TradeOutcomeEntity::getStockCode)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<BucketKey, List<TradeOutcomeEntity>> groups = rows.stream()
-                .filter(row -> !withoutBreakup(row) && withoutFacts(row, facts, year).isEmpty())
+                .filter(row -> !hasUnknownCost(row) && !withoutBreakup(row) && withoutFacts(row, facts, year).isEmpty())
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate,
                         Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(TradeOutcomeEntity::getId))
                 .collect(Collectors.groupingBy(row -> keyOf(row, facts, observations), LinkedHashMap::new, Collectors.toList()));
@@ -296,28 +298,31 @@ public class CapitalGainsSummaryService {
                 ? instrumentService.maturityOf(row.getStockCode(), recorded) : recorded;
     }
 
-    /** Every row's cost is known before the year computes (W-586c C6; bounded dates are decided by the engine, W-597). */
-    private static void requireKnownCost(List<TradeOutcomeEntity> rows) {
-        List<TradeOutcomeEntity> ordered = rows.stream()
-                .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate, Comparator.nullsFirst(Comparator.naturalOrder()))
-                        .thenComparing(TradeOutcomeEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
-                .toList();
-        ordered.stream()
-                .filter(row -> row.getCostEvidence() == CostEvidence.UNKNOWN_COST)
-                .findFirst()
-                .ifPresent(first -> {
-                    throw new IllegalArgumentException("The sale of " + SaleShortfall.wholeOrDecimal(first.getSellQuantity()) + " "
-                            + first.getStockCode() + " on " + first.getSellDate()
+    /** Each sale that rests on an opening of unknown cost, once however many such lots it took, with the units they gave (W-741). */
+    private static List<SaleWithoutFacts> withoutKnownCost(List<TradeOutcomeEntity> rows) {
+        return bySale(rows.stream().filter(CapitalGainsSummaryService::hasUnknownCost)).map(sale -> {
+            TradeOutcomeEntity first = sale.getFirst();
+            double quantity = sale.stream().mapToDouble(TradeOutcomeEntity::getSellQuantity).sum();
+            return new SaleWithoutFacts(first.getAssetType(), first.getStockCode(), BucketKey.transferredOnOf(first), quantity,
+                    "The sale of " + SaleShortfall.wholeOrDecimal(quantity) + " " + first.getStockCode() + " on " + first.getSellDate()
                             + " rests on an opening of unknown cost; state its cost to compute this year");
-                });
+        }).toList();
+    }
+
+    private static boolean hasUnknownCost(TradeOutcomeEntity row) {
+        return row.getCostEvidence() == CostEvidence.UNKNOWN_COST;
+    }
+
+    /** The rows gathered by the sale they are part of; a row naming no sale is its own. */
+    private static Stream<List<TradeOutcomeEntity>> bySale(Stream<TradeOutcomeEntity> rows) {
+        return rows.collect(Collectors.groupingBy(row -> Objects.requireNonNullElse(row.getSourceSellTransactionId(), row.getId()),
+                LinkedHashMap::new, Collectors.toList())).values().stream();
     }
 
     /** Each sale whose charges on a side kept no breakdown, once however many lots it took, with the amounts to break down (W-643). */
     private static List<SaleWithoutFacts> withoutChargesByCode(List<TradeOutcomeEntity> rows) {
-        return rows.stream().filter(CapitalGainsSummaryService::withoutBreakup)
-                .collect(Collectors.groupingBy(row -> Objects.requireNonNullElse(row.getSourceSellTransactionId(), row.getId()),
-                        LinkedHashMap::new, Collectors.toList()))
-                .values().stream().map(CapitalGainsSummaryService::saleWithoutChargesByCode).toList();
+        return bySale(rows.stream().filter(CapitalGainsSummaryService::withoutBreakup))
+                .map(CapitalGainsSummaryService::saleWithoutChargesByCode).toList();
     }
 
     private static SaleWithoutFacts saleWithoutChargesByCode(List<TradeOutcomeEntity> sale) {

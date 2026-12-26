@@ -278,11 +278,11 @@ public class DraftService {
         return revisionRepository.findByDraftIdOrderByRevisionNumber(draftId);
     }
 
-    /** A page of the draft's revisions, oldest first as they were made (W-358c3b, D-861). */
+    /** A page of the draft's revisions, the latest save first (W-358c3b, W-744). */
     public Page<DraftRevision> revisions(String email, String draftId, Pageable pageable) {
         owned(email, draftId);
         return revisionRepository.findByDraftId(draftId,
-                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("revisionNumber").and(Sort.by("id"))));
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(Sort.Direction.DESC, "revisionNumber").and(Sort.by("id"))));
     }
 
     /**

@@ -17,6 +17,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -32,6 +33,10 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Data
 @NoArgsConstructor
 public class StoredParseAttempt implements CreatedWithId {
+
+    /** The order attempts were made in: a document's latest reading is the last. */
+    public static final Comparator<StoredParseAttempt> OLDEST_FIRST =
+            Comparator.comparing(StoredParseAttempt::getStartedAt).thenComparing(StoredParseAttempt::getId);
 
     @Id
     private String id;

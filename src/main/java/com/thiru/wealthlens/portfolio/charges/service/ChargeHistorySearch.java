@@ -1,8 +1,8 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeHistoryFilter;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
-import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.entity.query.FilterOperation;
@@ -16,22 +16,24 @@ import org.springframework.data.jpa.domain.Specification;
 
 /**
  * One user's charge rows within the history's filters: those whose stock, trade id, broker or rate card contains a text, whatever its
- * case (W-660), and those the engine could not fully price (W-664). Matched by the database, so a page of matches is a full page.
+ * case (W-660), one account holder's (W-743), and those the engine could not fully price (W-664). Matched by the database, so a page
+ * of matches is a full page.
  */
-record ChargeHistorySearch(String email, Optional<DatePeriod> period, Optional<AssetType> assetType, Optional<String> text,
-        boolean gapsOnly) {
+record ChargeHistorySearch(String email, ChargeHistoryFilter filter) {
 
     Specification<UserChargeEntity> matching() {
         List<QueryFilter> filters = new ArrayList<>();
-        period.ifPresent(days -> {
+        DatePeriod.of(filter.from(), filter.to()).ifPresent(days -> {
             filters.add(filter("transaction_date", FilterOperation.GREATER_THAN_OR_EQUAL_TO, days.from()));
             filters.add(filter("transaction_date", FilterOperation.LESSER_THAN_OR_EQUAL_TO, days.to()));
         });
-        assetType.ifPresent(type -> filters.add(filter("asset_type", FilterOperation.EQUALS, type.name())));
-        text.ifPresent(wanted -> filters.add(QueryFilter.builder()
+        Optional.ofNullable(filter.assetType()).ifPresent(type -> filters.add(filter("asset_type", FilterOperation.EQUALS, type.name())));
+        Optional.ofNullable(filter.accountHolderId()).ifPresent(holder ->
+                filters.add(filter("account_holder_id", FilterOperation.EQUALS, holder)));
+        Optional.ofNullable(filter.search()).ifPresent(wanted -> filters.add(QueryFilter.builder()
                 .anyOf(Stream.of("stock_code", "transaction_id", "schedule_code", "broker_name")
                         .map(key -> filter(key, FilterOperation.CONTAINS_TEXT, wanted)).toList()).build()));
-        if (gapsOnly) {
+        if (filter.gapsOnly()) {
             filters.add(QueryFilter.builder().filterKey("resolution").operation(FilterOperation.CONTAINS)
                     .values(List.copyOf(ChargeResolution.UNRESOLVED)).build());
         }

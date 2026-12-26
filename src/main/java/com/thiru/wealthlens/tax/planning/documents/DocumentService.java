@@ -30,7 +30,6 @@ import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -146,7 +145,7 @@ public class DocumentService {
                 panCheck(pan.orElse(null), profile), confirmations.existsById(attempt.get().attemptId()));
     }
 
-    private StoredDocument owned(String email, String documentId) {
+    StoredDocument owned(String email, String documentId) {
         StoredDocument document = documents.findById(documentId).orElseThrow(() -> new BadRequestException(NO_SUCH_DOCUMENT));
         try {
             profiles.owned(email, document.getProfileId());
@@ -157,7 +156,7 @@ public class DocumentService {
     }
 
     private Optional<ParseAttempt> latest(String documentId) {
-        return attempts.findByDocumentIdIn(List.of(documentId)).stream().max(Comparator.comparing(StoredParseAttempt::getStartedAt).thenComparing(StoredParseAttempt::getId))
+        return attempts.findByDocumentIdIn(List.of(documentId)).stream().max(StoredParseAttempt.OLDEST_FIRST)
                 .map(StoredParseAttempt::toRecord);
     }
 

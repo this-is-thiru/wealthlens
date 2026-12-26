@@ -727,22 +727,40 @@ class CapitalGainsSummaryServiceTest {
         assertFetchedAndCost(summary.buckets().get(1), 130.00, 100.00);
     }
 
-    @Test
-    void summaryFor_whenRowHasUnknownCost_refusesNamingTheSale() {
-        // Given — W-586c figure 1: 150 INFY sold on 2021-06-10 resting on UNKNOWN_COST (and ON_OR_BEFORE)
-        TradeOutcomeEntity unknown = row("infy-1", AssetType.EQUITY, 1500.0, 0.0, 150.0);
+    private static TradeOutcomeEntity ofUnknownCost(String id, String saleId, double quantity) {
+        TradeOutcomeEntity unknown = row(id, AssetType.EQUITY, 1500.0, 0.0, quantity);
         unknown.setStockCode("INFY");
+        unknown.setSourceSellTransactionId(saleId);
         unknown.setBuyDate(LocalDate.of(2019, 3, 31));
         unknown.setSellDate(LocalDate.of(2021, 6, 10));
         unknown.setCostEvidence(CostEvidence.UNKNOWN_COST);
         unknown.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(unknown));
+        return unknown;
+    }
 
-        // When / Then
-        assertThatThrownBy(() -> service.summaryFor(EMAIL, "2021-2022", TradeHolders.PORTFOLIO_HOLDER))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("The sale of 150 INFY on 2021-06-10 rests on an opening of unknown cost;"
-                        + " state its cost to compute this year");
+    @Test
+    void summaryFor_whenASaleRestsOnUnknownCost_listsItOnceAndShowsTheOthers() {
+        // Given — one sale of 150 INFY took lots of 100 and 50 of unknown cost (W-741); 40 TCS bought at ₹1,000 fetched ₹1,800 each
+        TradeOutcomeEntity known = row("tcs-1", AssetType.EQUITY, 1800.0, 1000.0, 40.0);
+        known.setStockCode("TCS");
+        known.setBuyDate(LocalDate.of(2019, 5, 2));
+        known.setSellDate(LocalDate.of(2021, 8, 1));
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
+                .thenReturn(List.of(ofUnknownCost("infy-1", "sale-1", 100.0), ofUnknownCost("infy-2", "sale-1", 50.0), known));
+
+        // When
+        CapitalGainsSummary summary = service.summaryFor(EMAIL, "2021-2022", TradeHolders.PORTFOLIO_HOLDER);
+
+        // Then — 40 x 1,800 and 40 x 1,000; nothing of the 150 at a cost of nil
+        assertThat(summary.buckets()).hasSize(1);
+        assertFetchedAndCost(summary.buckets().getFirst(), 72000.0, 40000.0);
+        assertThat(summary.salesWithoutFacts()).singleElement().satisfies(sale -> {
+            assertThat(sale.stockCode()).isEqualTo("INFY");
+            assertThat(sale.quantity()).isEqualTo(150.0);
+            assertThat(sale.soldOn()).isEqualTo(LocalDate.of(2021, 6, 10));
+            assertThat(sale.missing()).isEqualTo("The sale of 150 INFY on 2021-06-10 rests on an opening of unknown cost;"
+                    + " state its cost to compute this year");
+        });
     }
 
     @Test

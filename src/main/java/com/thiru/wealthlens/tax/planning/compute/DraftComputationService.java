@@ -254,7 +254,7 @@ public class DraftComputationService {
         ComputedTax tax = MAPPER.readValue(stored.getResultJson(), DraftComputationView.class).tax();
         taxAccessLog.record(email, ReadSubject.COMPUTATION, stored.getReceipt());
         return new ComputationListing(stored.getReceipt(), tax.provenance().taxYear(), draft.getLabel(), stored.getRevision(),
-                tax.provenance().regime(), Optional.ofNullable(stored.getComputedAt()));
+                tax.provenance().regime(), tax.figures().bill(), tax.figures().finalAmount(), Optional.ofNullable(stored.getComputedAt()));
     }
 
     /**
