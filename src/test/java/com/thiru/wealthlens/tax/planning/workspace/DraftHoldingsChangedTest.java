@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** W-586g g3 (D-1474 C5, plan test 6): backward compatibility of {@code holdings_changed} JSON without {@code resets}. */
@@ -38,5 +39,11 @@ class DraftHoldingsChangedTest {
         assertThat(updated.accountHolderId()).isEqualTo("holder-1");
         assertThat(updated.correctionIds()).containsExactly("corr-1");
         assertThat(updated.resets()).containsExactly(new DraftHoldingsChanged.Reset(BrokerName.ZERODHA, resetAt));
+        assertThat(updated.merges()).isEmpty();
+
+        // And — a later merge is added beside them
+        draft.recordHoldersMerged(resetAt, "holder-1", "holder-2");
+        assertThat(draft.getHoldingsChanged()).isEqualTo(new DraftHoldingsChanged(updated.since(), "holder-1", List.of("corr-1"),
+                updated.resets(), List.of(new DraftHoldingsChanged.Merge("holder-2", resetAt))));
     }
 }

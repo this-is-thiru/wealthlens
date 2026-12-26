@@ -208,6 +208,47 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
         assertThat(after.get("resets").get(0).get("brokerName").asString()).isEqualTo("ZERODHA");
     }
 
+    /** Only the draft of the year the merged holder sold in is out of date: 2023-24, not 2026-27 (W-751). */
+    @Test
+    void merge_whenTheMergedHolderSoldInADraftsYear_marksThatDraftAlone() {
+        // Given — Ravi sold in 2023-24; the own holder's profile has a draft for that year and one for 2026-27
+        String selfHolder = ownHolderId(USER);
+        String ravi = holderId(USER, "Ravi");
+        seedTwoBrokerTrades(USER, ravi);
+        String profileId = profile(USER, selfHolder, "ABCDE1234F");
+        String soldIn = draft(USER, profileId, 2023);
+        String other = draft(USER, profileId, 2026);
+
+        // When
+        ResponseEntity<String> merged = call(USER, HttpMethod.POST, "/api/v1/me/portfolio/account-holders/" + ravi + "/merge",
+                Map.of("intoId", selfHolder));
+        assertThat(merged.getStatusCode().value()).as(merged.getBody()).isEqualTo(200);
+
+        // Then
+        JsonNode changed = viewDraft(USER, soldIn).get("holdingsChanged");
+        assertThat(changed.get("accountHolderId").asString()).isEqualTo(selfHolder);
+        assertThat(changed.get("merges").size()).isOne();
+        assertThat(changed.get("merges").get(0).get("mergedHolderId").asString()).isEqualTo(ravi);
+        assertThat(viewDraft(USER, other).has("holdingsChanged")).isFalse();
+    }
+
+    @Test
+    void merge_whenTheProfileIsTheMergedHoldersAndTheOtherSold_marksItsDraft() {
+        // Given — the profile names Ravi, who sold nothing; the own holder sold in 2023-24
+        String selfHolder = ownHolderId(USER);
+        String ravi = holderId(USER, "Ravi");
+        seedTwoBrokerTrades(USER, selfHolder);
+        String draftId = draft(USER, profile(USER, ravi, "ABCDE1234F"), 2023);
+
+        // When
+        ResponseEntity<String> merged = call(USER, HttpMethod.POST, "/api/v1/me/portfolio/account-holders/" + ravi + "/merge",
+                Map.of("intoId", selfHolder));
+        assertThat(merged.getStatusCode().value()).as(merged.getBody()).isEqualTo(200);
+
+        // Then
+        assertThat(viewDraft(USER, draftId).at("/holdingsChanged/accountHolderId").asString()).isEqualTo(selfHolder);
+    }
+
     @Test
     void previewReset_whenTheBrokerHasRecords_answersWhatTheResetThenDeletesAndKeepsThemAll() {
         // Given
