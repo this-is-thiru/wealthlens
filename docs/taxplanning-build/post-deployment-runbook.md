@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.96` (PR #210, merge 9ba8cc049), at Flyway v81.
+hosted. Dev, staging and prod run `m1.97` (PR #211, merge 5b4948dac), at Flyway v83.
 
 | § | What | When |
 |---|---|---|
@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.94 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.95 for session A; §1.81 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -171,15 +171,14 @@ It was removed (run log; its text is in git at `fccaecc81`). Way back: each data
 W-654 (D-1639) made the static data the same on dev, staging and prod on 2026-12-25 via `align-w654.sh` (run log): each dumped first, 186, 94 and 93
 differences → 0 on each, users' rows and the rebuild differences unchanged. Keeping it so is §1.92.
 
-**The next release, both sessions.** One release carries everything on `master` after `9ba8cc049`, on dev, then staging, then prod, each after a
+§1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
+ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
+
+**The next release, both sessions.** One release carries everything on `master` after `5b4948dac`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-740 to W-744 | B, `m1.75` | none | Nothing: two new document routes, one optional field on four requests, more parameters and fields; the document routes answer 503 while documents are off |
-| W-719, W-730 to W-733 | A, `m1.104` | V82 | Nothing by hand: V82 adds four empty columns at the start, `voided_at` and `void_reason` on `portfolio.security_movements` and `portfolio.custody_transfers`; back by the dump taken before |
-| W-734 to W-738 | A, `m1.105` | V83 | Nothing by hand, and only after V82 (`m1.104`): V83 adds three empty columns at the start, `held_quantity`, `missing_from` and `missing_to` on `portfolio.pending_trades`; back by the dump taken before |
-| W-739, W-760 to W-762 | A, `m1.106` | none | §1.94, a read-only look for a company event applied before its ex-date; nothing else |
 | W-763 to W-767 | A, `m1.107` | none | Nothing; the packs' content layers move, and no computation goes stale |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
@@ -274,26 +273,6 @@ An event already performed, or on a recorded trade, refuses all but its stock na
 one is settled by hand. An event dated differently on two databases is named and not sent, since it would be there twice.
 
 A fact stated differently on two databases is named and never filled: settle it from its source first. A rate card goes through §3. **A second run is safe:** what is on file is skipped. **Way back:** the backup.
-
-### 1.94 W-739 (D-1740) — company events applied before their ex-date · owner · **every database · once, after the release**
-
-**Why.** Until this release a quarter's run could apply a split, bonus or demerger whose ex-date was still ahead, so the shares changed too early. The
-release stops it; this finds any already applied so. Read-only, so a second run is safe and there is nothing to undo.
-
-**Run it (`PSQL`, §0.2).**
-
-```zsh
-PSQL <<'EOF'
-SELECT c.stock_code, c.type, c.ex_date, a.broker_name, a.applied_at, c.ex_date > current_date AS still_ahead
-FROM portfolio.applied_corporate_actions a
-JOIN portfolio.corporate_action c ON c.id = a.corporate_action_id
-WHERE (a.applied_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata')::date < c.ex_date
-ORDER BY c.ex_date, c.stock_code;
-EOF
-```
-
-**After.** No line: write "0" in the run log. Any line: send it to a session, and correct nothing by hand. Where `still_ahead` is `t` the holding is
-wrong today; where it is `f` the ex-date has passed.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 
@@ -815,3 +794,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-26 | staging | start `m1.96` (9ba8cc049; PRs #207, #208, #210: W-710 to W-718, W-725, W-727 to W-729; no migration), `deploy-m1.96.sh` | session B, on the owner's word | dump `staging-pre-m1.96.dump` 911340 B; v81, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before — OK |
 | 2026-12-26 | prod | start `m1.96` (9ba8cc049; PRs #207, #208, #210: W-710 to W-718, W-725, W-727 to W-729; no migration), `deploy-m1.96.sh` | session B, on the owner's word | dump `prod-pre-m1.96.dump` 917202 B; v81, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before — OK |
 | 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.96` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-26 | dev | start `m1.97` (5b4948dac; PRs #212, #209, #213, #211: W-719, W-730 to W-744, W-760 to W-762; V82, V83), §1.94, `deploy-m1.97.sh` | session B, on the owner's word | dump `dev-pre-m1.97.dump` 1604997 B; v81 → v83, 0 failed; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before; §1.94: 0 — OK |
+| 2026-12-26 | staging | start `m1.97` (5b4948dac; PRs #212, #209, #213, #211: W-719, W-730 to W-744, W-760 to W-762; V82, V83), §1.94, `deploy-m1.97.sh` | session B, on the owner's word | dump `staging-pre-m1.97.dump` 915035 B; v81 → v83, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before; §1.94: 0 — OK |
+| 2026-12-26 | prod | start `m1.97` (5b4948dac; PRs #212, #209, #213, #211: W-719, W-730 to W-744, W-760 to W-762; V82, V83), §1.94, `deploy-m1.97.sh` | session B, on the owner's word | dump `prod-pre-m1.97.dump` 920903 B; v81 → v83, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before; §1.94: 0 — OK |
+| 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.97` | session B | `static data: 0 differences between dev, staging, prod` — OK |
