@@ -17,9 +17,9 @@ Flags for owner : WL-A-2 runbook copy awaits explicit publication approval (auto
 ## Resume check (run these, compare, then act on "Next step")
 
 ```
-git log --oneline -E --grep='^[a-z]+ W-[0-9]' -1   # must name "Last item commit"
+git log --oneline --no-merges -E --grep='^[a-z]+(, [a-z]+)* W-[0-9]' -1   # must name "Last item commit"
 git status --short                              # must match "Files touched"
-git branch --show-current                       # A: m1.114, B: m1.75
+git branch --show-current                       # must be your session's branch in "Branch / PR"
 ```
 
 Mismatch -> stop and report both outputs. Match -> do **Next step** and nothing else.
