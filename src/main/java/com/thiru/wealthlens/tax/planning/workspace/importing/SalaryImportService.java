@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -38,7 +39,7 @@ import tools.jackson.databind.node.ObjectNode;
  * Previews a salary workbook against a draft (F28; W-133a): the workbook is read in a child process ({@link SalaryStructureWorkbook},
  * C3a), and each row's label is matched to a pay-line component of the draft's year by its code or its name, exactly, once spaces
  * and case are set aside (C4a). A row that does not match comes back with its amount for the user to map: never guessed, never
- * dropped (F28.2, F28.3). A preview stores nothing; {@link #apply} adds one employment through the draft's own save, the revision
+ * dropped (F28.2, F28.3). A row that only adds up the rows above it is named as their total and left out (W-802). A preview stores nothing; {@link #apply} adds one employment through the draft's own save, the revision
  * recording the workbook (W-133b). No figure reaches the log (O1.1).
  */
 @Service
@@ -52,6 +53,7 @@ public class SalaryImportService {
 
     /** One cell that is no figure returns its row; it no longer fails the sheet (W-483 C2a, F28.3). */
     private static final String NO_FIGURE = "The row's amount is not a rupee figure: correct it in the sheet, or leave the row out";
+    private static final String NOT_THE_SUM = "The row is named a total but is not the sum of the rows above it: leave it out, or choose what it is";
     private static final JsonMapper STRICT = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
                     DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES, DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
@@ -86,27 +88,47 @@ public class SalaryImportService {
         });
         List<SalaryImportPreview.ImportedLine> matched = new ArrayList<>();
         List<SalaryImportPreview.ReturnedRow> returned = new ArrayList<>();
+        List<SalaryImportPreview.TotalRow> totals = new ArrayList<>();
+        SheetTotals sheetTotals = new SheetTotals();
         for (WorkbookRows.Row row : rows) {
             Optional<Money> amount = amount(row);
             boolean fromMonthly = row.annual().isEmpty() && !row.monthly().isEmpty();
-            PayLineComponent component = byName.get(key(row.label()));
-            if (row.label().isEmpty()) {
-                returned.add(new SalaryImportPreview.ReturnedRow(row.number(), row.label(), amount, fromMonthly, "The row names no component"));
-            } else if (hasNoFigure(row, amount)) {
-                returned.add(new SalaryImportPreview.ReturnedRow(row.number(), row.label(), amount, fromMonthly, NO_FIGURE));
-            } else if (component == null) {
-                returned.add(new SalaryImportPreview.ReturnedRow(row.number(), row.label(), amount, fromMonthly,
-                        "No pay-line component of " + year.label() + " is named this: choose one"));
-            } else if (amount.isEmpty()) {
-                returned.add(new SalaryImportPreview.ReturnedRow(row.number(), row.label(), amount, fromMonthly, "The row gives no amount"));
+            Optional<PayLineComponent> component = Optional.ofNullable(byName.get(key(row.label())));
+            Optional<List<Integer>> adds = component.isPresent() ? Optional.empty()
+                    : amount.flatMap(figure -> sheetTotals.addedBy(row.label(), figure));
+            if (adds.isPresent()) {
+                totals.add(new SalaryImportPreview.TotalRow(row.number(), row.label(), amount.orElseThrow(), fromMonthly, adds.get()));
+                continue;
+            }
+            amount.ifPresent(figure -> sheetTotals.count(row.number(), figure));
+            Optional<String> why = whyReturned(row, amount, component, year);
+            if (why.isPresent()) {
+                returned.add(new SalaryImportPreview.ReturnedRow(row.number(), row.label(), amount, fromMonthly, why.get()));
             } else {
-                matched.add(new SalaryImportPreview.ImportedLine(row.number(), row.label(), component.code(), component.displayName(), amount.get(),
-                        fromMonthly));
+                PayLineComponent named = component.orElseThrow();
+                matched.add(new SalaryImportPreview.ImportedLine(row.number(), row.label(), named.code(), named.displayName(),
+                        amount.orElseThrow(), fromMonthly));
             }
         }
-        log.info("Previewed a salary workbook for draft {}: {} row(s) matched, {} returned", draftId, matched.size(), returned.size());
-        return new SalaryImportPreview(draftId, year.label(), matched, returned,
+        log.info("Previewed a salary workbook for draft {}: {} row(s) matched, {} returned, {} total(s)", draftId, matched.size(), returned.size(),
+                totals.size());
+        return new SalaryImportPreview(draftId, year.label(), matched, returned, totals,
                 matched.stream().map(SalaryImportPreview.ImportedLine::annualAmount).reduce(Money.ZERO, Money::plus), components);
+    }
+
+    /** Why the user must decide this row; empty where it names a component and gives its amount. */
+    private static Optional<String> whyReturned(WorkbookRows.Row row, Optional<Money> amount, Optional<PayLineComponent> component, TaxYearId year) {
+        if (row.label().isEmpty()) {
+            return Optional.of("The row names no component");
+        }
+        if (hasNoFigure(row, amount)) {
+            return Optional.of(NO_FIGURE);
+        }
+        if (component.isEmpty()) {
+            return Optional.of(amount.isPresent() && SheetTotals.isNamedTotal(row.label()) ? NOT_THE_SUM
+                    : "No pay-line component of " + year.label() + " is named this: choose one");
+        }
+        return amount.isEmpty() ? Optional.of("The row gives no amount") : Optional.empty();
     }
 
     /**
@@ -145,8 +167,10 @@ public class SalaryImportService {
         ArrayNode patch = JsonNodeFactory.instance.arrayNode();
         patch.addObject().put("op", "add").put("path", "/entered/employments/-").set("value", employment);
         List<Integer> mapped = decisions.mappings().stream().map(SalaryImportDecisions.Mapping::row).sorted().toList();
+        List<Integer> leftOut = Stream.concat(decisions.leftOut().stream(), preview.totals().stream().map(SalaryImportPreview.TotalRow::row))
+                .sorted().toList();
         WorkbookImport imported = new WorkbookImport(new DocumentContent(workbook).sha256(), List.copyOf(new TreeSet<>(rowOfCode.values())),
-                mapped, decisions.leftOut().stream().sorted().toList());
+                mapped, leftOut);
         DraftView saved = draftSaves.importInto(email, draftId, expectedRevision, patch, imported);
         log.info("Imported a salary workbook into draft {} at revision {}: {} pay line(s)", draftId, saved.revision(), lines.size());
         return saved;

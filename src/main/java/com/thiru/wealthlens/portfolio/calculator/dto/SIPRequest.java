@@ -10,16 +10,16 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
 
-/** A start-of-month SIP with an effective annual return and an optional percentage raise per step. */
+/** A start-of-month SIP with an effective annual return and an optional percentage raise per step; the question's own unknown is not read. */
 public record SIPRequest(@NotNull Question calculationType, @NotNull @Min(1) @Max(600) Integer months,
-        @NotNull @DecimalMin(value = "-100", inclusive = false) @Digits(integer = 6, fraction = 12) BigDecimal annualReturnPercent,
+        @DecimalMin(value = "-100", inclusive = false) @Digits(integer = 6, fraction = 12) BigDecimal annualReturnPercent,
         @Positive @Digits(integer = 11, fraction = 2) BigDecimal initialAmount,
         @Positive @Digits(integer = 11, fraction = 2) BigDecimal targetAmount,
         @PositiveOrZero @Digits(integer = 6, fraction = 12) BigDecimal stepUpPercent,
         StepUpFrequency stepUpFrequency) {
 
-    /** Selects whether the starting contribution or the goal is given. */
+    /** What is asked; the other two of the starting contribution, the return and the goal are given. */
     public enum Question {
-        FUTURE_VALUE, MONTHLY_AMOUNT
+        FUTURE_VALUE, MONTHLY_AMOUNT, ANNUAL_RETURN
     }
 }

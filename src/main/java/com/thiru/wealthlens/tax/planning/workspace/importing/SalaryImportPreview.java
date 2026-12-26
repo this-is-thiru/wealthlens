@@ -12,15 +12,17 @@ import java.util.Optional;
  *
  * @param matched each row whose label is a component's code or name, exactly
  * @param returned each row that is not, with its amount, never guessed and never dropped (F28.2, F28.3)
+ * @param totals each row that only adds up rows above it, left out of the import (W-802)
  * @param matchedTotal the matched rows' annual amounts added
  * @param components what a returned row may be mapped to: the year's pay-line components
  */
 public record SalaryImportPreview(String draftId, String taxYear, List<ImportedLine> matched, List<ReturnedRow> returned,
-        Money matchedTotal, List<PayLineComponent> components) {
+        List<TotalRow> totals, Money matchedTotal, List<PayLineComponent> components) {
 
     public SalaryImportPreview {
         matched = List.copyOf(matched);
         returned = List.copyOf(returned);
+        totals = List.copyOf(totals);
         components = List.copyOf(components);
     }
 
@@ -31,6 +33,19 @@ public record SalaryImportPreview(String draftId, String taxYear, List<ImportedL
      * @param fromMonthly whether {@code annualAmount} is the monthly amount × 12
      */
     public record ImportedLine(int row, String label, String code, String displayName, Money annualAmount, boolean fromMonthly) {
+    }
+
+    /**
+     * A row named as a total whose amount is the sum of the rows it adds.
+     *
+     * @param annualAmount as on {@link ImportedLine}
+     * @param adds the rows it adds up, by row number
+     */
+    public record TotalRow(int row, String label, Money annualAmount, boolean fromMonthly, List<Integer> adds) {
+
+        public TotalRow {
+            adds = List.copyOf(adds);
+        }
     }
 
     /**

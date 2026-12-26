@@ -83,6 +83,40 @@ class SalaryImportServiceTest {
     }
 
     @Test
+    void preview_whenRowsAddUpTheRowsAbove_namesThemTotalsAndWhatTheyAdd() {
+        // Given — 6,00,000 + 3,00,000 = 9,00,000; the bonus alone after it; then all three, 10,00,000, shown ₹2 out by rounding
+        byte[] workbook = Workbooks.sheet(new Object[] {"Component", "Annual Amount"}, new Object[] {"Basic salary", 600000},
+                new Object[] {"hra", 300000}, new Object[] {"Sub-total", 900000}, new Object[] {"Bonus", 100000},
+                new Object[] {"Total CTC", 1000002});
+
+        // When
+        SalaryImportPreview preview = service().preview("owner@example.com", "draft-1", workbook);
+
+        // Then
+        assertThat(preview.totals()).containsExactly(
+                new SalaryImportPreview.TotalRow(4, "Sub-total", Money.of("900000"), false, List.of(2, 3)),
+                new SalaryImportPreview.TotalRow(6, "Total CTC", Money.of("1000002"), false, List.of(2, 3, 5)));
+        assertThat(preview.returned()).isEmpty();
+        assertThat(preview.matchedTotal()).isEqualTo(Money.of("1000000"));
+    }
+
+    @Test
+    void preview_whenOnlyTheNameOrOnlyTheSumFits_returnsTheRowForTheUser() {
+        // Given — an allowance equal to the pay above it, then a "Gross pay" that is neither 12,00,000 nor any sum above it
+        byte[] workbook = Workbooks.sheet(new Object[] {"Component", "Annual Amount"}, new Object[] {"Basic salary", 600000},
+                new Object[] {"City allowance", 600000}, new Object[] {"Gross pay", 1300000});
+
+        // When
+        SalaryImportPreview preview = service().preview("owner@example.com", "draft-1", workbook);
+
+        // Then
+        assertThat(preview.totals()).isEmpty();
+        assertThat(preview.returned()).extracting(SalaryImportPreview.ReturnedRow::row, SalaryImportPreview.ReturnedRow::why).containsExactly(
+                Tuple.tuple(3, "No pay-line component of 2026-27 is named this: choose one"),
+                Tuple.tuple(4, "The row is named a total but is not the sum of the rows above it: leave it out, or choose what it is"));
+    }
+
+    @Test
     void preview_whenAnAmountIsNoRupeeFigure_returnsTheRowNamingWhy() {
         // Given — a negative amount on row 3 and a worded one on row 4 (W-483 C2a: one bad cell no longer fails the sheet)
         byte[] workbook = Workbooks.sheet(new Object[] {"Component", "Annual Amount"}, new Object[] {"Basic salary", 600000},
@@ -215,6 +249,24 @@ class SalaryImportServiceTest {
         assertThat(value.get("components").get(1).get("annualAmount").get("amountInRupees").decimalValue()).isEqualByComparingTo("19200");
         String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(CTC));
         assertThat(imported.getValue()).isEqualTo(new WorkbookImport(sha256, List.of(2, 3), List.of(3), List.of(4)));
+    }
+
+    @Test
+    void apply_whenTheSheetHasATotal_leavesItOutAndRecordsIt() {
+        // Given — nothing to decide: Basic is a component and the total adds it
+        byte[] workbook = Workbooks.sheet(new Object[] {"Component", "Annual Amount"}, new Object[] {"Basic salary", 600000},
+                new Object[] {"Total", 600000});
+        when(saves.importInto(any(), any(), ArgumentMatchers.anyInt(), any(), any())).thenReturn(mock(DraftView.class));
+
+        // When
+        service().apply("owner@example.com", "draft-1", 7, workbook, decisions(List.of(), List.of()));
+
+        // Then
+        ArgumentCaptor<JsonNode> patch = ArgumentCaptor.forClass(JsonNode.class);
+        ArgumentCaptor<WorkbookImport> imported = ArgumentCaptor.forClass(WorkbookImport.class);
+        verify(saves).importInto(any(), any(), eq(7), patch.capture(), imported.capture());
+        assertThat(patch.getValue().at("/0/value/components")).hasSize(1);
+        assertThat(imported.getValue().getRowsLeftOut()).containsExactly(3);
     }
 
     @Test

@@ -208,6 +208,20 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void calculateSip_whenAnonymousAndReturnAsked_answersTheReturn() {
+        // Given
+        String body = """
+                {"calculationType":"ANNUAL_RETURN","initialAmount":5000,"targetAmount":1120179.45,"months":120}
+                """;
+        // When
+        ResponseSpec response = client.post().uri("/api/v1/public/finances/sips")
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange();
+        // Then
+        response.expectStatus().isEqualTo(200).expectBody().jsonPath("$.annualReturnPercent").isEqualTo(12.0)
+                .jsonPath("$.futureValue").isEqualTo(1120179.45);
+    }
+
+    @Test
     void calculateLoan_whenAnonymousAndRateMissing_returnsProblemNamingRate() {
         // Given
         String body = """

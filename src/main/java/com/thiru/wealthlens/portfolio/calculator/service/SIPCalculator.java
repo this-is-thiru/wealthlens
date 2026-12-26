@@ -17,33 +17,71 @@ import org.springframework.stereotype.Service;
 @Service
 public class SIPCalculator {
 
+    /** A factor of two is 100% a month, the most a return is solved for, as a loan's rate is. */
+    private static final BigDecimal HIGHEST_MONTHLY_FACTOR = BigDecimal.valueOf(2);
+    private static final int MONTHS_IN_YEAR = 12;
+
     public SIPResponse calculate(SIPRequest request) {
         BigDecimal raise = request.stepUpPercent() == null ? ZERO : request.stepUpPercent();
         if (raise.signum() > 0 && request.stepUpFrequency() == null) {
             throw new IllegalArgumentException("Field 'stepUpFrequency' is required for a raise");
         }
-        int interval = request.stepUpFrequency() == null ? 12 : request.stepUpFrequency().getValue();
-        Projection projection = new Projection(request.months(), monthlyFactor(request.annualReturnPercent()),
-                ONE.add(raise.movePointLeft(2)), interval);
-        BigDecimal initial = switch (request.calculationType()) {
+        int interval = request.stepUpFrequency() == null ? MONTHS_IN_YEAR : request.stepUpFrequency().getValue();
+        Contributions plan = new Contributions(request.months(), ONE.add(raise.movePointLeft(2)), interval);
+        return switch (request.calculationType()) {
             case FUTURE_VALUE -> {
-                if (request.initialAmount() == null) {
-                    throw new IllegalArgumentException("Field 'initialAmount' is required");
-                }
-                yield request.initialAmount();
+                BigDecimal percent = required(request.annualReturnPercent(), "annualReturnPercent");
+                yield projection(plan, required(request.initialAmount(), "initialAmount"), monthlyFactor(percent), percent);
             }
             case MONTHLY_AMOUNT -> {
-                if (request.targetAmount() == null) {
-                    throw new IllegalArgumentException("Field 'targetAmount' is required");
-                }
-                yield RupeeAmount.roundedUpToRupee(
-                        request.targetAmount().divide(projection.project(ONE, new ArrayList<>()), DECIMAL128)).amount();
+                BigDecimal percent = required(request.annualReturnPercent(), "annualReturnPercent");
+                BigDecimal target = required(request.targetAmount(), "targetAmount");
+                BigDecimal factor = monthlyFactor(percent);
+                BigDecimal initial = RupeeAmount.roundedUpToRupee(target.divide(plan.futureValue(ONE, factor), DECIMAL128)).amount();
+                yield projection(plan, initial, factor, percent);
+            }
+            case ANNUAL_RETURN -> {
+                BigDecimal initial = required(request.initialAmount(), "initialAmount");
+                BigDecimal factor = factorReaching(required(request.targetAmount(), "targetAmount"), plan, initial);
+                yield projection(plan, initial, factor, factor.pow(MONTHS_IN_YEAR, DECIMAL128).subtract(ONE).movePointRight(2));
             }
         };
-        List<Year> years = new ArrayList<>();
-        projection.project(initial, years);
+    }
+
+    private static BigDecimal required(BigDecimal value, String field) {
+        if (value == null) {
+            throw new IllegalArgumentException("Field '" + field + "' is required");
+        }
+        return value;
+    }
+
+    private static SIPResponse projection(Contributions plan, BigDecimal initial, BigDecimal factor, BigDecimal annualPercent) {
+        List<Year> years = plan.balances(initial, factor).stream().map(balance -> new Year(balance.month(), paise(balance.invested()),
+                paise(balance.value().subtract(balance.invested())), paise(balance.value()))).toList();
         Year end = years.getLast();
-        return new SIPResponse(initial, end.invested(), end.growth(), end.futureValue(), years);
+        return new SIPResponse(initial, LoanTerms.quotedPercent(annualPercent), end.invested(), end.growth(), end.futureValue(), years);
+    }
+
+    /** The monthly growth factor that turns the contributions into {@code target}; a larger factor always gives more. */
+    private static BigDecimal factorReaching(BigDecimal target, Contributions plan, BigDecimal initial) {
+        if (plan.futureValue(initial, HIGHEST_MONTHLY_FACTOR).compareTo(target) < 0) {
+            throw new IllegalArgumentException("Reaching targetAmount would need a return above 100% a month");
+        }
+        BigDecimal low = ZERO;
+        BigDecimal high = HIGHEST_MONTHLY_FACTOR;
+        for (int step = 0; step < 160; step++) {
+            BigDecimal middle = low.add(high).divide(BigDecimal.valueOf(2), DECIMAL128);
+            BigDecimal value = plan.futureValue(initial, middle);
+            if (value.subtract(target).abs().compareTo(target.scaleByPowerOfTen(-20)) <= 0) {
+                return middle;
+            }
+            if (value.compareTo(target) > 0) {
+                high = middle;
+            } else {
+                low = middle;
+            }
+        }
+        throw new IllegalArgumentException("The return that reaches targetAmount did not settle");
     }
 
     private static BigDecimal paise(BigDecimal amount) {
@@ -59,7 +97,7 @@ public class SIPCalculator {
         BigDecimal high = annual.max(ONE);
         for (int step = 0; step < 160; step++) {
             BigDecimal middle = low.add(high).divide(BigDecimal.valueOf(2), DECIMAL128);
-            BigDecimal compounded = middle.pow(12, DECIMAL128);
+            BigDecimal compounded = middle.pow(MONTHS_IN_YEAR, DECIMAL128);
             if (compounded.subtract(annual).abs().compareTo(annual.scaleByPowerOfTen(-30)) <= 0) {
                 return middle;
             }
@@ -72,21 +110,33 @@ public class SIPCalculator {
         throw new IllegalArgumentException("The monthly factor for annualReturnPercent did not settle");
     }
 
-    private record Projection(int months, BigDecimal factor, BigDecimal raise, int interval) {
-        BigDecimal project(BigDecimal contribution, List<Year> years) {
+    /** What is put in at the start of each month, raised every {@code interval} months. */
+    private record Contributions(int months, BigDecimal raise, int interval) {
+
+        BigDecimal futureValue(BigDecimal initial, BigDecimal factor) {
+            return balances(initial, factor).getLast().value();
+        }
+
+        /** Unrounded, at each anniversary and at the end. */
+        List<Balance> balances(BigDecimal initial, BigDecimal factor) {
+            BigDecimal contribution = initial;
             BigDecimal invested = ZERO;
-            BigDecimal balance = ZERO;
+            BigDecimal value = ZERO;
+            List<Balance> balances = new ArrayList<>();
             for (int month = 1; month <= months; month++) {
                 if (month > 1 && (month - 1) % interval == 0) {
                     contribution = contribution.multiply(raise, DECIMAL128);
                 }
                 invested = invested.add(contribution, DECIMAL128);
-                balance = balance.add(contribution, DECIMAL128).multiply(factor, DECIMAL128);
-                if (month % 12 == 0 || month == months) {
-                    years.add(new Year(month, paise(invested), paise(balance.subtract(invested)), paise(balance)));
+                value = value.add(contribution, DECIMAL128).multiply(factor, DECIMAL128);
+                if (month % MONTHS_IN_YEAR == 0 || month == months) {
+                    balances.add(new Balance(month, invested, value));
                 }
             }
-            return balance;
+            return balances;
         }
+    }
+
+    private record Balance(int month, BigDecimal invested, BigDecimal value) {
     }
 }

@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.calculator.service;
 
+import static com.thiru.wealthlens.portfolio.calculator.dto.SIPRequest.Question.ANNUAL_RETURN;
 import static com.thiru.wealthlens.portfolio.calculator.dto.SIPRequest.Question.FUTURE_VALUE;
 import static com.thiru.wealthlens.portfolio.calculator.dto.SIPRequest.Question.MONTHLY_AMOUNT;
 import static com.thiru.wealthlens.portfolio.calculator.dto.enums.StepUpFrequency.QUARTERLY;
@@ -8,9 +9,12 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
 import static java.math.BigDecimal.ZERO;
 import static java.math.BigDecimal.valueOf;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.portfolio.calculator.dto.SIPRequest;
+import com.thiru.wealthlens.portfolio.calculator.dto.enums.StepUpFrequency;
 import jakarta.validation.Validation;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -69,5 +73,41 @@ class SIPCalculatorTest {
             // Then
             assertThat(violations).extracting(v -> v.getPropertyPath().toString()).containsExactly("months");
         }
+    }
+
+    /** The projections above asked the other way round, a year's nil growth, and a loss: 0.99 to the twelfth is 0.886384871716. */
+    @ParameterizedTest
+    @CsvSource({"120,5000,0,YEARLY,1120179.45,12.0000", "120,5000,10,YEARLY,1634449.24,12.0000", "4,100,10,QUARTERLY,410,0.0000",
+        "1,1000,0,YEARLY,990,-11.3615", "1,1000,0,YEARLY,2000,409500.0000"})
+    void calculate_whenReturnAsked_answersTheReturnThatReachesTheGoal(int months, int initial, int raise, StepUpFrequency frequency,
+            BigDecimal target, double percent) {
+        // Given
+        var request = new SIPRequest(ANNUAL_RETURN, months, null, valueOf(initial), target, valueOf(raise), frequency);
+        // When
+        var result = calculator.calculate(request);
+        // Then
+        assertCanonical(percent, result.annualReturnPercent().doubleValue());
+        assertCanonical(target.doubleValue(), result.futureValue().doubleValue());
+        assertCanonical(initial, result.initialAmount().doubleValue());
+    }
+
+    @Test
+    void calculate_whenNoReturnUpToDoublingEachMonthReachesTheGoal_refuses() {
+        // Given
+        var request = new SIPRequest(ANNUAL_RETURN, 1, null, valueOf(1000), valueOf(2001), null, null);
+        // When / Then
+        assertThatThrownBy(() -> calculator.calculate(request)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Reaching targetAmount would need a return above 100% a month");
+    }
+
+    @Test
+    void calculate_whenAKnownFigureIsMissing_refusesNamingIt() {
+        // When / Then
+        assertThatThrownBy(() -> calculator.calculate(new SIPRequest(FUTURE_VALUE, 12, null, valueOf(1000), null, null, null)))
+                .hasMessage("Field 'annualReturnPercent' is required");
+        assertThatThrownBy(() -> calculator.calculate(new SIPRequest(ANNUAL_RETURN, 12, null, valueOf(1000), null, null, null)))
+                .hasMessage("Field 'targetAmount' is required");
+        assertThatThrownBy(() -> calculator.calculate(new SIPRequest(ANNUAL_RETURN, 12, null, null, valueOf(1000), null, null)))
+                .hasMessage("Field 'initialAmount' is required");
     }
 }

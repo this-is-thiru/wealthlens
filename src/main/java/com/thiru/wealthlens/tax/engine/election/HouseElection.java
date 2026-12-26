@@ -98,6 +98,11 @@ public final class HouseElection implements Election<List<Integer>> {
                 + " (a loss carried forward is priced in this year only)";
     }
 
+    @Override
+    public List<Integer> ownResidences(List<Integer> choice) {
+        return choice;
+    }
+
     /** Every set of {@code size} of {@code from}, in their order. */
     private static List<List<Integer>> subsets(List<Integer> from, int size) {
         List<List<Integer>> sets = new ArrayList<>();
