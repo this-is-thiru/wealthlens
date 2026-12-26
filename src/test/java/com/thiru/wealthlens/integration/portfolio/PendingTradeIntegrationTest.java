@@ -110,6 +110,35 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void release_whenOneSaleGoesInAndOneIsStillShort_answersBothTrades() {
+        // Given
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("stockCode", "INFY", "stockName", "INFY", "exchangeName", "NSE", "brokerName", "ZERODHA",
+                        "assetType", "EQUITY", "transactionType", "BUY", "quantity", 10, "price", 100, "transactionDate", "2025-04-01"))
+                .exchange().expectStatus().isEqualTo(200);
+        PendingTradeEntity infy = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:infy",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+        PendingTradeEntity tcs = savePending("TCS", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:tcs",
+                TransactionType.SELL, 3, 150.0, LocalDate.of(2025, 5, 2));
+
+        // When
+        var answer = client.post().uri("/api/v1/me/portfolio/pending-trades/release").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200).expectBody();
+
+        // Then
+        answer.jsonPath("$.recorded").isEqualTo(List.of(infy.getId()))
+                .jsonPath("$.released.length()").isEqualTo(1)
+                .jsonPath("$.released[0].id").isEqualTo(infy.getId())
+                .jsonPath("$.released[0].status").isEqualTo("RECORDED")
+                .jsonPath("$.stillPending").isEqualTo(List.of(tcs.getId()))
+                .jsonPath("$.stillWaiting.length()").isEqualTo(1)
+                .jsonPath("$.stillWaiting[0].id").isEqualTo(tcs.getId())
+                .jsonPath("$.stillWaiting[0].status").isEqualTo("PENDING")
+                .jsonPath("$.stillWaiting[0].heldQuantity").isEqualTo(0.0);
+    }
+
+    @Test
     void release_whenAnImportedSaleIsStillShort_updatesTheNumbersAndLeavesItPending() {
         // Given — a 4-share sale with no holding, and stale quantities on its held row
         PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",

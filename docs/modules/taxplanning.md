@@ -82,9 +82,9 @@ cannot be removed, since each is required (W-760).
 | `GET /api/v1/me/tax/profiles/{profileId}/lenders` | → `List<LenderResponse>` | `profile/controller/TaxProfileReferenceController.java:89` – `:92` |
 | `PUT /api/v1/me/tax/profiles/{profileId}/lenders/{id}` | `@Valid LenderRequest` → `LenderResponse` | `profile/controller/TaxProfileReferenceController.java:94` – `:98` |
 | `DELETE /api/v1/me/tax/profiles/{profileId}/lenders/{id}` | deletes it; 400 naming the draft where one names it (W-748) | `profile/controller/TaxProfileReferenceController.java`; `jobs/ProfileReferenceRemoval.java` |
-| `POST /api/v1/me/tax/profiles/{profileId}/bank-accounts` | `@Valid BankAccountRequest` → `BankAccountResponse` | `profile/controller/TaxProfileReferenceController.java:100` – `:103` |
+| `POST /api/v1/me/tax/profiles/{profileId}/bank-accounts` | `@Valid BankAccountRequest` → `BankAccountResponse`. Setting `nominatedForRefund` to true clears the mark on this profile’s other accounts. Otherwise they keep their marks. | `profile/controller/TaxProfileReferenceController.java:100` – `:103` |
 | `GET /api/v1/me/tax/profiles/{profileId}/bank-accounts` | → `List<BankAccountResponse>` | `profile/controller/TaxProfileReferenceController.java:105` – `:108` |
-| `PUT /api/v1/me/tax/profiles/{profileId}/bank-accounts/{id}` | `@Valid BankAccountRequest` → `BankAccountResponse` | `profile/controller/TaxProfileReferenceController.java:110` – `:114` |
+| `PUT /api/v1/me/tax/profiles/{profileId}/bank-accounts/{id}` | `@Valid BankAccountRequest` → `BankAccountResponse`. Setting `nominatedForRefund` to true clears the mark on this profile’s other accounts. Otherwise they keep their marks. | `profile/controller/TaxProfileReferenceController.java:110` – `:114` |
 | `DELETE /api/v1/me/tax/profiles/{profileId}/bank-accounts/{id}` | deletes it (W-748) | `profile/controller/TaxProfileReferenceController.java`; `jobs/ProfileReferenceRemoval.java` |
 
 ### Workspaces, drafts and salary import (`workspace/controller/`)

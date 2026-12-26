@@ -32,6 +32,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
 import com.thiru.wealthlens.portfolio.trade.service.LotChargeAllocator;
+import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease;
 import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -55,6 +56,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -90,6 +92,7 @@ public class CustodyTransferService {
     private final DeliveryTradeCorrection deliveryTradeCorrection;
     private final HoldingRebuild holdingRebuild;
     private final InstrumentService instrumentService;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     /** Records a transfer from one broker of the holder to another and moves the chosen lots atomically. */
@@ -128,6 +131,7 @@ public class CustodyTransferService {
         if (hasSaleSince(toKey, request.transferDate())) {
             rebuildOrRefuse(userMail, toKey, request.transferDate(), "recorded");
         }
+        eventPublisher.publishEvent(new PendingTradeRelease.SharesArrived(toKey));
         log.info("Recorded custody transfer {} of {} {} from {} to {}", transfer.getId(), request.quantity(),
                 request.stockCode(), request.fromBroker(), request.toBroker());
         return CustodyTransferResponse.from(transfer, links);

@@ -20,6 +20,11 @@ import org.springframework.data.repository.query.Param;
 
 public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity, String> {
 
+    @Query("SELECT p.id FROM PendingTradeEntity p WHERE p.email = :email AND p.stockCode = :stockCode AND p.status = :status"
+            + " ORDER BY p.transactionDate ASC, p.executedAt ASC, p.fileRow ASC, p.id ASC")
+    List<String> findIdsByEmailAndStockCodeAndStatus(@Param("email") String email, @Param("stockCode") String stockCode,
+                                                     @Param("status") PendingTradeStatus status);
+
     long countByEmailAndStatusAndReasonCodeIn(String email, PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes);
 
     @Query("SELECT new com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount(p.reasonCode, COUNT(p),"

@@ -180,6 +180,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
 | W-782 to W-786 | A, `m1.111` | V84 | §1.95: a kind for every stock before the start, or V84 stops it; what each fund holds after it |
+| W-787 to W-790 | A, `m1.112` | none | Nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

@@ -116,11 +116,20 @@ public class TaxProfileReferenceService {
     }
 
     public BankAccount createBankAccount(String email, String profileId, BankAccountRequest request) {
+        clearPreviousNomination(email, profileId, request);
         return create(email, profileId, request, new BankAccount(), bankAccountRepository);
     }
 
     public BankAccount replaceBankAccount(String email, String profileId, String id, BankAccountRequest request) {
+        clearPreviousNomination(email, profileId, request);
         return replace(email, profileId, id, request, bankAccountRepository);
+    }
+
+    private void clearPreviousNomination(String email, String profileId, BankAccountRequest request) {
+        if (Boolean.TRUE.equals(request.nominatedForRefund())) {
+            taxProfileService.lockForRefundNomination(email, profileId);
+            bankAccountRepository.findByProfileId(profileId).forEach(account -> account.setNominatedForRefund(false));
+        }
     }
 
     @Transactional(readOnly = true)

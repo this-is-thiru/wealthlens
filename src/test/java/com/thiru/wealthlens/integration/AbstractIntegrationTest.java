@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.profitloss.repository.ProfitAndLossRepository;
+import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.HeldTradeSource;
@@ -327,6 +328,45 @@ public abstract class AbstractIntegrationTest {
                 .brokerName(brokerName)
                 .appliedAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build());
+    }
+
+    protected String waitingSale(String email, String holderId, BrokerName broker, String isin, double quantity) {
+        LocalDate date = LocalDate.of(2025, 5, 2);
+        AssetRequest request = new AssetRequest();
+        request.setEmail(email);
+        request.setStockCode("ACME");
+        request.setStockName("Acme Ltd");
+        request.setIsin(isin);
+        request.setExchangeName("NSE");
+        request.setBrokerName(broker);
+        request.setAccountHolderId(holderId);
+        request.setAssetType(AssetType.EQUITY);
+        request.setTransactionType(TransactionType.SELL);
+        request.setQuantity(quantity);
+        request.setPrice(150.0);
+        request.setTransactionDate(date);
+        request.setIdempotencyKey("broker-trade:" + holderId + "-" + broker);
+
+        PendingTradeEntity sale = new PendingTradeEntity();
+        sale.setEmail(email);
+        sale.setStatus(PendingTradeStatus.PENDING);
+        sale.setReasonCode(PendingReasonCode.EXCEEDS_HOLDING);
+        sale.setReason("Sale exceeds holding");
+        sale.setSource(HeldTradeSource.BROKER_IMPORT);
+        sale.setTradeFlow(TradeFlow.V2);
+        sale.setIdempotencyKey(request.getIdempotencyKey());
+        sale.setStockCode(request.getStockCode());
+        sale.setStockName(request.getStockName());
+        sale.setAssetType(request.getAssetType());
+        sale.setBrokerName(broker);
+        sale.setAccountHolderId(holderId);
+        sale.setTransactionType(TransactionType.SELL);
+        sale.setQuantity(quantity);
+        sale.setPrice(request.getPrice());
+        sale.setTransactionDate(date);
+        sale.setExecutedAt(date.atTime(4, 45));
+        sale.setAssetRequest(request);
+        return pendingTradeRepository.save(sale).getId();
     }
 
     /** Saves a fixture awaiting-corporate-action pending trade from a legacy {@link TransactionEntity} template (W-540b1). */

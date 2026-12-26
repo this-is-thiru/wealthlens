@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.tax.planning.profile.BankAccount;
 import com.thiru.wealthlens.tax.planning.profile.BankAccountRepository;
 import com.thiru.wealthlens.tax.planning.profile.EmployerRepository;
 import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfile;
@@ -279,6 +280,64 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
         });
         assertThat(newWithoutPan.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(newWithoutTan.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    private static String bankAccount(String name, boolean nominated) {
+        return """
+                {"bankName":"%s","kind":"SAVINGS","nominatedForRefund":%s}
+                """.formatted(name, nominated);
+    }
+
+    @Test
+    void replaceBankAccount_whenNominatedForRefund_takesTheMarkOffTheProfilesOthers() {
+        // Given
+        String profile = createdProfileId();
+        String path = "/profiles/" + profile + "/bank-accounts";
+        call(HttpMethod.POST, OWNER, path, bankAccount("A", true));
+        call(HttpMethod.POST, OWNER, path, bankAccount("B", false));
+        String second = bankAccounts.findByProfileId(profile).stream().filter(bank -> bank.getBankName().equals("B"))
+                .findFirst().orElseThrow().getId();
+
+        // When
+        ResponseEntity<String> answer = call(HttpMethod.PUT, OWNER, path + "/" + second, bankAccount("B", true));
+
+        // Then
+        assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(bankAccounts.findByProfileId(profile)).extracting(BankAccount::getBankName, BankAccount::isNominatedForRefund)
+                .containsExactlyInAnyOrder(tuple("A", false), tuple("B", true));
+    }
+
+    @Test
+    void createBankAccount_whenNominatedForRefund_leavesAnotherProfilesAccountMarked() {
+        // Given
+        String first = createdProfileId();
+        call(HttpMethod.POST, OWNER, "/profiles/" + first + "/bank-accounts", bankAccount("A", true));
+        call(HttpMethod.POST, OWNER, "/profiles", profile("PQRST5678K"));
+        String second = profiles.findAll().stream().map(TaxpayerProfile::getId).filter(id -> !first.equals(id)).findFirst().orElseThrow();
+
+        // When
+        ResponseEntity<String> answer = call(HttpMethod.POST, OWNER, "/profiles/" + second + "/bank-accounts", bankAccount("B", true));
+
+        // Then
+        assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(bankAccounts.findAll()).extracting(BankAccount::getProfileId, BankAccount::isNominatedForRefund)
+                .containsExactlyInAnyOrder(tuple(first, true), tuple(second, true));
+    }
+
+    @Test
+    void createBankAccount_whenNotNominated_leavesTheMarkedAccount() {
+        // Given
+        String profile = createdProfileId();
+        String path = "/profiles/" + profile + "/bank-accounts";
+        call(HttpMethod.POST, OWNER, path, bankAccount("A", true));
+
+        // When
+        ResponseEntity<String> answer = call(HttpMethod.POST, OWNER, path, bankAccount("B", false));
+
+        // Then
+        assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(bankAccounts.findByProfileId(profile)).extracting(BankAccount::getBankName, BankAccount::isNominatedForRefund)
+                .containsExactlyInAnyOrder(tuple("A", true), tuple("B", false));
     }
 
     /** W-482: a full number sent as the masked one is refused, never stored, answered or logged. */

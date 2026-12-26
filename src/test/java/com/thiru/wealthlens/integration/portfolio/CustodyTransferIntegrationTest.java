@@ -6,10 +6,12 @@ import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
@@ -67,6 +69,28 @@ class CustodyTransferIntegrationTest extends AbstractIntegrationTest {
         body.put("dpCharge", 15.0);
         body.put("notes", "broker move");
         return body;
+    }
+
+    @Test
+    void record_whenACustodyTransferCoversAWaitingSale_recordsTheSaleAndNamesIt() {
+        // Given
+        AssetEntity source = sourceLot(10);
+        String holder = source.getAccountHolderId();
+        putOnFile(List.of(Map.of("kind", "ISIN", "value", source.getIsin(), "stockCode", "ACME")));
+        String sale = waitingSale(OWNER, holder, BrokerName.UPSTOX, source.getIsin(), 4);
+
+        // When
+        ResponseEntity<String> response = call(OWNER, HttpMethod.POST, ROUTE, request(10));
+
+        // Then
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(201);
+        JsonNode released = JSON.readTree(response.getBody()).get("released");
+        assertThat(released.size()).isEqualTo(1);
+        assertThat(released.get(0).get("id").asString()).isEqualTo(sale);
+        assertThat(released.get(0).get("status").asString()).isEqualTo("RECORDED");
+        assertThat(pendingTradeRepository.findById(sale).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.RECORDED);
+        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.UPSTOX, holder))
+                .extracting(AssetEntity::getQuantity).containsExactly(6.0);
     }
 
     @Test
