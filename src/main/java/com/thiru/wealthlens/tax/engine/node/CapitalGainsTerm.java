@@ -88,9 +88,16 @@ public final class CapitalGainsTerm {
             return deemed(ctx, row.get(), facts, gain, lines);
         }
         int months = RuleDefinitions.require(definition, ShortTermHoldingPeriod.class, row.get().id()).months();
+        return measured(ctx, row.get(), bucket, gain, lines, months);
+    }
+
+    static BucketOutcome.TermDecision measured(NodeContext ctx, RuleRow row, CapitalGainsInput.Bucket bucket,
+                                                Money gain, List<TraceLine> lines, int months) {
+        BucketFacts facts = bucket.facts();
+        LocalDate heldSince = CapitalGainsPreviousOwner.heldSince(ctx, bucket);
         boolean longTerm = !facts.transferredOn().isBefore(longTermFrom(heldSince, months));
         Term term = longTerm ? Term.LONG_TERM : Term.SHORT_TERM;
-        lines.add(ctx.traceLine(lines.size() + 1, row.get().id(), StepKind.MEASURE, gain, gain)
+        lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, gain, gain)
                 .withLimitedBy("Held " + heldSince + " → " + facts.transferredOn() + ": "
                         + (longTerm ? "more than " : "not more than ") + months + " months, " + term
                         + " (calendar months, D-303)"
@@ -101,7 +108,7 @@ public final class CapitalGainsTerm {
                         Map.of("bought", new ReasonFact.DateFact(heldSince), "sold",
                                 new ReasonFact.DateFact(facts.transferredOn()), "months",
                                 new ReasonFact.CountFact(months)))));
-        return new BucketOutcome.TermDecision(term, row.get().id(), Optional.of(months));
+        return new BucketOutcome.TermDecision(term, row.id(), Optional.of(months));
     }
 
     /** A bucket the row deems short-term whatever its holding (1961 s.50AA; 2025 s.76(1)): no period is counted. */

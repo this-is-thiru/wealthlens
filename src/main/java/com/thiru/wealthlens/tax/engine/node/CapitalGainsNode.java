@@ -250,7 +250,9 @@ public final class CapitalGainsNode implements ComputationNode {
             if (leftOutBy.isPresent()) {
                 outcomes.add(outcome(ctx, bucket, gain, Optional.empty(), leftOutBy, Optional.empty()));
             } else {
-                BucketOutcome.TermDecision decision = CapitalGainsTerm.of(ctx, bucket, gain.gain(), lines);
+                BucketOutcome.TermDecision decision = CapitalGainsGrandfathering.offerTerm(ctx, position,
+                        grandfatheringFacts(bucket, Term.LONG_TERM), gain.gain(), lines)
+                        .orElseGet(() -> CapitalGainsTerm.of(ctx, bucket, gain.gain(), lines));
                 requireBoundedDateDecided(ctx, bucket.facts(), decision);
                 Term term = decision.term();
                 ItemFacts facts = grandfatheringFacts(bucket, term);

@@ -19,6 +19,45 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity, String>, JpaSpecificationExecutor<TradeOutcomeEntity> {
 
+    @Query("SELECT DISTINCT t.sellDate FROM TradeOutcomeEntity t WHERE t.email = :email"
+            + " AND t.accountHolderId = :holder AND t.stockCode = :stock")
+    List<LocalDate> saleDatesForShare(@Param("email") String email, @Param("holder") String holder, @Param("stock") String stock);
+
+    /** Only explicit declarations flow down live custody links. UNION also ends a repeated path. */
+    @Query(nativeQuery = true, value = """
+            WITH RECURSIVE evidence(entry_id, body, mode, prior_route, date_bound) AS (
+                (SELECT id, share_evidence_json, NULL, NULL, NULL FROM portfolio.transactions
+                 WHERE email = :email AND account_holder_id = :holder AND voided_at IS NULL AND share_evidence_json IS NOT NULL
+                 UNION ALL
+                 SELECT id, share_evidence_json,
+                        CASE reason_code WHEN 'GIFT' THEN 'GIFT' WHEN 'FAMILY_TRANSFER' THEN 'GIFT'
+                             WHEN 'ESOP_CREDIT' THEN 'ESOP' ELSE acquisition_mode END,
+                        previous_owner_acquisition, acquisition_date_bound
+                 FROM portfolio.security_movements
+                 WHERE email = :email AND account_holder_id = :holder AND NOT voided AND share_evidence_json IS NOT NULL)
+                UNION
+                SELECT l.destination_lot_id, e.body, e.mode, e.prior_route, e.date_bound FROM evidence e
+                JOIN portfolio.custody_transfer_lots l ON l.source_lot_id = e.entry_id
+                JOIN portfolio.custody_transfers t ON t.id = l.transfer_id
+                WHERE t.email = :email AND t.account_holder_id = :holder AND NOT t.voided
+            )
+            SELECT entry_id AS "entryId", body, mode, prior_route AS "priorRoute", date_bound AS "dateBound" FROM evidence
+            """)
+    List<RecordedEvidence> shareEvidence(@Param("email") String email, @Param("holder") String holder);
+
+    /** The entry or destination lot that carries a declaration. */
+    interface RecordedEvidence {
+        String getEntryId();
+
+        String getBody();
+
+        String getMode();
+
+        String getPriorRoute();
+
+        String getDateBound();
+    }
+
     List<TradeOutcomeEntity> findByEmail(String email);
 
     List<TradeOutcomeEntity> findByEmailAndStockCodeIn(String email, Collection<String> stockCodes);

@@ -295,7 +295,7 @@ class GrandfatheredCapitalGainsTest {
         List<RuleVersion> versions = existing.versions().stream().map(version -> {
             GrandfatheredCost def = (GrandfatheredCost) version.definition().orElseThrow();
             GrandfatheredCost updated = new GrandfatheredCost(def.valuedOn(), def.part(), def.indexedToYear(),
-                    def.indexedFromDate(), def.indexedAcquisitions(), def.acrossExchanges(), lastTradedBefore);
+                    def.indexedFromDate(), def.indexedAcquisitions(), def.unlisted(), def.acrossExchanges(), lastTradedBefore);
             return new RuleVersion(version.validity(), version.regimes(), version.cap(), version.relief(),
                     version.rounding(), Optional.of(updated), version.conditions(), version.provision1961(),
                     version.provision2025(), version.introducedBy(), version.legalStatus(),
