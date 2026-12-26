@@ -208,6 +208,30 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void resolve_whenOneWaitingTradeGoesThroughAndTheNextCannot_namesBoth() {
+        // Given — a sale to drop, then a purchase of 7 and a sale of 9 that waited behind it
+        PendingTradeEntity dropped = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:dropped",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+        PendingTradeEntity buy = savePending("INFY", PendingReasonCode.WAITING_BEHIND, "broker-trade:buy",
+                TransactionType.BUY, 7, 120.0, LocalDate.of(2025, 5, 3));
+        PendingTradeEntity tooMany = savePending("INFY", PendingReasonCode.WAITING_BEHIND, "broker-trade:too-many",
+                TransactionType.SELL, 9, 150.0, LocalDate.of(2025, 5, 4));
+
+        // When / Then
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + dropped.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE")).exchange().expectStatus().isEqualTo(200).expectBody()
+                .jsonPath("$.releasedCount").isEqualTo(1)
+                .jsonPath("$.released.length()").isEqualTo(1)
+                .jsonPath("$.released[0].id").isEqualTo(buy.getId())
+                .jsonPath("$.released[0].status").isEqualTo("RECORDED")
+                .jsonPath("$.stillWaiting.length()").isEqualTo(1)
+                .jsonPath("$.stillWaiting[0].id").isEqualTo(tooMany.getId())
+                .jsonPath("$.stillWaiting[0].status").isEqualTo("PENDING")
+                .jsonPath("$.stillWaiting[0].reasonCode").isEqualTo("EXCEEDS_HOLDING");
+    }
+
+    @Test
     void resolve_notATrade_keepsKeySettledIsIdempotentAndRefusesConflictingResolution() {
         // Given
         PendingTradeEntity pending = savePending("BAJAJ", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:bajaj-ret",

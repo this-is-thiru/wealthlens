@@ -29,7 +29,9 @@ public record CustodyTransferResponse(
         String notes,
         boolean voided,
         LocalDateTime createdAt,
-        List<CustodyTransferLotResponse> lots) {
+        List<CustodyTransferLotResponse> lots,
+        LocalDateTime voidedAt,
+        String voidReason) {
 
     /** One moved lot link, with the copied cost and charge facts. */
     public record CustodyTransferLotResponse(
@@ -56,6 +58,7 @@ public record CustodyTransferResponse(
         return new CustodyTransferResponse(row.getId(), row.getAccountHolderId(), row.getFromBroker(), row.getToBroker(),
                 row.getAssetType(), row.getStockCode(), row.getStockName(), row.getIsin(), row.getQuantity(),
                 row.getTransferDate(), row.getDpCharge(), row.getNotes(), row.isVoided(),
-                row.getAuditMetadata() == null ? null : row.getAuditMetadata().getCreatedAt(), lots);
+                row.getAuditMetadata() == null ? null : row.getAuditMetadata().getCreatedAt(), lots,
+                row.getVoidedAt(), row.getVoidReason());
     }
 }

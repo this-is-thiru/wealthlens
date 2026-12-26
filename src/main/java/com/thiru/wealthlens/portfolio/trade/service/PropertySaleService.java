@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.portfolio.trade.service;
 
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
@@ -18,6 +20,7 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -58,6 +61,7 @@ public class PropertySaleService {
 
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final AccountHolders accountHolders;
+    private final Clock clock;
 
     /**
      * Saves the sale's row.
@@ -67,6 +71,10 @@ public class PropertySaleService {
      */
     public String recordSale(UserMail userMail, PropertySaleRequest request) {
         requireWellFormed(request);
+        if (request.getTransferredOn().isAfter(LocalDate.now(clock))) {
+            throw EntryRefusal.of(EntryRefusalReason.DATED_IN_THE_FUTURE,
+                    "A property sale cannot be dated in the future: " + request.getTransferredOn());
+        }
         AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), Optional.ofNullable(request.getAccountHolderId()));
         TradeOutcomeEntity row = rowOf(userMail.getEmail(), request, holder);
         if (tradeOutcomeRepository.existsById(row.getId())) {

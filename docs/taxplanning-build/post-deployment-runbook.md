@@ -177,6 +177,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
 | W-740 to W-744 | B, `m1.75` | none | Nothing: two new document routes, one optional field on four requests, more parameters and fields; the document routes answer 503 while documents are off |
+| W-719, W-730 to W-733 | A, `m1.104` | V82 | Nothing by hand: V82 adds four empty columns at the start, `voided_at` and `void_reason` on `portfolio.security_movements` and `portfolio.custody_transfers`; back by the dump taken before |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
