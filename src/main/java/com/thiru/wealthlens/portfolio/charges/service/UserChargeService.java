@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeHistoryFilter;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
@@ -93,19 +94,12 @@ public class UserChargeService {
                 : userChargeRepository.findByEmailAndTransactionDateBetweenAndAssetType(email, from, to, assetType, newestFirst);
     }
 
-    /**
-     * A page of {@link #findHistory(String, LocalDate, LocalDate, AssetType, Pageable)} narrowed to the rows whose stock, trade id,
-     * broker or rate card contains {@code text}, every row when it is null or blank (W-660), and with {@code gapsOnly} to the rows
-     * {@link #findGaps} lists (W-664).
-     */
-    public Page<UserChargeEntity> searchHistory(String email, LocalDate from, LocalDate to, AssetType assetType, String text,
-            boolean gapsOnly, Pageable pageable) {
-        Optional<String> wanted = Optional.ofNullable(text).map(String::strip).filter(typed -> !typed.isEmpty());
-        if (wanted.isEmpty() && !gapsOnly) {
-            return findHistory(email, from, to, assetType, pageable);
+    /** A page of the history, newest first, narrowed to the rows the filter keeps. */
+    public Page<UserChargeEntity> searchHistory(String email, ChargeHistoryFilter filter, Pageable pageable) {
+        if (filter.search() == null && filter.accountHolderId() == null && !filter.gapsOnly()) {
+            return findHistory(email, filter.from(), filter.to(), filter.assetType(), pageable);
         }
-        ChargeHistorySearch search = new ChargeHistorySearch(email, DatePeriod.of(from, to), Optional.ofNullable(assetType), wanted, gapsOnly);
-        return userChargeRepository.findAll(search.matching(), newestFirst(pageable));
+        return userChargeRepository.findAll(new ChargeHistorySearch(email, filter).matching(), newestFirst(pageable));
     }
 
     /** Newest first, the id breaking a tie (W-358c3b, D-861 C3a). */

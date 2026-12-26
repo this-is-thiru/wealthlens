@@ -1,12 +1,11 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeHistoryFilter;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeCodeTotal;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeTotalsResponse;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeCatalogueEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeCatalogueRepository;
-import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
-import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -27,10 +26,10 @@ public class ChargeTotalsService {
     private final UserChargeService userChargeService;
     private final ChargeCatalogueRepository chargeCatalogueRepository;
 
-    /** The totals of the rows {@link UserChargeService#findHistory(String, LocalDate, LocalDate, AssetType, org.springframework.data.domain.Pageable)} pages over. */
-    public ChargeTotalsResponse totals(String email, LocalDate from, LocalDate to, AssetType assetType) {
+    /** The totals of the rows {@link UserChargeService#searchHistory} pages over with the same filter. */
+    public ChargeTotalsResponse totals(String email, ChargeHistoryFilter filter) {
         List<UserChargeEntity> charges = userChargeService
-                .findHistory(email, from, to, assetType, PageRequest.of(0, Integer.MAX_VALUE)).getContent();
+                .searchHistory(email, filter, PageRequest.of(0, Integer.MAX_VALUE)).getContent();
         // Retired codes too: rows recorded before a code was retired still carry it
         Map<String, ChargeCatalogueEntity> catalogue = chargeCatalogueRepository.findAll().stream()
                 .collect(Collectors.toMap(ChargeCatalogueEntity::getCode, Function.identity()));

@@ -178,6 +178,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 |---|---|---|---|
 | W-725, W-727, W-728, W-729 | B, `m1.75` | none | Nothing: three new reads and optional parameters on two lists |
 | W-710 to W-713 | A, `m1.102` | none | Nothing: two new lists, a workbook route and optional parameters on three lists |
+| W-740 to W-744 | B, `m1.75`, after `m1.96` | none | Nothing: two new document routes, one optional field on four requests, more parameters and fields; the document routes answer 503 while documents are off |
 | W-714 to W-718 | A, `m1.103` | none | Nothing: a correction dated after today is refused, and two new routes and more fields in answers |
 | W-719, W-730 to W-733 | A, `m1.104` | V82 | Nothing by hand: V82 adds four empty columns at the start, `voided_at` and `void_reason` on `portfolio.security_movements` and `portfolio.custody_transfers`; back by the dump taken before |
 

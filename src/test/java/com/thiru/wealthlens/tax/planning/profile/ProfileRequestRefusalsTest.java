@@ -52,24 +52,24 @@ class ProfileRequestRefusalsTest {
 
     @Test
     void applyTo_whenAFamilyMemberLacksARelationship_refusesNamingIt() {
-        assertRefused(() -> new FamilyMemberRequest("Asha", null, BORN, null, null, null, null, null, null).applyTo(new FamilyMember()),
+        assertRefused(() -> new FamilyMemberRequest("Asha", null, BORN, null, null, null, null, null, null, null).applyTo(new FamilyMember()),
                 "A family member needs a relationship");
     }
 
     @Test
     void applyTo_whenAFamilyMemberLacksADateOfBirth_refusesNamingIt() {
-        assertRefused(() -> new FamilyMemberRequest("Asha", FamilySnapshot.Relationship.SPOUSE, null, null, null, null, null, null, null)
+        assertRefused(() -> new FamilyMemberRequest("Asha", FamilySnapshot.Relationship.SPOUSE, null, null, null, null, null, null, null, null)
                 .applyTo(new FamilyMember()), "A family member needs a date of birth");
     }
 
     @Test
     void applyTo_whenAnEmployerLacksAType_refusesNamingIt() {
-        assertRefused(() -> new EmployerRequest("Acme", "BLRA12345B", null, null, null).applyTo(new Employer()), "An employer needs a type");
+        assertRefused(() -> new EmployerRequest("Acme", "BLRA12345B", null, null, null, null).applyTo(new Employer()), "An employer needs a type");
     }
 
     @Test
     void applyTo_whenALenderLacksAKind_refusesNamingIt() {
-        assertRefused(() -> new LenderRequest("A bank", null, null, null).applyTo(new Lender()), "A lender needs a kind");
+        assertRefused(() -> new LenderRequest("A bank", null, null, null, null).applyTo(new Lender()), "A lender needs a kind");
     }
 
     @Test
@@ -106,6 +106,12 @@ class ProfileRequestRefusalsTest {
 
     @Test
     void applyTo_whenALandlordLacksAName_refusesNamingIt() {
-        assertRefused(() -> new LandlordRequest(null, null, null, null).applyTo(new Landlord()), "A name is required");
+        assertRefused(() -> new LandlordRequest(null, null, null, null, null).applyTo(new Landlord()), "A name is required");
+    }
+
+    @Test
+    void applyTo_whenAPanIsSentWithItsRemoval_refuses() {
+        assertRefused(() -> new LandlordRequest("Ravi", null, "PQRST5678K", null, true).applyTo(new Landlord()),
+                "Send a PAN or removePan, not both");
     }
 }

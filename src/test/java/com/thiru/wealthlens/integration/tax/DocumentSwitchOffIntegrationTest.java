@@ -51,6 +51,8 @@ class DocumentSwitchOffIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         assertThat(status(HttpMethod.POST, "/documents", form, MediaType.MULTIPART_FORM_DATA)).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(status(HttpMethod.GET, "/documents?profileId=p", null, MediaType.APPLICATION_JSON)).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(status(HttpMethod.DELETE, "/documents/d", null, MediaType.APPLICATION_JSON)).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(status(HttpMethod.GET, "/documents/d/parse", null, MediaType.APPLICATION_JSON)).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(status(HttpMethod.POST, "/documents/d/confirm",
                 "{\"attemptId\": \"a\", \"accepted\": [], \"corrected\": {}, \"rejected\": []}", MediaType.APPLICATION_JSON))

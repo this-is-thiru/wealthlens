@@ -88,7 +88,9 @@ public class ParseDocuments implements TaxJob {
         try {
             content = bytes.read(document.documentId());
         } catch (IllegalStateException e) {
-            context.refuse(JobFailure.forDocument(document.documentId()), e.getMessage());
+            if (documents.existsById(document.documentId())) {
+                context.refuse(JobFailure.forDocument(document.documentId()), e.getMessage());
+            }
             return;
         }
         if (!content.sha256().equals(document.sha256())) {
@@ -126,7 +128,12 @@ public class ParseDocuments implements TaxJob {
                 List.of(reason));
     }
 
+    /** Nothing is kept of a document its owner deleted while it was being read (W-742). */
     private void save(ParseAttempt attempt) {
+        if (!documents.existsById(attempt.documentId())) {
+            log.info("Job {} kept no attempt at document {}, deleted meanwhile", name(), attempt.documentId());
+            return;
+        }
         attempts.save(StoredParseAttempt.of(attempt));
         log.info("Job {} recorded a {} attempt at document {}", name(), attempt.outcome(), attempt.documentId());
     }
