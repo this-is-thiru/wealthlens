@@ -6,6 +6,6 @@ public enum CorporateActionPerformOutcome {
     PERFORMED,
     /** The action had already been applied for this broker; nothing was written. */
     ALREADY_PERFORMED,
-    /** A trade dated before the action's record date is still waiting, so the action was left unapplied. */
+    /** The action was left unapplied, such as while a trade of its stock waits for an answer; the reason says why. */
     SKIPPED
 }

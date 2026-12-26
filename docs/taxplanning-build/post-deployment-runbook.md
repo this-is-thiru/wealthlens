@@ -178,6 +178,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 |---|---|---|---|
 | W-740 to W-744 | B, `m1.75` | none | Nothing: two new document routes, one optional field on four requests, more parameters and fields; the document routes answer 503 while documents are off |
 | W-719, W-730 to W-733 | A, `m1.104` | V82 | Nothing by hand: V82 adds four empty columns at the start, `voided_at` and `void_reason` on `portfolio.security_movements` and `portfolio.custody_transfers`; back by the dump taken before |
+| W-734 to W-738 | A, `m1.105` | V83 | Nothing by hand, and only after V82 (`m1.104`): V83 adds three empty columns at the start, `held_quantity`, `missing_from` and `missing_to` on `portfolio.pending_trades`; back by the dump taken before |
 | W-739, W-760 to W-762 | A, `m1.106` | none | §1.94, a read-only look for a company event applied before its ex-date; nothing else |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**

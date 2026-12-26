@@ -48,7 +48,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "security movement opening position", "lot cost evidence", "pending trade instrument kind", "covered periods", "instrument valuations", "previous owner acquisition", "instrument business trusts", "instrument valuation exchanges",
                 "instrument maturities", "instruments", "pending credits and buybacks",
                 "staged exchange code", "instrument facts", "instrument links",
-                "charge schedule instrument kind", "schemas of three modules", "voided when and why");
+                "charge schedule instrument kind", "schemas of three modules", "voided when and why", "pending sale shortfall");
     }
 
     @Test

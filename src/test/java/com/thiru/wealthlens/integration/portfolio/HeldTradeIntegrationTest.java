@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.integration.portfolio;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
@@ -47,8 +47,6 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.hamcrest.Matcher;
-import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -358,21 +356,55 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void performPendingCorporateActions_whenTheStockHasHeldRows_refusesThem() {
-        // Given — a split of ACME in the quarter, and a held ACME row
-        CorporateActionEntity split = new CorporateActionEntity();
-        split.setStockCode("ACME");
-        split.setType(CorporateActionType.STOCK_SPLIT);
-        split.setAssetType(AssetType.EQUITY);
-        split.setRatio("1:2");
-        split.setRecordDate(LocalDate.of(2025, 6, 20));
-        corporateActionRepository.save(split);
+    void performPendingCorporateActions_whenOneStockHasHeldRows_skipsItsActionAndAppliesTheOthers() {
+        // Given — splits of ACME and BETA in the quarter, 10 ACME and 3 BETA held, and an ACME row waiting for an answer
+        split("ACME");
+        split("BETA");
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
+        enterByHand("BETA", "BUY", 3, 50, "2025-05-02");
         importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).expectStatus().isEqualTo(200);
 
-        // When / Then
-        send("PUT", USER, "/api/v1/me/corporate-actions/perform", "{\"month\":\"APRIL\",\"year\":2025,\"brokerName\":\"ZERODHA\"}")
-                .statusCode(400).body(containsString("ACME with ZERODHA has trades held"));
+        // When
+        DocumentContext answer = JsonPath.parse(send("PUT", USER, "/api/v1/me/corporate-actions/perform",
+                "{\"month\":\"APRIL\",\"year\":2025,\"brokerName\":\"ZERODHA\"}").statusCode(200).body());
+
+        // Then — two for one: BETA's 3 are 6, and ACME's 10 are untouched
+        assertThat(answer.<List<String>>read("$.actions[?(@.stockCode == 'ACME')].outcome")).containsExactly("SKIPPED");
+        assertThat(answer.<List<String>>read("$.actions[?(@.stockCode == 'ACME')].reason")).singleElement().asString()
+                .contains("ACME with ZERODHA has trades held");
+        assertThat(answer.<List<String>>read("$.actions[?(@.stockCode == 'BETA')].outcome")).containsExactly("PERFORMED");
+        assertThat(lotsOf(USER)).extracting(AssetEntity::getStockCode, AssetEntity::getQuantity)
+                .containsExactlyInAnyOrder(tuple("ACME", 10.0), tuple("BETA", 6.0));
+    }
+
+    @Test
+    void addTransactionV2_whenAnEarlierSplitWaitsForAnotherHoldersRow_isRefusedAndRecordsNothing() {
+        // Given — a split of ACME, and a waiting ACME row of the first holder
+        enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).expectStatus().isEqualTo(200);
+        split("ACME");
+        Map<String, Object> secondHolders = trade("ACME", "BUY", 1, 60, "2025-07-01");
+        secondHolders.put("accountHolderId", holderId(USER, "Holder Two"));
+
+        // When / Then — the split is due before the trade and cannot be applied, so neither is recorded
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(secondHolders).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("ACME with ZERODHA has trades held"));
+        assertThat(transactionsOf(USER)).hasSize(1);
+        assertThat(lotsOf(USER)).extracting(AssetEntity::getQuantity).containsExactly(10.0);
+    }
+
+    /** One old share becomes two, on 20 June 2025. */
+    private void split(String stockCode) {
+        CorporateActionEntity split = new CorporateActionEntity();
+        split.setStockCode(stockCode);
+        split.setType(CorporateActionType.STOCK_SPLIT);
+        split.setAssetType(AssetType.EQUITY);
+        split.setRatio("2:1");
+        split.setRecordDate(LocalDate.of(2025, 6, 20));
+        split.setExDate(LocalDate.of(2025, 6, 20));
+        split.setPriority(1);
+        corporateActionRepository.save(split);
     }
 
     @Test
@@ -766,11 +798,6 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         Answer statusCode(int expected) {
             assertThat(response.statusCode()).as(response.body()).isEqualTo(expected);
-            return this;
-        }
-
-        Answer body(Matcher<String> matcher) {
-            MatcherAssert.assertThat(response.body(), matcher);
             return this;
         }
 

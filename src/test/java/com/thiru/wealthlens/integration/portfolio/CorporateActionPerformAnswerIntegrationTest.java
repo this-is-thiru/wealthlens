@@ -124,6 +124,60 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
     }
 
     @Test
+    void performOne_whenTwoSplitsAreInTheQuarter_appliesTheChosenOneAlone() {
+        // Given: 10 of each bought before its split
+        trade("INFY", "BUY", 10, 1000, "2024-01-01");
+        trade("RELIANCE", "BUY", 10, 1000, "2024-01-01");
+        String chosen = split("INFY", LocalDate.of(2024, 2, 1)).getId();
+        String other = split("RELIANCE", LocalDate.of(2024, 2, 1)).getId();
+
+        // When
+        ResponseEntity<String> answered = call(HttpMethod.PUT, ACTIONS + "/" + chosen + "/perform?brokerName=ZERODHA", "USER", null);
+
+        // Then
+        assertThat(answered.getStatusCode().value()).as(answered.getBody()).isEqualTo(200);
+        JsonNode action = JSON.readTree(answered.getBody());
+        assertThat(action.get("corporateActionId").asString()).isEqualTo(chosen);
+        assertThat(action.get("outcome").asString()).isEqualTo("PERFORMED");
+        assertThat(action.get("holdings").size()).isEqualTo(1);
+        assertThat(portfolioRepository.findByEmail(EMAIL)).extracting(AssetEntity::getStockCode, AssetEntity::getQuantity)
+                .containsExactlyInAnyOrder(tuple("INFY", 20.0), tuple("RELIANCE", 10.0));
+        JsonNode stillToApply = get(ACTIONS + "/held?applied=false").get("content");
+        assertThat(stillToApply.size()).isEqualTo(1);
+        assertThat(stillToApply.get(0).get("action").get("id").asString()).isEqualTo(other);
+    }
+
+    @Test
+    void performOne_whenItsExDateIsAhead_skipsItAndChangesNothing() {
+        // Given
+        trade("INFY", "BUY", 10, 1000, "2024-01-01");
+        String ahead = split("INFY", LocalDate.of(2099, 2, 1)).getId();
+
+        // When
+        JsonNode action = JSON.readTree(call(HttpMethod.PUT, ACTIONS + "/" + ahead + "/perform?brokerName=ZERODHA", "USER", null).getBody());
+
+        // Then
+        assertThat(action.get("outcome").asString()).isEqualTo("SKIPPED");
+        assertThat(action.get("reason").asString()).isEqualTo("action ex-date has not arrived");
+        assertThat(portfolioRepository.findByEmail(EMAIL)).extracting(AssetEntity::getQuantity).containsExactly(10.0);
+    }
+
+    @Test
+    void performOne_whenItIsADividend_isRefused() {
+        // Given
+        CorporateActionEntity dividend = split("INFY", LocalDate.of(2024, 2, 1));
+        dividend.setType(CorporateActionType.DIVIDEND);
+        corporateActionRepository.save(dividend);
+
+        // When
+        ResponseEntity<String> answered = call(HttpMethod.PUT, ACTIONS + "/" + dividend.getId() + "/perform?brokerName=ZERODHA", "USER", null);
+
+        // Then
+        assertThat(answered.getStatusCode().value()).isEqualTo(400);
+        assertThat(answered.getBody()).contains("A DIVIDEND is not applied to a holding");
+    }
+
+    @Test
     void corporateActions_whenSearched_answersThoseMatchingEveryPartAlone() {
         // Given
         String inFebruary = split("INFY", LocalDate.of(2024, 2, 1)).getId();

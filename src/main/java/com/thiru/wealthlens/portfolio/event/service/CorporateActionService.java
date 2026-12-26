@@ -313,17 +313,26 @@ public class CorporateActionService {
         return corporateActionRepository.findByTypeInAndRecordDateBetween(CorporateActionType.FILTERABLE_CORPORATE_ACTIONS, start, transactionDate);
     }
 
+    /** Applies the one action a user chose at one broker, as the quarter's run applies it there (W-735). */
+    @Transactional
+    public PerformedAction performForBroker(String email, String id, BrokerName brokerName) {
+        CorporateActionEntity action = getCorporateActionDetails(id);
+        if (!CorporateActionType.FILTERABLE_CORPORATE_ACTIONS.contains(action.getType())) {
+            throw new BadRequestException("A " + action.getType() + " is not applied to a holding");
+        }
+        return performPendingCorporateAction(email, action, brokerName);
+    }
+
     /** Applies one action for one broker in the caller's transaction or a new transaction for a direct call. */
     @Transactional
     public PerformedAction performPendingCorporateAction(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
 
-        heldTradeService.requireNoneOpenFor(email, corporateAction.getStockCode(), brokerName);
+        Optional<String> waiting = heldTradeService.whyActionsWaitFor(email, corporateAction.getStockCode(), brokerName);
+        if (waiting.isPresent()) {
+            return performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.SKIPPED, waiting.get(), List.of());
+        }
         CorporateActionType corporateActionType = corporateAction.getType();
-        if (corporateActionType == CorporateActionType.STOCK_SPLIT || corporateActionType == CorporateActionType.BONUS
-                || corporateActionType == CorporateActionType.DEMERGER
-                || CorporateActionType.CONVERSION_ACTIONS.contains(corporateActionType)
-                || corporateActionType == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
-                || corporateActionType == CorporateActionType.BOND_FACE_VALUE_REDUCTION) {
+        if (CorporateActionType.FILTERABLE_CORPORATE_ACTIONS.contains(corporateActionType)) {
             if (corporateAction.getExDate() != null && corporateAction.getExDate().isAfter(LocalDate.now(clock))) {
                 return performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.SKIPPED,
                         "action ex-date has not arrived", List.of());

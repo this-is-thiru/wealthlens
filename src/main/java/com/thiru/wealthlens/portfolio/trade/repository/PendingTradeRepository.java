@@ -22,7 +22,8 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
 
     long countByEmailAndStatusAndReasonCodeIn(String email, PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes);
 
-    @Query("SELECT new com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount(p.reasonCode, COUNT(p)) FROM PendingTradeEntity p"
+    @Query("SELECT new com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount(p.reasonCode, COUNT(p),"
+            + " SUM(p.quantity * p.price)) FROM PendingTradeEntity p"
             + " WHERE p.email = :email AND p.status = :status GROUP BY p.reasonCode ORDER BY p.reasonCode")
     List<PendingReasonCount> countByReason(@Param("email") String email, @Param("status") PendingTradeStatus status);
 

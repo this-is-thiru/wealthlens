@@ -218,6 +218,10 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
                 .header("Authorization", "Bearer " + generateToken(USER)).GET().build(), 200);
         assertThat(pending).contains("EXCEEDS_HOLDING")
                 .contains("0 held on 2025-06-10, 40 sold; lots before the uncovered gap 2024-10-01 – 2025-05-31 are not counted");
+        DocumentContext sale = JsonPath.parse(pending);
+        assertThat(sale.read("$.content[0].heldQuantity", Double.class)).isEqualTo(0.0);
+        assertThat(sale.read("$.content[0].missingFrom", String.class)).isEqualTo("2024-10-01");
+        assertThat(sale.read("$.content[0].missingTo", String.class)).isEqualTo("2025-05-31");
         assertHolding(100);
 
         importCoveredFile(tradebook(), "2024-10-01", "2025-05-31").expectStatus().isEqualTo(200);

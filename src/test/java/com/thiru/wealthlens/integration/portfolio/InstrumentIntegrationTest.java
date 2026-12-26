@@ -131,6 +131,38 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(codesOf(listed("?search=" + isinFor("ZED").toLowerCase(Locale.ROOT)))).containsExactly("ZED");
     }
 
+    private ResponseEntity<String> choices(String search) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(generateToken("picks-a-stock@example.com", "USER"));
+        return exchange(URI.create(serverUrl + "/api/v1/me/portfolio/instruments?search=" + search), HttpMethod.GET,
+                new HttpEntity<>(headers), String.class);
+    }
+
+    @Test
+    void choices_whenAUserSearchesByName_givesTheCodeKindAndIsinOfThoseWithAnIsin() {
+        // Given — Alpha Power and Beta Power by name, Alpha alone with an ISIN; and a deposit another user typed
+        listed("");
+        instrumentAliasService.register(List.of(new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null, isinFor("ALPHA"), "ALPHA", null, null),
+                new InstrumentAliasRequest(InstrumentAliasKind.SCRIP_CODE, BrokerName.UPSTOX, "500001", "ALPHA", null, null)));
+
+        // When
+        JsonNode page = JSON.readTree(choices("%20pOWER").getBody());
+
+        // Then
+        assertThat(codesOf(page)).containsExactly("ALPHA");
+        JsonNode alpha = page.at("/content/0");
+        assertThat(alpha.get("name").asString()).isEqualTo("Alpha Power");
+        assertThat(alpha.get("kind").asString()).isEqualTo("COMPANY_SHARE");
+        assertThat(alpha.get("isins")).extracting(isin -> isin.get("isin").asString()).containsExactly(isinFor("ALPHA"));
+        assertThat(codesOf(JSON.readTree(choices("deposit").getBody()))).isEmpty();
+    }
+
+    @Test
+    void choices_whenNothingIsSearchedFor_isRefused() {
+        // When / Then
+        assertThat(choices("%20").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
     @Test
     void instruments_whenCodesAreNamed_listsThoseOnFileAndNoOther() {
         // When — "ALPH" is part of a code, and GONE is not on file
