@@ -2,10 +2,12 @@ package com.thiru.wealthlens.integration.portfolio;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import java.net.URI;
 import java.time.LocalDate;
@@ -136,6 +138,30 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
         assertThat(idsOf("type=STOCK_SPLIT")).hasSize(3);
         assertThat(idsOf("type=STOCK_SPLIT&ids=" + inFebruary)).containsExactly(inFebruary);
         assertThat(call(HttpMethod.GET, ACTIONS + "?from=2024-01-15", "USER", null).getStatusCode().value()).isEqualTo(400);
+    }
+
+    /** W-739: ex-date 5 March 2099 is ahead of any day this runs on, though the record date is in the quarter asked for. */
+    @Test
+    void perform_whenASplitsExDateIsAhead_skipsItAndAppliesTheOthers() {
+        // Given
+        trade("INFY", "BUY", 10, 1000, "2024-01-01");
+        trade("RELIANCE", "BUY", 3, 1000, "2024-01-01");
+        CorporateActionEntity ahead = split("INFY", LocalDate.of(2024, 2, 1));
+        ahead.setExDate(LocalDate.of(2099, 3, 5));
+        corporateActionRepository.save(ahead);
+        split("RELIANCE", LocalDate.of(2024, 2, 1));
+
+        // When
+        JsonNode actions = perform("JANUARY", 2024).get("actions");
+
+        // Then — 10 INFY stay 10; 3 RELIANCE split two for one are 6
+        Map<String, String> outcomes = new HashMap<>();
+        actions.forEach(action -> outcomes.put(action.get("stockCode").asString(), action.get("outcome").asString()));
+        assertThat(outcomes).isEqualTo(Map.of("INFY", "SKIPPED", "RELIANCE", "PERFORMED"));
+        actions.valueStream().filter(action -> "INFY".equals(action.get("stockCode").asString()))
+                .forEach(action -> assertThat(action.get("reason").asString()).isEqualTo("action ex-date has not arrived"));
+        assertThat(portfolioRepository.findByEmail(EMAIL)).extracting(AssetEntity::getStockCode, AssetEntity::getQuantity)
+                .containsExactlyInAnyOrder(tuple("INFY", 10.0), tuple("RELIANCE", 6.0));
     }
 
     private List<String> idsOf(String query) {

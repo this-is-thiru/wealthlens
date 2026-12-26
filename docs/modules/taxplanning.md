@@ -57,7 +57,8 @@ Every route in parts one to three, and the erasure route of part four, is in the
 ### Profiles and reference records (`profile/controller/`)
 
 Replacing a family member, employer, landlord or lender with `pan` left out or blank keeps the PAN on file, which is only ever shown
-masked; `removePan: true` removes it (`profile/ProfileFacts.java`, W-740).
+masked; `removePan: true` removes it (`profile/ProfileFacts.java`, W-740). The taxpayer's own `pan` and an employer's `tan`, left out or blank, are kept alike, and
+cannot be removed, since each is required (W-760).
 
 | Method and path | Body → answer | Where |
 |---|---|---|
@@ -88,7 +89,7 @@ masked; `removePan: true` removes it (`profile/ProfileFacts.java`, W-740).
 | `GET /api/v1/me/tax/profiles/{profileId}/workspaces/{taxYear}` | → `WorkspaceResponse` (creates the workspace on first asking) | `workspace/controller/DraftController.java:45` – `:48`; `workspace/DraftService.java:52` – `:65` |
 | `GET /api/v1/me/tax/profiles/{profileId}/workspaces/{taxYear}/drafts` | → `List<DraftView>` (logs `DRAFT` read per draft) | `workspace/controller/DraftController.java:50` – `:53`; `workspace/DraftService.java:76` – `:80` |
 | `POST /api/v1/me/tax/profiles/{profileId}/workspaces/{taxYear}/drafts` | `Map<String, String>` (`label`) → `DraftView` + `ETag: "rev-0"` | `workspace/controller/DraftController.java:55` – `:59`, `:107` – `:113` |
-| `GET /api/v1/me/tax/tax-years` | → `List<TaxYearChoices>`: each year a draft can be made for, its regimes and the kinds of return its forms serve (W-706) | `workspace/controller/TaxYearController.java`; `tax/engine/api/TaxLaw.java` (`taxYears`) |
+| `GET /api/v1/me/tax/tax-years` | → `List<TaxYearChoices>`: each year a draft can be made for, its regimes, the kinds of return its forms serve (W-706), and `filing`: the days a return is due by, each with who it is for, and the last day for a late or a revised one, from `RETURN-DUE-DATE` (`tax/engine/api/FilingDates.java`, W-761) | `workspace/controller/TaxYearController.java`; `tax/engine/api/TaxLaw.java` (`taxYears`) |
 | `GET /api/v1/me/tax/declarations/{taxYear}` | → `List<DeclarationQuestion>` (empty when no pack ships for the year; no access log) | `workspace/controller/DraftController.java:62` – `:65`; `workspace/DraftService.java:71` – `:73`; `tax/engine/api/TaxCalculator.java:606` – `:615` |
 | `GET /api/v1/me/tax/drafts/{draftId}` | → `DraftView` + `ETag: "rev-N"` (logs `DRAFT` read) | `workspace/controller/DraftController.java:67` – `:70`; `workspace/DraftService.java:141` – `:145` |
 | `PATCH /api/v1/me/tax/drafts/{draftId}` | `If-Match: "rev-N"` + `JsonNode` (RFC 6902 patch array) → `DraftView` + new `ETag`, or **409** `DraftConflict` + current `ETag` | `workspace/controller/DraftController.java:72` – `:80`, `:103` – `:121` |
@@ -117,7 +118,7 @@ masked; `removePan: true` removes it (`profile/ProfileFacts.java`, W-740).
 | `GET /api/v1/me/tax/drafts/{draftId}/document-checklist` | → `DraftDocumentChecklist` (per claimed playbook's required documents; read-only) | `compute/controller/DraftComputationController.java:122` – `:125`; `compute/DraftDocumentChecklistService.java:57` – `:69` |
 | `POST /api/v1/me/tax/drafts/{draftId}/itr-form` | `Map<String, String>` (`regime`, `returnKind`) → `ItrFormChoice` (read-only) | `compute/controller/DraftComputationController.java:127` – `:131`; `compute/DraftComputationService.java:156` – `:167` |
 | `POST /api/v1/me/tax/drafts/{draftId}/optimise` | `@Valid DraftOptimisationRequest` → `DraftOptimisation` (engine `Optimisation` + `hrSupport`; read-only) | `compute/controller/DraftComputationController.java:133` – `:137`; `compute/DraftComputationService.java:177` – `:186` |
-| `GET /api/v1/me/tax/profiles/{profileId}/capital-gains/{taxYear}` | `?asOf=yyyy-MM-dd` (optional) → `CapitalGainsView` (portfolio holder only; read-only) | `compute/controller/DraftComputationController.java:139` – `:143`; `compute/CapitalGainsViewService.java:35` – `:49` |
+| `GET /api/v1/me/tax/profiles/{profileId}/capital-gains/{taxYear}` | `?asOf=yyyy-MM-dd` (optional) → `CapitalGainsView` (portfolio holder only; read-only); `realised` has a row for each sale and purchase it took from, with `stockCode`, `stockName`, `quantity`, `saleValue` and `cost` as recorded (`compute/RealisedSale.java`, W-762), while a tax reads the sales grouped | `compute/controller/DraftComputationController.java:139` – `:143`; `compute/CapitalGainsViewService.java:35` – `:49` |
 | `GET /api/v1/me/tax/computations/{receipt}` | → `DraftComputationView` (logs `COMPUTATION` read) | `compute/controller/DraftComputationController.java:145` – `:148`; `compute/DraftComputationService.java:220` – `:226` |
 | `GET /api/v1/me/tax/profiles/{profileId}/computations` | `Pageable` → `PagedModel<ComputationListing>` (newest `computedAt` first, tie by `receipt`; each row with its `bill` and `finalAmount`, W-744; logs `COMPUTATION` read per listed row) | `compute/controller/DraftComputationController.java:151` – `:154`; `compute/DraftComputationService.java:199` – `:213` |
 | `GET /api/v1/me/tax/computations/{receipt}/report` | → `application/pdf` (`attachment; filename="<receipt>.pdf"`, generated on request, kept nowhere) | `compute/controller/DraftComputationController.java:157` – `:162`; `compute/ComputationReportService.java:51` – `:58` |

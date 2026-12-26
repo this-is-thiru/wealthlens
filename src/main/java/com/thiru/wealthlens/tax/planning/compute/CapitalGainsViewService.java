@@ -16,6 +16,7 @@ import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfile;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,9 +45,12 @@ public class CapitalGainsViewService {
         RegimeCode regime = taxLaw.defaultRegime(year);
         // The realised gains are the year's: nothing this view returns depends on today, so it reads on the year's last day (W-396c)
         LocalDate readOn = year.endsOn();
-        CapitalGainsAdapter.PortfolioGains gains = capitalGainsAdapter.gainsFor(email, holder, year);
+        CapitalGainsAdapter.PortfolioSales sales = capitalGainsAdapter.salesFor(email, holder, year);
+        CapitalGainsAdapter.PortfolioGains gains = sales.gains();
         EngineInputs inputs = assembler.forCapitalGains(profile, year, regime, readOn, gains.input());
-        List<ComputedTax.Bucket> realised = taxCalculator.gains(inputs);
+        List<ComputedTax.Bucket> read = taxCalculator.gains(inputs);
+        List<RealisedSale> realised = IntStream.range(0, read.size())
+                .mapToObj(index -> RealisedSale.of(sales.sold().get(index), gains.input().buckets().get(index), read.get(index))).toList();
         GainsTax tax = gains.salesWithoutFacts().isEmpty() ? taxCalculator.gainsTax(inputs).orElse(null) : null;
         List<CapitalGainsView.HeldLot> held = heldAsOf
                 .map(date -> heldAssetsViewService.lots(email, profile, holder, date).stream().map(CapitalGainsViewService::heldLot).toList())

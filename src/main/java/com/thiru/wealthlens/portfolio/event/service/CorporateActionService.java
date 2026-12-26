@@ -324,11 +324,7 @@ public class CorporateActionService {
                 || CorporateActionType.CONVERSION_ACTIONS.contains(corporateActionType)
                 || corporateActionType == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
                 || corporateActionType == CorporateActionType.BOND_FACE_VALUE_REDUCTION) {
-            if ((corporateActionType == CorporateActionType.RIGHTS_ENTITLEMENT
-                    || corporateActionType == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
-                    || corporateActionType == CorporateActionType.PARTLY_PAID_CALL
-                    || corporateActionType == CorporateActionType.BOND_FACE_VALUE_REDUCTION)
-                    && corporateAction.getExDate().isAfter(LocalDate.now(clock))) {
+            if (corporateAction.getExDate() != null && corporateAction.getExDate().isAfter(LocalDate.now(clock))) {
                 return performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.SKIPPED,
                         "action ex-date has not arrived", List.of());
             }

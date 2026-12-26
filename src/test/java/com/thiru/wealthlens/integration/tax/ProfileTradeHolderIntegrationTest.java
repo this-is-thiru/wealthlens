@@ -63,10 +63,15 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void sale(String id, String holder, LocalDate bought, LocalDate sold) {
+        sale(id, "INFY", holder, bought, sold);
+    }
+
+    private void sale(String id, String stockCode, String holder, LocalDate bought, LocalDate sold) {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId(id);
         row.setEmail(OWNER);
-        row.setStockCode("INFY");
+        row.setStockCode(stockCode);
+        row.setStockName(stockCode + " Ltd");
         row.setAssetType(AssetType.EQUITY);
         row.setBuyDate(bought);
         row.setSellDate(sold);
@@ -130,6 +135,36 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         assertThat(tax.at("/tax/amountInRupees").decimalValue()).isEqualByComparingTo("0");
         assertThat(tax.at("/lines/0/rate").asString()).isEqualTo("10%");
         assertThat(tax.at("/lines/0/exempt/amountInRupees").decimalValue()).isEqualByComparingTo("50000");
+    }
+
+    /**
+     * W-762: three sales alike in all the law asks about, so one bucket for a tax, are three rows by name. Each gains 50,000; at the 10% of
+     * a sale before 23-7-2024, 1,50,000 less the untaxed 1,25,000 is 25,000, so 2,500, as when they were one row.
+     */
+    @Test
+    void capitalGains_whenSalesDifferOnlyInTheirStock_showsEachByNameAndTheSameTax() {
+        // Given
+        String self = idOf(profile("Self", "ABCDE1234F", quoted(ownHolderId(OWNER))));
+        LocalDate bought = LocalDate.of(2023, 6, 1);
+        LocalDate sold = LocalDate.of(2024, 7, 10);
+        sale("t-1", "INFY", null, bought, sold);
+        sale("t-2", "INFY", null, bought, sold);
+        sale("t-3", "TCS", null, bought, sold);
+
+        // When
+        ResponseEntity<String> view = call(HttpMethod.GET, "/profiles/" + self + "/capital-gains/2024", null);
+
+        // Then
+        assertThat(view.getStatusCode()).as(view.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode answer = JsonMapper.builder().build().readTree(view.getBody());
+        assertThat(answer.at("/realised").valueStream().map(sale -> sale.get("stockCode").asString())).containsExactly("INFY", "INFY", "TCS");
+        JsonNode tcs = answer.at("/realised/2");
+        assertThat(tcs.get("stockName").asString()).isEqualTo("TCS Ltd");
+        assertThat(tcs.get("quantity").asDouble()).isEqualTo(1.0);
+        assertThat(tcs.at("/saleValue/amountInRupees").decimalValue()).isEqualByComparingTo("100000");
+        assertThat(tcs.at("/cost/amountInRupees").decimalValue()).isEqualByComparingTo("50000");
+        assertThat(tcs.at("/gain/amountInRupees").decimalValue()).isEqualByComparingTo("50000");
+        assertThat(answer.at("/tax/tax/amountInRupees").decimalValue()).isEqualByComparingTo("2500");
     }
 
     @Test

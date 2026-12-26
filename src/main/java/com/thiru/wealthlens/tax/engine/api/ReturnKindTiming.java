@@ -65,7 +65,7 @@ final class ReturnKindTiming {
                         + ". Only an updated return is left, which this app does not cover");
     }
 
-    private static LocalDate firstAfter(LocalDate taxYearEnd, MonthDay day) {
+    static LocalDate firstAfter(LocalDate taxYearEnd, MonthDay day) {
         LocalDate sameYear = day.atYear(taxYearEnd.getYear());
         return sameYear.isAfter(taxYearEnd) ? sameYear : day.atYear(taxYearEnd.getYear() + 1);
     }
