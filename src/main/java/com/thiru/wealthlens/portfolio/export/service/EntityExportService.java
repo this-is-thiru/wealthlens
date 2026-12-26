@@ -70,8 +70,8 @@ public class EntityExportService {
 
     /** The entries the filter keeps, oldest first, in every column (W-713). */
     public FileStream holdingEntries(UserMail userMail, HoldingEntryFilter filter) {
-        return stream("holding-entries-", PortfolioExcelExporter.holdingEntries(holdingLedger.entriesOf(userMail.getEmail()).stream()
-                .filter(filter.matching()).map(HoldingEntryResponse::from).toList(), List.of()));
+        return stream("holding-entries-", PortfolioExcelExporter.holdingEntries(holdingLedger.entriesOf(userMail.getEmail(), filter).stream()
+                .map(HoldingEntryResponse::from).toList(), List.of()));
     }
 
     private ByteArrayInputStream holdingEntries(UserMail userMail, EntityExportRequest exportRequest) {

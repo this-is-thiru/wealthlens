@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.profitloss.service.ChargeViewAssembler;
@@ -86,11 +87,13 @@ public class PortfolioQueryService {
     public List<AssetResponse> asResponses(List<AssetEntity> lots) {
         Map<String, String> names = accountHolders.names(TCollectionUtil.map(lots, AssetEntity::getAccountHolderId));
         Map<String, HoldingAcquisition> acquisitions = holdingLedger.acquisitionsOf(buyIdsOf(lots));
+        Map<String, InstrumentKind> kinds = kindsOf(lots);
         return TCollectionUtil.map(lots, lot -> {
             AssetResponse response = TJsonMapper.copy(lot, AssetResponse.class);
             response.setAccountHolder(names.get(lot.getAccountHolderId()));
             response.setAcquisitions(acquisitionsOf(List.of(lot), acquisitions));
             response.setMaturityDate(maturityOf(lot));
+            response.setInstrumentKind(kinds.get(lot.getStockCode()));
             return response;
         });
     }
@@ -119,11 +122,13 @@ public class PortfolioQueryService {
         Map<String, HoldingAcquisition> acquisitions = holdingLedger.acquisitionsOf(buyIdsOf(held));
         Map<HoldingKey, DatePeriod> tradedDays = holdingLedger.tradedDaysOf(userMail.getEmail(),
                 held.stream().map(AssetEntity::getStockCode).filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<String, InstrumentKind> kinds = kindsOf(held);
         return TCollectionUtil.map(assetMap.values(), lots -> {
             AssetResponse assetResponse = combineAllDetailsOfEntities(lots);
             assetResponse.setAccountHolder(names.get(lots.getFirst().getAccountHolderId()));
             assetResponse.setAcquisitions(acquisitionsOf(lots, acquisitions));
             assetResponse.setMaturityDate(maturityOf(lots.getFirst()));
+            assetResponse.setInstrumentKind(kinds.get(lots.getFirst().getStockCode()));
             assetResponse.setCharges(chargeViewAssembler.assetCharges(lookup, lots));
             Optional.ofNullable(tradedDays.get(HoldingKey.of(lots.getFirst()))).ifPresent(days -> {
                 assetResponse.setFirstTradedOn(days.from());
@@ -131,6 +136,10 @@ public class PortfolioQueryService {
             });
             return assetResponse;
         });
+    }
+
+    private Map<String, InstrumentKind> kindsOf(List<AssetEntity> lots) {
+        return instrumentService.kindsOf(lots.stream().map(AssetEntity::getStockCode).filter(Objects::nonNull).collect(Collectors.toSet()));
     }
 
     /** The lot's own maturity, or the registered one for a gold bond allotted without it. */

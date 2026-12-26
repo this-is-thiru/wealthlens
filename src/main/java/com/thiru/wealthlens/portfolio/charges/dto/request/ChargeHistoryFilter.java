@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.charges.dto.request;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.util.StringUtils;
@@ -16,7 +17,7 @@ import org.springframework.util.StringUtils;
  */
 public record ChargeHistoryFilter(@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, AssetType assetType, String accountHolderId, String search,
-        Boolean gapsOnly) {
+        Boolean gapsOnly, InstrumentKind instrumentKind) {
 
     public ChargeHistoryFilter {
         accountHolderId = StringUtils.hasText(accountHolderId) ? accountHolderId : null;

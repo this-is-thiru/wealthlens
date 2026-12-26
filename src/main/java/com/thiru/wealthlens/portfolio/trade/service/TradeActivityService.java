@@ -4,10 +4,14 @@ import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentGroup;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.StockRealisedProfit;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityGroup;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityResponse;
+import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradesByKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
@@ -41,6 +45,7 @@ public class TradeActivityService {
     private final HoldingLedger holdingLedger;
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final AccountHolders accountHolders;
+    private final InstrumentService instrumentService;
 
     /** Both dates included; both or neither. Every holder of the login, or the one named (W-708). */
     public TradeActivityResponse activity(UserMail userMail, Optional<String> holderId, LocalDate from, LocalDate to) {
@@ -63,12 +68,25 @@ public class TradeActivityService {
                 trades.stream().map(HoldingEntry.Trade::date).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null),
                 groups(trades, trade -> nameOf(trade.row().getBrokerName()), LARGEST_FIRST),
                 groups(trades, trade -> Optional.ofNullable(trade.row().getExchangeName()), LARGEST_FIRST),
-                groups(trades, trade -> nameOf(trade.row().getAssetType()), LARGEST_FIRST),
+                groups(trades, trade -> nameOf(trade.row().getAssetType()), LARGEST_FIRST), byKind(trades),
                 groups(trades, trade -> Optional.ofNullable(trade.date()).map(YearMonth::from).map(YearMonth::toString), OLDEST_FIRST),
                 salesByStock.values().stream().filter(sales -> !hasUnknownCost(sales)).map(TradeActivityService::profitOf)
                         .sorted(Comparator.comparingDouble(StockRealisedProfit::profitRupees).reversed()
                                 .thenComparing(StockRealisedProfit::stockCode)).toList(),
                 salesByStock.entrySet().stream().filter(stock -> hasUnknownCost(stock.getValue())).map(Map.Entry::getKey).sorted().toList());
+    }
+
+    private List<TradesByKind> byKind(List<HoldingEntry.Trade> trades) {
+        Map<String, InstrumentKind> kinds = instrumentService.kindsOf(trades.stream().map(HoldingEntry.Trade::stockCode)
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
+        return trades.stream().collect(Collectors.groupingBy(trade -> new InstrumentGroup(trade.row().getAssetType(),
+                kinds.get(trade.stockCode())))).entrySet().stream().map(entry -> {
+                    TradeActivityGroup totals = group(null, entry.getValue());
+                    return new TradesByKind(entry.getKey().assetType(), entry.getKey().instrumentKind(), totals.buys(), totals.sells(),
+                            totals.boughtRupees(), totals.soldRupees());
+                }).sorted(Comparator.comparingDouble((TradesByKind row) -> row.boughtRupees() + row.soldRupees()).reversed()
+                        .thenComparing(TradesByKind::assetType, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(TradesByKind::instrumentKind, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
     }
 
     private static boolean covers(Optional<String> holder, String accountHolderId) {

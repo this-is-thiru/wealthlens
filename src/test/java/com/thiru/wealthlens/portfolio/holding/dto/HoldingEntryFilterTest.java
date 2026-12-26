@@ -25,46 +25,46 @@ class HoldingEntryFilterTest {
     @Test
     void matching_whenNothingIsAsked_keepsEveryEntry() {
         // When / Then
-        assertThat(kept(new HoldingEntryFilter(null, null, null, null, null, null))).containsExactly("trade", "movement", "transfer");
+        assertThat(kept(new HoldingEntryFilter(null, null, null, null, null, null, null))).containsExactly("trade", "movement", "transfer");
     }
 
     @Test
     void matching_whenABrokerIsAsked_keepsATransferFromOrToIt() {
         // When / Then: the trade is at Zerodha, the movement at Fyers, the transfer goes from Zerodha to Upstox
-        assertThat(kept(new HoldingEntryFilter(null, BrokerName.ZERODHA, null, null, null, null))).containsExactly("trade", "transfer");
-        assertThat(kept(new HoldingEntryFilter(null, BrokerName.UPSTOX, null, null, null, null))).containsExactly("transfer");
-        assertThat(kept(new HoldingEntryFilter(null, BrokerName.FYERS, null, null, null, null))).containsExactly("movement");
+        assertThat(kept(new HoldingEntryFilter(null, BrokerName.ZERODHA, null, null, null, null, null))).containsExactly("trade", "transfer");
+        assertThat(kept(new HoldingEntryFilter(null, BrokerName.UPSTOX, null, null, null, null, null))).containsExactly("transfer");
+        assertThat(kept(new HoldingEntryFilter(null, BrokerName.FYERS, null, null, null, null, null))).containsExactly("movement");
     }
 
     @Test
     void matching_whenAHolderAStockOrAKindIsAsked_keepsItsEntriesAlone() {
         // When / Then
-        assertThat(kept(new HoldingEntryFilter(null, null, "mother", null, null, null))).containsExactly("movement");
-        assertThat(kept(new HoldingEntryFilter("ACME", null, null, null, null, null))).containsExactly("trade", "transfer");
-        assertThat(kept(new HoldingEntryFilter(null, null, null, HoldingEntryKind.TRANSFER, null, null))).containsExactly("transfer");
-        assertThat(kept(new HoldingEntryFilter("ACME", BrokerName.ZERODHA, "self", HoldingEntryKind.TRADE, JAN_1, JAN_1)))
+        assertThat(kept(new HoldingEntryFilter(null, null, "mother", null, null, null, null))).containsExactly("movement");
+        assertThat(kept(new HoldingEntryFilter("ACME", null, null, null, null, null, null))).containsExactly("trade", "transfer");
+        assertThat(kept(new HoldingEntryFilter(null, null, null, HoldingEntryKind.TRANSFER, null, null, null))).containsExactly("transfer");
+        assertThat(kept(new HoldingEntryFilter("ACME", BrokerName.ZERODHA, "self", HoldingEntryKind.TRADE, JAN_1, JAN_1, null)))
                 .containsExactly("trade");
     }
 
     @Test
     void matching_whenAPeriodIsAsked_keepsBothItsEnds() {
         // When / Then: the entries are a day apart, from 1 January
-        assertThat(kept(new HoldingEntryFilter(null, null, null, null, JAN_1.plusDays(1), JAN_1.plusDays(2))))
+        assertThat(kept(new HoldingEntryFilter(null, null, null, null, JAN_1.plusDays(1), JAN_1.plusDays(2), null)))
                 .containsExactly("movement", "transfer");
     }
 
     @Test
     void matching_whenOnlyOneEndOfThePeriodIsGiven_isRefused() {
         // Given
-        HoldingEntryFilter sinceJanuary = new HoldingEntryFilter(null, null, null, null, JAN_1, null);
+        HoldingEntryFilter sinceJanuary = new HoldingEntryFilter(null, null, null, null, JAN_1, null, null);
 
         // When / Then
-        assertThatThrownBy(sinceJanuary::matching).isInstanceOf(BadRequestException.class)
+        assertThatThrownBy(sinceJanuary::matchingEntryFields).isInstanceOf(BadRequestException.class)
                 .hasMessage("A date range needs both from and to, or neither");
     }
 
     private static List<String> kept(HoldingEntryFilter filter) {
-        return ENTRIES.stream().filter(filter.matching()).map(HoldingEntry::id).toList();
+        return ENTRIES.stream().filter(filter.matchingEntryFields()).map(HoldingEntry::id).toList();
     }
 
     private static HoldingEntry trade() {

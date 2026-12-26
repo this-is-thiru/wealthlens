@@ -16,6 +16,7 @@ import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferReposito
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
@@ -52,6 +53,9 @@ class OpeningSuggestionsTest {
     @Mock
     private CustodyTransferLotRepository custodyTransferLotRepository;
     @Mock
+    private InstrumentService instrumentService;
+
+    @Mock
     private UserChargeService userChargeService;
     @Mock
     private CorporateActionRepository corporateActionRepository;
@@ -65,7 +69,7 @@ class OpeningSuggestionsTest {
     @BeforeEach
     void setUp() {
         service = new OpeningSuggestions(pendingTradeRepository, new HoldingLedger(transactionRepository, securityMovementRepository,
-                custodyTransferRepository, custodyTransferLotRepository, userChargeService), corporateActionRepository,
+                custodyTransferRepository, custodyTransferLotRepository, userChargeService, instrumentService), corporateActionRepository,
                 coveredPeriods, securityMovementService);
         lenient().when(coveredPeriods.blockingGaps(USER, BrokerName.ZERODHA, HOLDER)).thenReturn(List.of());
         lenient().when(transactionRepository.findRecordedInTradeOrder(USER)).thenReturn(List.of());

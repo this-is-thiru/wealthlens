@@ -96,7 +96,7 @@ public class UserChargeService {
 
     /** A page of the history, newest first, narrowed to the rows the filter keeps. */
     public Page<UserChargeEntity> searchHistory(String email, ChargeHistoryFilter filter, Pageable pageable) {
-        if (filter.search() == null && filter.accountHolderId() == null && !filter.gapsOnly()) {
+        if (filter.search() == null && filter.accountHolderId() == null && filter.instrumentKind() == null && !filter.gapsOnly()) {
             return findHistory(email, filter.from(), filter.to(), filter.assetType(), pageable);
         }
         return userChargeRepository.findAll(new ChargeHistorySearch(email, filter).matching(), newestFirst(pageable));

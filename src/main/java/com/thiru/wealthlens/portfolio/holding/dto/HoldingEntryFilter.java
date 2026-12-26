@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.holding.dto;
 
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingEntryKind;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import java.time.LocalDate;
@@ -16,10 +17,10 @@ import org.springframework.format.annotation.DateTimeFormat;
  * @param brokerName a transfer matches by either of its brokers
  */
 public record HoldingEntryFilter(String stockCode, BrokerName brokerName, String accountHolderId, HoldingEntryKind kind,
-        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, InstrumentKind instrumentKind) {
 
     /** @throws com.thiru.wealthlens.shared.exception.BadRequestException if the days are not a period (see {@link DatePeriod#of}) */
-    public Predicate<HoldingEntry> matching() {
+    public Predicate<HoldingEntry> matchingEntryFields() {
         Optional<DatePeriod> period = DatePeriod.of(from, to);
         return entry -> (stockCode == null || stockCode.equals(entry.stockCode()))
                 && (kind == null || kind == entry.kind())

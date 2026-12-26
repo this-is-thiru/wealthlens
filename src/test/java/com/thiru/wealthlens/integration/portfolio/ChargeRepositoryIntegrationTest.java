@@ -335,7 +335,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
 
         // When
         Page<UserChargeEntity> second = userChargeService.searchHistory(EMAIL,
-                new ChargeHistoryFilter(null, null, AssetType.EQUITY, null, "infy", null), PageRequest.of(1, 2));
+                new ChargeHistoryFilter(null, null, AssetType.EQUITY, null, "infy", null, null), PageRequest.of(1, 2));
 
         // Then
         assertThat(second.getTotalElements()).isEqualTo(3);
@@ -343,7 +343,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
     }
 
     private List<String> found(LocalDate from, LocalDate to, String text) {
-        return userChargeService.searchHistory(EMAIL, new ChargeHistoryFilter(from, to, null, null, text, false),
+        return userChargeService.searchHistory(EMAIL, new ChargeHistoryFilter(from, to, null, null, text, false, null),
                 PageRequest.of(0, 50)).map(UserChargeEntity::getId).getContent();
     }
 
@@ -387,7 +387,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
         assertThat(gapsFound(IN_2024, IN_2024, " ")).containsExactly("gap-a", "gap-b");
         assertThat(gapsFound(null, null, "t-gap-b")).containsExactly("gap-b");
         Page<UserChargeEntity> second = userChargeService.searchHistory(EMAIL,
-                new ChargeHistoryFilter(null, null, null, null, null, true), PageRequest.of(1, 2));
+                new ChargeHistoryFilter(null, null, null, null, null, true, null), PageRequest.of(1, 2));
         assertThat(second.getTotalElements()).isEqualTo(3);
         assertThat(second.getContent()).extracting(UserChargeEntity::getId).containsExactly("gap-old");
     }
@@ -401,9 +401,9 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
         gap.setAccountHolderId(holderId(EMAIL, "Ravi"));
         UserChargeEntity own = searched("own-1", "INFY", "t-3", BrokerName.ZERODHA, "CARD", IN_2024);
         userChargeRepository.saveAll(List.of(priced, gap, own));
-        ChargeHistoryFilter ravi = new ChargeHistoryFilter(null, null, null, holderId(EMAIL, "Ravi"), null, null);
-        ChargeHistoryFilter ravisGaps = new ChargeHistoryFilter(null, null, null, holderId(EMAIL, "Ravi"), null, true);
-        ChargeHistoryFilter searched = new ChargeHistoryFilter(null, null, null, null, "t-3", null);
+        ChargeHistoryFilter ravi = new ChargeHistoryFilter(null, null, null, holderId(EMAIL, "Ravi"), null, null, null);
+        ChargeHistoryFilter ravisGaps = new ChargeHistoryFilter(null, null, null, holderId(EMAIL, "Ravi"), null, true, null);
+        ChargeHistoryFilter searched = new ChargeHistoryFilter(null, null, null, null, "t-3", null, null);
 
         // When / Then
         assertThat(idsOf(ravi)).containsExactly("ravi-1", "ravi-2");
@@ -411,7 +411,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
         assertThat(chargeTotalsService.totals(EMAIL, ravi).charges()).isEqualTo(2);
         assertThat(chargeTotalsService.totals(EMAIL, ravisGaps).charges()).isEqualTo(1);
         assertThat(chargeTotalsService.totals(EMAIL, searched).charges()).isEqualTo(1);
-        assertThat(chargeTotalsService.totals(EMAIL, new ChargeHistoryFilter(null, null, null, " ", " ", null)).charges()).isEqualTo(3);
+        assertThat(chargeTotalsService.totals(EMAIL, new ChargeHistoryFilter(null, null, null, " ", " ", null, null)).charges()).isEqualTo(3);
     }
 
     private List<String> idsOf(ChargeHistoryFilter filter) {
@@ -419,7 +419,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
     }
 
     private List<String> gapsFound(LocalDate from, LocalDate to, String text) {
-        return userChargeService.searchHistory(EMAIL, new ChargeHistoryFilter(from, to, null, null, text, true),
+        return userChargeService.searchHistory(EMAIL, new ChargeHistoryFilter(from, to, null, null, text, true, null),
                 PageRequest.of(0, 50)).map(UserChargeEntity::getId)
                 .getContent();
     }

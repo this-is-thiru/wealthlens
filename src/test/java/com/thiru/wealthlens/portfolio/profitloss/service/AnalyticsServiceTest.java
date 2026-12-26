@@ -29,6 +29,7 @@ import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementReposit
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.MarketPriceEntry;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.PerformanceMetricsResponse;
@@ -77,6 +78,9 @@ class AnalyticsServiceTest {
     private TradeOutcomeRepository tradeOutcomeRepository;
 
     @Mock
+    private InstrumentService instrumentService;
+
+    @Mock
     private UserChargeService userChargeService;
 
     @Mock
@@ -100,9 +104,9 @@ class AnalyticsServiceTest {
     @BeforeEach
     void setUp() {
         HoldingLedger holdingLedger = new HoldingLedger(transactionRepository, securityMovementRepository, custodyTransferRepository,
-                custodyTransferLotRepository, userChargeService);
+                custodyTransferLotRepository, userChargeService, instrumentService);
         analyticsService = new AnalyticsService(portfolioRepository, holdingLedger, profitAndLossRepository, tradeOutcomeRepository,
-                accountHolders, clock);
+                accountHolders, clock, instrumentService);
     }
 
     @Test
@@ -237,7 +241,7 @@ class AnalyticsServiceTest {
 
         // When
         Map<AssetType, AssetAllocationResponse> byType = analyticsService
-                .getAssetAllocation(UserMail.from("test@example.com"), Optional.empty()).stream()
+                .getAssetAllocation(UserMail.from("test@example.com"), Optional.empty(), false).stream()
                 .collect(Collectors.toMap(AssetAllocationResponse::getAssetType, share -> share));
 
         // Then
@@ -285,7 +289,7 @@ class AnalyticsServiceTest {
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
 
         // When
-        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail, Optional.empty());
+        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail, Optional.empty(), false);
 
         // Then
         assertNotNull(result);
@@ -311,7 +315,7 @@ class AnalyticsServiceTest {
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(equity, mf));
 
         // When
-        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail, Optional.empty());
+        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail, Optional.empty(), false);
 
         // Then
         assertNotNull(result);
@@ -373,7 +377,7 @@ class AnalyticsServiceTest {
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(equity, noType));
 
         // When
-        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail, Optional.empty());
+        List<AssetAllocationResponse> result = analyticsService.getAssetAllocation(userMail, Optional.empty(), false);
 
         // Then
         assertEquals(1, result.size());

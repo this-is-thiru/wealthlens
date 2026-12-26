@@ -32,7 +32,7 @@ class ChargeTotalsServiceTest {
     private static final String EMAIL = "totals@example.com";
     private static final LocalDate FROM = LocalDate.of(2025, 4, 1);
     private static final LocalDate TO = LocalDate.of(2025, 6, 30);
-    private static final ChargeHistoryFilter FILTER = new ChargeHistoryFilter(FROM, TO, AssetType.EQUITY, "holder-1", "infy", true);
+    private static final ChargeHistoryFilter FILTER = new ChargeHistoryFilter(FROM, TO, AssetType.EQUITY, "holder-1", "infy", true, null);
 
     @Mock
     private UserChargeService userChargeService;

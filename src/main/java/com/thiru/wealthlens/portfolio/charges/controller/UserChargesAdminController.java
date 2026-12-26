@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeReconciliationService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import java.util.List;
@@ -45,8 +46,8 @@ public class UserChargesAdminController {
     public List<UserChargeResponse> gaps(@PathVariable String email) {
         List<UserChargeEntity> gaps = userChargeService.findGaps(email);
         Map<String, String> names = accountHolders.names(gaps.stream().map(UserChargeEntity::getAccountHolderId).toList());
-        Map<String, String> stockNames = instrumentService.namesOf(UserChargeEntity.stockCodes(gaps));
-        return gaps.stream().map(charge -> UserChargeResponse.from(charge, names, stockNames)).toList();
+        Map<String, InstrumentLabel> labels = instrumentService.labelsOf(UserChargeEntity.stockCodes(gaps));
+        return gaps.stream().map(charge -> UserChargeResponse.from(charge, names, labels)).toList();
     }
 
     @PreAuthorize("hasRole('SUPER_USER')")

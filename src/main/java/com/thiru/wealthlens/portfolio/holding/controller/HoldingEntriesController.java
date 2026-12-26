@@ -35,15 +35,15 @@ public class HoldingEntriesController {
     @GetMapping
     public PagedModel<HoldingEntryResponse> entries(@CallerEmail String email, @RequestParam Optional<List<String>> ids,
             @ParameterObject HoldingEntryFilter filter, Pageable pageable) {
-        Page<HoldingEntry> entries = ids.map(named -> holdingLedger.newestFirst(email, named, filter.matching(), pageable))
-                .orElseGet(() -> holdingLedger.newestFirst(email, filter.matching(), pageable));
+        Page<HoldingEntry> entries = ids.map(named -> holdingLedger.newestFirst(email, named, filter, pageable))
+                .orElseGet(() -> holdingLedger.newestFirst(email, filter, pageable));
         return new PagedModel<>(entries.map(HoldingEntryResponse::from));
     }
 
     /** What the entries the filter keeps add up to, every page of them (W-715). */
     @GetMapping("/totals")
     public HoldingEntryTotals totals(@CallerEmail String email, @ParameterObject HoldingEntryFilter filter) {
-        return holdingLedger.totals(email, filter.matching());
+        return holdingLedger.totals(email, filter);
     }
 
     @GetMapping("/{id}")
