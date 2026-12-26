@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.service;
 
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimeline.Range;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
@@ -246,7 +247,18 @@ public class HeldTradeService {
     }
 
     void holdExceedingSale(UserMail userMail, AssetRequest request, Origin origin, SaleShortfall shortage) {
-        save(userMail, request, origin, PendingReasonCode.EXCEEDS_HOLDING, shortage.heldReason(), null);
+        holdingKeyLock.holdFor(keyOf(userMail, request));
+        PendingTradeEntity pending = buildPending(userMail, request, origin, PendingReasonCode.EXCEEDS_HOLDING, shortage.heldReason());
+        stateShortfall(pending, Optional.of(shortage));
+        persistPending(pending, origin, shortage.heldReason());
+    }
+
+    /** The shortfall's facts beside its sentence, or none once the row waits for another reason (W-737). */
+    private static void stateShortfall(PendingTradeEntity row, Optional<SaleShortfall> shortage) {
+        Optional<Range> missing = shortage.flatMap(SaleShortfall::gap);
+        row.setHeldQuantity(shortage.map(SaleShortfall::held).orElse(null));
+        row.setMissingFrom(missing.map(Range::coversFrom).orElse(null));
+        row.setMissingTo(missing.map(Range::coversTo).orElse(null));
     }
 
     /** Holds a broker backfill row whose holding's rebuild was refused (W-586e e4 C2). */
@@ -303,6 +315,7 @@ public class HeldTradeService {
                 .ifPresent(held -> {
                     held.setReasonCode(PendingReasonCode.EXCEEDS_HOLDING);
                     held.setReason(shortage.heldReason());
+                    stateShortfall(held, Optional.of(shortage));
                     held.setResemblesId(null);
                     pendingTradeRepository.save(held);
                 });
@@ -515,14 +528,18 @@ public class HeldTradeService {
         }
     }
 
-    /** Refuses a corporate action on a stock and broker with rows held or waiting: a held buy would miss it for good (C13a). */
+    /**
+     * Why a corporate action on a stock and broker must wait: rows held or waiting there, since a held buy would miss it for good (C13a);
+     * empty when there are none. An answer, not a refusal, so one stock's rows do not stop a quarter's other actions (W-734).
+     */
     @Transactional(readOnly = true)
-    public void requireNoneOpenFor(String email, String stockCode, BrokerName brokerName) {
-        if (pendingTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndStatusAndReasonCodeIn(
+    public Optional<String> whyActionsWaitFor(String email, String stockCode, BrokerName brokerName) {
+        if (!pendingTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndStatusAndReasonCodeIn(
                 email, stockCode, brokerName, PendingTradeStatus.PENDING, HELD_REASONS)) {
-            throw new BadRequestException(stockCode + " with " + brokerName + " has trades held for your answer ("
-                    + PENDING_TRADES_ROUTE + "); answer them before performing its corporate actions");
+            return Optional.empty();
         }
+        return Optional.of(stockCode + " with " + brokerName + " has trades held for your answer ("
+                + PENDING_TRADES_ROUTE + "); answer them before performing its corporate actions");
     }
 
     /**
@@ -578,6 +595,7 @@ public class HeldTradeService {
         held.setStatus(PendingTradeStatus.PENDING);
         held.setReasonCode(reasonCode);
         held.setReason(reason);
+        stateShortfall(held, Optional.empty());
         held.setResemblesId(resemblesId);
         pendingTradeRepository.save(held);
         return describe(held) + " is held: " + reason;

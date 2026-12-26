@@ -63,6 +63,18 @@ public class PendingTradeEntity {
     @Column(name = "reason", nullable = false)
     private String reason;
 
+    /** The shares held on the day of a sale found short of them; null for every other row and one held before V83 (W-737). */
+    @Column(name = "held_quantity")
+    private Double heldQuantity;
+
+    /** The first day of the dates no file covers, whose missing trades leave the sale short; null when no dates are missing. */
+    @Column(name = "missing_from")
+    private LocalDate missingFrom;
+
+    /** The last day of those dates. */
+    @Column(name = "missing_to")
+    private LocalDate missingTo;
+
     @Column(name = "resembles_id")
     private String resemblesId;
 

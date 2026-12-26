@@ -47,6 +47,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `GET /api/v1/me/portfolio/broker-import-starts` | me | → `List<BrokerImportStartResponse>` (broker, holder id, `startsOn`), one for each start set, by broker | `BrokerImportController.java`; `importing/service/BrokerImportStartService.java` (W-704) |
 | `PUT /api/v1/me/portfolio/broker-import-starts` | me | `BrokerImportStartRequest` (broker, holder, `startsOn`) → text; set once, a different date refused | `BrokerImportController.java`; `importing/service/BrokerImportStartService.java` (W-440c1, C8a) |
 | `GET /api/v1/admin/portfolio/instruments` | admin | optional `search` (code, name or identifier), `stockCodes` (only these codes, W-696) and `unconfirmedOnly` → those still to be confirmed first (W-684), a page of `InstrumentResponse`: what each stock, fund or bond is (kind, a bond's facts and maturity) and what names it | `instrument/controller/InstrumentAdminController.java`; `instrument/service/InstrumentService.java` (W-650b, W-650f) |
+| `GET /api/v1/me/portfolio/instruments?search=` | me | part of a code, a name or an identifier → a page of `InstrumentChoice` by stock code: the code, name, kind and every ISIN with its days; only those with an ISIN on file, so a deposit or policy another user typed is never shown (W-736) | `instrument/controller/InstrumentSearchController.java`; `InstrumentService.choices` |
 | `POST /api/v1/admin/portfolio/instruments/proposals` | admin | multipart `files` (NSE's, BSE's and AMFI's lists) → `InstrumentProposals`; stores nothing | `instrument/service/InstrumentProposalService.java` (W-650c) |
 | `POST /api/v1/admin/portfolio/instruments/confirmations` | admin | `{"instruments": [InstrumentConfirmationRequest]}` → `InstrumentResponse` each: the one way in for a kind, an identifier, an ISIN's days, a bond's facts and a maturity; refused whole | `instrument/service/InstrumentConfirmationService.java` (W-650c, W-650f) |
 | `POST` / `GET /api/v1/admin/portfolio/instrument-fund-shares` | admin | `InstrumentFundSharesListRequest` → `FundSharesRegistration` (created, skipped); a page of `InstrumentFundSharesResponse` — each fund's holdings shares per tax year, in basis points, which the capital-gains bucket of a fund's or an exchange-traded fund's sale carries (without them `CapitalGainsSummaryService` lists the sale as lacking them, W-650a, W-650h) | `instrument/controller/InstrumentFundSharesAdminController.java`; `instrument/service/InstrumentFundSharesService.java` (W-437a, D-1073) |
@@ -309,6 +310,11 @@ A second run finds nothing to set off.
 Each side must add up to the total recorded, so nothing else changes; each code is shared over the sale's lots by their charge. STT left out is a
 line at nil. The entry is a `CHARGES_BY_CODE` row in `trade_amendments` and publishes `HoldingCorrected`; a second entry replaces the first. A sale
 the charge engine priced is refused, since a rebuild would drop the entry.
+**What a waiting trade says** (W-737, W-738): a sale found short of shares gives `heldQuantity`, the shares held that day, and, where a gap in
+the files explains it, `missingFrom` and `missingTo`; a trade waiting for another reason has none of the three, nor has a sale held before V83
+until it is checked again. `GET /api/v1/me/portfolio/pending-trades/counts` gives each reason's `valueRupees`, quantity times price of its
+trades, bought and sold alike, before charges.
+
 **What a correction answers** (W-714 to W-718): a new date after today is refused, as for a new trade. The answer, and each row of
 `GET …/transactions/amendments`, names the trade and gives the fields before and after one by one; making a correction also answers its
 `effect`, the shares held and each year's realised gain before and after. `POST …/transactions/{id}/amendments/preview` runs the same

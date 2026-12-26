@@ -2,8 +2,10 @@ package com.thiru.wealthlens.portfolio.instrument.service;
 
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.BondFacts;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentChoice;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentResponse;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
@@ -67,10 +69,32 @@ public class InstrumentService {
     public Page<InstrumentResponse> instruments(Optional<String> search, List<String> stockCodes, boolean unconfirmedOnly, Pageable pageable) {
         Page<InstrumentEntity> page = instrumentRepository.search(search.orElse("").strip().toLowerCase(Locale.ROOT), stockCodes.isEmpty(),
                 stockCodes, unconfirmedOnly, TYPES_WITH_A_KIND, PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
-        Map<String, List<InstrumentAliasEntity>> aliases = instrumentAliasRepository
-                .findByStockCodeIn(page.map(InstrumentEntity::getStockCode).toList()).stream()
-                .collect(Collectors.groupingBy(InstrumentAliasEntity::getStockCode));
+        Map<String, List<InstrumentAliasEntity>> aliases = aliasesOf(page);
         return page.map(instrument -> InstrumentResponse.of(instrument, aliases.getOrDefault(instrument.getStockCode(), List.of())));
+    }
+
+    /**
+     * The stocks, funds and bonds a user may pick from, by stock code: those with an ISIN on file (W-736). A deposit or a policy has none; it
+     * goes on file with one user's trade, so it is never shown to another.
+     *
+     * @param search kept where the code, the name or an identifier contains it, whatever its case
+     * @throws BadRequestException if nothing is searched for
+     */
+    @Transactional(readOnly = true)
+    public Page<InstrumentChoice> choices(String search, Pageable pageable) {
+        if (search.isBlank()) {
+            throw new BadRequestException("Type part of the stock's name, code or ISIN to search for it");
+        }
+        Page<InstrumentEntity> page = instrumentRepository.searchHavingIdentifier(search.strip().toLowerCase(Locale.ROOT),
+                InstrumentAliasKind.ISIN, PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+        Map<String, List<InstrumentAliasEntity>> aliases = aliasesOf(page);
+        return page.map(instrument -> InstrumentChoice.of(instrument, aliases.get(instrument.getStockCode()).stream()
+                .filter(alias -> alias.getKind() == InstrumentAliasKind.ISIN).toList()));
+    }
+
+    private Map<String, List<InstrumentAliasEntity>> aliasesOf(Page<InstrumentEntity> page) {
+        return instrumentAliasRepository.findByStockCodeIn(page.map(InstrumentEntity::getStockCode).toList()).stream()
+                .collect(Collectors.groupingBy(InstrumentAliasEntity::getStockCode));
     }
 
     /**

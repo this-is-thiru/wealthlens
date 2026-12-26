@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
+import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
@@ -52,7 +53,8 @@ public class PendingTradeService {
 
     @Transactional(readOnly = true)
     public List<PendingReasonCount> countsByReason(UserMail userMail) {
-        return pendingTradeRepository.countByReason(userMail.getEmail(), PendingTradeStatus.PENDING);
+        return pendingTradeRepository.countByReason(userMail.getEmail(), PendingTradeStatus.PENDING).stream()
+                .map(row -> new PendingReasonCount(row.reasonCode(), row.count(), TMoney.scale(row.valueRupees()))).toList();
     }
 
     @Transactional(readOnly = true)

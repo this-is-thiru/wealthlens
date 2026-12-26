@@ -80,7 +80,7 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void list_whenReasonsAreAsked_answersThoseAloneAndTheCountsNameEach() {
         // Given: two sales short of shares, one resembling a trade, and one short sale already answered
-        savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:c1", TransactionType.SELL, 1, 10.0, LocalDate.of(2025, 5, 1));
+        savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:c1", TransactionType.SELL, 3, 10.5, LocalDate.of(2025, 5, 1));
         savePending("TCS", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:c2", TransactionType.SELL, 1, 10.0, LocalDate.of(2025, 5, 2));
         savePending("INFY", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:c3", TransactionType.BUY, 1, 10.0, LocalDate.of(2025, 5, 3));
         PendingTradeEntity answered = savePending("TCS", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:c4", TransactionType.SELL, 1, 10.0,
@@ -101,7 +101,10 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 .exchange().expectStatus().isEqualTo(200).expectBody()
                 .jsonPath("$.length()").isEqualTo(2)
                 .jsonPath("$[?(@.reasonCode == 'EXCEEDS_HOLDING')].count").isEqualTo(2)
-                .jsonPath("$[?(@.reasonCode == 'RESEMBLES_RECORDED')].count").isEqualTo(1);
+                .jsonPath("$[?(@.reasonCode == 'RESEMBLES_RECORDED')].count").isEqualTo(1)
+                // 3 at 10.50 and 1 at 10; the one answered is left out
+                .jsonPath("$[?(@.reasonCode == 'EXCEEDS_HOLDING')].valueRupees").isEqualTo(41.5)
+                .jsonPath("$[?(@.reasonCode == 'RESEMBLES_RECORDED')].valueRupees").isEqualTo(10.0);
         client.get().uri("/api/v1/me/portfolio/pending-trades/counts").header("Authorization", "Bearer " + generateToken("other@example.com"))
                 .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.length()").isEqualTo(0);
     }
@@ -181,8 +184,32 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
         assertThat(held.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
         assertThat(held.getReasonCode()).isEqualTo(PendingReasonCode.EXCEEDS_HOLDING);
         assertThat(held.getReason()).isEqualTo("2 held on 2025-05-02, 4 sold");
+        assertThat(held.getHeldQuantity()).isEqualTo(2.0);
+        assertThat(held.getMissingFrom()).isNull();
         assertThat(held.getQuantity()).isEqualTo(4.0);
         assertThat(pendingTradeRepository.findById(buy.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+    }
+
+    @Test
+    void holdRefused_whenTheRowWasShortBefore_dropsWhatItWasShortOf() {
+        // Given
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+        sale.setHeldQuantity(2.0);
+        sale.setMissingFrom(LocalDate.of(2025, 1, 1));
+        sale.setMissingTo(LocalDate.of(2025, 1, 31));
+        pendingTradeRepository.save(sale);
+
+        // When
+        heldTradeService.holdRefused(sale.getId(), "another reason");
+
+        // Then
+        assertThat(pendingTradeRepository.findById(sale.getId()).orElseThrow()).satisfies(held -> {
+            assertThat(held.getReasonCode()).isEqualTo(PendingReasonCode.REFUSED_ON_RELEASE);
+            assertThat(held.getHeldQuantity()).isNull();
+            assertThat(held.getMissingFrom()).isNull();
+            assertThat(held.getMissingTo()).isNull();
+        });
     }
 
     @Test

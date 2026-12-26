@@ -12,7 +12,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
 
-/** A trade in {@code portfolio.pending_trades} as shown to the owner (W-540b2, R2 – R5; no @JsonFormat on dates per W-403). */
+/**
+ * A trade in {@code portfolio.pending_trades} as shown to the owner (W-540b2, R2 – R5; no @JsonFormat on dates per W-403).
+ *
+ * @param heldQuantity the shares held when the sale was found short of them; null for a trade waiting for another reason, and for one
+ *     held before these were kept, until it is checked again (W-737)
+ * @param missingFrom the first day of the dates no file covers, whose trades may be the shares missing; null when no dates are missing
+ * @param missingTo the last day of those dates
+ */
 public record PendingTradeResponse(
         String id,
         PendingTradeStatus status,
@@ -36,7 +43,10 @@ public record PendingTradeResponse(
         PendingTradeResolution resolution,
         String resolvedBy,
         LocalDateTime resolvedAt,
-        String resolutionNote) {
+        String resolutionNote,
+        Double heldQuantity,
+        LocalDate missingFrom,
+        LocalDate missingTo) {
 
     public static PendingTradeResponse from(PendingTradeEntity row, Map<String, String> holderNames) {
         return new PendingTradeResponse(
@@ -44,6 +54,7 @@ public record PendingTradeResponse(
                 row.getSource(), row.getFileName(), row.getFileRow(), row.getStockCode(), row.getStockName(), row.getAssetType(),
                 row.getBrokerName(), row.getAccountHolderId(), holderNames.get(row.getAccountHolderId()),
                 row.getTransactionType(), row.getTransactionDate(), row.getQuantity(), row.getPrice(),
-                row.getResolution(), row.getResolvedBy(), row.getResolvedAt(), row.getResolutionNote());
+                row.getResolution(), row.getResolvedBy(), row.getResolvedAt(), row.getResolutionNote(),
+                row.getHeldQuantity(), row.getMissingFrom(), row.getMissingTo());
     }
 }
