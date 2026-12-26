@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
@@ -45,6 +46,9 @@ public class ChargeBreakdownResponse {
 
     private double totalCharges;
 
+    /** What the user typed as the trade's charge (W-770); empty where none was typed, which is stored as nil, and on a simulated trade. */
+    private Optional<Double> enteredCharges = Optional.empty();
+
     public static ChargeBreakdownResponse from(ChargeComputation computation) {
         ChargeBreakdownResponse response = new ChargeBreakdownResponse();
         response.scheduleCode = computation.scheduleCode();
@@ -57,7 +61,7 @@ public class ChargeBreakdownResponse {
         return response;
     }
 
-    public static ChargeBreakdownResponse from(UserChargeEntity charge) {
+    public static ChargeBreakdownResponse from(UserChargeEntity charge, Optional<Double> enteredCharges) {
         ChargeBreakdownResponse response = new ChargeBreakdownResponse();
         response.scheduleCode = charge.getScheduleCode();
         response.statutoryScheduleCode = charge.getStatutoryScheduleCode();
@@ -66,6 +70,7 @@ public class ChargeBreakdownResponse {
         response.lines = charge.getLines();
         response.amountByCode = orderedAmountByCode(charge);
         response.totalCharges = charge.getTotalCharges();
+        response.enteredCharges = enteredCharges;
         return response;
     }
 

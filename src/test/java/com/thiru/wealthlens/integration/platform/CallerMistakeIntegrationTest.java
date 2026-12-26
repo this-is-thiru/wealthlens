@@ -179,10 +179,10 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         "price     | price is required; it may be 0 for a free allotment",
-        "stockCode | stockCode is required on a BUY or a SELL: it finds the scheme's own charges, such as an exit load"})
+        "stockCode | stockCode is required on a BUY or a SELL of anything but a share: it finds the scheme's own charges, such as an exit load"})
     void simulate_whenATradeLeavesOutWhatPricesIt_expected400NamingIt(String missing, String message) {
         // W-365: a missing price was read as 0 and a missing stock code priced no instrument charge, both answered 200
-        Map<String, Object> trade = new LinkedHashMap<>(Map.of("brokerName", "ZERODHA", "assetType", "EQUITY", "event", "SELL",
+        Map<String, Object> trade = new LinkedHashMap<>(Map.of("brokerName", "ZERODHA", "assetType", "MUTUAL_FUND", "event", "SELL",
                 "transactionDate", "2025-06-02", "stockCode", "INFY", "price", 1000.0, "quantity", 10));
         trade.remove(missing);
 

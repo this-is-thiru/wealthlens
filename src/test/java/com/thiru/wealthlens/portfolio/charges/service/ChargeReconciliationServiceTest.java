@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -67,6 +68,23 @@ class ChargeReconciliationServiceTest {
         transaction.setEmail(EMAIL);
         transaction.setBrokerCharges(brokerCharges);
         return transaction;
+    }
+
+    @Test
+    void enteredCharges_whenAChargeWasTyped_isThatChargeAndOtherwiseEmpty() {
+        // Given -- one trade typed at 20, one stored nil as nothing was typed, one of another user, one gone
+        TransactionEntity others = entered("txn-3", 50.00);
+        others.setEmail("other@wealthlens.test");
+        when(transactionRepository.findById("txn-1")).thenReturn(Optional.of(entered("txn-1", 20.00)));
+        when(transactionRepository.findById("txn-2")).thenReturn(Optional.of(entered("txn-2", 0)));
+        when(transactionRepository.findById("txn-3")).thenReturn(Optional.of(others));
+        when(transactionRepository.findById("txn-4")).thenReturn(Optional.empty());
+
+        // When / Then
+        assertMoney(20.00, chargeReconciliationService.enteredCharges(EMAIL, "txn-1").orElseThrow());
+        assertThat(chargeReconciliationService.enteredCharges(EMAIL, "txn-2")).isEmpty();
+        assertThat(chargeReconciliationService.enteredCharges(EMAIL, "txn-3")).isEmpty();
+        assertThat(chargeReconciliationService.enteredCharges(EMAIL, "txn-4")).isEmpty();
     }
 
     @Test

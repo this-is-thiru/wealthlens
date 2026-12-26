@@ -73,6 +73,13 @@ public record ChargeContext(
         return attributes == null ? Optional.empty() : Optional.ofNullable((InstrumentKind) attributes.get(INSTRUMENT_KIND));
     }
 
+    /** Selling everything this trade bought, at the same price on the same day: one lot, bought that day (W-771). */
+    public ChargeContext soldAtOnce() {
+        return new ChargeContext(email, null, null, stockCode, accountHolderId, brokerName, assetType, segment, exchange, planCode,
+                ChargeEvent.SELL, transactionDate, null, quantity, price, lotSize, baseAmounts,
+                List.of(new LotSlice(quantity, transactionDate, price, null, null)), attributes);
+    }
+
     /** The same event carrying {@code replacement} as its attributes. */
     public ChargeContext withAttributes(Map<String, Object> replacement) {
         return new ChargeContext(email, transactionId, orderId, stockCode, accountHolderId, brokerName, assetType, segment, exchange,

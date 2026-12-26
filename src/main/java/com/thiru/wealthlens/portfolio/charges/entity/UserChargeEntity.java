@@ -26,10 +26,14 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -163,6 +167,11 @@ public class UserChargeEntity {
      */
     public boolean hasFigure() {
         return totalCharges != 0 || resolution != null && !resolution.isUnresolved();
+    }
+
+    /** The stocks the rows are for; a yearly fee is for none. */
+    public static Set<String> stockCodes(Collection<UserChargeEntity> charges) {
+        return charges.stream().map(UserChargeEntity::getStockCode).filter(Objects::nonNull).collect(Collectors.toSet());
     }
 
     @PrePersist

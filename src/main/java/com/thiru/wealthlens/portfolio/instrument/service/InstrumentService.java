@@ -159,6 +159,13 @@ public class InstrumentService {
                 .collect(Collectors.toMap(InstrumentEntity::getStockCode, InstrumentEntity::getKind));
     }
 
+    /** What each instrument is called, by stock code; one nobody has named is left out (W-769). */
+    @Transactional(readOnly = true)
+    public Map<String, String> namesOf(Collection<String> stockCodes) {
+        return instrumentRepository.findAllById(stockCodes).stream().filter(instrument -> instrument.getName() != null)
+                .collect(Collectors.toMap(InstrumentEntity::getStockCode, InstrumentEntity::getName));
+    }
+
     /** The day on file alone; empty when the owner has not stated one. */
     @Transactional(readOnly = true)
     public Optional<LocalDate> maturityOnFile(String stockCode) {

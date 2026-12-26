@@ -13,10 +13,13 @@ import java.util.List;
 import java.util.Map;
 
 /** What one trade was charged, as its user or the owner reads it (W-358c2, D-857). */
-public record UserChargeResponse(String email, String accountHolderId, String accountHolder, BrokerName brokerName, AssetType assetType, TradeSegment segment, String exchange, String stockCode, String transactionId, String orderId, ChargeEvent event, LocalDate transactionDate, LocalDateTime computedOn, ChargeResolution resolution, String scheduleId, String scheduleCode, String statutoryScheduleId, String statutoryScheduleCode, String instrumentId, double turnover, double quantity, List<ChargeLine> lines, Map<String, Double> amountByCode, double totalCharges) {
+public record UserChargeResponse(String email, String accountHolderId, String accountHolder, BrokerName brokerName, AssetType assetType, TradeSegment segment, String exchange, String stockCode, String stockName, String transactionId, String orderId, ChargeEvent event, LocalDate transactionDate, LocalDateTime computedOn, ChargeResolution resolution, String scheduleId, String scheduleCode, String statutoryScheduleId, String statutoryScheduleCode, String instrumentId, double turnover, double quantity, List<ChargeLine> lines, Map<String, Double> amountByCode, double totalCharges) {
 
-    /** The charge, its holder named by {@code holderNames} (id to name, {@code AccountHolders.names}): the register keeps the name (W-502b). */
-    public static UserChargeResponse from(UserChargeEntity entity, Map<String, String> holderNames) {
-        return new UserChargeResponse(entity.getEmail(), entity.getAccountHolderId(), holderNames.get(entity.getAccountHolderId()), entity.getBrokerName(), entity.getAssetType(), entity.getSegment(), entity.getExchange(), entity.getStockCode(), entity.getTransactionId(), entity.getOrderId(), entity.getEvent(), entity.getTransactionDate(), entity.getComputedOn(), entity.getResolution(), entity.getScheduleId(), entity.getScheduleCode(), entity.getStatutoryScheduleId(), entity.getStatutoryScheduleCode(), entity.getInstrumentId(), entity.getTurnover(), entity.getQuantity(), entity.getLines(), entity.getAmountByCode(), entity.getTotalCharges());
+    /**
+     * The charge, its holder named by {@code holderNames} (id to name, {@code AccountHolders.names}): the register keeps the name (W-502b);
+     * and its stock by {@code stockNames} (code to name, {@code InstrumentService.namesOf}), null where nobody has named it (W-769).
+     */
+    public static UserChargeResponse from(UserChargeEntity entity, Map<String, String> holderNames, Map<String, String> stockNames) {
+        return new UserChargeResponse(entity.getEmail(), entity.getAccountHolderId(), holderNames.get(entity.getAccountHolderId()), entity.getBrokerName(), entity.getAssetType(), entity.getSegment(), entity.getExchange(), entity.getStockCode(), stockNames.get(entity.getStockCode()), entity.getTransactionId(), entity.getOrderId(), entity.getEvent(), entity.getTransactionDate(), entity.getComputedOn(), entity.getResolution(), entity.getScheduleId(), entity.getScheduleCode(), entity.getStatutoryScheduleId(), entity.getStatutoryScheduleCode(), entity.getInstrumentId(), entity.getTurnover(), entity.getQuantity(), entity.getLines(), entity.getAmountByCode(), entity.getTotalCharges());
     }
 }

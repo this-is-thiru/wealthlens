@@ -5,12 +5,17 @@ import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.dto.context.LotSlice;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
+import com.thiru.wealthlens.portfolio.charges.dto.request.BrokerComparisonRequest;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeSimulationRequest;
+import com.thiru.wealthlens.portfolio.charges.dto.response.BrokerComparison;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeBreakdownResponse;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -55,14 +60,18 @@ public class ChargeSimulationService {
      */
     private static final BigDecimal LOT_QUANTITY_TOLERANCE = new BigDecimal("0.0001");
 
+    /** A fund is priced to four decimals. */
+    private static final int PRICE_DECIMALS = 4;
+
     private final ChargeEngine chargeEngine;
     private final AccountHolders accountHolders;
 
     public ChargeBreakdownResponse simulate(String email, ChargeSimulationRequest request) {
         validate(request);
-        Optional.ofNullable(request.getAccountHolderId()).ifPresent(holderId -> accountHolders.resolve(email, Optional.of(holderId)));
+        require(request.getBrokerName() != null, "brokerName is required to pick a rate card");
+        requireOwnHolder(email, request);
 
-        ChargeContext context = toContext(email, request);
+        ChargeContext context = toContext(email, request, request.getBrokerName());
         ChargeComputation computation = chargeEngine.compute(context);
 
         log.debug("Simulated {} {} on {} for {}: {} charged across {} lines",
@@ -72,11 +81,38 @@ public class ChargeSimulationService {
         return ChargeBreakdownResponse.from(computation);
     }
 
+    /** @throws BadRequestException if the trade names a broker too, since which was meant is not known */
+    public List<BrokerComparison> compareBrokers(String email, BrokerComparisonRequest request) {
+        ChargeSimulationRequest trade = request.trade();
+        validate(trade);
+        require(trade.getBrokerName() == null, "Name the brokers in brokerNames alone, not on the trade");
+        requireOwnHolder(email, trade);
+        return request.brokerNames().stream().distinct().map(broker -> compared(toContext(email, trade, broker))).toList();
+    }
+
+    private BrokerComparison compared(ChargeContext context) {
+        ChargeComputation charges = chargeEngine.compute(context);
+        Optional<Double> selling = context.event() != ChargeEvent.BUY || charges.resolution().isUnresolved() ? Optional.empty()
+                : Optional.of(chargeEngine.compute(context.soldAtOnce())).filter(sale -> !sale.resolution().isUnresolved())
+                        .map(ChargeComputation::total);
+        return new BrokerComparison(context.brokerName(), ChargeBreakdownResponse.from(charges), selling,
+                selling.map(sale -> breakEvenPrice(context, charges.total(), sale)));
+    }
+
+    private static double breakEvenPrice(ChargeContext bought, double buying, double selling) {
+        BigDecimal units = BigDecimal.valueOf(bought.quantity()).multiply(BigDecimal.valueOf(bought.lotSize()));
+        return BigDecimal.valueOf(buying).add(BigDecimal.valueOf(selling)).divide(units, PRICE_DECIMALS, RoundingMode.HALF_UP)
+                .add(BigDecimal.valueOf(bought.price())).doubleValue();
+    }
+
+    private void requireOwnHolder(String email, ChargeSimulationRequest request) {
+        Optional.ofNullable(request.getAccountHolderId()).ifPresent(holderId -> accountHolders.resolve(email, Optional.of(holderId)));
+    }
+
     private static void validate(ChargeSimulationRequest request) {
         if (request == null) {
             throw new BadRequestException("A trade to simulate must be supplied");
         }
-        require(request.getBrokerName() != null, "brokerName is required to pick a rate card");
         require(request.getAssetType() != null, "assetType is required to pick a rate card");
         require(request.getEvent() != null, "event is required: a charge applies to a buy or a sell, not to both");
         require(request.getTransactionDate() != null,
@@ -91,13 +127,14 @@ public class ChargeSimulationService {
 
     /**
      * A buy or a sell names its scrip: without it no instrument is found, so a scheme's own charge, such as an exit load,
-     * would be silently absent (W-365). An account event such as an AMC cycle names none.
+     * would be silently absent (W-365). An account event such as an AMC cycle names none, and a share may leave it out: its charges are
+     * the broker's and the law's, never its own (W-771). An exchange-traded fund, also {@code EQUITY}, is then priced as a share.
      */
     private static void requireStockOnATrade(ChargeSimulationRequest request) {
         boolean isTrade = request.getEvent() == ChargeEvent.BUY || request.getEvent() == ChargeEvent.SELL;
         boolean namesStock = request.getStockCode() != null && !request.getStockCode().isBlank();
-        require(!isTrade || namesStock,
-                "stockCode is required on a BUY or a SELL: it finds the scheme's own charges, such as an exit load");
+        require(!isTrade || namesStock || request.getAssetType() == AssetType.EQUITY,
+                "stockCode is required on a BUY or a SELL of anything but a share: it finds the scheme's own charges, such as an exit load");
     }
 
     /**
@@ -149,16 +186,16 @@ public class ChargeSimulationService {
         }
     }
 
-    private static ChargeContext toContext(String email, ChargeSimulationRequest request) {
+    private static ChargeContext toContext(String email, ChargeSimulationRequest request, BrokerName brokerName) {
         int lotSize = request.getLotSize() > 0 ? request.getLotSize() : 1;
 
         return new ChargeContext(
                 email,
                 null,
                 request.getOrderId(),
-                request.getStockCode(),
+                Optional.ofNullable(request.getStockCode()).filter(code -> !code.isBlank()).orElse(null),
                 request.getAccountHolderId(),
-                request.getBrokerName(),
+                brokerName,
                 request.getAssetType(),
                 request.getSegment(),
                 request.getExchange(),
