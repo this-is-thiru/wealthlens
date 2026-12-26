@@ -69,7 +69,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `GET /api/v1/me/portfolio/profit-and-loss/years` | me | optional `accountHolderId` → the financial years with figures, newest first (W-728) | `PortfolioController.java`; `ProfitAndLossService.financialYears` |
 | `GET /api/v1/me/portfolio/analytics/portfolio-summary`, `…/asset-allocation`, `…/performance-metrics` | me | → the summary, the split by asset type (add `splitByKind=true` on allocation to split each type by current `instrumentKind`, W-773), the win and loss figures, the best and worst stock by name (W-662); each figure here and in the two rows below covers every holder, or the one `accountHolderId` names (W-708); stocks of unknown cost are left out and named (W-709) | `profitloss/controller/AnalyticsController.java:30` – `:43`; `profitloss/service/AnalyticsService.java:49` – `:200` |
 | `GET /api/v1/me/portfolio/analytics/trade-activity?from=&to=` | me | → the recorded trades' counts, rupees and charges, by broker, exchange, asset type and month, plus `byInstrumentKind` with purchases and sales grouped by asset type and registered kind (W-775), and each sold stock's profit (W-649) | `AnalyticsController.getTradeActivity`; `trade/service/TradeActivityService.java` |
-| `POST /api/v1/me/portfolio/analytics/xirr` | me | `XirrRequest` (`currentPrices`) → `XirrResponse` | `AnalyticsController.java:45` – `:48`; `AnalyticsService.java:207` – `:278` |
+| `POST /api/v1/me/portfolio/analytics/xirr` | me | `XirrRequest` (`currentPrices`) → `XirrResponse` with `coverage` (W-781) | `AnalyticsService.calculateXirr` |
 | `POST /api/v1/me/portfolio/stocks/download` | me | `EntityExportRequest` (`entityName`, `selectedColumns`, `queryFilters`) → an `.xlsx` | `export/controller/EntityExportController.java:25` – `:30`; `export/service/EntityExportService.java:45` – `:79` |
 | `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `trade/controller/PropertySaleController.java:22` – `:25`; `trade/service/PropertySaleService.java:65` – `:75` |
 | `GET /api/v1/me/portfolio/properties/sales` | me | → a page of `PropertySaleResponse`, each naming its `accountHolderId` (W-707); optional `search` and `acquisitionMode`, matched by the database (W-729) | `trade/controller/PropertySaleController.java` |
@@ -115,6 +115,8 @@ upload row and an answered held trade all meet them:
 | Every attempt collided with another trade | 409 "Another trade was being recorded at the same moment; this one was not recorded — send it again" | `trade/service/TradeCollisionRetry.java:47` – `:48`, `:80` – `:96` |
 
 An `EQUITY` with no registered kind belongs in its own “Not sorted yet” group. A company share, exchange-traded fund, REIT and InvIT all trade as `EQUITY`. A change to the register appears on the next read, including for historical trades. Allocation percentages use known invested cost. The holding entry filter `kind` selects trades, movements or transfers independently of `instrumentKind`.
+
+XIRR coverage counts each stock code once, across the selected holders. A recorded cash flow or a priced open holding counts toward `includedStocks`. Each omitted code contributes once to `excludedStocks` and appears under the first applicable reason in this order – `incompleteHistory`, `cashNotRecorded`, `missingPrice`, `noCashFlow`. Coverage is available even when `converged` is false.
 
 ## 4. Stored data
 

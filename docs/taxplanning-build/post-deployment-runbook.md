@@ -182,6 +182,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | W-763 to W-767 | A, `m1.107` | none | Nothing; the packs' content layers move, and no computation goes stale |
 | W-768 to W-772 | A, `m1.108` | none | Nothing |
 | W-773 to W-777 | A, `m1.109` | none | Nothing |
+| W-778 to W-781 | A, `m1.110` | none | Nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

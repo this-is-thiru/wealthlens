@@ -739,6 +739,8 @@ class AnalyticsServiceTest {
 
         // Then — only the original buy (-₹1,00,000) and open value (+₹1,10,000) enter cashFlows, never the demerger split
         assertEquals(2, result.getCashFlowsCount());
+        assertThat(result.getCoverage().includedStocks()).isEqualTo(2);
+        assertThat(result.getCoverage().noCashFlow()).isEmpty();
     }
 
     @Test
@@ -828,6 +830,36 @@ class AnalyticsServiceTest {
         // Then
         assertMoney(10000.0, summary.getTotalInvested());
         assertThat(summary.getUnknownCostStocks()).containsExactly("INFY");
+    }
+
+    @Test
+    void calculateXirr_whenStocksAreExcluded_countsDistinctStocksAndExplainsEachOmission() {
+        // Given — one stock traded twice, two unpriced lots of another, an incomplete holding and an employer credit
+        String email = "test@example.com";
+        TransactionEntity buy = trade("B1", TransactionType.BUY, 100.0, LocalDate.of(2025, 1, 1), 0.0, 0.0);
+        TransactionEntity sell = trade("S1", TransactionType.SELL, 110.0, LocalDate.of(2026, 1, 1), 0.0, 0.0);
+        AssetEntity unpriced = new AssetEntity();
+        unpriced.setStockCode("INFY");
+        unpriced.setQuantity(1.0);
+        AssetEntity unknown = new AssetEntity();
+        unknown.setStockCode("OTHER");
+        unknown.setQuantity(1.0);
+        unknown.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, sell));
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of(unpriced, unpriced, unknown));
+        when(securityMovementRepository.findByEmailAndVoidedFalse(email))
+                .thenReturn(List.of(credit("ESOPCO", MovementReasonCode.ESOP_CREDIT)));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), new XirrRequest());
+
+        // Then
+        assertThat(result.getCoverage().includedStocks()).isOne();
+        assertThat(result.getCoverage().excludedStocks()).isEqualTo(3);
+        assertThat(result.getCoverage().missingPrice()).containsExactly("INFY");
+        assertThat(result.getCoverage().incompleteHistory()).containsExactly("OTHER");
+        assertThat(result.getCoverage().cashNotRecorded()).containsExactly("ESOPCO");
+        assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));
     }
 
     @Test

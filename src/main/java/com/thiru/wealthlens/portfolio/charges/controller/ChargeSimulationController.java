@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.charges.controller;
 
 import com.thiru.wealthlens.portfolio.charges.dto.request.BrokerComparisonRequest;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeSimulationRequest;
+import com.thiru.wealthlens.portfolio.charges.dto.response.ApplicableRateCards;
 import com.thiru.wealthlens.portfolio.charges.dto.response.BrokerComparison;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeBreakdownResponse;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeSimulationService;
@@ -37,6 +38,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChargeSimulationController {
 
     private final ChargeSimulationService chargeSimulationService;
+
+    @PostMapping("/simulate/rate-cards")
+    public ApplicableRateCards rateCards(@CallerEmail String email, @Valid @RequestBody ChargeSimulationRequest request) {
+        return chargeSimulationService.rateCards(email, request);
+    }
 
     @PostMapping("/simulate")
     public ChargeBreakdownResponse simulate(@CallerEmail String email, @Valid @RequestBody ChargeSimulationRequest request) {
