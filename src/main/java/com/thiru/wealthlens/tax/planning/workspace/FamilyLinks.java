@@ -55,6 +55,28 @@ final class FamilyLinks {
         }
     }
 
+    /** Whether {@code document} names family member {@code id}. */
+    static boolean name(JsonNode document, String id) {
+        return links(document).stream().anyMatch(link -> link.value().isString() && link.value().asString().equals(id));
+    }
+
+    /**
+     * Whether a stored document, or the patch an older revision kept instead of one, names any member by position: such a link
+     * names somebody else once a member leaves the list (W-748).
+     */
+    static boolean anyByPosition(JsonNode stored) {
+        if (stored.isObject()) {
+            boolean patchesALink = stored.path("path").asString("").contains("/familyMember") && holdsNumber(stored.path("value"));
+            return patchesALink || stored.properties().stream().anyMatch(field ->
+                    field.getKey().startsWith("familyMember") && holdsNumber(field.getValue()) || anyByPosition(field.getValue()));
+        }
+        return stored.isArray() && stored.valueStream().anyMatch(FamilyLinks::anyByPosition);
+    }
+
+    private static boolean holdsNumber(JsonNode value) {
+        return value.isNumber() || value.isArray() && value.valueStream().anyMatch(JsonNode::isNumber);
+    }
+
     private static List<Link> links(JsonNode document) {
         List<Link> links = new ArrayList<>();
         JsonNode entered = document.get("entered");

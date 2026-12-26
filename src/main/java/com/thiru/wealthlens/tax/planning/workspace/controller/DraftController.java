@@ -4,7 +4,9 @@ import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import com.thiru.wealthlens.tax.engine.api.DeclarationQuestion;
+import com.thiru.wealthlens.tax.planning.jobs.DraftDeletion;
 import com.thiru.wealthlens.tax.planning.workspace.DraftConflictException;
+import com.thiru.wealthlens.tax.planning.workspace.DraftLabelRequest;
 import com.thiru.wealthlens.tax.planning.workspace.DraftSaveRetry;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.DraftStatusRequest;
@@ -22,10 +24,12 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,6 +45,7 @@ public class DraftController {
 
     private final DraftService draftService;
     private final DraftSaveRetry draftSaveRetry;
+    private final DraftDeletion draftDeletion;
 
     @GetMapping("/profiles/{profileId}/workspaces/{taxYear}")
     public WorkspaceResponse workspace(@CallerEmail String email, @PathVariable String profileId, @PathVariable int taxYear) {
@@ -79,6 +84,17 @@ public class DraftController {
         } catch (DraftConflictException e) {
             return conflict(e.conflict());
         }
+    }
+
+    @PutMapping("/drafts/{draftId}/label")
+    public ResponseEntity<DraftView> rename(@CallerEmail String email, @PathVariable String draftId,
+            @Valid @RequestBody DraftLabelRequest request) {
+        return tagged(draftService.rename(email, draftId, request.label()));
+    }
+
+    @DeleteMapping("/drafts/{draftId}")
+    public void delete(@CallerEmail String email, @PathVariable String draftId) {
+        draftDeletion.delete(email, draftId);
     }
 
     @PostMapping("/drafts/{draftId}/status")

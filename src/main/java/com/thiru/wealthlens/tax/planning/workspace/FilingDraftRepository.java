@@ -4,6 +4,9 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface FilingDraftRepository extends JpaRepository<FilingDraft, String> {
 
@@ -23,4 +26,9 @@ public interface FilingDraftRepository extends JpaRepository<FilingDraft, String
 
     /** Drafts in any of {@code statuses}: the staleness sweep reads the ready and the filed. */
     List<FilingDraft> findByStatusIn(Collection<DraftStatus> statuses);
+
+    /** Writes the label alone; the persistence context is cleared, so the next read sees it. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE FilingDraft d SET d.label = :label WHERE d.id = :id")
+    int rename(@Param("id") String id, @Param("label") String label);
 }

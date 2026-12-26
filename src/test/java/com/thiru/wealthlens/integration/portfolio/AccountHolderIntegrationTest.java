@@ -267,6 +267,54 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void previewMerge_whenTheHolderHasRecords_countsWhatMovesAndWhatStaysAndMovesNothing() {
+        // Given — "Me" bought 10 and sold 4 in 2025-26
+        String mistaken = register("Me");
+        String own = ownHolderId(OWNER);
+        Map<String, Object> bought = buy(10.0);
+        bought.put("accountHolderId", mistaken);
+        ok(call(OWNER, HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", bought));
+        Map<String, Object> sold = buy(4.0);
+        sold.put("accountHolderId", mistaken);
+        sold.put("transactionType", "SELL");
+        sold.put("transactionDate", "2026-01-20");
+        ok(call(OWNER, HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", sold));
+
+        // When
+        JsonNode effect = json(call(OWNER, HttpMethod.POST, ROUTE + "/" + mistaken + "/merge/preview", Map.of("intoId", own)));
+
+        // Then
+        assertThat(effect.get("mergedId").asString()).isEqualTo(mistaken);
+        assertThat(effect.get("intoId").asString()).isEqualTo(own);
+        assertThat(effect.at("/moved/lots").asLong()).isEqualTo(1L);
+        assertThat(effect.at("/moved/transactions").asLong()).isEqualTo(2L);
+        assertThat(effect.at("/moved/tradeOutcomes").asLong()).isEqualTo(1L);
+        assertThat(effect.at("/leftBehind/profitAndLossYears").asLong()).isEqualTo(1L);
+        assertThat(lots()).extracting(AssetEntity::getAccountHolderId).containsOnly(mistaken);
+        assertThat(accountHolderRepository.findByIdAndEmail(mistaken, OWNER)).isPresent();
+    }
+
+    @Test
+    void previewMerge_whenBothHoldersHaveAnImportStartAtOneBroker_isRefusedAsTheMergeIs() {
+        // Given
+        String ravi = register("Ravi");
+        Map<String, String> into = Map.of("intoId", ownHolderId(OWNER));
+        ok(call(OWNER, HttpMethod.PUT, "/api/v1/me/portfolio/broker-import-starts",
+                Map.of("brokerName", "ZERODHA", "accountHolderId", ravi, "startsOn", "2025-04-01")));
+        ok(call(OWNER, HttpMethod.PUT, "/api/v1/me/portfolio/broker-import-starts",
+                Map.of("brokerName", "ZERODHA", "startsOn", "2025-05-01")));
+
+        // When
+        ResponseEntity<String> preview = call(OWNER, HttpMethod.POST, ROUTE + "/" + ravi + "/merge/preview", into);
+
+        // Then
+        assertThat(preview.getStatusCode().value()).isEqualTo(400);
+        JsonMapper json = JsonMapper.builder().build();
+        assertThat(json.readTree(preview.getBody()).get("detail"))
+                .isEqualTo(json.readTree(call(OWNER, HttpMethod.POST, ROUTE + "/" + ravi + "/merge", into).getBody()).get("detail"));
+    }
+
+    @Test
     void merge_whenTheOwnHolderIsMerged_answers400() {
         // Given
         String ravi = register("Ravi");

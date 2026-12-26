@@ -31,6 +31,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -469,6 +471,130 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(history.getEvents()).hasSize(1);
         assertThat(history.isElectedBy(TaxYearId.of(2027))).isTrue();
         assertThat(history.isElectedBy(TaxYearId.of(2025))).isFalse();
+    }
+
+    private ResponseEntity<String> rename(String caller, String label) {
+        return call(HttpMethod.PUT, caller, "/drafts/" + draftId + "/label", "{\"label\": \"" + label + "\"}", null);
+    }
+
+    @Test
+    void rename_whenTheDraftHasEntries_changesOnlyItsLabel() {
+        // Given
+        save(ADD_EMPLOYMENT.formatted("175000"), "\"rev-0\"");
+        String entries = drafts.findById(draftId).orElseThrow().getInputsJson();
+
+        // When
+        ResponseEntity<String> renamed = rename(OWNER, "With the bonus");
+
+        // Then
+        assertThat(renamed.getStatusCode()).as(renamed.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(JsonMapper.builder().build().readTree(renamed.getBody()).get("label").asString()).isEqualTo("With the bonus");
+        assertThat(renamed.getHeaders().getETag()).isEqualTo("\"rev-1\"");
+        assertThat(drafts.findById(draftId).orElseThrow().getInputsJson()).isEqualTo(entries);
+        assertThat(revisions.findAll()).hasSize(2);
+    }
+
+    @Test
+    void rename_whenTheLabelIsBlankOrTheDraftAnotherAccounts_expected400() {
+        // When / Then
+        assertThat(rename(OWNER, " ").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(rename(OTHER, "Mine now").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(drafts.findById(draftId).orElseThrow().getLabel()).isEqualTo("As per Form 16");
+    }
+
+    private ResponseEntity<String> delete(String caller) {
+        return call(HttpMethod.DELETE, caller, "/drafts/" + draftId, null, null);
+    }
+
+    @Test
+    void delete_whenTheDraftWasNeverFiled_removesItsVersionsAndComputationsAndLeavesNoPrimary() {
+        // Given
+        renting();
+        computed();
+
+        // When
+        ResponseEntity<String> deleted = delete(OWNER);
+
+        // Then
+        assertThat(deleted.getStatusCode()).as(deleted.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(drafts.findAll()).isEmpty();
+        assertThat(revisions.findAll()).isEmpty();
+        assertThat(computations.findAll()).isEmpty();
+        assertThat(workspaces.findAll().getFirst().getPrimaryDraftId()).isNull();
+    }
+
+    @Test
+    void delete_whenTheDraftWasFiledEvenIfArchivedSince_expected400AndKeepsIt() {
+        // Given
+        status("{\"status\": \"READY\"}");
+        status("{\"status\": \"ACTED_ON\"}");
+
+        // When
+        ResponseEntity<String> whileFiled = delete(OWNER);
+        assertThat(status("{\"status\": \"ARCHIVED\"}").getStatusCode()).isEqualTo(HttpStatus.OK);
+        ResponseEntity<String> onceArchived = delete(OWNER);
+
+        // Then
+        assertThat(whileFiled.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(whileFiled.getBody()).contains("This draft was marked as filed, so it is kept");
+        assertThat(onceArchived.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(drafts.findAll()).hasSize(1);
+        assertThat(revisions.findAll()).hasSize(1);
+    }
+
+    @Test
+    void delete_whenAnotherAccountAsks_expected400AndKeepsIt() {
+        // When / Then
+        assertThat(delete(OTHER).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(drafts.findAll()).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2023, 2023-24", "2024, 2024-25"})
+    void createDraft_whenOnlyTheYearsGainsAreWorkedOut_expected400AndMakesNoWorkspace(int year, String label) {
+        // When
+        ResponseEntity<String> refused = call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/" + year + "/drafts",
+                "{\"label\": \"Old\"}", null);
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("Only capital gains are worked out for " + label);
+        assertThat(drafts.findAll()).hasSize(1);
+        assertThat(workspaces.findAll()).hasSize(1);
+    }
+
+    @Test
+    void createDraft_whenTheYearsRulesAreStillToCome_keepsIt() {
+        // When
+        ResponseEntity<String> early = call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2027/drafts",
+                "{\"label\": \"Next year\"}", null);
+
+        // Then
+        assertThat(early.getStatusCode()).as(early.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(drafts.findAll()).hasSize(2);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "landlords | landlordIds | {\"name\": \"Ravi\", \"address\": \"Bengaluru\", \"pan\": \"PQRST5678K\"} | landlord",
+            "lenders | lenderIds | {\"name\": \"HDFC\", \"kind\": \"BANK\"} | lender"})
+    void deleteReference_whenADraftNamesIt_expected400NamingTheDraftUntilItNoLongerDoes(String route, String list, String body,
+            String kind) {
+        // Given
+        String path = "/profiles/" + profileId + "/" + route;
+        String id = JsonMapper.builder().build().readTree(call(HttpMethod.POST, OWNER, path, body, null).getBody()).get("id").asString();
+        assertThat(save(naming(list, id), "\"rev-0\"").getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // When
+        ResponseEntity<String> refused = call(HttpMethod.DELETE, OWNER, path + "/" + id, null, null);
+        save("[{\"op\": \"remove\", \"path\": \"/thirdParties/" + list + "/0\"}]", "\"rev-1\"");
+        ResponseEntity<String> deleted = call(HttpMethod.DELETE, OWNER, path + "/" + id, null, null);
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("As per Form 16").contains("2026-27").contains("names this " + kind);
+        assertThat(deleted.getStatusCode()).as(deleted.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(call(HttpMethod.GET, OWNER, path, null, null).getBody()).isEqualTo("[]");
     }
 
     @Test

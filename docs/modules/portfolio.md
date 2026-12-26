@@ -51,6 +51,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST /api/v1/admin/portfolio/instruments/proposals` | admin | multipart `files` (NSE's, BSE's and AMFI's lists) → `InstrumentProposals`; stores nothing | `instrument/service/InstrumentProposalService.java` (W-650c) |
 | `POST /api/v1/admin/portfolio/instruments/confirmations` | admin | `{"instruments": [InstrumentConfirmationRequest]}` → `InstrumentResponse` each: the one way in for a stock, fund or bond (W-782), its kind, what a fund holds (`underlying`, W-784), an identifier, an ISIN's days, a bond's facts and a maturity; refused whole | `instrument/service/InstrumentConfirmationService.java` (W-650c, W-650f) |
 | `POST` / `GET /api/v1/admin/portfolio/instrument-fund-shares` | admin | `InstrumentFundSharesListRequest` → `FundSharesRegistration` (created, skipped); a page of `InstrumentFundSharesResponse` — each fund's holdings shares per tax year, in basis points, which the capital-gains bucket of a fund's or an exchange-traded fund's sale carries (without them `CapitalGainsSummaryService` lists the sale as lacking them, W-650a, W-650h) | `instrument/controller/InstrumentFundSharesAdminController.java`; `instrument/service/InstrumentFundSharesService.java` (W-437a, D-1073) |
+| `GET /api/v1/me/portfolio/deletion-preview` | me | → `UserRecordCounts`: how many rows the `DELETE` below would delete, by table (W-745) | `PortfolioController.java`, `previewDeletion`; `UserRecordTotals.java` |
 | `DELETE /api/v1/me/portfolio` | me | → text: "Your records and transactions were deleted successfully"; a failure answers 500 and erases nothing (one transaction, W-385f) | `PortfolioController.java`, `deleteAllRecords`; `UserRecordsErasureService.erase` |
 | `GET /api/v1/me/portfolio/stocks` | me | → `AssetResponse` per holding (stock, broker, holder), with its current registered `instrumentKind` when known (W-774), charges and the first and last day it was traded (W-661) | `PortfolioController.java:76` – `:79`; `trade/service/PortfolioQueryService.java:62` – `:87` |
 | `GET /api/v1/me/portfolio/mutual-funds` | me | → the same, mutual funds only | `PortfolioController.java:81` – `:84`; `PortfolioQueryService.java:181` – `:188` |
@@ -239,6 +240,9 @@ it is refused when a later sale would no longer fit, and voiding twice changes n
 taken by that sale on the next rebuild. A recorded buyback sale is replayed as a sale, while a corporate-action acquisition credit is
 replayed through its action. The rebuild still refuses V1 or flowless sales and unrecorded lot-changing actions (W-540n2a0).
 Renames, folds and holder merges move `security_movements` and `custody_transfers` with their lots; a fold's answer counts both.
+`POST /api/v1/me/portfolio/account-holders/{id}/merge/preview` and `POST …/account-holders/{holderId}/brokers/{broker}/reset/preview`
+(`HolderChangePreview`, W-745, W-746) run the merge or the reset and undo it: the counts by table, or the refusal in the same words. A merge
+leaves the merged holder's `profit_and_loss`, `held_trades` and `holding_corrections` rows as they are; its preview counts them as `leftBehind`.
 `asset_type` is never null, `kind` only for a deposit or a policy, and `fund_underlying` says what a fund or an exchange-traded fund holds (V84,
 W-782, W-784): the proposals fill it where NSE's or AMFI's words settle it (`instrument/service/parser/ListedUnderlying.java`), else the owner
 states it. Every other kind says it by itself (`InstrumentKind.underlying`).

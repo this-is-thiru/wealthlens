@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.holding.controller;
 
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMergeEffect;
 import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMergeRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderResponse;
@@ -7,6 +8,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolderResetRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolderResetResponse;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.BrokerHolderResetService;
+import com.thiru.wealthlens.portfolio.holding.service.HolderChangePreview;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
@@ -30,6 +32,7 @@ public class AccountHolderController {
 
     private final AccountHolders accountHolders;
     private final BrokerHolderResetService brokerHolderResetService;
+    private final HolderChangePreview holderChangePreview;
 
     @GetMapping
     public List<AccountHolderResponse> holders(@CallerEmail String email) {
@@ -51,6 +54,19 @@ public class AccountHolderController {
     public AccountHolderResponse merge(@CallerEmail String email, @PathVariable String id,
             @Valid @RequestBody AccountHolderMergeRequest request) {
         return AccountHolderResponse.from(accountHolders.merge(email, id, request.intoId()));
+    }
+
+    /** What a merge would move, or its refusal, and nothing kept (W-746). */
+    @PostMapping("/{id}/merge/preview")
+    public AccountHolderMergeEffect previewMerge(@CallerEmail String email, @PathVariable String id,
+            @Valid @RequestBody AccountHolderMergeRequest request) {
+        return holderChangePreview.ofMerge(email, id, request.intoId());
+    }
+
+    /** What a reset would delete, or its refusal, and nothing deleted (W-745). */
+    @PostMapping("/{holderId}/brokers/{broker}/reset/preview")
+    public BrokerHolderResetResponse previewReset(@CallerEmail String email, @PathVariable String holderId, @PathVariable BrokerName broker) {
+        return holderChangePreview.ofReset(email, holderId, broker);
     }
 
     @PostMapping("/{holderId}/brokers/{broker}/reset")
