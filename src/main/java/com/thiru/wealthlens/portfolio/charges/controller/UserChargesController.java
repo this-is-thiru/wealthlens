@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.charges.service.ChargeReconciliationServic
 import com.thiru.wealthlens.portfolio.charges.service.ChargeTotalsService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
@@ -49,8 +50,8 @@ public class UserChargesController {
     public PagedModel<UserChargeResponse> history(@CallerEmail String email, @ParameterObject ChargeHistoryFilter filter, Pageable pageable) {
         Page<UserChargeEntity> charges = userChargeService.searchHistory(email, filter, pageable);
         Map<String, String> names = accountHolders.names(charges.map(UserChargeEntity::getAccountHolderId).getContent());
-        Map<String, String> stockNames = instrumentService.namesOf(UserChargeEntity.stockCodes(charges.getContent()));
-        return new PagedModel<>(charges.map(charge -> UserChargeResponse.from(charge, names, stockNames)));
+        Map<String, InstrumentLabel> labels = instrumentService.labelsOf(UserChargeEntity.stockCodes(charges.getContent()));
+        return new PagedModel<>(charges.map(charge -> UserChargeResponse.from(charge, names, labels)));
     }
 
     /** What the history adds up to over the same filters, so its table can be read a page at a time (W-648, W-743). */
@@ -77,8 +78,8 @@ public class UserChargesController {
     public List<UserChargeResponse> gaps(@CallerEmail String email) {
         List<UserChargeEntity> gaps = userChargeService.findGaps(email);
         Map<String, String> names = accountHolders.names(gaps.stream().map(UserChargeEntity::getAccountHolderId).toList());
-        Map<String, String> stockNames = instrumentService.namesOf(UserChargeEntity.stockCodes(gaps));
-        return gaps.stream().map(charge -> UserChargeResponse.from(charge, names, stockNames)).toList();
+        Map<String, InstrumentLabel> labels = instrumentService.labelsOf(UserChargeEntity.stockCodes(gaps));
+        return gaps.stream().map(charge -> UserChargeResponse.from(charge, names, labels)).toList();
     }
 
     /**

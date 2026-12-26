@@ -39,6 +39,7 @@ import com.thiru.wealthlens.portfolio.charges.service.AmcChargeService;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeSeederService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -705,6 +706,29 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         assertThat(compared.get(1).get("brokerName").asString()).isEqualTo("UPSTOX");
         assertThat(compared.get(1).path("breakEvenPrice").isNumber()).isFalse();
         assertThat(userChargeRepository.count()).isEqualTo(before);
+    }
+
+    @Test
+    void userCharges_whenNarrowedByKind_matchesTheRegisterBeforePagingAndAddingTurnover() {
+        // Given — an older trust trade and a newer unclassified equity of the same value
+        InstrumentEntity trust = InstrumentEntity.of("TRUST");
+        trust.is(InstrumentKind.INVIT);
+        instruments.save(trust);
+        instruments.save(InstrumentEntity.of("OTHER"));
+        userChargeService.computeAndRecord(sell("txn-1", "TRUST", HOLDER, TRADE_DATE.minusDays(1)));
+        userChargeService.computeAndRecord(sell("txn-2", "OTHER", HOLDER, TRADE_DATE));
+        String history = "/api/v1/me/charges/user-charges";
+        String filter = "?instrumentKind=INVIT";
+
+        // When
+        JsonNode page = mvcMapper.readTree(get(history + filter + "&size=1", token(EMAIL)).getBody());
+        JsonNode totals = mvcMapper.readTree(get(history + "/totals" + filter, token(EMAIL)).getBody());
+
+        // Then
+        assertThat(page.get("content").get(0).get("instrumentKind").asString()).isEqualTo("INVIT");
+        assertThat(page.get("page").get("totalElements").asInt()).isOne();
+        assertThat(totals.get("charges").asInt()).isOne();
+        assertMoney(100_000, totals.get("turnover").asDouble());
     }
 
     @Test

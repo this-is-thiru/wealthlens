@@ -7,7 +7,10 @@ import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentGroup;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.CashFlow;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.MarketPriceEntry;
@@ -53,6 +56,7 @@ public class AnalyticsService {
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final AccountHolders accountHolders;
     private final Clock clock;
+    private final InstrumentService instrumentService;
 
     /** Every figure covers the same holders: the one named, or all of the login's (W-708, D-1690). */
     public PortfolioSummaryResponse getPortfolioSummary(UserMail userMail, Optional<String> holderId) {
@@ -117,17 +121,22 @@ public class AnalyticsService {
     }
 
     /** What is held by kind, at cost. A lot of unknown cost adds nothing to a share and is named, never counted as costing zero (W-709). */
-    public List<AssetAllocationResponse> getAssetAllocation(UserMail userMail, Optional<String> holderId) {
+    public List<AssetAllocationResponse> getAssetAllocation(UserMail userMail, Optional<String> holderId, boolean splitByKind) {
         String email = userMail.getEmail();
-        Map<AssetType, List<AssetEntity>> lotsByType = lotsOf(email, accountHolders.narrowedTo(email, holderId)).stream()
+        List<AssetEntity> lots = lotsOf(email, accountHolders.narrowedTo(email, holderId));
+        Map<String, InstrumentKind> kinds = splitByKind ? instrumentService.kindsOf(lots.stream()
+                .map(AssetEntity::getStockCode).filter(Objects::nonNull).collect(Collectors.toSet())) : Map.of();
+        Map<InstrumentGroup, List<AssetEntity>> lotsByType = lots.stream()
                 .filter(lot -> lot.getAssetType() != null)
-                .collect(Collectors.groupingBy(AssetEntity::getAssetType));
+                .collect(Collectors.groupingBy(lot -> new InstrumentGroup(lot.getAssetType(),
+                        lot.getStockCode() == null ? null : kinds.get(lot.getStockCode()))));
         double total = lotsByType.values().stream().mapToDouble(AnalyticsService::knownCost).sum();
 
         return lotsByType.entrySet().stream()
                 .map(e -> {
                     double invested = knownCost(e.getValue());
-                    return new AssetAllocationResponse(e.getKey(), invested, null, total > 0 ? (invested / total) * 100 : 0.0,
+                    return new AssetAllocationResponse(e.getKey().assetType(), e.getKey().instrumentKind(), invested, null,
+                            total > 0 ? (invested / total) * 100 : 0.0,
                             unknownCostStocks(e.getValue()));
                 })
                 .collect(Collectors.toList());

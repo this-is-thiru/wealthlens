@@ -17,6 +17,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record TradeActivityResponse(long buys, long sells, double boughtRupees, double soldRupees, double chargesRupees,
                                     LocalDate firstTradeOn, List<TradeActivityGroup> byBroker, List<TradeActivityGroup> byExchange,
-                                    List<TradeActivityGroup> byAssetType, List<TradeActivityGroup> byMonth,
+                                    List<TradeActivityGroup> byAssetType, List<TradesByKind> byInstrumentKind,
+                                    List<TradeActivityGroup> byMonth,
                                     List<StockRealisedProfit> profitByStock, List<String> stocksWithoutProfit) {
 }

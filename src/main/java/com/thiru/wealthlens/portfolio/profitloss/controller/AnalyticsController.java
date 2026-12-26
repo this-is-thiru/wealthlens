@@ -42,8 +42,9 @@ public class AnalyticsController {
 
     @GetMapping("/asset-allocation")
     public ResponseEntity<List<AssetAllocationResponse>> getAssetAllocation(@CallerEmail String email,
+            @RequestParam(defaultValue = "false") boolean splitByKind,
             @RequestParam(required = false) Optional<String> accountHolderId) {
-        return ResponseEntity.ok(analyticsService.getAssetAllocation(UserMail.from(email), accountHolderId));
+        return ResponseEntity.ok(analyticsService.getAssetAllocation(UserMail.from(email), accountHolderId, splitByKind));
     }
 
     @GetMapping("/performance-metrics")

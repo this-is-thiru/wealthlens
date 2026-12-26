@@ -3,6 +3,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.profitloss.dto.charges.AssetCharges;
 import com.thiru.wealthlens.portfolio.profitloss.dto.charges.ChargeNote;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -18,7 +19,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-
 @Getter
 @Setter
 @NoArgsConstructor
@@ -30,6 +30,7 @@ public class AssetResponse {
 	private String exchangeName;
 	private BrokerName brokerName;
 	private AssetType assetType;
+	private InstrumentKind instrumentKind;
 	private LocalDate maturityDate;
 	private Double price;
 	private Double quantity;
