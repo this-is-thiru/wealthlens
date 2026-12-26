@@ -2,6 +2,7 @@ package com.thiru.wealthlens.tax.planning.profile.controller;
 
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
+import com.thiru.wealthlens.tax.planning.jobs.ProfileReferenceRemoval;
 import com.thiru.wealthlens.tax.planning.profile.BankAccountRequest;
 import com.thiru.wealthlens.tax.planning.profile.BankAccountResponse;
 import com.thiru.wealthlens.tax.planning.profile.EmployerRequest;
@@ -16,6 +17,7 @@ import com.thiru.wealthlens.tax.planning.profile.TaxProfileReferenceService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TaxProfileReferenceController {
 
     private final TaxProfileReferenceService service;
+    private final ProfileReferenceRemoval profileReferenceRemoval;
 
     @PostMapping("/family-members")
     public FamilyMemberResponse createFamilyMember(@CallerEmail String email, @PathVariable String profileId, @Valid @RequestBody FamilyMemberRequest request) {
@@ -111,5 +114,30 @@ public class TaxProfileReferenceController {
     public BankAccountResponse replaceBankAccount(@CallerEmail String email, @PathVariable String profileId, @PathVariable String id,
             @Valid @RequestBody BankAccountRequest request) {
         return BankAccountResponse.of(service.replaceBankAccount(email, profileId, id, request));
+    }
+
+    @DeleteMapping("/family-members/{id}")
+    public void deleteFamilyMember(@CallerEmail String email, @PathVariable String profileId, @PathVariable String id) {
+        profileReferenceRemoval.removeFamilyMember(email, profileId, id);
+    }
+
+    @DeleteMapping("/employers/{id}")
+    public void deleteEmployer(@CallerEmail String email, @PathVariable String profileId, @PathVariable String id) {
+        profileReferenceRemoval.removeEmployer(email, profileId, id);
+    }
+
+    @DeleteMapping("/landlords/{id}")
+    public void deleteLandlord(@CallerEmail String email, @PathVariable String profileId, @PathVariable String id) {
+        profileReferenceRemoval.removeLandlord(email, profileId, id);
+    }
+
+    @DeleteMapping("/lenders/{id}")
+    public void deleteLender(@CallerEmail String email, @PathVariable String profileId, @PathVariable String id) {
+        profileReferenceRemoval.removeLender(email, profileId, id);
+    }
+
+    @DeleteMapping("/bank-accounts/{id}")
+    public void deleteBankAccount(@CallerEmail String email, @PathVariable String profileId, @PathVariable String id) {
+        profileReferenceRemoval.removeBankAccount(email, profileId, id);
     }
 }

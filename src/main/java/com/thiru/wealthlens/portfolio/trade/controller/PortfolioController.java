@@ -3,8 +3,10 @@ package com.thiru.wealthlens.portfolio.trade.controller;
 import com.thiru.wealthlens.portfolio.holding.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.UserRecordCounts;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioQueryService;
 import com.thiru.wealthlens.portfolio.trade.service.TradeCollisionRetry;
+import com.thiru.wealthlens.portfolio.trade.service.UserRecordTotals;
 import com.thiru.wealthlens.portfolio.trade.service.UserRecordsErasureService;
 import com.thiru.wealthlens.shared.dto.BulkGetRequest;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -34,6 +36,7 @@ public class PortfolioController {
     private final PortfolioQueryService portfolioQueryService;
     private final UserRecordsErasureService userRecordsErasureService;
     private final TradeCollisionRetry tradeCollisionRetry;
+    private final UserRecordTotals userRecordTotals;
 
     @PostMapping("/transaction/v2")
     public ResponseEntity<String> addTransactionV2(@CallerEmail String email, @Valid @RequestBody AssetRequest assetRequest) {
@@ -61,6 +64,12 @@ public class PortfolioController {
     @GetMapping("/profit-and-loss/years")
     public List<String> getProfitAndLossYears(@CallerEmail String email, @RequestParam Optional<String> accountHolderId) {
         return portfolioQueryService.getProfitAndLossYears(UserMail.from(email), accountHolderId);
+    }
+
+    /** How many rows {@link #deleteAllRecords} would delete, by table (W-745). */
+    @GetMapping("/deletion-preview")
+    public UserRecordCounts previewDeletion(@CallerEmail String email) {
+        return userRecordTotals.of(email);
     }
 
     /**
