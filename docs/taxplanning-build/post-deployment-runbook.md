@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.99` (PR #221, merge 5c74f1bc9), at Flyway v84.
+hosted. Dev, staging and prod run `m1.100` (PR #224, merge ba2eb5b85), at Flyway v85.
 
 | § | What | When |
 |---|---|---|
@@ -179,9 +179,6 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-751 | B, `m1.75` | none | Nothing |
-| W-791 to W-795 | A, `m1.113` | none | Nothing |
-| W-796 to W-799 | A, `m1.114` | V85 | §1.96: a check before the start; V85 drops two tables and a column, so the backup is their only copy |
 | W-801 to W-803 | A, `m1.115` | none | Nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
@@ -282,7 +279,7 @@ A fact stated differently on two databases is named and never filled: settle it 
 **Why.** V84 refuses a stock, fund or bond with no kind. A database holding one keeps the old version running and starts the new one only once each has a
 kind. After the start, each fund already on file has yet to say what it holds; until then the split by underlying shows it as not stated.
 
-**Where it stands (2026-12-26).** Before the start: done with `m1.99` on dev, staging and prod (run log). After the start: still to do on each, 37 funds.
+**Where it stands (2026-12-26).** Before the start: done with `m1.99` on dev, staging and prod (run log). After the start: done with `m1.100` on each; the owner confirmed all 37 funds.
 
 **Before the start (read-only, `PSQL`, §0.2).** The codes with no kind:
 
@@ -324,6 +321,8 @@ proposals to `…/instruments/confirmations`. The query then gives no row. **A s
 **Way back:** confirm the fund again with the right `underlying`; the last one stated stands.
 
 ### 1.96 W-796 to W-799 (D-1753) — two unused tables and the trade status go · owner · **every database · once, before and after the start with V85**
+
+**Where it stands (2026-12-26).** Done with `m1.100` on dev, staging and prod (run log).
 
 **Why.** V85 drops `held_trades`, `lastly_performed_corporate_action` and `transactions.status`. Their rows were copied to `pending_trades` and
 `applied_corporate_actions` by V48 and V49, and nothing reads them. V85 refuses a database holding a trade that was never recorded, and changes nothing there.
@@ -888,3 +887,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-26 | staging | start `m1.99` (5c74f1bc9; PRs #219 to #221: W-750, W-782 to W-790; V84), §1.95 before the start, `deploy-m1.99.sh` | session B, on the owner's word | dump `staging-pre-m1.99.dump` 925000 B; v83 → v84, 0 failed; §1.95: 5 test stocks marked company shares; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before; 37 funds do not say what they hold — OK |
 | 2026-12-26 | prod | start `m1.99` (5c74f1bc9; PRs #219 to #221: W-750, W-782 to W-790; V84), §1.95 before the start, `deploy-m1.99.sh` | session B, on the owner's word | dump `prod-pre-m1.99.dump` 930442 B; v83 → v84, 0 failed; §1.95: `ASHOKLEYDUMMY` marked a company share; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before; 37 funds do not say what they hold — OK |
 | 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.99` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-26 | dev | start `m1.100` (ba2eb5b85; PRs #222 to #224: W-751, W-791 to W-799; V85), §1.96, then §1.95 after the start, `deploy-m1.100.sh` | session B, on the owner's word | dump `dev-pre-m1.100.dump` 1617949 B; v84 → v85, 0 failed; §1.96: 0 trades never recorded, `held_trades` 0 and `lastly_performed_corporate_action` 0 rows, both tables gone; §1.95: 37 funds confirmed (SHARES 34, MIXED 2, SILVER 1), 0 not saying; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before; sales to enter by code 0 — OK |
+| 2026-12-26 | staging | start `m1.100` (ba2eb5b85; PRs #222 to #224: W-751, W-791 to W-799; V85), §1.96, then §1.95 after the start, `deploy-m1.100.sh` | session B, on the owner's word | dump `staging-pre-m1.100.dump` 930597 B; v84 → v85, 0 failed; §1.96: 0 trades never recorded, `held_trades` 0 and `lastly_performed_corporate_action` 10 rows (each in `applied_corporate_actions`, checked on a copy), both tables gone; §1.95: 37 funds confirmed (SHARES 34, MIXED 2, SILVER 1), 0 not saying; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before; sales to enter by code 31 — OK |
+| 2026-12-26 | prod | start `m1.100` (ba2eb5b85; PRs #222 to #224: W-751, W-791 to W-799; V85), §1.96, then §1.95 after the start, `deploy-m1.100.sh` | session B, on the owner's word | dump `prod-pre-m1.100.dump` 936145 B; v84 → v85, 0 failed; §1.96: 0 trades never recorded, `held_trades` 0 and `lastly_performed_corporate_action` 11 rows (each in `applied_corporate_actions`, checked on a copy), both tables gone; §1.95: 37 funds confirmed (SHARES 34, MIXED 2, SILVER 1), 0 not saying; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before; sales to enter by code 46 — OK |
+| 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.100` | session B | `static data: 0 differences between dev, staging, prod` — OK |
