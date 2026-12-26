@@ -17,6 +17,7 @@ import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.MarketPriceEntry;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.PerformanceMetricsResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.PortfolioSummaryResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.StockPerformance;
+import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrCoverage;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrResponse;
 import com.thiru.wealthlens.portfolio.profitloss.entity.ProfitAndLossEntity;
@@ -272,10 +273,20 @@ public class AnalyticsService {
                 .filter(stockCode -> !prices.containsKey(stockCode))
                 .collect(Collectors.toSet());
 
-        List<CashFlow> cashFlows = entries.stream()
-                .filter(entry -> !unpriced.contains(entry.stockCode()) && !leftOut.contains(entry.stockCode()))
-                .flatMap(entry -> cashFlowOf(entry).stream())
-                .collect(Collectors.toCollection(ArrayList::new));
+        Set<String> included = new HashSet<>();
+        Set<String> noCashFlow = new HashSet<>();
+        List<CashFlow> cashFlows = new ArrayList<>();
+        for (HoldingEntry entry : entries) {
+            if (unpriced.contains(entry.stockCode()) || leftOut.contains(entry.stockCode())) {
+                continue;
+            }
+            if (entry.cash() instanceof HoldingEntry.Cash.Flow(double amount)) {
+                cashFlows.add(new CashFlow(amount, entry.date()));
+                included.add(entry.stockCode());
+            } else {
+                noCashFlow.add(entry.stockCode());
+            }
+        }
         double currentValue = holdings.stream()
                 .filter(asset -> !leftOut.contains(asset.getStockCode()))
                 .filter(asset -> prices.containsKey(asset.getStockCode()))
@@ -286,7 +297,15 @@ public class AnalyticsService {
             cashFlows.add(new CashFlow(currentValue, LocalDate.now(clock)));
         }
         String message = xirrExclusionMessage(unpriced, incomplete, cashNotRecorded);
-        return xirrOf(cashFlows, includesOpenPositions, message);
+        holdings.stream().map(AssetEntity::getStockCode).filter(prices::containsKey).filter(code -> !leftOut.contains(code))
+                .forEach(included::add);
+        included.remove(null);
+        noCashFlow.remove(null);
+        noCashFlow.removeAll(included);
+        XirrCoverage coverage = new XirrCoverage(included.size(), leftOut.size() + unpriced.size() + noCashFlow.size(),
+                unpriced.stream().sorted().toList(), incomplete.stream().sorted().toList(),
+                cashNotRecorded.stream().sorted().toList(), noCashFlow.stream().sorted().toList());
+        return xirrOf(cashFlows, includesOpenPositions, message, coverage);
     }
 
     /** Stocks with any open lot or realised sale row not resting on complete trade history (W-586c C5). */
@@ -337,17 +356,10 @@ public class AnalyticsService {
         return prices;
     }
 
-    private static Optional<CashFlow> cashFlowOf(HoldingEntry entry) {
-        return switch (entry.cash()) {
-            case HoldingEntry.Cash.Flow(double amountRupees) -> Optional.of(new CashFlow(amountRupees, entry.date()));
-            case HoldingEntry.Cash.None() -> Optional.empty();
-            case HoldingEntry.Cash.NotRecorded() -> Optional.empty();
-        };
-    }
-
-    private XirrResponse xirrOf(List<CashFlow> cashFlows, boolean includesOpenPositions, String message) {
+    private XirrResponse xirrOf(List<CashFlow> cashFlows, boolean includesOpenPositions, String message, XirrCoverage coverage) {
         XirrResponse.XirrResponseBuilder response = XirrResponse.builder()
                 .calculationDate(LocalDate.now(clock))
+                .coverage(coverage)
                 .cashFlowsCount(cashFlows.size())
                 .includesOpenPositions(includesOpenPositions);
         if (cashFlows.size() < 2) {

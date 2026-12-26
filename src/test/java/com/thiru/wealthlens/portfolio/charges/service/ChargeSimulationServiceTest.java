@@ -22,6 +22,8 @@ import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeSimulationReques
 import com.thiru.wealthlens.portfolio.charges.dto.response.BrokerComparison;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeBreakdownResponse;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
+import com.thiru.wealthlens.portfolio.charges.engine.ChargeScheduleResolver;
+import com.thiru.wealthlens.portfolio.charges.engine.InstrumentAttributes;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeLine;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
@@ -65,6 +67,12 @@ class ChargeSimulationServiceTest {
     private static final String CALLER = "caller@example.com";
 
     @Mock
+    private ChargeScheduleResolver scheduleResolver;
+
+    @Mock
+    private InstrumentAttributes instrumentAttributes;
+
+    @Mock
     private ChargeEngine chargeEngine;
 
     @Mock
@@ -74,7 +82,7 @@ class ChargeSimulationServiceTest {
 
     @BeforeEach
     void setUp() {
-        chargeSimulationService = new ChargeSimulationService(chargeEngine, accountHolders);
+        chargeSimulationService = new ChargeSimulationService(scheduleResolver, instrumentAttributes, chargeEngine, accountHolders);
     }
 
     @Test
@@ -545,11 +553,47 @@ class ChargeSimulationServiceTest {
 
         // Then
         ArgumentCaptor<ChargeContext> priced = ArgumentCaptor.forClass(ChargeContext.class);
-        Mockito.verify(chargeEngine, Mockito.times(2)).compute(priced.capture());
+        Mockito.verify(chargeEngine, Mockito.times(3)).compute(priced.capture());
         ChargeContext sale = priced.getAllValues().getLast();
         assertThat(sale.event()).isEqualTo(ChargeEvent.SELL);
+        assertMoney(1000.02, sale.price());
+        assertMoney(1000.00, sale.lots().getFirst().price());
         assertThat(sale.lots()).extracting(LotSlice::quantity, LotSlice::acquisitionDate)
                 .containsExactly(tuple(100.0, LocalDate.of(2025, 6, 2)));
+    }
+
+    @Test
+    void compareBrokers_whenTheSaleCannotBeRepriced_leavesThePriceOut() {
+        // Given — a stated premium has no conversion to a new turnover
+        ChargeSimulationRequest trade = unplaced(ChargeEvent.BUY);
+        trade.setBaseAmounts(Map.of(AmountBasis.PREMIUM, 500.0));
+        when(chargeEngine.compute(any())).thenReturn(computation(line("STT", 1.0)));
+
+        // When
+        BrokerComparison quote = chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.ZERODHA), trade)).getFirst();
+
+        // Then
+        assertMoney(1.0, quote.sellingCharges().orElseThrow());
+        assertThat(quote.breakEvenPrice()).isEmpty();
+    }
+
+    @Test
+    void compareBrokers_whenTheCoveringSaleIsUnpriced_withholdsTheEstimate() {
+        // Given — the higher price has no matching slab
+        when(chargeEngine.compute(any())).thenAnswer(call -> {
+            ChargeContext context = call.getArgument(0);
+            return context.price() > 1000 ? ChargeComputation.empty(ChargeResolution.RULE_NOT_PRICED)
+                    : computation(line("STT", 1.00));
+        });
+
+        // When
+        BrokerComparison quote = chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.ZERODHA), unplaced(ChargeEvent.BUY))).getFirst();
+
+        // Then
+        assertMoney(1.00, quote.sellingCharges().orElseThrow());
+        assertThat(quote.breakEvenPrice()).isEmpty();
     }
 
     @Test

@@ -687,6 +687,62 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void simulateBrokersEndpoint_whenTheSaleCrossesARoundingBoundary_repricesAtTheCoveringPrice() {
+        // Given — 500 units at 1,000. At 1,002.0319 the sale STT rounds to 501, not the 500 at purchase.
+        Map<String, Object> trade = Map.of("assetType", "EQUITY", "segment", "DELIVERY", "event", "BUY",
+                "price", 1000, "quantity", 500, "transactionDate", "2025-06-02");
+
+        // When
+        ResponseEntity<String> response = post("/api/v1/me/charges/simulate/brokers", token(EMAIL),
+                Map.of("brokerNames", List.of("ZERODHA"), "trade", trade));
+
+        // Then — 500 + 501 + 13.50 + 2.43 = 1,016.93. Divide by 500 and round up to four places.
+        JsonNode quote = mvcMapper.readTree(response.getBody()).get(0);
+        assertMoney(515.93, quote.get("sellingCharges").asDouble());
+        assertThat(quote.get("breakEvenPrice").asDouble()).isCloseTo(1_002.0339, within(0.00001));
+    }
+
+    @Test
+    void rateCards_whenOnlyOneBrokerIsCovered_showsBothCardsIndependently() {
+        // Given
+        String route = "/api/v1/me/charges/simulate/rate-cards";
+        Map<String, Object> trade = new HashMap<>(Map.of("assetType", "EQUITY", "segment", "DELIVERY", "event", "BUY",
+                "price", 1000, "quantity", 100, "transactionDate", "2025-06-02", "brokerName", "ZERODHA"));
+
+        // When
+        JsonNode both = mvcMapper.readTree(post(route, token(EMAIL), trade).getBody());
+        trade.put("brokerName", "UPSTOX");
+        JsonNode statutoryOnly = mvcMapper.readTree(post(route, token(EMAIL), trade).getBody());
+
+        // Then
+        assertThat(both.get("broker").get("scheduleCode").asString()).isEqualTo("IT_EQ_2025");
+        assertThat(both.get("statutory").get("scheduleCode").asString()).isEqualTo("IT_STATUTORY_NONE");
+        assertThat(statutoryOnly.path("broker").isObject()).isFalse();
+        assertThat(statutoryOnly.get("statutory")).isEqualTo(both.get("statutory"));
+    }
+
+    @Test
+    void accounts_whenAQuarterWasBilled_estimatesTheNextQuarterWithoutChargingIt() {
+        // Given — as in the quarterly billing test, the shipped card charges 300 / 4 plus 18 percent GST
+        scheduleRepository.deleteAll();
+        post("/api/v1/admin/charges/seed", adminToken(), null);
+        ChargeAccountEntity quarterly = account();
+        quarterly.setAmcFrequency(AmcChargeFrequency.QUARTERLY);
+        quarterly.setLastBilledThrough(LocalDate.of(2025, 9, 30));
+        chargeAccountRepository.save(quarterly);
+        long before = userChargeRepository.count();
+
+        // When
+        JsonNode estimate = mvcMapper.readTree(get("/api/v1/me/charges/charge-accounts", token(EMAIL)).getBody()).get(0).get("nextFee");
+
+        // Then
+        assertThat(estimate.get("billedThrough").asString()).isEqualTo("2025-12-31");
+        assertMoney(88.50, estimate.get("amount").asDouble());
+        assertThat(userChargeRepository.count()).isEqualTo(before);
+        assertThat(chargeAccountRepository.findByEmail(EMAIL).getFirst().getLastBilledThrough()).isEqualTo(LocalDate.of(2025, 9, 30));
+    }
+
+    @Test
     void simulateBrokersEndpoint_whenOneBrokerHasNoCard_givesTheOtherItsBreakEvenPrice() {
         // Given — W-771: 100 shares at 1,000, no stock named. Buying costs STT 100; selling STT 100, DP 13.50 and its GST 2.43
         long before = userChargeRepository.count();

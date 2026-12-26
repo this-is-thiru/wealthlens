@@ -7,9 +7,12 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.AmcChargeFrequency;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.portfolio.charges.dto.response.MaintenanceEstimate;
+import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeAccountRepository;
+import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -44,6 +47,20 @@ public class AmcChargeService {
     private final ChargeAccountRepository chargeAccountRepository;
     private final UserChargeService userChargeService;
     private final HeldAccounts heldAccounts;
+    private final ChargeEngine chargeEngine;
+
+    /** Use the same account facts and rates as billing, without recording a charge or advancing the account. */
+    @Transactional(readOnly = true)
+    public Optional<MaintenanceEstimate> nextFee(ChargeAccountEntity account) {
+        if (account.getStatus() != EntityStatus.ACTIVE || account.getAmcFrequency() == null || periodStart(account) == null) {
+            return Optional.empty();
+        }
+        int months = 12 / account.getAmcFrequency().getBillingsPerYear();
+        LocalDate through = periodStart(account).plusMonths(months).minusDays(1);
+        ChargeComputation estimate = chargeEngine.compute(cycleContext(account, through));
+        Optional<Double> amount = estimate.resolution() == ChargeResolution.RESOLVED ? Optional.of(estimate.total()) : Optional.empty();
+        return Optional.of(new MaintenanceEstimate(through, estimate.resolution(), amount));
+    }
 
     /**
      * The accounts a cycle would bill, without billing them.

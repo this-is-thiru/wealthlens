@@ -7,9 +7,13 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.request.BrokerComparisonRequest;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeSimulationRequest;
+import com.thiru.wealthlens.portfolio.charges.dto.response.ApplicableRateCards;
 import com.thiru.wealthlens.portfolio.charges.dto.response.BrokerComparison;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeBreakdownResponse;
+import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeScheduleResponse;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
+import com.thiru.wealthlens.portfolio.charges.engine.ChargeScheduleResolver;
+import com.thiru.wealthlens.portfolio.charges.engine.InstrumentAttributes;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -63,15 +67,31 @@ public class ChargeSimulationService {
     /** A fund is priced to four decimals. */
     private static final int PRICE_DECIMALS = 4;
 
+    /** Bound repeated engine calls even for a card whose fees increase faster than proceeds. */
+    private static final int MAX_SALE_QUOTES = 12;
+
+    private final ChargeScheduleResolver scheduleResolver;
+    private final InstrumentAttributes instrumentAttributes;
     private final ChargeEngine chargeEngine;
     private final AccountHolders accountHolders;
 
-    public ChargeBreakdownResponse simulate(String email, ChargeSimulationRequest request) {
+    /** Resolve each card independently so the user can still see statutory rates for a broker with no card. */
+    public ApplicableRateCards rateCards(String email, ChargeSimulationRequest request) {
+        ChargeContext context = instrumentAttributes.describe(singleBrokerTrade(email, request));
+        return new ApplicableRateCards(scheduleResolver.resolve(context).map(ChargeScheduleResponse::from),
+                scheduleResolver.resolveStatutory(context).map(ChargeScheduleResponse::from));
+    }
+
+    private ChargeContext singleBrokerTrade(String email, ChargeSimulationRequest request) {
         validate(request);
         require(request.getBrokerName() != null, "brokerName is required to pick a rate card");
         requireOwnHolder(email, request);
 
-        ChargeContext context = toContext(email, request, request.getBrokerName());
+        return toContext(email, request, request.getBrokerName());
+    }
+
+    public ChargeBreakdownResponse simulate(String email, ChargeSimulationRequest request) {
+        ChargeContext context = singleBrokerTrade(email, request);
         ChargeComputation computation = chargeEngine.compute(context);
 
         log.debug("Simulated {} {} on {} for {}: {} charged across {} lines",
@@ -93,16 +113,38 @@ public class ChargeSimulationService {
     private BrokerComparison compared(ChargeContext context) {
         ChargeComputation charges = chargeEngine.compute(context);
         Optional<Double> selling = context.event() != ChargeEvent.BUY || charges.resolution().isUnresolved() ? Optional.empty()
-                : Optional.of(chargeEngine.compute(context.soldAtOnce())).filter(sale -> !sale.resolution().isUnresolved())
+                : Optional.of(chargeEngine.compute(context.soldAtOnce(context.price()))).filter(sale -> !sale.resolution().isUnresolved())
                         .map(ChargeComputation::total);
         return new BrokerComparison(context.brokerName(), ChargeBreakdownResponse.from(charges), selling,
-                selling.map(sale -> breakEvenPrice(context, charges.total(), sale)));
+                selling.flatMap(sale -> breakEvenPrice(context, charges.total(), sale)));
     }
 
-    private static double breakEvenPrice(ChargeContext bought, double buying, double selling) {
+    /** A stated premium or settlement amount does not say how it changes with price. Never replace it with turnover. */
+    private Optional<Double> breakEvenPrice(ChargeContext bought, double buying, double selling) {
+        if (bought.baseAmounts().size() != 1
+                || Double.compare(bought.amount(AmountBasis.TURNOVER), bought.price() * bought.quantity() * bought.lotSize()) != 0
+                || !bought.baseAmounts().containsKey(AmountBasis.TURNOVER)) {
+            return Optional.empty();
+        }
         BigDecimal units = BigDecimal.valueOf(bought.quantity()).multiply(BigDecimal.valueOf(bought.lotSize()));
-        return BigDecimal.valueOf(buying).add(BigDecimal.valueOf(selling)).divide(units, PRICE_DECIMALS, RoundingMode.HALF_UP)
-                .add(BigDecimal.valueOf(bought.price())).doubleValue();
+        BigDecimal cost = BigDecimal.valueOf(bought.price()).multiply(units).add(BigDecimal.valueOf(buying));
+        BigDecimal required = cost.add(BigDecimal.valueOf(selling));
+        for (int attempt = 0; attempt < MAX_SALE_QUOTES; attempt++) {
+            BigDecimal price = required.divide(units, PRICE_DECIMALS, RoundingMode.CEILING);
+            double quote = price.doubleValue();
+            if (!Double.isFinite(quote) || !Double.isFinite(quote * bought.quantity() * bought.lotSize())) {
+                return Optional.empty();
+            }
+            ChargeComputation sale = chargeEngine.compute(bought.soldAtOnce(quote));
+            if (sale.resolution().isUnresolved()) {
+                return Optional.empty();
+            }
+            required = cost.add(BigDecimal.valueOf(sale.total()));
+            if (BigDecimal.valueOf(quote).multiply(units).compareTo(required) >= 0) {
+                return Optional.of(quote);
+            }
+        }
+        return Optional.empty();
     }
 
     private void requireOwnHolder(String email, ChargeSimulationRequest request) {
