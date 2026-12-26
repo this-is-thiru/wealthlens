@@ -79,6 +79,11 @@ public record RupeeAmount(BigDecimal amount) {
         return new RupeeAmount(value.setScale(PAISE_SCALE, ROUNDING));
     }
 
+    /** An amount raised to the next whole rupee, so that a payment never falls short of what it must cover. */
+    public static RupeeAmount roundedUpToRupee(BigDecimal value) {
+        return new RupeeAmount(value.setScale(0, RoundingMode.CEILING));
+    }
+
     public RupeeAmount plus(RupeeAmount other) {
         return new RupeeAmount(amount.add(other.amount));
     }

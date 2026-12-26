@@ -115,4 +115,15 @@ class RupeeAmountTest {
         assertThat(RupeeAmount.of("-5").abs()).isEqualTo(RupeeAmount.of("5"));
         assertThat(RupeeAmount.of("5").negate()).isEqualTo(RupeeAmount.of("-5"));
     }
+
+    @Test
+    void roundedUpToRupee_whenThereAreAnyPaise_raisesToTheNextRupee() {
+        // Given: an unrounded payment and one already whole
+        BigDecimal payment = new BigDecimal("8884.878867");
+        BigDecimal whole = new BigDecimal("8885");
+
+        // When / Then
+        assertThat(RupeeAmount.roundedUpToRupee(payment)).isEqualTo(RupeeAmount.of("8885"));
+        assertThat(RupeeAmount.roundedUpToRupee(whole)).isEqualTo(RupeeAmount.of("8885"));
+    }
 }

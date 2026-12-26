@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.integration.portfolio;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,10 +13,12 @@ import com.thiru.wealthlens.portfolio.calculator.service.FinancesService;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.*;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 public class FinancesIntegrationTest extends AbstractIntegrationTest {
 
@@ -84,13 +85,16 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void calculate_whenRateOfInterest_shouldPassthrough() {
+    void calculate_whenRateOfInterest_solvesFromPayments() {
         // GIVEN
         String token = generateToken(TEST_EMAIL);
 
         FinanceRequest request = new FinanceRequest();
         request.setCalculationType(CalculationType.RATE_OF_INTEREST);
         request.setRateOfInterest(8.5);
+        request.setPrincipalAmount(100000);
+        request.setEmiAmount(8885);
+        request.setTimePeriod(12);
 
         // WHEN
         String url = baseUrl() + "/api/v1/public/finances/calculate";
@@ -104,7 +108,7 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         // THEN
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
-        assertThat(response.getBody().getRateOfInterest()).isCloseTo(8.5, within(0.01));
+        assertThat(response.getBody().getRateOfInterest()).isEqualTo(12.0026);
     }
 
     @Test
@@ -168,5 +172,53 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         // THEN
         assertEquals(400, response.getStatusCode().value());
         assertTrue(response.getBody().contains("Field 'months' must be greater than 0"), response.getBody());
+    }
+
+    @Test
+    void calculateLoan_whenAnonymous_returnsScheduleAndIndependentChanges() {
+        // Given
+        String body = """
+                {"calculationType":"EMI","principalAmount":1000000,"rateOfInterest":9,"months":120,
+                 "changes":{"extra":{"frequency":"MONTHLY","amount":1000},"otherMonths":[96],"otherRates":[8.5]}}
+                """;
+        // When
+        ResponseSpec response = client.post().uri("/api/v1/public/finances/loans")
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange();
+        // Then
+        response.expectStatus().isEqualTo(200).expectBody().jsonPath("$.loan.totalRepaid").isEqualTo(1520078.22)
+                .jsonPath("$.schedule.length()").isEqualTo(120).jsonPath("$.schedule[119].balance").isEqualTo(0.0)
+                .jsonPath("$.extra.interestSaved").isEqualTo(64582.39).jsonPath("$.extra.monthsSaved").isEqualTo(13)
+                .jsonPath("$.otherMonths[0].loan.totalInterest").isEqualTo(406384.57)
+                .jsonPath("$.otherRates[0].loan.totalInterest").isEqualTo(487798.89);
+    }
+
+    @Test
+    void calculateSIP_whenAnonymous_returnsRaisedProjection() {
+        // Given
+        String body = """
+                {"calculationType":"FUTURE_VALUE","initialAmount":5000,"annualReturnPercent":12,"months":120,
+                 "stepUpPercent":10,"stepUpFrequency":"YEARLY"}
+                """;
+        // When
+        ResponseSpec response = client.post().uri("/api/v1/public/finances/sips")
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange();
+        // Then
+        response.expectStatus().isEqualTo(200).expectBody().jsonPath("$.invested").isEqualTo(956245.48)
+                .jsonPath("$.futureValue").isEqualTo(1634449.24).jsonPath("$.years.length()").isEqualTo(10);
+    }
+
+    @Test
+    void calculateLoan_whenAnonymousAndRateMissing_returnsProblemNamingRate() {
+        // Given
+        String body = """
+                {"calculationType":"EMI","principalAmount":100000,"months":12}
+                """;
+        // When
+        ResponseSpec response = client.post().uri("/api/v1/public/finances/loans")
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange();
+        // Then
+        response.expectStatus().isEqualTo(400).expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody().jsonPath("$.status").isEqualTo(400)
+                .jsonPath("$.detail").isEqualTo("Field 'rateOfInterest' is required");
     }
 }

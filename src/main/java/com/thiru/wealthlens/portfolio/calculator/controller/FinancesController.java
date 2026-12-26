@@ -6,8 +6,14 @@ import com.thiru.wealthlens.portfolio.calculator.chit.ChitMonthlyResponse;
 import com.thiru.wealthlens.portfolio.calculator.dto.FinanceRequest;
 import com.thiru.wealthlens.portfolio.calculator.dto.FinanceResponse;
 import com.thiru.wealthlens.portfolio.calculator.dto.InterestRateResponse;
+import com.thiru.wealthlens.portfolio.calculator.dto.LoanRequest;
+import com.thiru.wealthlens.portfolio.calculator.dto.LoanResponse;
+import com.thiru.wealthlens.portfolio.calculator.dto.SIPRequest;
+import com.thiru.wealthlens.portfolio.calculator.dto.SIPResponse;
 import com.thiru.wealthlens.portfolio.calculator.dto.StepUpSIPRequest;
 import com.thiru.wealthlens.portfolio.calculator.service.FinancesService;
+import com.thiru.wealthlens.portfolio.calculator.service.LoanCalculator;
+import com.thiru.wealthlens.portfolio.calculator.service.SIPCalculator;
 import com.thiru.wealthlens.portfolio.calculator.service.StepUpSIPCalculator;
 import com.thiru.wealthlens.shared.web.PublicApi;
 import jakarta.validation.Valid;
@@ -24,6 +30,19 @@ public class FinancesController {
     private final FinancesService financesService;
     private final StepUpSIPCalculator sipCalculator;
     private final ChitMonthlyCalculator chitMonthlyCalculator;
+
+    private final LoanCalculator loanCalculator;
+    private final SIPCalculator sipProjection;
+
+    @PostMapping("/loans")
+    public LoanResponse calculateLoan(@Valid @RequestBody LoanRequest request) {
+        return loanCalculator.calculate(request);
+    }
+
+    @PostMapping("/sips")
+    public SIPResponse calculateSIP(@Valid @RequestBody SIPRequest request) {
+        return sipProjection.calculate(request);
+    }
 
     @PostMapping("/calculate")
     public FinanceResponse calculate(@Valid @RequestBody FinanceRequest financeRequest) {

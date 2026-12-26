@@ -5,27 +5,79 @@
 
 ## 1. Purpose
 
-Three stateless calculators for a person planning a loan, a SIP or a monthly chit. The first works out a loan's EMI, total repaid, principal or
-term from the other figures. The second finds the return a step-up SIP needs to reach a target. The third projects a single full-ticket monthly
+Three stateless calculators for a person planning a loan, a SIP or a monthly chit. The first works out a loan's payments, rate, principal,
+term and savings. The second projects a SIP or finds the initial contribution or return needed for a goal. The third projects a single full-ticket monthly
 INR chit with a dated schedule, cash totals, prize reconciliation, XIRR, optional dated MIRR and present value at an optional benchmark. Nothing is
 stored and nobody need sign in: they are public arithmetic, kept in a package of their own because they read none of a user's data.
 
 ## 2. Boundaries
 
 - A package of the `portfolio` module; it was the module `finance` until W-675 (D-1650).
-- It uses only `shared/web/PublicApi` (`FinancesController.java:12`, `:19`) and `shared/util/money/RupeeAmount`. Nothing else imports from it.
+- It uses only `shared/web/PublicApi` (`FinancesController.java:18`, `:25`) and `shared/util/money/RupeeAmount`. Nothing else imports from it.
 - URL segment `finances` (`shared/web/ApiZones.java`, the `MODULE_PATHS` map).
 
 ## 3. Routes
 
-All are in the **public** zone (`@PublicApi`, `FinancesController.java:19`): no token, and any `Authorization` header is ignored. Each
-body is `@Valid` (`FinancesController.java:29`, `:34`, `:40`). Errors are `ProblemDetail`; a refusal is logged at WARN (W-370).
+All are in the **public** zone (`@PublicApi`, `FinancesController.java:25`): no token, and any `Authorization` header is ignored. Each
+body is `@Valid` (`FinancesController.java:37–60`). Errors are `ProblemDetail`; a refusal is logged at WARN (W-370).
 
 | Method and path | Request → answer | Where |
 |---|---|---|
-| `POST /api/v1/public/finances/calculate` | `FinanceRequest` → `FinanceResponse` | `FinancesController.java:28` – `:31` |
-| `POST /api/v1/public/finances/interest-rate` | `StepUpSIPRequest` → `InterestRateResponse` | `FinancesController.java:33` – `:36` |
-| `POST /api/v1/public/finances/chits/monthly` | `ChitMonthlyRequest` → `ChitMonthlyResponse` | `FinancesController.java:39` – `:42` |
+| `POST /api/v1/public/finances/loans` | `LoanRequest` → `LoanResponse` | `FinancesController.java:37–40` |
+| `POST /api/v1/public/finances/sips` | `SIPRequest` → `SIPResponse` | `FinancesController.java:42–45` |
+| `POST /api/v1/public/finances/calculate` | `FinanceRequest` → `FinanceResponse` | `FinancesController.java:47–50` |
+| `POST /api/v1/public/finances/interest-rate` | `StepUpSIPRequest` → `InterestRateResponse` | `FinancesController.java:52–55` |
+| `POST /api/v1/public/finances/chits/monthly` | `ChitMonthlyRequest` → `ChitMonthlyResponse` | `FinancesController.java:58–61` |
+
+### Loan payments and comparisons
+
+Send `calculationType` and the facts in the matching row (`dto/LoanRequest.java`, `service/LoanTerms.java`).
+
+| Question | Required facts |
+|---|---|
+| `EMI` | `principalAmount`, `rateOfInterest`, `months` |
+| `PRINCIPAL_AMOUNT` | `rateOfInterest`, `months`, either `monthlyPayment` or `totalRepaid` |
+| `RATE_OF_INTEREST` | `principalAmount`, `months`, either `monthlyPayment` or `totalRepaid` |
+| `TIME_PERIOD` | `principalAmount`, `rateOfInterest`, either `monthlyPayment` or `totalRepaid` |
+
+Both new routes accept amounts up to ₹99,99,99,99,999.99 with two decimal places, and percentages with up to
+six integer digits and twelve decimal places (`LoanRequest.java`, `SIPRequest.java`). A computed amount above that limit is refused as a 400 (`RupeeAmount`). Enter positive rupees and 1–600 months. The non-negative annual percent divided by 1,200 gives the monthly fraction.
+When months are known, the solver uses the exact average payment from a supplied total. For an unknown term it finds the first
+whole month count whose unrounded payment times that count reaches the total. At zero interest the total must equal the loan,
+so the shortest term for that total is one month. A derived term may run to 1,200 months (`LoanTerms.java`).
+A missing fact, insufficient payments, a payment that cannot cover more than interest, an impossible total or an unsettled rate
+returns a 400 ProblemDetail.
+
+The answer contains `loan` with `principalAmount`, annual `rateOfInterest` to four decimals, actual `months`, `monthlyPayment`,
+`totalRepaid`, `totalInterest` and `lastPayment`. Payments round up to whole rupees until the final amount due. The total sums
+actual payments. Each `schedule` row contains `month` (from 1), `amountPaid`, `interest`, `principalRepaid` and remaining `balance`.
+Balances carry full precision between months. Changes in the displayed balances allocate principal to paise (`LoanCalculator.java`).
+
+Optional `changes` accepts any combination of the following (`LoanCalculator.java`).
+
+- `extra` with `amount` and `frequency` of `MONTHLY`, `YEARLY` (every twelfth month) or `ONCE` (also supply `month`).
+  The regular payment stays the same.
+- `otherMonths`, up to ten terms of 1–600 months at the original rate.
+- `otherRates`, up to ten annual percentages over the original repayment period.
+
+The response's optional `extra` and each entry in `otherMonths` and `otherRates` contain their own `loan` summary,
+`interestSaved` and `monthsSaved`. Each compares independently to the base loan in input order. Savings subtract the
+displayed totals and can be negative. Omitted lists return empty.
+
+### SIP projection and goal
+
+Send `calculationType` of `FUTURE_VALUE` with positive `initialAmount`, or `MONTHLY_AMOUNT` with positive `targetAmount`.
+Both require `months` (1–600) and effective `annualReturnPercent` above −100. The optional `stepUpPercent` defaults to zero.
+For a positive raise give `stepUpFrequency` of `MONTHLY`, `QUARTERLY`, `HALF_YEARLY` or `YEARLY`. Use 10 for a 10% raise
+on this route (`dto/SIPRequest.java`, `service/SIPCalculator.java`).
+
+Each deposit earns its first month's return immediately. Twelve monthly factors compound to the annual factor.
+Raises begin in the second period. A goal uses the value of a ₹1 starting contribution to size the first deposit,
+rounds it up to whole rupees and projects again. The answer gives `initialAmount`, cumulative `invested`, `growth`
+and `futureValue`. Each entry in `years` gives the ending `month` and the same three cumulative figures, including a
+partial final year (`dto/SIPResponse.java`, `SIPCalculator.java`).
+
+### Existing requests
 
 **`FinanceRequest`** (`portfolio/calculator/dto/FinanceRequest.java:12` – `:19`):
 - `calculationType` is required (`@NotNull`, `:13` – `:14`): one of `EMI`, `TOTAL_AMOUNT`, `PRINCIPAL_AMOUNT`, `RATE_OF_INTEREST`,
@@ -164,10 +216,10 @@ Month 15 has zero nominal gain, an XNPV of **−₹11,002.44**, and a dated MIRR
 | `stepUpFrequency` missing | "Field 'stepUpFrequency' must not be null" | `StepUpSIPRequest.java:20`; `CallerMistakeIntegrationTest` |
 | `initialAmount`, `months` or `targetAmount` 0 or below, or `stepUpRate` below 0 | "Field 'months' must be greater than 0", … "must be greater than or equal to 0" | `StepUpSIPRequest.java:15` – `:25`; `StepUpSIPRequestTest`, `FinancesIntegrationTest` |
 | the solve does not settle in 100 steps, or reaches a rate that is not a number | "The rate could not be found for these amounts: the solve did not settle" | `StepUpSIPCalculator.java:58` – `:67`; `StepUpSIPCalculatorTest` |
-| `calculationType` `NONE` | "Invalid calculation type" | `FinancesService.java:22` |
-| EMI or total: principal < 0, rate < 0, or term ≤ 0 | "Principal amount must be non-negative", "Rate of interest must be non-negative", "Time period must be greater than zero" | `FinancesService.java:95` – `:105` |
-| principal: EMI ≤ 0, rate < 0, or term ≤ 0 | "EMI amount must be greater than zero", and the two above | `FinancesService.java:106` – `:116` |
-| term: principal ≤ 0, EMI ≤ 0, rate < 0, or EMI ≤ principal × monthly rate (the loan never ends) | "Principal amount must be greater than zero", "EMI amount must be greater than zero", "Rate of interest must be non-negative", "EMI must be greater than principal times monthly rate" | `FinancesService.java:117` – `:130` |
+| `calculationType` `NONE` | "Invalid calculation type" | `FinancesService.java:25` |
+| EMI or total: principal < 0, rate < 0, or term ≤ 0 | "Principal amount must be non-negative", "Rate of interest must be non-negative", "Time period must be greater than zero" | `FinancesService.java:98` – `:108` |
+| principal: EMI ≤ 0, rate < 0, or term ≤ 0 | "EMI amount must be greater than zero", and the two above | `FinancesService.java:109` – `:119` |
+| term: principal ≤ 0, EMI ≤ 0, rate < 0, or EMI ≤ principal × monthly rate (the loan never ends) | "Principal amount must be greater than zero", "EMI amount must be greater than zero", "Rate of interest must be non-negative", "EMI must be greater than principal times monthly rate" | `FinancesService.java:120` – `:133` |
 | chit: the count disagrees with the duration | "The instalment count 20 does not agree with the duration 18 months" | `ChitMonthlyCalculator.instalmentCount`; `ChitMonthlyCalculatorTest` |
 | chit: a duplicate or out-of-range override, or an over-target credit or offset | "…two overrides…", "…outside 1..20", "…exceeds its planned amount" | `ChitMonthlyCalculator`; `ChitMonthlyCalculatorTest` |
 | chit: a payout naming both a month and a date, or neither | "The payout needs exactly one of a month number or an explicit date" | `ChitMonthlyCalculator.payoutDate`; `ChitMonthlyCalculatorTest` |
@@ -182,15 +234,15 @@ None. The package has no `@Document`, and neither service holds a repository.
 
 ## 5. Behaviour
 
-Monthly rate r = `rateOfInterest` / (12 × 100) everywhere (`FinancesService.java:82`).
+For `/calculate`, monthly rate r = `rateOfInterest` / (12 × 100) (`FinancesService.java:85`).
 
 | Type | What is computed | Where |
 |---|---|---|
-| `EMI` | P·r·(1+r)^n / ((1+r)^n − 1); with r = 0, P / n. **Rounded up** to a whole rupee | `FinancesService.java:26` – `:31`, `:79` – `:91` |
-| `TOTAL_AMOUNT` | the unrounded EMI × n | `FinancesService.java:33` – `:37` |
-| `PRINCIPAL_AMOUNT` | EMI·((1+r)^n − 1) / (r·(1+r)^n); with r = 0, EMI × n. Rounded to the paisa | `FinancesService.java:39` – `:57` |
-| `TIME_PERIOD` | n = ln(EMI / (EMI − P·r)) / ln(1 + r); with r = 0, P / EMI. **Rounded up** to whole months | `FinancesService.java:59` – `:77` |
-| `RATE_OF_INTEREST` | the given `rateOfInterest` back unchanged: no rate is solved for | `FinancesService.java:19` – `:20` |
+| `EMI` | P·r·(1+r)^n / ((1+r)^n − 1); with r = 0, P / n. **Rounded up** to a whole rupee | `FinancesService.java:29` – `:34`, `:82` – `:94` |
+| `TOTAL_AMOUNT` | the unrounded EMI × n | `FinancesService.java:36` – `:40` |
+| `PRINCIPAL_AMOUNT` | EMI·((1+r)^n − 1) / (r·(1+r)^n); with r = 0, EMI × n. Rounded to the paisa | `FinancesService.java:42` – `:60` |
+| `TIME_PERIOD` | n = ln(EMI / (EMI − P·r)) / ln(1 + r); with r = 0, P / EMI. **Rounded up** to whole months | `FinancesService.java:62` – `:80` |
+| `RATE_OF_INTEREST` | annual percent from principal, EMI and months, by bisection over 0–100% monthly, rounded to four decimals | `FinancesService.java:20–23`, `LoanTerms.java` |
 
 **Step-up SIP** (`StepUpSIPCalculator.java:12` – `:93`):
 - **Future value of a monthly rate m.** Each month's SIP grows for the months left, including its own. The SIP steps up by `stepUpRate` at the
@@ -223,8 +275,10 @@ None: no `@ConfigurationProperties` and no `app.*` key is read in the package.
 
 | Class | What it covers |
 |---|---|
-| `src/test/java/com/thiru/wealthlens/service/FinancesServiceTest.java` (12) | each calculation type with and without interest, and the `NONE` and too-low-EMI refusals |
-| `src/test/java/com/thiru/wealthlens/integration/portfolio/FinancesIntegrationTest.java` (6) | `/calculate` through the app (`:53`, `:80`, `:106`, `:130`, `:155`) |
+| `src/test/java/com/thiru/wealthlens/portfolio/calculator/service/FinancesServiceTest.java` (12) | each calculation type with and without interest, and the `NONE` and too-low-EMI refusals |
+| `LoanCalculatorTest` | payment schedules, inverse questions, comparisons, refusals and principal reconciliation |
+| `SIPCalculatorTest` | compounding, goal contributions and raises |
+| `FinancesIntegrationTest` | legacy calculations, public loan comparisons, SIP projection and missing-field ProblemDetail |
 | `CallerMistakeIntegrationTest` (2 cases) | the two required fields (W-365) |
 | `src/test/java/com/thiru/wealthlens/portfolio/calculator/service/StepUpSIPCalculatorTest.java` (4) | three rates worked by hand, and the refusal of a solve that does not settle (W-371a) |
 | `src/test/java/com/thiru/wealthlens/portfolio/calculator/dto/StepUpSIPRequestTest.java` (2) | the SIP's field checks (W-371a) |
@@ -234,7 +288,7 @@ None: no `@ConfigurationProperties` and no `app.*` key is read in the package.
 | `src/test/java/com/thiru/wealthlens/shared/util/money/RupeeAmountTest.java` (8) | paise exactness, value equality, the rounding boundary and the size limit |
 | `src/test/java/com/thiru/wealthlens/integration/portfolio/ChitMonthlyIntegrationTest.java` (10 cases) | `/chits/monthly` through the app with reference totals, a conditional gap, XIRR labels, the optional MIRR result and validation |
 
-`FinancesIntegrationTest` (6) also sends `months` 0 to `/interest-rate`.
+`FinancesIntegrationTest` also sends `months` 0 to `/interest-rate`.
 
 ## 8. Known gaps
 
