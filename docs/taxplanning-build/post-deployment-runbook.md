@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.97` (PR #211, merge 5b4948dac), at Flyway v83.
+hosted. Dev, staging and prod run `m1.98` (PR #218, merge 0e46d89ad), at Flyway v83.
 
 | § | What | When |
 |---|---|---|
@@ -174,16 +174,11 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `5b4948dac`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `0e46d89ad`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-763 to W-767 | A, `m1.107` | none | Nothing; the packs' content layers move, and no computation goes stale |
-| W-768 to W-772 | A, `m1.108` | none | Nothing |
-| W-773 to W-777 | A, `m1.109` | none | Nothing |
-| W-778 to W-781 | A, `m1.110` | none | Nothing |
-| W-745 to W-749 | B, `m1.75` | none | Nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -802,3 +797,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-26 | staging | start `m1.97` (5b4948dac; PRs #212, #209, #213, #211: W-719, W-730 to W-744, W-760 to W-762; V82, V83), §1.94, `deploy-m1.97.sh` | session B, on the owner's word | dump `staging-pre-m1.97.dump` 915035 B; v81 → v83, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before; §1.94: 0 — OK |
 | 2026-12-26 | prod | start `m1.97` (5b4948dac; PRs #212, #209, #213, #211: W-719, W-730 to W-744, W-760 to W-762; V82, V83), §1.94, `deploy-m1.97.sh` | session B, on the owner's word | dump `prod-pre-m1.97.dump` 920903 B; v81 → v83, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before; §1.94: 0 — OK |
 | 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.97` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-26 | dev | start `m1.98` (0e46d89ad; PRs #214 to #218: W-745 to W-749, W-763 to W-781; no migration), `deploy-m1.98.sh` | session B, on the owner's word | dump `dev-pre-m1.98.dump` 1608887 B; v83, 0 failed; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before — OK |
+| 2026-12-26 | staging | start `m1.98` (0e46d89ad; PRs #214 to #218: W-745 to W-749, W-763 to W-781; no migration), `deploy-m1.98.sh` | session B, on the owner's word | dump `staging-pre-m1.98.dump` 919859 B; v83, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before — OK |
+| 2026-12-26 | prod | start `m1.98` (0e46d89ad; PRs #214 to #218: W-745 to W-749, W-763 to W-781; no migration), `deploy-m1.98.sh` | session B, on the owner's word | dump `prod-pre-m1.98.dump` 925583 B; v83, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before — OK |
+| 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.98` | session B | `static data: 0 differences between dev, staging, prod` — OK |
