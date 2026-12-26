@@ -23,8 +23,10 @@ import com.thiru.wealthlens.portfolio.instrument.service.InstrumentValuationServ
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsGift;
+import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSales;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.profitloss.dto.SideCharges;
+import com.thiru.wealthlens.portfolio.profitloss.dto.SoldStock;
 import com.thiru.wealthlens.portfolio.profitloss.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyImprovement;
@@ -106,6 +108,18 @@ public class CapitalGainsSummaryService {
      * @throws IllegalArgumentException if the year is malformed
      */
     public CapitalGainsSummary summaryFor(String email, String financialYear, TradeHolder holder) {
+        return read(email, financialYear, holder, false).summary();
+    }
+
+    /**
+     * {@link #summaryFor} with each sale and purchase in a bucket of its own, named: sales alike in every fact the law asks about may be of
+     * different stocks, so a grouped bucket has no one name (W-762).
+     */
+    public CapitalGainsSales salesFor(String email, String financialYear, TradeHolder holder) {
+        return read(email, financialYear, holder, true);
+    }
+
+    private CapitalGainsSales read(String email, String financialYear, TradeHolder holder, boolean eachSaleApart) {
         FinancialYear year = FinancialYear.parse(financialYear);
         // The finder excludes both ends, so the day before the year opens and the day after it closes bound it.
         List<TradeOutcomeEntity> rows = tradeOutcomeRepository.findByEmailAndSellDateBetween(email,
@@ -125,7 +139,7 @@ public class CapitalGainsSummaryService {
                 .filter(row -> !hasUnknownCost(row) && !withoutBreakup(row) && withoutFacts(row, facts, year).isEmpty())
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate,
                         Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(TradeOutcomeEntity::getId))
-                .collect(Collectors.groupingBy(row -> keyOf(row, facts, observations), LinkedHashMap::new, Collectors.toList()));
+                .collect(Collectors.groupingBy(row -> keyOf(row, facts, observations, eachSaleApart), LinkedHashMap::new, Collectors.toList()));
         List<CapitalGainsBucket> buckets = new ArrayList<>();
         Map<Integer, SaleValuations> valuations = new TreeMap<>();
         groups.forEach((key, group) -> {
@@ -139,8 +153,10 @@ public class CapitalGainsSummaryService {
         List<CapitalGainsGift> giftsMade = giftsMadeOf(email, year, holder);
         log.debug("Capital-gains summary for {} {}: {} disposals in {} buckets, {} without facts, {} gifts made", email, financialYear,
                 rows.size(), buckets.size(), withoutFacts.size(), giftsMade.size());
-        return new CapitalGainsSummary(email, financialYear, buckets, clock.instant(),
+        CapitalGainsSummary summary = new CapitalGainsSummary(email, financialYear, buckets, clock.instant(),
                 referenceOf(rows, valuations, giftsMade), valuations, giftsMade, withoutFacts);
+        return new CapitalGainsSales(summary, groups.values().stream().map(List::getFirst)
+                .map(row -> new SoldStock(row.getStockCode(), row.getStockName(), row.getSellQuantity())).toList());
     }
 
     private List<CapitalGainsGift> giftsMadeOf(String email, FinancialYear year, TradeHolder holder) {
@@ -219,8 +235,9 @@ public class CapitalGainsSummaryService {
                 .orElse(AcquisitionMode.UNRECORDED);
     }
 
-    private BucketKey keyOf(TradeOutcomeEntity row, InstrumentFacts facts, Map<String, List<InstrumentValuation>> observations) {
-        boolean individual = row.getAssetType() == AssetType.LAND_OR_BUILDING
+    private BucketKey keyOf(TradeOutcomeEntity row, InstrumentFacts facts, Map<String, List<InstrumentValuation>> observations,
+                            boolean eachSaleApart) {
+        boolean individual = eachSaleApart || row.getAssetType() == AssetType.LAND_OR_BUILDING
                 || !SaleValuationBasis.observationsFor(row, observations).isEmpty();
         return BucketKey.of(row, facts.isFund(row), facts.fundSharesOf(row), facts.bondFactsOf(row), facts.kindOf(row), maturityOf(row),
                 individual ? Optional.of(row.getId()) : Optional.empty());

@@ -9,8 +9,10 @@ import java.util.List;
  * @param label the tax year as written, e.g. {@code 2025-26}
  * @param regimes the regimes the year offers, by code
  * @param returnKinds the kinds of return the year's forms serve, by code, those answering a notice among them
+ * @param filing when the year's return may be furnished (W-761)
  */
-public record TaxYearChoices(int taxYearStart, String label, List<OfferedRegime> regimes, List<String> returnKinds) {
+public record TaxYearChoices(int taxYearStart, String label, List<OfferedRegime> regimes, List<String> returnKinds,
+        FilingDates filing) {
 
     public TaxYearChoices {
         regimes = List.copyOf(regimes);

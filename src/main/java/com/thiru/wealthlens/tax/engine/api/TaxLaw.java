@@ -145,7 +145,8 @@ public class TaxLaw {
             List<TaxYearChoices.OfferedRegime> regimes = pack.regimes().values().stream()
                     .map(regime -> new TaxYearChoices.OfferedRegime(regime.code().value(), regime.displayName(), regime.isDefault()))
                     .sorted(Comparator.comparing(TaxYearChoices.OfferedRegime::code)).toList();
-            return new TaxYearChoices(year.startYear(), year.label(), regimes, List.copyOf(returnKinds(pack)));
+            return new TaxYearChoices(year.startYear(), year.label(), regimes, List.copyOf(returnKinds(pack)),
+                    FilingDates.of(returnDueDates(pack, year), year));
         }).toList();
     }
 
