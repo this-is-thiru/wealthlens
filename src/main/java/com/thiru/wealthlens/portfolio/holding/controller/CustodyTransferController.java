@@ -2,12 +2,16 @@ package com.thiru.wealthlens.portfolio.holding.controller;
 
 import com.thiru.wealthlens.portfolio.holding.dto.CustodyTransferRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.CustodyTransferResponse;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryEffect;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryVoidRequest;
 import com.thiru.wealthlens.portfolio.holding.service.CustodyTransferService;
+import com.thiru.wealthlens.portfolio.holding.service.EntryPreview;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class CustodyTransferController {
 
     private final CustodyTransferService custodyTransferService;
+    private final EntryPreview entryPreview;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -45,6 +50,25 @@ public class CustodyTransferController {
 
     @DeleteMapping("/{id}")
     public CustodyTransferResponse undo(@CallerEmail String email, @PathVariable String id) {
-        return custodyTransferService.voidTransfer(UserMail.from(email), id);
+        return custodyTransferService.voidTransfer(UserMail.from(email), id, Optional.empty());
+    }
+
+    /** Undoes a transfer as {@code DELETE} does, keeping why (W-730). */
+    @PostMapping("/{id}/void")
+    public CustodyTransferResponse voidTransfer(@CallerEmail String email, @PathVariable String id,
+                                                @Valid @RequestBody(required = false) EntryVoidRequest request) {
+        return custodyTransferService.voidTransfer(UserMail.from(email), id, EntryVoidRequest.reasonIn(request));
+    }
+
+    /** What recording the same transfer would change; nothing is kept (W-731). */
+    @PostMapping("/preview")
+    public EntryEffect previewRecord(@CallerEmail String email, @Valid @RequestBody CustodyTransferRequest request) {
+        return entryPreview.effectOf(UserMail.from(email), user -> custodyTransferService.record(user, request));
+    }
+
+    /** What undoing the transfer would change; nothing is kept (W-731). */
+    @PostMapping("/{id}/void/preview")
+    public EntryEffect previewVoid(@CallerEmail String email, @PathVariable String id) {
+        return entryPreview.effectOf(UserMail.from(email), user -> custodyTransferService.voidTransfer(user, id, Optional.empty()));
     }
 }

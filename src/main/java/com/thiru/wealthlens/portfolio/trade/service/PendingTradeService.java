@@ -63,6 +63,14 @@ public class PendingTradeService {
                 .orElseThrow(() -> new BadRequestException("No pending trade " + id + " of yours"));
     }
 
+    /** The caller's pending trades of these ids as they are stored now, in the order asked (W-733). */
+    @Transactional(readOnly = true)
+    public List<PendingTradeResponse> asStored(UserMail userMail, List<String> ids) {
+        List<PendingTradeEntity> rows = ids.stream().map(id -> findOwned(userMail, id)).toList();
+        Map<String, String> names = accountHolders.names(rows.stream().map(PendingTradeEntity::getAccountHolderId).toList());
+        return rows.stream().map(row -> PendingTradeResponse.from(row, names)).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<PendingTradeEntity> findGroup(UserMail userMail, String groupId) {
         List<PendingTradeEntity> rows = pendingTradeRepository.findByEmailAndGroupIdOrderByExecutedAtAscFileRowAsc(

@@ -78,10 +78,13 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `GET /api/v1/me/portfolio/holding-corrections` | me | optional `stockCode`, `brokerName`, `accountHolderId` (W-727) → a page of `HoldingCorrectionResponse`, what each rebuild changed, newest first | `holding/controller/HoldingCorrectionController.java`; `holding/service/HoldingCorrectionService.java` |
 | `GET /api/v1/me/portfolio/movements` | me | optional `accountHolderId`, `brokerName`, `stockCode`, `reasonCode` → `List<SecurityMovementResponse>`, newest credit first | `SecurityMovementController.java`; `SecurityMovementService.java` (W-540h1) |
 | `PUT /api/v1/me/portfolio/movements/{id}/cost` | me | `OpeningCostRequest` (`unitCost` or `totalCost`) → `SecurityMovementResponse`; an opening position's cost, stated or corrected afterwards; rebuilds the holding and its sales | `SecurityMovementController.java`; `SecurityMovementService.stateOpeningCost` (W-720) |
-| `POST /api/v1/me/portfolio/movements/{id}/void` | me | → `SecurityMovementResponse` with `voided: true`; rebuilds the holding; a gift between tracked holders is voided as a pair and both holdings rebuilt; refused while a later sale would not fit; voiding twice changes nothing | `SecurityMovementController.java`; `SecurityMovementService.java` (W-574, W-576) |
+| `POST /api/v1/me/portfolio/movements/{id}/void` | me | optional `reason`, kept with the time as `voidReason` and `voidedAt` (W-730) → `SecurityMovementResponse` with `voided: true`; rebuilds the holding; a gift between tracked holders is voided as a pair and both holdings rebuilt; refused while a later sale would not fit; voiding twice changes nothing | `SecurityMovementController.java`; `SecurityMovementService.java` (W-574, W-576) |
+| `POST /api/v1/me/portfolio/movements/preview`, `…/movements/{id}/void/preview` | me | the same request → `EntryEffect`: the shares held and each year's realised gain that would differ, by account holder; nothing is kept (W-731) | `SecurityMovementController.java`; `holding/service/EntryPreview.java` |
 | `POST /api/v1/me/portfolio/custody-transfers` | me | `CustodyTransferRequest` (brokers, stock, quantity, `transferDate`, optional `sourceLotIds`, `dpCharge`, `notes`) → `CustodyTransferResponse` (201) | `holding/controller/CustodyTransferController.java:32` – `:36`; `holding/service/CustodyTransferService.java:66` – `:91` (W-525a) |
 | `GET /api/v1/me/portfolio/custody-transfers` | me | optional `accountHolderId`, `stockCode`, `includeVoided` (default `false`) → `List<CustodyTransferResponse>`, newest transfer date first | `CustodyTransferController.java:38` – `:44`; `CustodyTransferService.java:99` – `:111` (W-525a) |
 | `DELETE /api/v1/me/portfolio/custody-transfers/{id}` | me | → `CustodyTransferResponse` with `voided: true`; refused once a moved destination lot was sold or acted on, or an action was performed at either broker after the transfer | `CustodyTransferController.java:46` – `:49`; `CustodyTransferService.java:113` – `:150` (W-525a) |
+| `POST /api/v1/me/portfolio/custody-transfers/{id}/void` | me | optional `reason` → as `DELETE`, keeping why (W-730) | `CustodyTransferController.java`; `CustodyTransferService.java` |
+| `POST /api/v1/me/portfolio/custody-transfers/preview`, `…/custody-transfers/{id}/void/preview` | me | the same request → `EntryEffect` (W-731) | `CustodyTransferController.java`; `EntryPreview.java` |
 
 The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
@@ -249,6 +252,12 @@ the giver's lot and its debit (V63), and both holders are rebuilt with the gift;
 and the prior owner's date too (`TradeOutcomeRecorder.java:75` – `:101`). Required refusal of an ESOP lot names 1961 s.47(iii)
 (`SecurityMovementService.java:220` – `:222`).
 
+**Dates, reasons and refusals of an entry** (W-719, W-730, W-732): a movement, a custody transfer or a property sale dated after today is
+refused, as a trade is. A voided movement or transfer keeps when and, if its owner said, why; one voided before V82 has neither, and an opening the
+app itself replaced has the time alone. A refusal carries `refusal`, the same facts a refused correction gives (`EntryRefusal`): fewer shares
+than asked, a company event performed since, or the sales left short. **Answering a waiting trade** names the trades it let through and those
+still waiting (W-733).
+
 **A custody transfer is not a trade** (W-525a, W-525b). `POST /api/v1/me/portfolio/custody-transfers` moves a security between two
 brokers of the same holder: it validates two different security brokers, positive quantity, transfer date, non-negative DP charge,
 security asset type and stock code, locks both holding keys in broker-name order and refuses when a blocking corporate action is due on
@@ -319,7 +328,7 @@ trades, bought and sold alike, before charges.
 `GET …/transactions/amendments`, names the trade and gives the fields before and after one by one; making a correction also answers its
 `effect`, the shares held and each year's realised gain before and after. `POST …/transactions/{id}/amendments/preview` runs the same
 correction and rolls it back (`TradeAmendmentPreview`), so it cannot say something else than the correction does. A refusal is a problem with a
-`refusal` member beside its sentence: a `reason` (`CorrectionRefusalReason`) and the `shortSales`, each with the shares held and sold that day.
+`refusal` member beside its sentence: a `reason` (`EntryRefusalReason`) and the `shortSales`, each with the shares held and sold that day.
 **Correcting an intraday trade** (W-624, D-1572; `POST /api/v1/me/portfolio/transactions/{id}/amendments`): the holding's rebuild passes an
 intraday trade by, so `IntradayTradeCorrection` prices an amended one again, deletes the `user_charges` row of a voided one, folds the charge
 summary of the years it was and is in from the rows left, and publishes `HoldingCorrected` for them, which marks their tax drafts.
@@ -408,6 +417,7 @@ anything is left (`trade/service/PortfolioRecordErasure.java:25` – `:31`).
 - **STT evidence:** `PAID` when the breakdown has STT above nil, `LEVIED_NIL` when its line is ₹0 (a small trade's tax rounds to nothing, D-1633), `NOT_PAID` when it has no line, `UNKNOWN` when there is no breakdown or a fund unit's has no line. The tax side asks the law about a nil or unknown side.
 - **A sale without its charges by code** (W-643): one that bore broker charges but kept no breakdown joins no bucket and is listed under
   `salesWithoutFacts`, once however many lots it took, with the amounts to enter; a tax is refused while one is listed.
+- **A sale that rests on an opening of unknown cost** (W-741) is listed the same way, with the units of unknown cost.
 
 **Analytics** (`AnalyticsService.java:49` – `:283`), from the stored rows, held trades left out:
 - **The summary:** invested (price × quantity of lots), realised profit (the own account's capital gains), and trade counts.

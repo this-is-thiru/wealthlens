@@ -44,12 +44,15 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** W-131d1 (D-765): upload a certificate, see what was read, confirm it — with the switch on (the integration-test yaml). */
 class DocumentIntegrationTest extends AbstractIntegrationTest {
 
     private static final String OWNER = "owner@example.com";
     private static final String STRANGER = "stranger@example.com";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Autowired
     private TaxJobRunner runner;
@@ -306,6 +309,66 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(stranger.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(stranger.getBody()).contains("This account holds no such document");
         assertThat(absent.getBody()).contains("This account holds no such document");
+    }
+
+    @Test
+    void list_whenDocumentsAreHeld_answersTheLatestFirstWithHowFarEachHasCome() {
+        // Given — one read and confirmed, then one still waiting
+        upload(OWNER, profileId, 2026, "FORM_130", TestPdfs.pages(1));
+        String read = storedDocumentId();
+        String attemptId = readingOf(read, "ABCDE1234F");
+        call(HttpMethod.POST, OWNER, "/documents/" + read + "/confirm",
+                "{\"attemptId\": \"%s\", \"accepted\": [\"partA.employee.pan\"], \"rejected\": []}".formatted(attemptId));
+        upload(OWNER, profileId, 2026, "FORM_168", TestPdfs.pages(2));
+
+        // When
+        JsonNode listed = JSON.readTree(call(HttpMethod.GET, OWNER, "/documents?profileId=" + profileId, null).getBody()).get("content");
+        JsonNode anotherYear = JSON.readTree(
+                call(HttpMethod.GET, OWNER, "/documents?taxYear=2027&profileId=" + profileId, null).getBody()).get("content");
+        ResponseEntity<String> stranger = call(HttpMethod.GET, STRANGER, "/documents?profileId=" + profileId, null);
+
+        // Then
+        assertThat(listed.size()).isEqualTo(2);
+        assertThat(listed.at("/0/documentType").asString()).isEqualTo("FORM_168");
+        assertThat(listed.at("/0/pages").asInt()).isEqualTo(2);
+        assertThat(listed.at("/0/outcome").isNull()).isTrue();
+        assertThat(listed.at("/0/confirmed").asBoolean()).isFalse();
+        assertThat(listed.at("/1/documentId").asString()).isEqualTo(read);
+        assertThat(listed.at("/1/taxYear").asString()).isEqualTo("2026-27");
+        assertThat(listed.at("/1/outcome").asString()).isEqualTo("PARTIAL");
+        assertThat(listed.at("/1/confirmed").asBoolean()).isTrue();
+        assertThat(anotherYear.size()).isZero();
+        assertThat(stranger.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void remove_whenTheOwnerAsks_deletesTheFileItsReadingAndConfirmationAndNoOtherDocument() {
+        // Given
+        upload(OWNER, profileId, 2026, "FORM_130", TestPdfs.pages(1));
+        String documentId = storedDocumentId();
+        String attemptId = readingOf(documentId, "ABCDE1234F");
+        call(HttpMethod.POST, OWNER, "/documents/" + documentId + "/confirm",
+                "{\"attemptId\": \"%s\", \"accepted\": [\"partA.employee.pan\"], \"rejected\": []}".formatted(attemptId));
+        upload(OWNER, profileId, 2026, "FORM_168", TestPdfs.pages(2));
+
+        // When / Then — another account's call is refused and changes nothing
+        ResponseEntity<String> stranger = call(HttpMethod.DELETE, STRANGER, "/documents/" + documentId, null);
+        assertThat(stranger.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(stranger.getBody()).contains("This account holds no such document");
+        assertThat(confirmations.count()).isOne();
+
+        // When
+        ResponseEntity<String> removed = call(HttpMethod.DELETE, OWNER, "/documents/" + documentId, null);
+        ResponseEntity<String> again = call(HttpMethod.DELETE, OWNER, "/documents/" + documentId, null);
+
+        // Then
+        assertThat(removed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(documents.findAll()).singleElement()
+                .satisfies(kept -> assertThat(kept.getDocumentType().name()).isEqualTo("FORM_168"));
+        assertThat(documentBytesRows.count()).isOne();
+        assertThat(attempts.count()).isZero();
+        assertThat(confirmations.count()).isZero();
     }
 
     @Test

@@ -27,7 +27,7 @@ public record SecurityMovementResponse(String id, String accountHolderId, Broker
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate acquisitionDate,
         AcquisitionDateBound acquisitionDateBound, AcquisitionMode acquisitionMode, OpeningSource openingSource,
         PreviousOwnerAcquisition previousOwnerAcquisition,
-        List<String> warnings) {
+        List<String> warnings, LocalDateTime voidedAt, String voidReason) {
 
     public static SecurityMovementResponse from(SecurityMovementEntity row) {
         return from(row, List.of());
@@ -40,6 +40,6 @@ public record SecurityMovementResponse(String id, String accountHolderId, Broker
                 row.getTotalCost(), row.getCharges(), row.getNotes(), row.isVoided(), row.getAuditMetadata().getCreatedAt(),
                 row.getAllotmentOrTransferDate(), row.getPreviousOwnerAcquisitionDate(), row.getCounterpartyHolderId(),
                 row.getAcquisitionDate(), row.getAcquisitionDateBound(), row.getAcquisitionMode(), row.getOpeningSource(),
-                row.getPreviousOwnerAcquisition(), warnings);
+                row.getPreviousOwnerAcquisition(), warnings, row.getVoidedAt(), row.getVoidReason());
     }
 }

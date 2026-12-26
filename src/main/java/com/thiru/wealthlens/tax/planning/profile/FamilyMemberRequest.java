@@ -4,15 +4,19 @@ import com.thiru.wealthlens.tax.engine.input.FamilySnapshot;
 import com.thiru.wealthlens.tax.engine.rules.condition.DisabilitySeverity;
 import java.time.LocalDate;
 
-/** What a client sends to create or replace a {@link FamilyMember}. */
+/**
+ * What a client sends to create or replace a {@link FamilyMember}.
+ *
+ * @param pan left out or blank, the PAN on file stays (W-740)
+ * @param removePan true to remove the PAN on file
+ */
 public record FamilyMemberRequest(String name, FamilySnapshot.Relationship relationship, LocalDate dateOfBirth, Boolean dependant,
         DisabilitySeverity disability, LocalDate dateOfDeath, Boolean multipleBirthAfterFirstChild, Boolean residentInIndia,
-        String pan) implements ProfileReferenceRequest<FamilyMember> {
+        String pan, Boolean removePan) implements ProfileReferenceRequest<FamilyMember> {
 
     @Override
     public FamilyMember applyTo(FamilyMember record) {
         ProfileFacts.requireName(name);
-        ProfileFacts.requirePanIfGiven(pan);
         ProfileFacts.require(relationship, "A family member needs a relationship");
         ProfileFacts.require(dateOfBirth, "A family member needs a date of birth");
         record.setName(name);
@@ -23,7 +27,7 @@ public record FamilyMemberRequest(String name, FamilySnapshot.Relationship relat
         record.setDateOfDeath(dateOfDeath);
         record.setMultipleBirthAfterFirstChild(Boolean.TRUE.equals(multipleBirthAfterFirstChild));
         record.setResidentInIndia(Boolean.TRUE.equals(residentInIndia));
-        record.setPan(pan);
+        record.setPan(ProfileFacts.panToStore(pan, removePan, record.getPan()));
         return record;
     }
 }

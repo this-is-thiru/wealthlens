@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeCategory;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeHistoryFilter;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeCodeTotal;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeTotalsResponse;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeCatalogueEntity;
@@ -31,6 +32,7 @@ class ChargeTotalsServiceTest {
     private static final String EMAIL = "totals@example.com";
     private static final LocalDate FROM = LocalDate.of(2025, 4, 1);
     private static final LocalDate TO = LocalDate.of(2025, 6, 30);
+    private static final ChargeHistoryFilter FILTER = new ChargeHistoryFilter(FROM, TO, AssetType.EQUITY, "holder-1", "infy", true);
 
     @Mock
     private UserChargeService userChargeService;
@@ -50,7 +52,7 @@ class ChargeTotalsServiceTest {
         when(chargeCatalogueRepository.findAll()).thenReturn(List.of(entry("STT", ChargeCategory.STATUTORY), entry("GST", ChargeCategory.TAX)));
 
         // When
-        ChargeTotalsResponse totals = service.totals(EMAIL, FROM, TO, AssetType.EQUITY);
+        ChargeTotalsResponse totals = service.totals(EMAIL, FILTER);
 
         // Then -- the largest first; a code the catalogue does not know keeps its amount and has no category
         assertThat(totals.charges()).isEqualTo(3);
@@ -70,7 +72,7 @@ class ChargeTotalsServiceTest {
         when(chargeCatalogueRepository.findAll()).thenReturn(List.of());
 
         // When
-        ChargeTotalsResponse totals = service.totals(EMAIL, FROM, TO, AssetType.EQUITY);
+        ChargeTotalsResponse totals = service.totals(EMAIL, FILTER);
 
         // Then
         assertThat(totals.charges()).isZero();
@@ -79,7 +81,7 @@ class ChargeTotalsServiceTest {
     }
 
     private void givenHistory(UserChargeEntity... charges) {
-        when(userChargeService.findHistory(eq(EMAIL), eq(FROM), eq(TO), eq(AssetType.EQUITY), any(Pageable.class)))
+        when(userChargeService.searchHistory(eq(EMAIL), eq(FILTER), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(charges)));
     }
 

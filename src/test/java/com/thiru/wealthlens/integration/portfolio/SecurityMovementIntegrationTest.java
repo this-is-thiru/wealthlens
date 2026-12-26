@@ -435,6 +435,85 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void voidMovement_whenAReasonIsGiven_keepsItAndTheDayOfTheFirstVoid() {
+        // Given
+        String id = json(call(OWNER, HttpMethod.POST, ROUTE, ipoCredit())).get("id").asString();
+
+        // When
+        JsonNode voided = json(call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void", Map.of("reason", " entered twice ")));
+        call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void", Map.of("reason", "another"));
+
+        // Then — the list still shows it, with the first reason and day
+        assertThat(voided.get("voidReason").asString()).isEqualTo("entered twice");
+        assertThat(voided.get("voidedAt").asString()).endsWith("Z");
+        JsonNode listed = json(call(OWNER, HttpMethod.GET, ROUTE, null)).get(0);
+        assertThat(listed.get("voidReason").asString()).isEqualTo("entered twice");
+        assertThat(listed.hasNonNull("voidedAt")).isTrue();
+    }
+
+    @Test
+    void record_whenTheDateIsAfterToday_refusesAndStoresNothing() {
+        // Given
+        Map<String, Object> credit = ipoCredit();
+        credit.put("movementDate", "2999-01-01");
+
+        // When
+        ResponseEntity<String> refused = call(OWNER, HttpMethod.POST, ROUTE, credit);
+
+        // Then
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(JSON.readTree(refused.getBody()).get("refusal").get("reason").asString()).isEqualTo("DATED_IN_THE_FUTURE");
+        assertThat(securityMovementRepository.findByEmail(OWNER)).isEmpty();
+    }
+
+    @Test
+    void preview_whenAMovementWouldBeRecordedThenVoided_saysTheSharesAndKeepsNothing() {
+        // When — 135 shares would arrive
+        JsonNode arriving = json(call(OWNER, HttpMethod.POST, ROUTE + "/preview", ipoCredit()));
+
+        // Then
+        JsonNode held = arriving.get("holdings").get(0);
+        assertThat(held.get("stockCode").asString()).isEqualTo("MEESHO");
+        assertMoney(0.0, held.get("quantityBefore").asDouble());
+        assertMoney(135.0, held.get("quantityAfter").asDouble());
+        assertThat(arriving.get("years").size()).isZero();
+        assertThat(securityMovementRepository.findByEmail(OWNER)).isEmpty();
+        assertThat(portfolioRepository.findByEmail(OWNER)).isEmpty();
+
+        // When it is recorded, voiding it would take them away
+        String id = json(call(OWNER, HttpMethod.POST, ROUTE, ipoCredit())).get("id").asString();
+        JsonNode leaving = json(call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void/preview", null));
+
+        // Then
+        assertMoney(135.0, leaving.get("holdings").get(0).get("quantityBefore").asDouble());
+        assertMoney(0.0, leaving.get("holdings").get(0).get("quantityAfter").asDouble());
+        assertThat(securityMovementRepository.findById(id).orElseThrow().isVoided()).isFalse();
+    }
+
+    @Test
+    void preview_whenAnEarlierCreditWouldChangeASale_saysTheYearsGain() {
+        // Given — 10 credited at 100 on 10 Dec 2025, 4 sold at 150 on 15 Dec: a gain of (150 − 100) × 4 = 200
+        Map<String, Object> credit = ipoCredit();
+        credit.put("quantity", 10.0);
+        credit.put("unitCost", 100.0);
+        json(call(OWNER, HttpMethod.POST, ROUTE, credit));
+        assertThat(trade(OWNER, "MEESHO", "SELL", 4, 150, "2025-12-15").getStatusCode().value()).isEqualTo(200);
+
+        // When — 4 more, credited a day earlier at 120, would be the ones sold: (150 − 120) × 4 = 120
+        credit.put("quantity", 4.0);
+        credit.put("unitCost", 120.0);
+        credit.put("movementDate", "2025-12-09");
+        JsonNode effect = json(call(OWNER, HttpMethod.POST, ROUTE + "/preview", credit));
+
+        // Then — the change is 80 less, whatever the sale's own charges are
+        JsonNode year = effect.get("years").get(0);
+        assertThat(year.get("financialYear").asString()).isEqualTo("2025-2026");
+        assertMoney(80.0, year.get("realisedGainBefore").asDouble() - year.get("realisedGainAfter").asDouble());
+        assertMoney(6.0, effect.get("holdings").get(0).get("quantityBefore").asDouble());
+        assertMoney(10.0, effect.get("holdings").get(0).get("quantityAfter").asDouble());
+    }
+
+    @Test
     void voidMovement_whenALaterSaleWouldNoLongerFit_refusesAndLeavesTheMovementAndLot() {
         // Given — credit 10 on 10 Dec, sale of 2 on 15 Dec
         Map<String, Object> credit = ipoCredit();
@@ -450,6 +529,10 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
         // Then — refused, and the movement and remaining 8 units stay
         assertThat(refused.getStatusCode().value()).isEqualTo(400);
         assertThat(refused.getBody()).contains("not voided");
+        JsonNode refusal = JSON.readTree(refused.getBody()).get("refusal");
+        assertThat(refusal.get("reason").asString()).isEqualTo("SALE_SHORT_OF_SHARES");
+        assertThat(refusal.get("shortSales").get(0).get("date").asString()).isEqualTo("2025-12-15");
+        assertMoney(2.0, refusal.get("shortSales").get(0).get("soldQuantity").asDouble());
         assertThat(securityMovementRepository.findById(id).orElseThrow().isVoided()).isFalse();
         List<AssetEntity> lots = portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(OWNER, "MEESHO");
         assertThat(lots).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(8.0));

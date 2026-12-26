@@ -51,7 +51,7 @@ class TaxProfileReferenceServiceTest {
 
         // When / Then
         assertThatThrownBy(() -> service.createEmployer("user@example.com", "p1",
-                new EmployerRequest("Acme", "BLRA12345B", null, EmployerType.PRIVATE, null)))
+                new EmployerRequest("Acme", "BLRA12345B", null, EmployerType.PRIVATE, null, null)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("This profile already holds an employer with that TAN");
     }
@@ -64,7 +64,7 @@ class TaxProfileReferenceServiceTest {
 
         // When / Then
         assertThatThrownBy(() -> service.createEmployer("user@example.com", "p1",
-                new EmployerRequest("Acme", "BLRA12345B", null, EmployerType.PRIVATE, null)))
+                new EmployerRequest("Acme", "BLRA12345B", null, EmployerType.PRIVATE, null, null)))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -75,7 +75,7 @@ class TaxProfileReferenceServiceTest {
                 "ERROR: null value in column \"profile_id\" violates not-null constraint"));
 
         // When / Then
-        assertThatThrownBy(() -> service.createLandlord("user@example.com", "p1", new LandlordRequest("Ravi", null, null, null)))
+        assertThatThrownBy(() -> service.createLandlord("user@example.com", "p1", new LandlordRequest("Ravi", null, null, null, null)))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

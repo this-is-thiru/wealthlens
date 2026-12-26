@@ -194,6 +194,38 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
         assertThat(call(HttpMethod.GET, OWNER, path, null).getBody()).contains("Renamed").doesNotContain(name);
     }
 
+    static Stream<Arguments> referencesHoldingAPan() {
+        return Stream.of(
+                Arguments.of("family-members", "\"name\": \"Asha\", \"relationship\": \"SPOUSE\", \"dateOfBirth\": \"1986-02-01\""),
+                Arguments.of("employers", "\"name\": \"Acme\", \"tan\": \"BLRA12345B\", \"type\": \"PRIVATE\""),
+                Arguments.of("landlords", "\"name\": \"Ravi\", \"address\": \"Bengaluru\""),
+                Arguments.of("lenders", "\"name\": \"HDFC\", \"kind\": \"BANK\""));
+    }
+
+    /** W-740: the answer shows a PAN masked, so a form cannot send it back; an edit without one keeps it. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("referencesHoldingAPan")
+    void reference_whenReplacedWithoutItsPan_keepsItUntilItsRemovalIsAsked(String kind, String facts) {
+        // Given
+        String path = "/profiles/" + createdProfileId() + "/" + kind;
+        JsonMapper json = JsonMapper.builder().build();
+        String id = json.readTree(call(HttpMethod.POST, OWNER, path, "{" + facts + ", \"pan\": \"PQRST5678K\"}").getBody())
+                .get("id").asString();
+
+        // When
+        ResponseEntity<String> leftOut = call(HttpMethod.PUT, OWNER, path + "/" + id, "{" + facts + "}");
+        ResponseEntity<String> blank = call(HttpMethod.PUT, OWNER, path + "/" + id, "{" + facts + ", \"pan\": \" \"}");
+        ResponseEntity<String> another = call(HttpMethod.PUT, OWNER, path + "/" + id, "{" + facts + ", \"pan\": \"LMNOP4321Q\"}");
+        ResponseEntity<String> removed = call(HttpMethod.PUT, OWNER, path + "/" + id, "{" + facts + ", \"removePan\": true}");
+
+        // Then
+        assertThat(json.readTree(leftOut.getBody()).get("maskedPan").asString()).isEqualTo("PQRXXXXX8K");
+        assertThat(json.readTree(blank.getBody()).get("maskedPan").asString()).isEqualTo("PQRXXXXX8K");
+        assertThat(json.readTree(another.getBody()).get("maskedPan").asString()).isEqualTo("LMNXXXXX1Q");
+        assertThat(removed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(json.readTree(removed.getBody()).get("maskedPan").isNull()).isTrue();
+    }
+
     /** W-482: a full number sent as the masked one is refused, never stored, answered or logged. */
     @Test
     void bankAccount_whenAFullNumberIsSent_refusesItAndStoresNothing(CapturedOutput output) {
