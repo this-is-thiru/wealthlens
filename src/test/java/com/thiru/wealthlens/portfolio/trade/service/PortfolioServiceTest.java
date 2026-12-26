@@ -86,7 +86,7 @@ class PortfolioServiceTest {
     private TransactionRepository transactionRepository;
 
     @Mock
-    private TemporaryTransactionService temporaryTransactionService;
+    private TradeCorporateActions tradeCorporateActions;
 
     @Mock
     private HeldTradeService heldTradeService;
@@ -154,7 +154,7 @@ class PortfolioServiceTest {
         TradeIntake tradeIntake = new TradeIntake(List.of(new AlreadySettled(heldTradeService),
                 new WaitingBehind(heldTradeService), tradeValidity, new ResemblesRecorded(heldTradeService)));
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService,
-                temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
+                tradeCorporateActions, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
                 tradeIntake, roundedUnitsSale, transactionRepository, holdingKeyLock, lateTradeRebuild,
                 new ImportFileReads(mock(CorporateActionRepository.class)), eventPublisher, mock(CoveredPeriods.class),
                 mock(BeforeOpening.class), mock(InstrumentService.class));

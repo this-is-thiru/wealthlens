@@ -14,7 +14,6 @@ import com.thiru.wealthlens.portfolio.profitloss.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.profitloss.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.profitloss.service.HolderYearRefold;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.repository.HeldTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
@@ -42,7 +41,6 @@ public class AccountHolderRows {
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final SecurityMovementRepository securityMovementRepository;
     private final CustodyTransferRepository custodyTransferRepository;
-    private final HeldTradeRepository heldTradeRepository;
     private final HoldingCorrectionRepository holdingCorrectionRepository;
     private final ProfitAndLossRepository profitAndLossRepository;
     private final HolderYearRefold holderYearRefold;
@@ -59,7 +57,6 @@ public class AccountHolderRows {
         securityMovementRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         securityMovementRepository.moveCounterpartyHolder(moved.email(), moved.fromId(), moved.toId());
         custodyTransferRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
-        heldTradeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         holdingCorrectionRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         moveAppliedCorporateActions(moved);
         joinProfitAndLossYears(moved);

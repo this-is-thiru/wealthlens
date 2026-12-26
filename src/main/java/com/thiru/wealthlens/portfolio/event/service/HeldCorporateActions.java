@@ -12,7 +12,7 @@ import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -89,7 +89,7 @@ public class HeldCorporateActions {
      * multiplies the shares and leaves no entry. After one, shares that came in are enough, so an action still to apply is never hidden.
      */
     private static boolean mayHaveHeld(HoldingKey key, List<HoldingEntry> entries, CorporateActionEntity action, boolean anEarlierOneApplied) {
-        LocalDate due = TemporaryTransactionService.boundaryOf(action);
+        LocalDate due = TradeCorporateActions.boundaryOf(action);
         List<Double> changes = entries.stream().filter(entry -> entry.date() != null && entry.date().isBefore(due))
                 .map(entry -> entry.quantityChange(key)).toList();
         return anEarlierOneApplied ? changes.stream().anyMatch(change -> change > 0)
@@ -98,9 +98,9 @@ public class HeldCorporateActions {
 
     private static boolean appliedBefore(CorporateActionEntity action, List<CorporateActionEntity> actions, BrokerName broker,
                                          Map<Application, LocalDateTime> applications) {
-        LocalDate due = TemporaryTransactionService.boundaryOf(action);
+        LocalDate due = TradeCorporateActions.boundaryOf(action);
         return actions.stream().anyMatch(other -> !other.getId().equals(action.getId())
-                && !TemporaryTransactionService.boundaryOf(other).isAfter(due)
+                && !TradeCorporateActions.boundaryOf(other).isAfter(due)
                 && applications.containsKey(new Application(other.getId(), broker)));
     }
 

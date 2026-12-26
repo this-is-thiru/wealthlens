@@ -3,13 +3,10 @@ package com.thiru.wealthlens.portfolio.holding.service;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
-import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
-import com.thiru.wealthlens.portfolio.event.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolderResetResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReset;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
-import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferRepository;
@@ -22,7 +19,6 @@ import com.thiru.wealthlens.portfolio.profitloss.service.HolderYearRefold;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
-import com.thiru.wealthlens.portfolio.trade.repository.HeldTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
@@ -30,7 +26,6 @@ import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import jakarta.persistence.EntityManager;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -62,13 +57,11 @@ public class BrokerHolderResetService {
     private final TradeAmendmentRepository tradeAmendmentRepository;
     private final HoldingCorrectionRepository holdingCorrectionRepository;
     private final SecurityMovementRepository securityMovementRepository;
-    private final HeldTradeRepository heldTradeRepository;
     private final PendingTradeRepository pendingTradeRepository;
     private final CoveredPeriodRepository coveredPeriodRepository;
     private final BrokerImportStartRepository brokerImportStartRepository;
     private final UserChargeRepository userChargeRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
-    private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
     private final HolderYearRefold holderYearRefold;
     private final ApplicationEventPublisher events;
     private final EntityManager entityManager;
@@ -87,7 +80,6 @@ public class BrokerHolderResetService {
                 .findByEmailAndAccountHolderIdAndBrokerName(email, resolvedHolderId, broker);
         List<UserChargeEntity> chargesToDelete = userChargeRepository
                 .findByEmailAndAccountHolderIdAndBrokerNameAndEventIn(email, resolvedHolderId, broker, TRADE_CHARGE_EVENTS);
-        Set<String> affectedStocks = collectAffectedStocks(email, resolvedHolderId, broker, tradesToDelete);
         List<String> touchedYears = collectTouchedYears(outcomesToDelete, chargesToDelete);
 
         List<String> tradeIds = tradesToDelete.stream().map(TransactionEntity::getId).toList();
@@ -98,7 +90,6 @@ public class BrokerHolderResetService {
         long deletedTrades = transactionRepository.deleteByEmailAndAccountHolderIdAndBrokerName(email, resolvedHolderId, broker);
         long deletedCorrections = holdingCorrectionRepository.deleteByEmailAndAccountHolderIdAndBrokerName(email, resolvedHolderId, broker);
         long deletedMovements = securityMovementRepository.deleteByEmailAndAccountHolderIdAndBrokerName(email, resolvedHolderId, broker);
-        long deletedHeldTrades = heldTradeRepository.deleteByEmailAndAccountHolderIdAndBrokerName(email, resolvedHolderId, broker);
         long deletedPending = pendingTradeRepository.deleteByEmailAndAccountHolderIdAndBrokerName(email, resolvedHolderId, broker);
         long deletedCovered = coveredPeriodRepository.deleteByEmailAndAccountHolderIdAndBrokerName(email, resolvedHolderId, broker);
         long deletedStarts = brokerImportStartRepository.deleteByEmailAndAccountHolderIdAndBrokerName(email, resolvedHolderId, broker);
@@ -107,10 +98,9 @@ public class BrokerHolderResetService {
         long deletedAppliedActions = appliedCorporateActionRepository
                 .deleteByEmailAndAccountHolderIdAndBrokerName(email, resolvedHolderId, broker);
 
-        // Flush all deletes before checking remaining lots (C6) and refolding P&L from remaining rows (C4, D-1448).
+        // Flush all deletes before refolding P&L from remaining rows (C4, D-1448).
         entityManager.flush();
 
-        long deletedWatermarks = deleteUnusedWatermarks(email, broker, affectedStocks);
         holderYearRefold.refold(email, resolvedHolderId, touchedYears.stream().map(FinancialYear::parse).toList());
         if (!touchedYears.isEmpty()) {
             events.publishEvent(new HoldingsReset(email, resolvedHolderId, broker, touchedYears));
@@ -120,8 +110,8 @@ public class BrokerHolderResetService {
                 broker, resolvedHolderId, deletedLots, deletedOutcomes, deletedTrades, deletedCharges, touchedYears);
         return new BrokerHolderResetResponse(
                 resolvedHolderId, broker, deletedLots, deletedOutcomes, deletedTrades, deletedAmendments,
-                deletedCorrections, deletedMovements, deletedHeldTrades, deletedPending, deletedCovered, deletedStarts,
-                deletedCharges, deletedAppliedActions, deletedWatermarks, touchedYears);
+                deletedCorrections, deletedMovements, deletedPending, deletedCovered, deletedStarts,
+                deletedCharges, deletedAppliedActions, touchedYears);
     }
 
     private void refuseIfCustodyTransferTouchesBroker(String email, String holderId, BrokerName broker) {
@@ -132,28 +122,6 @@ public class BrokerHolderResetService {
                     + first.getId() + " (" + first.getTransferDate() + ", " + first.getFromBroker() + " -> "
                     + first.getToBroker() + ") references it");
         }
-    }
-
-    private Set<String> collectAffectedStocks(String email, String holderId, BrokerName broker,
-                                              List<TransactionEntity> tradesToDelete) {
-        Set<String> stocks = new LinkedHashSet<>();
-        for (AssetEntity lot : portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(email, broker, holderId)) {
-            if (lot.getStockCode() != null) {
-                stocks.add(lot.getStockCode());
-            }
-        }
-        for (AppliedCorporateActionEntity applied : appliedCorporateActionRepository
-                .findByEmailAndAccountHolderIdAndBrokerName(email, holderId, broker)) {
-            if (applied.getStockCode() != null) {
-                stocks.add(applied.getStockCode());
-            }
-        }
-        for (TransactionEntity trade : tradesToDelete) {
-            if (trade.getStockCode() != null) {
-                stocks.add(trade.getStockCode());
-            }
-        }
-        return stocks;
     }
 
     private static List<String> collectTouchedYears(List<TradeOutcomeEntity> outcomes, List<UserChargeEntity> charges) {
@@ -169,15 +137,5 @@ public class BrokerHolderResetService {
             }
         }
         return List.copyOf(years);
-    }
-
-    private long deleteUnusedWatermarks(String email, BrokerName broker, Set<String> affectedStocks) {
-        long deleted = 0;
-        for (String stockCode : affectedStocks) {
-            if (!portfolioRepository.existsByEmailAndBrokerNameAndStockCode(email, broker, stockCode)) {
-                deleted += lastlyPerformedCorporateActionRepo.deleteByEmailAndBrokerNameAndStockCode(email, broker, stockCode);
-            }
-        }
-        return deleted;
     }
 }

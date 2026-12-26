@@ -77,7 +77,7 @@ public class PortfolioService {
     private final TransactionService transactionService;
     private final PortfolioRepository portfolioRepository;
     private final ProfitAndLossService profitAndLossService;
-    private final TemporaryTransactionService temporaryTransactionService;
+    private final TradeCorporateActions tradeCorporateActions;
     private final HeldTradeService heldTradeService;
     private final AccountHolders accountHolders;
     private final ChargeRecordingGateway chargeRecordingGateway;
@@ -176,7 +176,7 @@ public class PortfolioService {
      * Q-d3c-1 a; W-540 C5): {@code portfolio.event} applies them, in order, in this transaction, so a failed apply refuses the trade.
      */
     private List<CorporateActionEntity> applyDueActions(UserMail userMail, AssetRequest assetRequest) {
-        List<CorporateActionEntity> due = temporaryTransactionService.dueActions(userMail, assetRequest.getStockCode(),
+        List<CorporateActionEntity> due = tradeCorporateActions.dueActions(userMail, assetRequest.getStockCode(),
                 assetRequest.getTransactionDate(), assetRequest.getBrokerName());
         if (!due.isEmpty()) {
             eventPublisher.publishEvent(new CorporateActionsDue(userMail.getEmail(), assetRequest.getBrokerName(),

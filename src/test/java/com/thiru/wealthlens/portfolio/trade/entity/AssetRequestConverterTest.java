@@ -29,6 +29,22 @@ class AssetRequestConverterTest {
     }
 
     @Test
+    void convertToEntityAttribute_whenAnOlderRequestNamesATemporaryTrade_readsTheTradeFields() {
+        // Given
+        String stored = """
+                {"stockCode":"INFY","tempTransactionId":"old-id","accountHolder":"Self"}
+                """;
+
+        // When
+        AssetRequest request = converter.convertToEntityAttribute(stored);
+
+        // Then
+        assertThat(request.getStockCode()).isEqualTo("INFY");
+        assertThat(request.getAccountHolder()).isEqualTo("Self");
+        assertThat(converter.convertToDatabaseColumn(request)).doesNotContain("tempTransactionId");
+    }
+
+    @Test
     void requestBody_whenItNamesTheOrderTime_stillLeavesItUnset() {
         // Given — an API caller sending the field the stored form keeps
         String body = "{\"stockCode\": \"INFY\", \"orderExecutionDateTime\": \"2026-01-15T10:30:00\"}";

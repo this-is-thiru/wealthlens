@@ -32,7 +32,7 @@ class TradeIdOwnershipIntegrationTest extends AbstractIntegrationTest {
     private static final String OTHER = "trade-other@example.com";
 
     @Test
-    void addTransactionV2_whenTheBodyNamesAnotherUsersTransactionId_recordsANewTradeAndLeavesTheirsAlone() {
+    void addTransactionV2_whenTheBodyNamesAnotherUsersTransactionId_refusesItAndLeavesTheirsAlone() {
         // Given
         assertThat(postV2(OWNER, buy("RELIANCE")).getStatusCode().value()).isEqualTo(200);
         TransactionEntity owned = transactionRepository.findByEmail(OWNER).get(0);
@@ -43,14 +43,13 @@ class TradeIdOwnershipIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> response = postV2(OTHER, naming);
 
         // Then
-        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody()).contains("tempTransactionId");
         List<TransactionEntity> ownersTrades = transactionRepository.findByEmail(OWNER);
         List<TransactionEntity> othersTrades = transactionRepository.findByEmail(OTHER);
         assertThat(ownersTrades).extracting(TransactionEntity::getId).containsExactly(owned.getId());
         assertThat(ownersTrades.get(0).getStockCode()).isEqualTo("RELIANCE");
-        assertThat(othersTrades).hasSize(1);
-        assertThat(othersTrades.get(0).getId()).isNotEqualTo(owned.getId());
-        assertThat(othersTrades.get(0).getSourceTempTransactionId()).isNull();
+        assertThat(othersTrades).isEmpty();
     }
 
     private static Map<String, Object> buy(String stockCode) {

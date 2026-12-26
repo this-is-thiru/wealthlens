@@ -38,7 +38,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
 import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease.SharesArrived;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -97,7 +97,7 @@ class SecurityMovementServiceTest {
     private TradeOutcomeService tradeOutcomeService;
 
     @Mock
-    private TemporaryTransactionService temporaryTransactionService;
+    private TradeCorporateActions tradeCorporateActions;
 
     @Mock
     private TransactionRepository transactionRepository;
@@ -115,7 +115,7 @@ class SecurityMovementServiceTest {
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
                 portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, deliveryTradeCorrection, userChargeService,
-                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher, mock(InstrumentService.class),
+                tradeOutcomeService, tradeCorporateActions, transactionRepository, custodyTransferRepository, eventPublisher, mock(InstrumentService.class),
                 Clock.systemUTC());
         holder.setId("own-id");
         holder.setEmail(EMAIL);
@@ -327,7 +327,7 @@ class SecurityMovementServiceTest {
         split.setRatio("2:1");
         split.setRecordDate(CREDIT_DATE);
         split.setExDate(CREDIT_DATE);
-        org.mockito.Mockito.lenient().when(temporaryTransactionService.dueActions(USER, "INFY", CREDIT_DATE,
+        org.mockito.Mockito.lenient().when(tradeCorporateActions.dueActions(USER, "INFY", CREDIT_DATE,
                 BrokerName.ZERODHA)).thenReturn(List.of(split));
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,

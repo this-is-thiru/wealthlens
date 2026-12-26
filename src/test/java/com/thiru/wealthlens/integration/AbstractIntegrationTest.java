@@ -14,7 +14,6 @@ import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
-import com.thiru.wealthlens.portfolio.event.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
@@ -145,9 +144,6 @@ public abstract class AbstractIntegrationTest {
 
     @Autowired
     protected AppliedCorporateActionRepository appliedCorporateActionRepository;
-
-    @Autowired
-    protected LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
 
     @Autowired
     protected ChargeCatalogueRepository chargeCatalogueRepository;

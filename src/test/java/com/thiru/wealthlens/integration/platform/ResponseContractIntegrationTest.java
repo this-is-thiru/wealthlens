@@ -6,7 +6,6 @@ import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import java.io.IOException;
@@ -58,9 +57,9 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void ownRows_whenRead_carryNothingStoredOnlyForTheApp() throws IOException, InterruptedException {
-        // Given — a trade and a temporary one with the fields only the app reads, and a holding
-        saveTransaction(transaction("T-1", "PROCESSED"));
-        savePendingTemporary(transaction("T-2", "TEMPORARY"));
+        // Given — a recorded trade, a pending trade and a holding
+        saveTransaction(transaction("T-1"));
+        savePendingTemporary(transaction("T-2"));
         AssetEntity holding = new AssetEntity();
         holding.setEmail(USER);
         holding.setAccountHolderId(ownHolderId(USER));
@@ -79,6 +78,7 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
         HttpResponse<String> stocks = call("GET", "/api/v1/me/portfolio/stocks", user, null);
 
         // Then
+        assertThat(all.body()).doesNotContain("\"status\"");
         for (HttpResponse<String> read : List.of(all, temporary, stocks)) {
             assertThat(read.statusCode()).as(read.uri().toString()).isEqualTo(200);
             assertThat(read.body()).as(read.uri().toString()).isNotEqualTo("[]").contains("INFY").doesNotContain("auditMetadata")
@@ -87,7 +87,7 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private TransactionEntity transaction(String id, String status) {
+    private TransactionEntity transaction(String id) {
         TransactionEntity transaction = new TransactionEntity();
         transaction.setId(id);
         transaction.setEmail(USER);
@@ -101,7 +101,6 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
         transaction.setTransactionDate(LocalDate.of(2026, 1, 5));
         transaction.setIdempotencyKey("key-" + id);
         transaction.setTradeFingerprint("fingerprint-" + id);
-        transaction.setStatus(TransactionStatus.valueOf(status));
         return transaction;
     }
 }

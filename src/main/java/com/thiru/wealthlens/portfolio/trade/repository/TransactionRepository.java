@@ -3,7 +3,6 @@ package com.thiru.wealthlens.portfolio.trade.repository;
 import com.thiru.wealthlens.portfolio.trade.dto.StockLastTrade;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import java.time.LocalDate;
@@ -35,13 +34,9 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             + " WHERE corporate_actions_json LIKE '%\"id\":\"' || :corporateActionId || '\"%')")
     boolean existsCarryingCorporateAction(@Param("corporateActionId") String corporateActionId);
 
-    /**
-     * One user's trades of a stock at a broker dated before a day, newest first, of trades applied to lots (W-519): a bonus copies and
-     * stamps what this returns, so a temporary held behind a corporate action must not be among them. Applied as {@link #findLastTradeDates}.
-     */
+    /** Earlier trades a bonus copies and stamps, newest first (W-519). */
     @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode = :stockCode AND t.brokerName = :brokerName"
             + " AND t.transactionDate < :day"
-            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus.PROCESSED)"
             + " ORDER BY t.transactionDate DESC")
     List<TransactionEntity> findAppliedTradesBefore(@Param("email") String email, @Param("stockCode") String stockCode,
             @Param("brokerName") BrokerName brokerName, @Param("day") LocalDate day);
@@ -53,13 +48,9 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
 
     long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
 
-    /**
-     * The latest trade date per stock for one broker and holder (W-355a), of trades applied to lots: a temporary one, held behind a
-     * corporate action, is not yet in the lots, nor is a failed one. A trade stored before statuses were written has none.
-     */
+    /** The latest trade date per stock for one broker and holder (W-355a). */
     @Query("SELECT new com.thiru.wealthlens.portfolio.trade.dto.StockLastTrade(t.stockCode, MAX(t.transactionDate)) FROM TransactionEntity t"
             + " WHERE t.email = :email AND t.brokerName = :brokerName AND t.accountHolderId = :accountHolderId"
-            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus.PROCESSED)"
             + " GROUP BY t.stockCode")
     List<StockLastTrade> findLastTradeDates(@Param("email") String email, @Param("brokerName") BrokerName brokerName,
             @Param("accountHolderId") String accountHolderId);
@@ -67,33 +58,17 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     /** Trades applied to lots after a day, for one broker and holder, oldest first (W-355a); applied as {@link #findLastTradeDates}. */
     @Query("SELECT t.transactionDate FROM TransactionEntity t WHERE t.email = :email AND t.brokerName = :brokerName"
             + " AND t.accountHolderId = :accountHolderId AND t.transactionDate > :day"
-            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus.PROCESSED)"
             + " ORDER BY t.transactionDate ASC")
     List<LocalDate> findTradeDatesAfter(@Param("email") String email, @Param("brokerName") BrokerName brokerName,
             @Param("accountHolderId") String accountHolderId, @Param("day") LocalDate day);
 
-    Optional<TransactionEntity> findByEmailAndSourceTempTransactionId(String email, String sourceTempTransactionId);
-
-    /**
-     * One user's trades of a status in the order they were made: trade date, then arrival, then id — so a redrive records a buy
-     * before the sale it sells (W-469). A row stored before creation times were written comes first of its day.
-     */
-    @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.status = :status"
-            + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
-    List<TransactionEntity> findByEmailAndStatusInTradeOrder(@Param("email") String email, @Param("status") TransactionStatus status);
-
-    /**
-     * One user's recorded trades — processed, or stored before statuses were written — in the order they were made, as
-     * {@link #findByEmailAndStatusInTradeOrder} orders them: what a holding is replayed from (W-540d1a).
-     */
+    /** Replay by trade date, arrival and id, with rows predating creation times first on their day (W-540d1a). */
     @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email"
-            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus.PROCESSED)"
             + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
     List<TransactionEntity> findRecordedInTradeOrder(@Param("email") String email);
 
     /** One user's recorded trades of the named stock codes, in the same trade order as {@link #findRecordedInTradeOrder(String)} (W-604 p3). */
     @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode IN :stockCodes"
-            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus.PROCESSED)"
             + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
     List<TransactionEntity> findRecordedInTradeOrder(@Param("email") String email,
             @Param("stockCodes") Collection<String> stockCodes);
@@ -102,7 +77,6 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode = :stockCode"
             + " AND t.brokerName IS NOT DISTINCT FROM :brokerName AND t.accountHolderId = :holderId"
             + " AND t.transactionDate <= :day AND t.voidedAt IS NULL"
-            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus.PROCESSED)"
             + " ORDER BY t.transactionDate, t.id")
     List<TransactionEntity> findRecordedThrough(@Param("email") String email, @Param("stockCode") String stockCode,
             @Param("brokerName") BrokerName brokerName, @Param("holderId") String holderId, @Param("day") LocalDate day,
@@ -119,7 +93,6 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     /** One holder's live, recorded intraday trades from one day to another, both included, oldest first (W-615). */
     @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.accountHolderId = :accountHolderId"
             + " AND t.tradeNature = com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature.INTRADAY AND t.voidedAt IS NULL"
-            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus.PROCESSED)"
             + " AND t.transactionDate BETWEEN :from AND :to ORDER BY t.transactionDate, t.stockCode, t.id")
     List<TransactionEntity> findIntradayTrades(@Param("email") String email, @Param("accountHolderId") String accountHolderId,
             @Param("from") LocalDate from, @Param("to") LocalDate to);
@@ -128,9 +101,6 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTradeNature(
             String email, String stockCode, BrokerName brokerName, String accountHolderId, LocalDate transactionDate,
             TradeNature tradeNature);
-
-    @Transactional
-    void deleteByEmailAndStatus(String email, TransactionStatus status);
 
     Optional<TransactionEntity> findByEmailAndIdempotencyKey(String email, String idempotencyKey);
 

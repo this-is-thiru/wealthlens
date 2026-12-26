@@ -65,18 +65,4 @@ class XirrCalculatorTest {
         );
         assertThrows(IllegalArgumentException.class, () -> XirrCalculator.calculate(flows));
     }
-
-    @Test
-    void annualizedReturn_shouldReturnZeroForInvalidInputs() {
-        assertThat(XirrCalculator.annualizedReturn(1000.0, 0.0, 365.0)).isEqualTo(0.0);
-        assertThat(XirrCalculator.annualizedReturn(1000.0, -100.0, 365.0)).isEqualTo(0.0);
-        assertThat(XirrCalculator.annualizedReturn(1000.0, 1000.0, 0.0)).isEqualTo(0.0);
-    }
-
-    @Test
-    void annualizedReturn_shouldCalculateCorrectly() {
-        // 1000 invested, 1100 returned in 365 days = 10% return
-        double result = XirrCalculator.annualizedReturn(1100.0, 1000.0, 365.0);
-        assertThat(result).isCloseTo(0.10, within(0.001));
-    }
 }

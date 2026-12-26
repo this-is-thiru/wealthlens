@@ -224,10 +224,6 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
             "covered_periods", "INSERT INTO portfolio.covered_periods (id, email, account_holder_id, broker_name,"
                     + " covers_from, covers_to, period_source, file_name)"
                     + " VALUES (?, ?, 'Holder', 'ZERODHA', DATE '2025-04-01', DATE '2025-04-30', 'STATED', 'tradebook.xlsx')",
-            "held_trades", "INSERT INTO portfolio.held_trades (id, email, status, source, trade_flow, reason,"
-                    + " stock_code, broker_name, account_holder_id, transaction_type, quantity, price, transaction_date,"
-                    + " asset_request_json) VALUES (?, ?, 'HELD', 'BY_HAND', 'V2', 'r', 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1,"
-                    + " DATE '2025-05-02', '{}')",
             "pending_trades", "INSERT INTO portfolio.pending_trades (id, email, status, reason_code, reason,"
                     + " source, trade_flow, stock_code, broker_name, account_holder_id, transaction_type, quantity, price,"
                     + " transaction_date, asset_request_json) VALUES (?, ?, 'PENDING', 'RESEMBLES_RECORDED', 'r', 'BY_HAND', 'V2',"

@@ -9,7 +9,6 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import com.thiru.wealthlens.shared.entity.query.SearchableField;
@@ -177,19 +176,14 @@ public class TransactionEntity {
 	@Column(name = "voided_at")
 	private LocalDateTime voidedAt;
 
-	@Column(name = "status")
-	@Enumerated(EnumType.STRING)
-	private TransactionStatus status;
-
 	@Column(name = "asset_request_json")
 	@Convert(converter = AssetRequestConverter.class)
 	private AssetRequest assetRequest;
 
 	/**
-	 * The flow that received the trade: on a {@code TEMPORARY} one so its redrive uses the same flow (W-270), and on
-	 * every stored trade so the lot shape it was given can be told — V1 merges a same-day buy, V2 does not — when
-	 * {@code assets} is rebuilt (W-283a1, D-580). Absent on a bonus allotment, which no flow received, and on a
-	 * transaction stored before W-283a1 (a temporary before W-270 is redriven through V1, D-555 C2a).
+	 * The flow determines lot shape on rebuild. V1 merges same-day buys and V2 keeps them separate
+	 * (W-283a1, D-580). Absent on a bonus allotment, which no flow received, and on a
+	 * transaction stored before W-283a1.
 	 */
 	@Column(name = "trade_flow")
 	@Enumerated(EnumType.STRING)

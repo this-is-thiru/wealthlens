@@ -12,7 +12,6 @@ import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
-import com.thiru.wealthlens.portfolio.event.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.portfolio.holding.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.OrderTimeQuantity;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
@@ -21,7 +20,6 @@ import com.thiru.wealthlens.portfolio.profitloss.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -153,7 +151,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ============================================================
-    // addTransaction — BLOCKED / TEMPORARY
+    // addTransaction — due corporate actions
     // ============================================================
 
     @Test
@@ -402,7 +400,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void uploadTransactions_whenAnotherStockHasPendingTemp_allowsUploadingUnrelatedStock() throws Exception {
+    void uploadTransactions_whenAnotherStockHasAPendingTrade_allowsUploadingUnrelatedStock() throws Exception {
         String token = generateToken(TEST_EMAIL);
 
         // Seed an existing pending row for TEMP_STOCK (C3, R6: another stock is not blocked)
@@ -410,7 +408,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setEmail(TEST_EMAIL);
         temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp.setStockCode("TEMP_STOCK");
-        temp.setStatus(TransactionStatus.TEMPORARY);
         savePendingTemporary(temp);
 
         registerIsins("SOME_STOCK");
@@ -434,35 +431,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertTrue(response.getBody().contains("1 recorded"), response.getBody());
     }
-
-    // ============================================================
-    // redriveTemporaryTransactions
-    // ============================================================
-
-
-
-    private TransactionEntity temporary(TransactionType side, LocalDate day, AssetRequest request) {
-        TransactionEntity temp = new TransactionEntity();
-        temp.setEmail(TEST_EMAIL);
-        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
-        temp.setStockCode(TEST_STOCK_CODE);
-        temp.setStockName(TEST_STOCK_NAME);
-        temp.setBrokerName(TEST_BROKER);
-        temp.setStatus(TransactionStatus.TEMPORARY);
-        temp.setTransactionType(side);
-        temp.setQuantity(request.getQuantity());
-        temp.setPrice(request.getPrice());
-        temp.setTransactionDate(day);
-        temp.setAssetRequest(request);
-        return temp;
-    }
-
-
-
-
-
-
-
 
     // ============================================================
     // getAllStocks / getStockQuantity
@@ -627,7 +595,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         txn.setAccountHolderId(ownHolderId(TEST_EMAIL));
         txn.setStockCode(TEST_STOCK_CODE);
         txn.setTransactionType(TransactionType.BUY);
-        txn.setStatus(TransactionStatus.PROCESSED);
         saveTransaction(txn);
 
         String url = baseUrl() + "/api/v1/me/portfolio";
@@ -654,12 +621,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
      * surviving {@code charge_accounts} row carries a {@code lastBilledThrough} that makes the next
      * AMC cycle skip the account, and surviving {@code user_charges} rows re-attach themselves to
      * re-uploaded trades, since the key is {email, transaction_id} and nothing else.
-     *
-     * <p>Temporary transactions are deliberately absent: they are not their own collection but rows
-     * in {@code transactions} carrying {@code status = TEMPORARY}, so the transaction wipe covers
-     * them. {@code lastly_performed_corporate_action} is asserted even though
-     * {@code TemporaryTransactionService} already deletes it — the coupling is easy to miss and
-     * easier to remove by accident.
      */
     @Test
     void clearAllRecordsForCustomer_whenEveryCollectionHasData_leavesNoneBehind() {
@@ -672,7 +633,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         txn.setAccountHolderId(ownHolderId(TEST_EMAIL));
         txn.setStockCode(TEST_STOCK_CODE);
         txn.setTransactionType(TransactionType.BUY);
-        txn.setStatus(TransactionStatus.PROCESSED);
         saveTransaction(txn);
 
         TradeOutcomeEntity tradeOutcome = new TradeOutcomeEntity();
@@ -691,8 +651,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         account.setAccountHolderId(ownHolderId(TEST_EMAIL));
         chargeAccountRepository.save(account);
         seedAppliedActionForClear();
-        lastlyPerformedCorporateActionRepo.save(
-                LastlyPerformedCorporateAction.builder().email(TEST_EMAIL).build());
 
         String url = baseUrl() + "/api/v1/me/portfolio";
         HttpHeaders headers = new HttpHeaders();
@@ -714,9 +672,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         assertEquals(0, appliedCorporateActionRepository.findAll().stream()
                 .filter(r -> TEST_EMAIL.equals(r.getEmail())).count(),
                 "applied_corporate_actions still holds rows for the cleared user");
-        assertEquals(0, lastlyPerformedCorporateActionRepo.findAll().stream()
-                .filter(r -> TEST_EMAIL.equals(r.getEmail())).count(),
-                "lastly_performed_corporate_action still holds rows for the cleared user");
     }
 
     private void seedAppliedActionForClear() {

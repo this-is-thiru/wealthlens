@@ -32,7 +32,6 @@ import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.instrument.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
@@ -643,7 +642,6 @@ public class CorporateActionService {
         transaction.setSegment(credit.segment());
         transaction.setExchangeName(credit.exchangeName());
         transaction.setTransactionType(TransactionType.BUY);
-        transaction.setStatus(TransactionStatus.PROCESSED);
         transaction.setQuantity((double) credit.quantity());
         transaction.setTransactionDate(credit.creditDate());
         transaction.setCorporateActionType(CorporateActionType.BONUS);
@@ -957,7 +955,6 @@ public class CorporateActionService {
         txn.setSegment(credit.segment());
         txn.setAccountHolderId(key.accountHolderId());
         txn.setTransactionType(TransactionType.BUY);
-        txn.setStatus(TransactionStatus.PROCESSED);
         txn.setTradeFlow(null);
         txn.setQuantity(credit.quantity());
         txn.setPrice(credit.price());

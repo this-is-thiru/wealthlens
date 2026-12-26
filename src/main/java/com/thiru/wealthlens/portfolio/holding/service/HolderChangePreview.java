@@ -14,7 +14,6 @@ import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.importing.entity.BrokerImportStartEntity;
 import com.thiru.wealthlens.portfolio.profitloss.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.entity.HeldTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -83,7 +82,6 @@ public class HolderChangePreview {
                 recordCounts.ofHolder(UserChargeEntity.class, email, holderId),
                 recordCounts.ofHolder(ChargeAccountEntity.class, email, holderId),
                 recordCounts.ofHolder(ProfitAndLossEntity.class, email, holderId),
-                recordCounts.ofHolder(HeldTradeEntity.class, email, holderId),
                 recordCounts.ofHolder(HoldingCorrectionEntity.class, email, holderId));
     }
 }

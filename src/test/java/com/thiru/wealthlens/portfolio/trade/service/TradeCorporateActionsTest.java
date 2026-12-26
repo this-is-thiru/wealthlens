@@ -5,20 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
-import com.thiru.wealthlens.portfolio.event.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
-import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.util.List;
@@ -30,31 +25,23 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
-class TemporaryTransactionServiceTest {
+class TradeCorporateActionsTest {
 
     @Mock
     private CorporateActionRepository corporateActionRepository;
 
     @Mock
-    private PendingTradeRepository pendingTradeRepository;
-
-    @Mock
     private AppliedCorporateActionRepository appliedCorporateActionRepository;
 
-    @Mock
-    private LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
-
-    private TemporaryTransactionService service;
+    private TradeCorporateActions tradeCorporateActions;
 
     private UserMail userMail;
 
     @BeforeEach
     void setUp() {
-        service = new TemporaryTransactionService(
+        tradeCorporateActions = new TradeCorporateActions(
                 new ImportFileReads(corporateActionRepository),
-                pendingTradeRepository,
-                appliedCorporateActionRepository,
-                lastlyPerformedCorporateActionRepo
+                appliedCorporateActionRepository
         );
         userMail = UserMail.from("test@example.com");
     }
@@ -67,7 +54,7 @@ class TemporaryTransactionServiceTest {
                 .thenReturn(Set.of());
 
         // When / Then -- a 15 Jan 2025 trade applies it first
-        assertFalse(service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA).isEmpty());
+        assertFalse(tradeCorporateActions.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA).isEmpty());
     }
 
     @Test
@@ -78,7 +65,7 @@ class TemporaryTransactionServiceTest {
                 .thenReturn(Set.of("split"));
 
         // When / Then
-        assertTrue(service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA).isEmpty());
+        assertTrue(tradeCorporateActions.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA).isEmpty());
     }
 
     @Test
@@ -89,7 +76,7 @@ class TemporaryTransactionServiceTest {
         when(corporateActionRepository.findByStockCodeAndTypeIn(eq("RELIANCE"), any())).thenReturn(List.of(split));
 
         // When / Then
-        assertTrue(service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA).isEmpty());
+        assertTrue(tradeCorporateActions.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA).isEmpty());
     }
 
     @Test
@@ -101,7 +88,7 @@ class TemporaryTransactionServiceTest {
         when(corporateActionRepository.findByStockCodeAndTypeIn(eq("RELIANCE"), any())).thenReturn(List.of(split));
 
         // When / Then
-        assertTrue(service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 5, 2), BrokerName.ZERODHA).isEmpty());
+        assertTrue(tradeCorporateActions.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 5, 2), BrokerName.ZERODHA).isEmpty());
     }
 
     @Test
@@ -115,7 +102,7 @@ class TemporaryTransactionServiceTest {
                 .thenReturn(Set.of());
 
         // When / Then
-        assertEquals(1, service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 6, 20), BrokerName.ZERODHA).size());
+        assertEquals(1, tradeCorporateActions.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 6, 20), BrokerName.ZERODHA).size());
     }
 
     private static CorporateActionEntity earlierSplit() {
@@ -128,17 +115,4 @@ class TemporaryTransactionServiceTest {
         split.setExDate(LocalDate.of(2024, 12, 20));
         return split;
     }
-
-    @Test
-    void deleteTemporaryTransaction_deletesByEmailAndStatusTemporary() {
-        // When
-        service.deleteTemporaryTransaction(userMail);
-
-        // Then
-        verify(appliedCorporateActionRepository).deleteByEmail("test@example.com");
-        verify(lastlyPerformedCorporateActionRepo).deleteByEmail("test@example.com");
-        verify(pendingTradeRepository).deleteByEmailAndStatusAndReasonCode(
-                "test@example.com", PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION);
-    }
-
 }

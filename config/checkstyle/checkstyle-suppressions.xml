@@ -73,7 +73,6 @@
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]calculator[\\/]service[\\/]FinancesServiceTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]trade[\\/]service[\\/]PortfolioServiceTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]profitloss[\\/]service[\\/]ProfitAndLossServiceTest\.java$"/>
-    <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]portfolio[\\/]trade[\\/]service[\\/]TemporaryTransactionServiceTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]identity[\\/]privacy[\\/]PrivacyRequestConstraintsTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]shared[\\/]util[\\/]TMoneyTest\.java$"/>
     <suppress id="methodNameTest" files="src[\\/]test[\\/]java[\\/]com[\\/]thiru[\\/]wealthlens[\\/]shared[\\/]util[\\/]time[\\/]FinancialYearTest\.java$"/>

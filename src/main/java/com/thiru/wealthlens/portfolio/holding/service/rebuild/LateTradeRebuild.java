@@ -9,7 +9,7 @@ import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -43,7 +43,7 @@ public class LateTradeRebuild {
 
     private final TransactionRepository transactionRepository;
     private final HoldingRebuild holdingRebuild;
-    private final TemporaryTransactionService temporaryTransactionService;
+    private final TradeCorporateActions tradeCorporateActions;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final Clock clock;
     private final ImportFileReads importFileReads;
@@ -107,7 +107,7 @@ public class LateTradeRebuild {
     }
 
     private List<CorporateActionEntity> performedActionsAfter(UserMail userMail, HoldingKey key, LocalDate tradeDate) {
-        return temporaryTransactionService.performedActionsAfter(userMail, key.stockCode(), tradeDate, key.brokerName());
+        return tradeCorporateActions.performedActionsAfter(userMail, key.stockCode(), tradeDate, key.brokerName());
     }
 
     private Optional<LocalDate> lastTradeDate(HoldingKey key) {

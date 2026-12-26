@@ -14,7 +14,6 @@ import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementReposit
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
@@ -167,11 +166,6 @@ public class HoldingLedger {
     }
 
     private static boolean isLive(String email, TransactionEntity trade) {
-        return email.equals(trade.getEmail()) && trade.getVoidedAt() == null && isRecorded(trade);
-    }
-
-    /** A trade stored before statuses were written has none. */
-    private static boolean isRecorded(TransactionEntity trade) {
-        return trade.getStatus() == null || trade.getStatus() == TransactionStatus.PROCESSED;
+        return email.equals(trade.getEmail()) && trade.getVoidedAt() == null;
     }
 }

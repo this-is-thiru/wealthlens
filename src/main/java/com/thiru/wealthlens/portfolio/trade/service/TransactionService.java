@@ -10,7 +10,6 @@ import com.thiru.wealthlens.portfolio.trade.dto.TransactionResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.context.TransactionRecord;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -58,10 +57,7 @@ public class TransactionService {
     /**
      * Records a trade, or recognises that this submission already did.
      *
-     * <p>Three de-duplication routes, in order of authority: the client's own idempotency key
-     * (exact, no window), the {@code sourceTempTransactionId} of a redrive, and a derived
-     * fingerprint of the trade's fields within a short window. The first two are exact; the last is
-     * a heuristic and says so.
+     * <p>The client's idempotency key is exact. A matching fingerprint within a short window is a heuristic.
      *
      * <p>Callers <b>must</b> honour {@link TransactionRecord#replay()} and skip applying the trade.
      *
@@ -77,14 +73,6 @@ public class TransactionService {
             log.info("Idempotency key {} already recorded as transaction {}; returning it unchanged",
                     assetRequest.getIdempotencyKey(), byKey.get().getId());
             return TransactionRecord.replayOf(byKey.get().getId());
-        }
-
-        Optional<TransactionEntity> byTemp = Optional.ofNullable(assetRequest.getTempTransactionId())
-                .flatMap(id -> transactionRepository.findByEmailAndSourceTempTransactionId(email, id));
-        if (byTemp.isPresent()) {
-            log.warn("Temporary transaction {} was already redriven as {}; not applying it again",
-                    assetRequest.getTempTransactionId(), byTemp.get().getId());
-            return TransactionRecord.replayOf(byTemp.get().getId());
         }
 
         String fingerprint = TradeFingerprint.of(email, assetRequest);
@@ -137,14 +125,9 @@ public class TransactionService {
         return withCharges(userMail, transactionRepository.findAll(filtersFor(userMail, queryFilters), newestFirst(pageable)));
     }
 
-    /**
-     * The trades the export writes: the caller's filters applied, as the search applies them, and held trades left out — a held
-     * trade is not recorded yet and the sheet has no column to say so (W-386d). Oldest first, the id breaking a tie.
-     */
+    /** Matches the caller's search filters, oldest first with the id breaking ties (W-386d). */
     public List<TransactionEntity> exportedTransactions(UserMail userMail, List<QueryFilter> queryFilters) {
-        Specification<TransactionEntity> recorded = (root, query, cb) -> cb.or(cb.isNull(root.get("status")),
-                cb.notEqual(root.get("status"), TransactionStatus.TEMPORARY));
-        return transactionRepository.findAll(filtersFor(userMail, queryFilters).and(recorded),
+        return transactionRepository.findAll(filtersFor(userMail, queryFilters),
                 Sort.by("transactionDate").and(Sort.by("id")));
     }
 

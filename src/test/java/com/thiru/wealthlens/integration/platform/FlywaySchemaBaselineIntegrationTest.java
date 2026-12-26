@@ -49,7 +49,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "instrument maturities", "instruments", "pending credits and buybacks",
                 "staged exchange code", "instrument facts", "instrument links",
                 "charge schedule instrument kind", "schemas of three modules", "voided when and why", "pending sale shortfall",
-                "instrument kind required");
+                "instrument kind required", "drop unused tables and trade status");
     }
 
     @Test
@@ -149,7 +149,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 String.class);
 
         // Then — one per module, main tables and their child tables
-        assertThat(tables).contains("lastly_performed_corporate_action", "corporate_action",
+        assertThat(tables).contains("applied_corporate_actions", "corporate_action",
                 "corporate_action_demerger_stocks", "staged_corporate_actions", "privacy_erasure_requests", "privacy_consents",
                 "privacy_breach_intimations", "privacy_processing_log", "privacy_grievances", "privacy_breach_notices",
                 "privacy_breach_notice_affected", "charge_catalogue", "charge_schedules", "charge_instruments",

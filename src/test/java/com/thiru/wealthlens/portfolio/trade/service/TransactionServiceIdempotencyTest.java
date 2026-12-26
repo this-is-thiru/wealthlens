@@ -176,23 +176,6 @@ class TransactionServiceIdempotencyTest {
     }
 
     @Test
-    @DisplayName("a redriven temporary transaction is recognised, so the trade is not applied twice")
-    void recordTransaction_whenTheTemporaryTransactionWasAlreadyRedriven_isAReplay() {
-        // Given
-        AssetRequest request = trade();
-        request.setTempTransactionId("temp-1");
-        when(transactionRepository.findByEmailAndSourceTempTransactionId(EMAIL, "temp-1"))
-                .thenReturn(Optional.of(existing("txn-first-redrive")));
-
-        // When
-        TransactionRecord record = transactionService.recordTransaction(USER, request, TradeFlow.V2);
-
-        // Then
-        assertEquals("txn-first-redrive", record.transactionId());
-        assertTrue(record.replay());
-    }
-
-    @Test
     @DisplayName("what gets written carries the fingerprint and the submission time")
     void recordTransaction_whenNew_stampsTheFingerprintAndSubmissionTime() {
         // When

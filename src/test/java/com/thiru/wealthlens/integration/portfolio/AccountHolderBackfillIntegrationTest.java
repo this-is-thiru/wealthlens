@@ -3,17 +3,13 @@ package com.thiru.wealthlens.integration.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import java.sql.Connection;
-import java.sql.DriverManager;
+import com.thiru.wealthlens.integration.MigrationDatabase;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
  * V35 – V37 on a database holding the typed holders W-502a replaces (D-1273): rows are written at V34, then migrated. Expected
@@ -27,24 +23,10 @@ class AccountHolderBackfillIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeAll
     static void migrateWrittenHolders() throws SQLException {
-        try (Connection admin = DriverManager.getConnection(POSTGRES_CONTAINER.getJdbcUrl(), POSTGRES_CONTAINER.getUsername(),
-                POSTGRES_CONTAINER.getPassword()); Statement statement = admin.createStatement()) {
-            statement.execute("DROP DATABASE IF EXISTS " + DATABASE);
-            statement.execute("CREATE DATABASE " + DATABASE);
-        }
-        String url = POSTGRES_CONTAINER.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/" + DATABASE + "$1");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(url, POSTGRES_CONTAINER.getUsername(),
-                POSTGRES_CONTAINER.getPassword());
-        jdbc = new JdbcTemplate(dataSource);
-        jdbc.execute("CREATE SCHEMA wealthlens");
-        flyway(dataSource, "34").migrate();
+        MigrationDatabase database = MigrationDatabase.atVersion(DATABASE, "34");
+        jdbc = database.jdbc();
         written();
-        flyway(dataSource, "37").migrate();
-    }
-
-    private static Flyway flyway(DriverManagerDataSource dataSource, String target) {
-        return Flyway.configure().dataSource(dataSource).defaultSchema("wealthlens").createSchemas(false)
-                .locations("classpath:db/migration").target(target).load();
+        database.migrateTo("37");
     }
 
     private static void written() {

@@ -17,8 +17,8 @@ import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.trade.service.PendingTradeService;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.trade.service.SaleShortfall;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.trade.service.TradeCollisionRetry;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -49,7 +49,7 @@ public class OpeningBackfill {
     private final CoveredPeriods coveredPeriods;
     private final PendingTradeService pendingTradeService;
     private final HeldTradeService heldTradeService;
-    private final TemporaryTransactionService temporaryTransactions;
+    private final TradeCorporateActions tradeCorporateActions;
     private final TransactionService transactions;
     private final PortfolioService portfolioService;
     private final LateTradeRebuild lateTradeRebuild;
@@ -138,7 +138,7 @@ public class OpeningBackfill {
         if (!coveredThrough(key, earliest, checkpoint.coverageThrough())) {
             throw new CheckpointRefusal(ids, checkpoint.description() + "; " + checkpoint.coverageNeeded());
         }
-        temporaryTransactions.dueActions(user, key.stockCode(), checkpoint.date(), key.brokerName()).stream()
+        tradeCorporateActions.dueActions(user, key.stockCode(), checkpoint.date(), key.brokerName()).stream()
                 .findFirst().ifPresent(action -> {
                     throw new CheckpointRefusal(ids, "A corporate action of " + key.stockCode() + " ("
                             + action.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ') + ", ex-date "

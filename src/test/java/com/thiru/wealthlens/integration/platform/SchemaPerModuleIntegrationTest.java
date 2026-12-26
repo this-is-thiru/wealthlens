@@ -4,12 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.integration.MigrationDatabase;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
@@ -23,7 +27,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
 
-    private static final Map<String, Integer> IN_THREE_SCHEMAS = Map.of("identity", 10, "portfolio", 32, "tax", 26, "wealthlens", 1);
+    private static final Map<String, Integer> BEFORE_V85 = Map.of("identity", 10, "portfolio", 32, "tax", 26, "wealthlens", 1);
+
+    private static final Map<String, Integer> IN_THREE_SCHEMAS = Map.of("identity", 10, "portfolio", 30, "tax", 26, "wealthlens", 1);
+    private static final Path UNDO_V85 = Path.of("docs/taxplanning-build/tools/undo_v85.sql");
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -33,8 +40,7 @@ class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
         // When
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
 
-        // Then — V25's six schemas in three (W-694): identity is auth's 3 and shared's 7, portfolio its own 18 with brokercharges' 8
-        // and corporate's 6, tax taxplanning's 26
+        // Then — V81 brought 18 + 8 + 6 tables into portfolio. V85 removed two.
         assertThat(tablesBySchema(jdbc)).isEqualTo(IN_THREE_SCHEMAS);
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema = 'wealthlens'", String.class))
                 .containsExactly("flyway_schema_history");
@@ -45,21 +51,106 @@ class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
     void undoOfV81_whenRunAndV81AppliedAgain_returnsEachTableToItsOldSchemaAndBack() throws IOException {
         // Given
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        String undoV85 = Files.readString(UNDO_V85);
+        String v85 = new ClassPathResource("db/migration/portfolio/V85__drop_unused_tables_and_trade_status.sql")
+                .getContentAsString(StandardCharsets.UTF_8);
         String undo = Files.readString(Path.of("docs/taxplanning-build/tools/undo_v81.sql"));
         String v81 = new ClassPathResource("db/migration/V81__schemas_of_three_modules.sql").getContentAsString(StandardCharsets.UTF_8);
 
         // When / Then
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             status.setRollbackOnly();
+            jdbc.execute(undoV85);
+            assertThat(tablesBySchema(jdbc)).isEqualTo(BEFORE_V85);
             jdbc.execute(undo);
             assertThat(tablesBySchema(jdbc)).isEqualTo(Map.of("auth", 3, "portfolio", 18, "brokercharges", 8, "corporate", 6,
                     "shared", 7, "taxplanning", 26, "wealthlens", 1));
             assertThat(jdbc.queryForList("SELECT version FROM wealthlens.flyway_schema_history WHERE version::int IN (80, 81)", String.class))
                     .containsExactly("80");
             jdbc.execute(v81);
+            assertThat(tablesBySchema(jdbc)).isEqualTo(BEFORE_V85);
+            jdbc.execute(v85);
             assertThat(tablesBySchema(jdbc)).isEqualTo(IN_THREE_SCHEMAS);
         });
         assertThat(tablesBySchema(jdbc)).isEqualTo(IN_THREE_SCHEMAS);
+    }
+
+    @Test
+    void undoOfV85_whenRun_returnsTheTablesAsV84LeftThem() throws SQLException, IOException {
+        // Given
+        JdbcTemplate original = MigrationDatabase.atVersion("undo_v85", "84").jdbc();
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        String undo = Files.readString(UNDO_V85);
+
+        // When
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            jdbc.execute(undo);
+
+            // Then
+            assertThat(columns(jdbc)).isEqualTo(columns(original));
+            assertThat(indexes(jdbc)).isEqualTo(indexes(original));
+            assertThat(jdbc.queryForList("SELECT version FROM wealthlens.flyway_schema_history WHERE version IN ('84','85')", String.class))
+                    .containsExactly("84");
+        });
+    }
+
+    private static List<Map<String, Object>> columns(JdbcTemplate jdbc) {
+        return jdbc.queryForList("""
+                SELECT table_name, column_name, data_type, character_maximum_length, datetime_precision,
+                       numeric_precision, numeric_scale, is_nullable, column_default
+                FROM information_schema.columns
+                WHERE table_schema = 'portfolio' AND table_name IN ('held_trades', 'lastly_performed_corporate_action', 'transactions')
+                ORDER BY table_name, column_name
+                """);
+    }
+
+    private static List<Map<String, Object>> indexes(JdbcTemplate jdbc) {
+        return jdbc.queryForList("""
+                SELECT tablename, indexname, indexdef FROM pg_indexes
+                WHERE schemaname = 'portfolio' AND tablename IN ('held_trades', 'lastly_performed_corporate_action', 'transactions')
+                ORDER BY tablename, indexname
+                """);
+    }
+
+    @Test
+    void v85_whenBothTradesAreRecorded_keepsThemAndDropsTheOldTablesAndStatus() throws SQLException {
+        // Given
+        MigrationDatabase database = MigrationDatabase.atVersion("recorded_trades", "84");
+        JdbcTemplate jdbc = database.jdbc();
+        jdbc.update("INSERT INTO portfolio.transactions (id, email, account_holder_id, status) VALUES"
+                + " ('older', 'e', 'h', NULL), ('recorded', 'e', 'h', 'PROCESSED')");
+
+        // When
+        database.migrateTo("85");
+
+        // Then
+        assertThat(jdbc.queryForList("SELECT id FROM portfolio.transactions ORDER BY id", String.class)).containsExactly("older", "recorded");
+        assertThat(tablesBySchema(jdbc)).isEqualTo(IN_THREE_SCHEMAS);
+        assertThat(columns(jdbc)).isNotEmpty().allSatisfy(column -> {
+            assertThat(column.get("table_name")).isEqualTo("transactions");
+            assertThat(column.get("column_name")).isNotEqualTo("status");
+        });
+    }
+
+    @Test
+    void v85_whenOneTradeIsTemporary_reportsOneAndChangesNothing() throws SQLException {
+        // Given
+        MigrationDatabase database = MigrationDatabase.atVersion("unrecorded_trades", "84");
+        JdbcTemplate jdbc = database.jdbc();
+        jdbc.update("INSERT INTO portfolio.transactions (id, email, account_holder_id, status) VALUES"
+                + " ('older', 'e', 'h', NULL), ('recorded', 'e', 'h', 'PROCESSED'), ('waiting', 'e', 'h', 'TEMPORARY')");
+        var originalColumns = columns(jdbc);
+        var originalIndexes = indexes(jdbc);
+        var trades = jdbc.queryForList("SELECT * FROM portfolio.transactions ORDER BY id");
+
+        // When / Then
+        assertThatThrownBy(() -> database.migrateTo("85")).isInstanceOf(FlywayException.class)
+                .hasMessageContaining("Cannot drop portfolio.transactions.status: 1 unrecorded trades");
+        assertThat(columns(jdbc)).isEqualTo(originalColumns);
+        assertThat(indexes(jdbc)).isEqualTo(originalIndexes);
+        assertThat(jdbc.queryForList("SELECT * FROM portfolio.transactions ORDER BY id")).isEqualTo(trades);
+        assertThat(jdbc.queryForList("SELECT version FROM wealthlens.flyway_schema_history WHERE version = '85'")).isEmpty();
     }
 
     private static Map<String, Integer> tablesBySchema(JdbcTemplate jdbc) {

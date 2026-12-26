@@ -6,7 +6,6 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.profitloss.dto.charges.ChargeNote;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
@@ -72,9 +71,6 @@ public class TransactionResponse {
     List<CorporateActionDto> corporateActions = new ArrayList<>();
     private String sourceTempTransactionId;
     private TradeSegment segment;
-    /** {@code TEMPORARY} while a corporate action holds the trade back, {@code PROCESSED} once applied. */
-    private TransactionStatus status;
-
     /**
      * What the engine charged for this trade, line by line.
      *
