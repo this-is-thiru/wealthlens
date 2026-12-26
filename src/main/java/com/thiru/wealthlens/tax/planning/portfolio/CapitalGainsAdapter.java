@@ -8,8 +8,10 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsBucket;
+import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSales;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.profitloss.dto.SideCharges;
+import com.thiru.wealthlens.portfolio.profitloss.dto.SoldStock;
 import com.thiru.wealthlens.portfolio.profitloss.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleValuations;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
@@ -34,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -94,11 +97,27 @@ public class CapitalGainsAdapter {
         return gains.input();
     }
 
-    /** The gains that can be read and the sales that cannot yet, for showing a year; never for a tax, which {@link #inputFor} feeds. */
-    public PortfolioGains gainsFor(String email, TradeHolder holder, TaxYearId year) {
+    /** The gains that can be read and the sales that cannot yet; a tax reads them through {@link #inputFor}, which refuses the second. */
+    PortfolioGains gainsFor(String email, TradeHolder holder, TaxYearId year) {
+        requireNoneHeld(email);
+        return gainsOf(capitalGainsSummaryService.summaryFor(email, new FinancialYear(year.startYear()).label(), holder));
+    }
+
+    /** {@link #gainsFor} with each sale apart and named, for showing a year. */
+    public PortfolioSales salesFor(String email, TradeHolder holder, TaxYearId year) {
+        requireNoneHeld(email);
+        CapitalGainsSales sales = capitalGainsSummaryService.salesFor(email, new FinancialYear(year.startYear()).label(), holder);
+        List<CapitalGainsBucket> buckets = sales.summary().buckets();
+        List<SoldStock> sold = IntStream.range(0, buckets.size()).filter(index -> !isNil(buckets.get(index).amounts()))
+                .mapToObj(sales.sold()::get).toList();
+        return new PortfolioSales(gainsOf(sales.summary()), sold);
+    }
+
+    private void requireNoneHeld(String email) {
         heldTradeService.requireNoneOpen(UserMail.from(email), "computing tax on the portfolio's capital gains");
-        CapitalGainsSummary summary =
-                capitalGainsSummaryService.summaryFor(email, new FinancialYear(year.startYear()).label(), holder);
+    }
+
+    private static PortfolioGains gainsOf(CapitalGainsSummary summary) {
         List<CapitalGainsInput.Bucket> buckets = new ArrayList<>();
         Map<Integer, InstrumentValues> values = new TreeMap<>();
         for (int index = 0; index < summary.buckets().size(); index++) {
@@ -121,6 +140,14 @@ public class CapitalGainsAdapter {
 
     /** A year's gains as the engine takes them, and the sales left out of them for want of a registered fact. */
     public record PortfolioGains(CapitalGainsInput input, List<SaleWithoutFacts> salesWithoutFacts) {
+    }
+
+    /**
+     * A year's gains sale by sale.
+     *
+     * @param sold what each bucket of the input sold, in the same order
+     */
+    public record PortfolioSales(PortfolioGains gains, List<SoldStock> sold) {
     }
 
     private static InstrumentValues instrumentValues(SaleValuations facts) {

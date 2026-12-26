@@ -226,6 +226,39 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
         assertThat(json.readTree(removed.getBody()).get("maskedPan").isNull()).isTrue();
     }
 
+    /** W-760: as W-740, for the two identifiers that are required: a blank one keeps what is on file, and is refused where nothing is. */
+    @Test
+    void replace_whenTheRequiredPanOrTanIsLeftOut_keepsTheOneOnFile() {
+        // Given
+        String profilePath = "/profiles/" + createdProfileId();
+        String employer = "{\"name\": \"Acme\", \"tan\": \"BLRA12345B\", \"type\": \"PRIVATE\"}";
+        String employerId = JsonMapper.builder().build().readTree(call(HttpMethod.POST, OWNER, profilePath + "/employers", employer).getBody())
+                .get("id").asString();
+
+        // When
+        ResponseEntity<String> renamed = call(HttpMethod.PUT, OWNER, profilePath,
+                "{\"name\": \"Asha\", \"kind\": \"INDIVIDUAL\", \"dateOfBirth\": \"1985-06-01\", \"residentialStatus\": \"RESIDENT\"}");
+        ResponseEntity<String> renamedEmployer = call(HttpMethod.PUT, OWNER, profilePath + "/employers/" + employerId,
+                "{\"name\": \"Acme India\", \"tan\": \"\", \"type\": \"PRIVATE\"}");
+        ResponseEntity<String> newWithoutPan = call(HttpMethod.POST, OWNER, "/profiles", profile(""));
+        ResponseEntity<String> newWithoutTan = call(HttpMethod.POST, OWNER, profilePath + "/employers",
+                "{\"name\": \"Beta\", \"type\": \"PRIVATE\"}");
+
+        // Then
+        assertThat(renamed.getStatusCode()).as(renamed.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(profiles.findAll()).singleElement().satisfies(stored -> {
+            assertThat(stored.getName()).isEqualTo("Asha");
+            assertThat(stored.getPan()).isEqualTo(PAN);
+        });
+        assertThat(renamedEmployer.getStatusCode()).as(renamedEmployer.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(employers.findAll()).singleElement().satisfies(stored -> {
+            assertThat(stored.getName()).isEqualTo("Acme India");
+            assertThat(stored.getTan()).isEqualTo("BLRA12345B");
+        });
+        assertThat(newWithoutPan.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(newWithoutTan.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
     /** W-482: a full number sent as the masked one is refused, never stored, answered or logged. */
     @Test
     void bankAccount_whenAFullNumberIsSent_refusesItAndStoresNothing(CapturedOutput output) {

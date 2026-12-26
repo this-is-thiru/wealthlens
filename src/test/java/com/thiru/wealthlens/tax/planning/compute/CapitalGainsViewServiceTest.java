@@ -60,8 +60,9 @@ class CapitalGainsViewServiceTest {
         when(taxCalculator.gains(any())).thenReturn(List.of());
 
         SaleWithoutFacts left = new SaleWithoutFacts(AssetType.MUTUAL_FUND, "FUND", LocalDate.of(2026, 9, 1), 4, "not registered");
-        when(capitalGainsAdapter.gainsFor(eq("user@example.com"), any(), eq(year))).thenReturn(new CapitalGainsAdapter.PortfolioGains(
-                CapitalGainsInput.none(Instant.parse("2026-11-06T06:30:00Z"), "ref"), List.of(left)));
+        when(capitalGainsAdapter.salesFor(eq("user@example.com"), any(), eq(year))).thenReturn(new CapitalGainsAdapter.PortfolioSales(
+                new CapitalGainsAdapter.PortfolioGains(
+                CapitalGainsInput.none(Instant.parse("2026-11-06T06:30:00Z"), "ref"), List.of(left)), List.of()));
 
         // When
         CapitalGainsView view = service.view("user@example.com", "p1", 2026, Optional.empty());

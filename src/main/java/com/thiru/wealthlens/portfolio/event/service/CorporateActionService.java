@@ -320,9 +320,6 @@ public class CorporateActionService {
         if (!CorporateActionType.FILTERABLE_CORPORATE_ACTIONS.contains(action.getType())) {
             throw new BadRequestException("A " + action.getType() + " is not applied to a holding");
         }
-        if (action.getExDate() != null && action.getExDate().isAfter(LocalDate.now(clock))) {
-            return performedAction(action, brokerName, CorporateActionPerformOutcome.SKIPPED, "action ex-date has not arrived", List.of());
-        }
         return performPendingCorporateAction(email, action, brokerName);
     }
 
@@ -336,11 +333,7 @@ public class CorporateActionService {
         }
         CorporateActionType corporateActionType = corporateAction.getType();
         if (CorporateActionType.FILTERABLE_CORPORATE_ACTIONS.contains(corporateActionType)) {
-            if ((corporateActionType == CorporateActionType.RIGHTS_ENTITLEMENT
-                    || corporateActionType == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
-                    || corporateActionType == CorporateActionType.PARTLY_PAID_CALL
-                    || corporateActionType == CorporateActionType.BOND_FACE_VALUE_REDUCTION)
-                    && corporateAction.getExDate().isAfter(LocalDate.now(clock))) {
+            if (corporateAction.getExDate() != null && corporateAction.getExDate().isAfter(LocalDate.now(clock))) {
                 return performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.SKIPPED,
                         "action ex-date has not arrived", List.of());
             }

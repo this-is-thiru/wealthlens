@@ -29,7 +29,9 @@ import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentValuationService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsGift;
+import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSales;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSummary;
+import com.thiru.wealthlens.portfolio.profitloss.dto.SoldStock;
 import com.thiru.wealthlens.portfolio.profitloss.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeVenue;
@@ -164,6 +166,24 @@ class CapitalGainsSummaryServiceTest {
         // Then
         assertCanonical(1400, ravis.buckets().stream().mapToDouble(bucket -> bucket.amounts().considerationRupees()).sum());
         assertCanonical(1600, ashas.buckets().stream().mapToDouble(bucket -> bucket.amounts().considerationRupees()).sum());
+    }
+
+    /** W-762: A and B share every fact the law asks about, so a tax takes them as one bucket; shown, each is its own. */
+    @Test
+    void salesFor_whenTwoSalesShareABucket_keepsThemApartByName() {
+        // Given
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(rowsAtoC());
+
+        // When
+        CapitalGainsSales sales = service.salesFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER);
+
+        // Then — 10 × 120, 4 × 150 and 2 × 500
+        assertThat(service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER).buckets()).hasSize(2);
+        assertThat(sales.sold()).extracting(SoldStock::stockCode).containsExactly("STOCK-A", "STOCK-B", "STOCK-C");
+        List<CapitalGainsBucket> buckets = sales.summary().buckets();
+        assertCanonical(1200, buckets.get(0).amounts().considerationRupees());
+        assertCanonical(600, buckets.get(1).amounts().considerationRupees());
+        assertCanonical(1000, buckets.get(2).amounts().considerationRupees());
     }
 
     private CapitalGainsSummary summaryOf(List<TradeOutcomeEntity> rows) {

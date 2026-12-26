@@ -22,8 +22,10 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsGift;
+import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSales;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.profitloss.dto.SideCharges;
+import com.thiru.wealthlens.portfolio.profitloss.dto.SoldStock;
 import com.thiru.wealthlens.portfolio.profitloss.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.profitloss.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
@@ -147,6 +149,24 @@ class CapitalGainsAdapterTest {
         assertThat(gains.salesWithoutFacts()).containsExactly(sale);
         assertThatThrownBy(() -> adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("FUND's shares are not registered");
+    }
+
+    /** W-762: a sale of nothing at no cost joins no bucket, so its name must not be read as the next one's. */
+    @Test
+    void salesFor_whenASaleIsNil_namesTheOthersAsTheirOwn() {
+        // Given
+        CapitalGainsSummary summary = new CapitalGainsSummary(EMAIL, "2025-2026", List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 0),
+                bucket(AssetType.EQUITY, SttEvidence.NOT_PAID, SttEvidence.PAID, 100)), AS_OF, "trade_outcomes:ref");
+        SoldStock tcs = new SoldStock("TCS", "TCS Ltd", 1);
+        when(capitalGainsSummaryService.salesFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER))
+                .thenReturn(new CapitalGainsSales(summary, List.of(new SoldStock("INFY", "INFY Ltd", 1), tcs)));
+
+        // When
+        CapitalGainsAdapter.PortfolioSales sales = adapter.salesFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR);
+
+        // Then
+        assertThat(sales.gains().input().buckets()).hasSize(1);
+        assertThat(sales.sold()).containsExactly(tcs);
     }
 
     @Test

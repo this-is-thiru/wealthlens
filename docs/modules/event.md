@@ -137,7 +137,7 @@ staged again. A refused recording throws inside the transaction and leaves the s
 1. **The quarter** is that `month` (JANUARY, APRIL, JULY or OCTOBER) of `year`, to the day before the next quarter starts (`:147` – `:157`).
 2. **The actions:** those performable types with a record date inside it, oldest record date first, then priority (W-314;
    `repository/CorporateActionRepository.java:26` – `:28`).
-3. **Skipped:** an action already performed for this broker, where the guard row's `action_date` is on or after the action's
+3. **Skipped:** an action whose ex-date is ahead, whatever its kind (W-739); and an action already performed for this broker, where the guard row's `action_date` is on or after the action's
    **ex-date**, the date step 4 writes there (`:208` – `:216`; W-381a). The trade block (`TemporaryTransactionService.isCorporateActionToPerform`)
    reads the guard the same way.
 4. **Applied:** the rest, to this broker's lots bought **before** the record date (`portfolio`'s `stocksForCorporateActions`). Then a guard row
