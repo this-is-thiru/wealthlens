@@ -124,9 +124,7 @@ public class SecurityMovementService {
 
         lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
         rebuildOrRefuse(userMail, key, movement.getMovementDate(), "Movement not recorded: ");
-        if (reason == MovementReasonCode.OPENING_POSITION) {
-            eventPublisher.publishEvent(new PendingTradeRelease.OpeningRecorded(key));
-        }
+        eventPublisher.publishEvent(new PendingTradeRelease.SharesArrived(key));
         log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(), movement.getMovementDate());
         return SecurityMovementResponse.from(movement, warnings);
     }
@@ -394,6 +392,7 @@ public class SecurityMovementService {
         securityMovementRepository.save(movement);
         lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
         rebuildOrRefuse(userMail, key, movement.getMovementDate(), "Movement not recorded: ");
+        eventPublisher.publishEvent(new PendingTradeRelease.SharesArrived(key));
         log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(),
                 movement.getMovementDate());
         return SecurityMovementResponse.from(movement);
@@ -454,6 +453,7 @@ public class SecurityMovementService {
         lateTradeRebuild.namePerformedActionsAfter(userMail, receiverKey, request.movementDate());
         rebuildOrRefuse(userMail, giverKey, request.movementDate(), "Movement not recorded: ");
         rebuildOrRefuse(userMail, receiverKey, request.movementDate(), "Movement not recorded: ");
+        eventPublisher.publishEvent(new PendingTradeRelease.SharesArrived(receiverKey));
         log.info("Recorded a {} gift of {} {} from {} to {}", reason, request.quantity(), request.stockCode(),
                 giver.getId(), receiver.getId());
         return SecurityMovementResponse.from(request.direction() == MovementDirection.DEBIT ? debit : credits.getFirst());

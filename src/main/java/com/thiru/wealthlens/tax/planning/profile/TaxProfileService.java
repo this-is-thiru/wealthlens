@@ -66,6 +66,13 @@ public class TaxProfileService {
                 .orElseThrow(() -> new BadRequestException("This account holds no such profile"));
     }
 
+    /** Two nominations must take turns even when the profile has no bank accounts yet. */
+    void lockForRefundNomination(String email, String profileId) {
+        taxpayerProfileRepository.findLockedByIdAndEmail(profileId, email)
+                .filter(TaxProfileService::isActive)
+                .orElseThrow(() -> new BadRequestException("This account holds no such profile"));
+    }
+
     public TaxpayerProfile replace(String email, String profileId, TaxpayerProfileRequest request) {
         return save(request.applyTo(owned(email, profileId)));
     }

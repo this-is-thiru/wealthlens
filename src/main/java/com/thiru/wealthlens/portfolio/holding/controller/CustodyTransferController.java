@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.EntryEffect;
 import com.thiru.wealthlens.portfolio.holding.dto.EntryVoidRequest;
 import com.thiru.wealthlens.portfolio.holding.service.CustodyTransferService;
 import com.thiru.wealthlens.portfolio.holding.service.EntryPreview;
+import com.thiru.wealthlens.portfolio.trade.service.ShareArrival;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
@@ -32,12 +33,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class CustodyTransferController {
 
     private final CustodyTransferService custodyTransferService;
+    private final ShareArrival shareArrival;
     private final EntryPreview entryPreview;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CustodyTransferResponse record(@CallerEmail String email, @Valid @RequestBody CustodyTransferRequest request) {
-        return custodyTransferService.record(UserMail.from(email), request);
+        return shareArrival.record(UserMail.from(email), request);
     }
 
     @GetMapping

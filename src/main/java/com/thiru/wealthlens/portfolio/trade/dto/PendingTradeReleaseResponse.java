@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -8,5 +10,14 @@ public record PendingTradeReleaseResponse(
         List<String> recorded,
         List<String> stillPending,
         Map<String, String> failed,
-        String message) {
+        String message,
+        List<PendingTradeResponse> released,
+        List<PendingTradeResponse> stillWaiting) {
+    public PendingTradeReleaseResponse {
+        recorded = List.copyOf(recorded);
+        stillPending = List.copyOf(stillPending);
+        failed = Collections.unmodifiableMap(new LinkedHashMap<>(failed));
+        released = List.copyOf(released);
+        stillWaiting = List.copyOf(stillWaiting);
+    }
 }

@@ -10,6 +10,7 @@ import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import java.net.URI;
 import java.time.LocalDate;
@@ -66,6 +67,97 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
     @BeforeEach
     void registerTheTradedIsin() {
         registerIsins("ACME");
+    }
+
+    private Map<String, Object> outsideGift(double quantity) {
+        Map<String, Object> request = body(MovementDirection.CREDIT, "GIFT", quantity);
+        request.put("movementDate", "2025-04-01");
+        request.put("unitCost", 100.0);
+        request.put("previousOwnerAcquisitionDate", "2020-01-15");
+        return request;
+    }
+
+    @Test
+    void record_whenAGiftFromOutsideCoversAWaitingSale_recordsTheSaleAndNamesIt() {
+        // Given
+        String holder = ownHolderId(OWNER);
+        String sale = waitingSale(OWNER, holder, BrokerName.ZERODHA, isinFor("ACME"), 4);
+
+        // When
+        ResponseEntity<String> response = post(outsideGift(10));
+
+        // Then
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(201);
+        JsonNode released = JSON.readTree(response.getBody()).get("released");
+        assertThat(released.size()).isEqualTo(1);
+        assertThat(released.get(0).get("id").asString()).isEqualTo(sale);
+        assertThat(released.get(0).get("status").asString()).isEqualTo("RECORDED");
+        assertThat(pendingTradeRepository.findById(sale).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.RECORDED);
+        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, holder))
+                .extracting(AssetEntity::getQuantity).containsExactly(6.0);
+    }
+
+    @Test
+    void record_whenAGiftBetweenTwoPeopleCoversTheReceiversSale_leavesTheGiversSaleWaiting() {
+        // Given
+        String giver = ownHolderId(OWNER);
+        String receiver = holderId(OWNER, "Receiver");
+        trade("BUY", 10, 100, "2025-01-01");
+        String giversSale = waitingSale(OWNER, giver, BrokerName.ZERODHA, isinFor("ACME"), 20);
+        String receiversSale = waitingSale(OWNER, receiver, BrokerName.ZERODHA, isinFor("ACME"), 4);
+        Map<String, Object> gift = body(MovementDirection.DEBIT, "GIFT", 5);
+        gift.put("accountHolderId", giver);
+        gift.put("counterpartyHolderId", receiver);
+
+        // When
+        ResponseEntity<String> response = post(gift);
+
+        // Then
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(201);
+        JsonNode released = JSON.readTree(response.getBody()).get("released");
+        assertThat(released.size()).isEqualTo(1);
+        assertThat(released.get(0).get("id").asString()).isEqualTo(receiversSale);
+        assertThat(released.get(0).get("status").asString()).isEqualTo("RECORDED");
+        assertThat(pendingTradeRepository.findById(receiversSale).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.RECORDED);
+        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, receiver))
+                .extracting(AssetEntity::getQuantity).containsExactly(1.0);
+        var waiting = pendingTradeRepository.findById(giversSale).orElseThrow();
+        assertThat(waiting.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+        assertThat(waiting.getHeldQuantity()).isNull();
+        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, giver))
+                .extracting(AssetEntity::getQuantity).containsExactly(5.0);
+    }
+
+    @Test
+    void record_whenTheSharesAreStillTooFew_answersNoReleasedSale() {
+        // Given
+        String sale = waitingSale(OWNER, ownHolderId(OWNER), BrokerName.ZERODHA, isinFor("ACME"), 4);
+
+        // When
+        ResponseEntity<String> response = post(outsideGift(3));
+
+        // Then
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(201);
+        JsonNode released = JSON.readTree(response.getBody()).get("released");
+        assertThat(released.isArray()).isTrue();
+        assertThat(released.size()).isZero();
+        var waiting = pendingTradeRepository.findById(sale).orElseThrow();
+        assertThat(waiting.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+        assertThat(waiting.getHeldQuantity()).isEqualTo(3.0);
+    }
+
+    @Test
+    void previewRecord_whenAGiftWouldCoverAWaitingSale_leavesItWaiting() {
+        // Given
+        String sale = waitingSale(OWNER, ownHolderId(OWNER), BrokerName.ZERODHA, isinFor("ACME"), 4);
+
+        // When
+        ResponseEntity<String> response = post(ROUTE + "/preview", outsideGift(10));
+
+        // Then
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+        assertThat(pendingTradeRepository.findById(sale).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+        assertThat(securityMovementRepository.findByEmail(OWNER)).isEmpty();
     }
 
     @Test

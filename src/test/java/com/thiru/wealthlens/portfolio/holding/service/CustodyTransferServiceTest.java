@@ -9,6 +9,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
@@ -39,6 +40,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
+import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease.SharesArrived;
 import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -59,6 +61,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** Own-account inter-broker custody transfers: FIFO/named moves, lot facts, refusals and undo (W-525a). */
 @ExtendWith(MockitoExtension.class)
@@ -113,6 +116,9 @@ class CustodyTransferServiceTest {
     @Spy
     private Clock clock = Clock.systemUTC();
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private CustodyTransferService service;
 
@@ -146,6 +152,8 @@ class CustodyTransferServiceTest {
         CustodyTransferResponse response = service.record(USER, request(4.0, null));
 
         // Then — 4 moved: 40 broker charges, 8 misc, 40 breakup; source keeps 6, 60, 12, 60
+        verify(eventPublisher).publishEvent(new SharesArrived(key(BrokerName.UPSTOX)));
+        verifyNoMoreInteractions(eventPublisher);
         assertThat(source.getQuantity()).isEqualTo(6.0);
         assertThat(source.getBrokerCharges()).isEqualTo(60.0);
         assertThat(source.getMiscCharges()).isEqualTo(12.0);

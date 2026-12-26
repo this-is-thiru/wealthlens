@@ -151,7 +151,12 @@ public class PendingTradeRelease {
     public PendingTradeReleaseResponse releaseAll(UserMail userMail) {
         List<PendingTradeEntity> rows = pendingTradeService.openRows(userMail);
         List<String> recorded = openingBackfill.check(userMail, rows);
-        return releaseRows(userMail, rows, recorded);
+        ReleaseResult result = releaseRows(userMail, rows, recorded);
+        List<String> waiting = Stream.concat(result.stillPending().stream(), result.failed().keySet().stream()).toList();
+        String message = "Release complete: " + result.recorded().size() + " recorded, "
+                + result.stillPending().size() + " still pending, " + result.failed().size() + " failed";
+        return new PendingTradeReleaseResponse(result.recorded(), result.stillPending(), result.failed(), message,
+                pendingTradeService.asStored(userMail, result.recorded()), pendingTradeService.asStored(userMail, waiting));
     }
 
     public int checkOpeningsAfterImport(UserMail user, BrokerName broker, String holderId) {
@@ -172,17 +177,17 @@ public class PendingTradeRelease {
         }
     }
 
-    public record OpeningRecorded(HoldingKey key) {
+    public record SharesArrived(HoldingKey key) {
     }
 
     @TransactionalEventListener
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public void releaseAfterOpening(OpeningRecorded opening) {
-        List<PendingTradeEntity> rows = pendingTradeService.openRows(opening.key()).stream()
+    public void releaseAfterSharesArrived(SharesArrived arrival) {
+        List<PendingTradeEntity> rows = pendingTradeService.openRows(arrival.key()).stream()
                 .filter(PendingTradeRelease::canRetryAfterCoverage)
                 .toList();
         if (rows.stream().anyMatch(row -> row.getReasonCode() == PendingReasonCode.EXCEEDS_HOLDING)) {
-            releaseRows(UserMail.from(opening.key().email()), rows);
+            releaseRows(UserMail.from(arrival.key().email()), rows);
         }
     }
 
@@ -218,11 +223,14 @@ public class PendingTradeRelease {
         byUser.forEach((email, userRows) -> releaseRows(UserMail.from(email), userRows));
     }
 
-    private PendingTradeReleaseResponse releaseRows(UserMail userMail, List<PendingTradeEntity> rows) {
-        return releaseRows(userMail, rows, List.of());
+    private record ReleaseResult(List<String> recorded, List<String> stillPending, Map<String, String> failed) {
     }
 
-    private PendingTradeReleaseResponse releaseRows(UserMail userMail, List<PendingTradeEntity> rows, List<String> checkpointTrades) {
+    private void releaseRows(UserMail userMail, List<PendingTradeEntity> rows) {
+        releaseRows(userMail, rows, List.of());
+    }
+
+    private ReleaseResult releaseRows(UserMail userMail, List<PendingTradeEntity> rows, List<String> checkpointTrades) {
         List<String> recorded = new ArrayList<>(checkpointTrades);
         Set<String> retired = Set.copyOf(checkpointTrades);
         List<String> stillPending = new ArrayList<>();
@@ -248,9 +256,7 @@ public class PendingTradeRelease {
             }
             attemptRelease(userMail, row, resolvedInstrument, recorded, stillPending, failed, shortKeys);
         }
-        String message = "Release complete: " + recorded.size() + " recorded, "
-                + stillPending.size() + " still pending, " + failed.size() + " failed";
-        return new PendingTradeReleaseResponse(recorded, stillPending, failed, message);
+        return new ReleaseResult(recorded, stillPending, failed);
     }
 
     private boolean readyToRetry(PendingTradeEntity row, Set<HoldingKey> shortKeys) {

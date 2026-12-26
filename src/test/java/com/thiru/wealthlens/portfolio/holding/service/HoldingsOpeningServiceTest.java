@@ -277,6 +277,6 @@ class HoldingsOpeningServiceTest {
         return new SecurityMovementResponse(id, "h-1", BrokerName.ZERODHA, AssetType.EQUITY, "INFY", "INFY",
                 "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.OPENING_POSITION, null, 10.0, TODAY,
                 null, 14505.0, 0.0, null, false, null, null, null, null, BOUND_DATE, AcquisitionDateBound.ON_OR_BEFORE,
-                AcquisitionMode.PURCHASE, OpeningSource.HOLDINGS_STATEMENT, null, List.of(), null, null);
+                AcquisitionMode.PURCHASE, OpeningSource.HOLDINGS_STATEMENT, null, List.of(), null, null, List.of());
     }
 }
