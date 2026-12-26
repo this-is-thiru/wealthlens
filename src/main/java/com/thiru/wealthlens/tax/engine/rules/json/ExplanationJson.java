@@ -115,6 +115,7 @@ public final class ExplanationJson {
         Map<String, String> byLimit = new LinkedHashMap<>();
         PackJson.optionalObject(node, "byLimit", where).ifPresent(limits -> limits.properties()
                 .forEach(limit -> byLimit.put(limit.getKey(), PackJson.text(limits, limit.getKey(), where + ".byLimit"))));
-        return PackJson.construct(where, () -> new Explanation(rule, PackJson.text(node, "what", where), byLimit));
+        return PackJson.construct(where, () -> new Explanation(rule, PackJson.text(node, "name", where),
+                PackJson.text(node, "what", where), byLimit));
     }
 }

@@ -13,10 +13,11 @@ import java.util.regex.Pattern;
  * changes no number, and holds none (SC-2): the figure comes from the trace through a placeholder.
  *
  * @param rule the rule whose lines it explains
+ * @param name what a page calls the rule where its id would be shown (W-765); it holds no placeholder
  * @param what what the line's figure is; {@code {out}} stands for it, and {@code {in}} for what the line started from
  * @param byLimit why, keyed by each limit's name as the rule's cap names it; empty for a rule with no least-of
  */
-public record Explanation(RuleId rule, String what, Map<String, String> byLimit) {
+public record Explanation(RuleId rule, String name, String what, Map<String, String> byLimit) {
 
     /** The placeholders {@link #what} may hold; the figures are filled from the trace line. */
     public static final Set<String> PLACEHOLDERS = Set.of("{in}", "{out}");
@@ -29,6 +30,7 @@ public record Explanation(RuleId rule, String what, Map<String, String> byLimit)
         if (rule == null) {
             throw new IllegalArgumentException("An explanation must name its rule");
         }
+        requireProse(rule + ".name", name, Set.of());
         requireProse(rule + ".what", what, PLACEHOLDERS);
         if (byLimit == null) {
             throw new IllegalArgumentException(rule + " has no byLimit; pass an empty map for a rule with no least-of");

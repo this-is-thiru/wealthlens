@@ -2,8 +2,10 @@ package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.tax.engine.api.ComputedTax;
 import com.thiru.wealthlens.tax.engine.api.TaxCalculator;
+import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.input.FilingFacts;
+import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.planning.assemble.EngineInputsAssembler;
 import com.thiru.wealthlens.tax.planning.workspace.DraftInputs;
@@ -48,6 +50,7 @@ public class DraftForecastService {
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final EmployerEstimateService estimateService;
     private final TdsProjectionService tdsProjectionService;
     private final Clock clock;
@@ -66,7 +69,7 @@ public class DraftForecastService {
         ComputedTax tax = taxCalculator.compute(inputs);
         return forecastOf(tax, credit, inputs.filing().dueDate(), asOf, assembled.draft().getCurrentRevision(),
                 concat(DraftComputationService.NOT_INCLUDED, List.of(credit.notIncluded())))
-                .withDrivers(drivers(email, owned, tax));
+                .withDrivers(drivers(email, owned, tax, inputs.taxYear()));
     }
 
     /**
@@ -124,13 +127,15 @@ public class DraftForecastService {
     }
 
     /** One ranking per employment, each employer's year-end view against the same return (W-113a C2a, C3a). */
-    private List<DraftForecast.EmployerDrivers> drivers(String email, DraftService.OwnedDraft owned, ComputedTax onReturn) {
+    private List<DraftForecast.EmployerDrivers> drivers(String email, DraftService.OwnedDraft owned, ComputedTax onReturn,
+            TaxYearId taxYear) {
         List<String> employmentIds = owned.entryIds().employmentIds();
         List<DraftForecast.EmployerDrivers> drivers = new ArrayList<>();
         for (int employment = 0; employment < employmentIds.size(); employment++) {
             ComputedTax inEmployersView = estimateService.yearEndView(email, owned, employment);
             drivers.add(new DraftForecast.EmployerDrivers(employmentIds.get(employment), inEmployersView.provenance().regime(),
-                    onReturn.provenance().regime(), ForecastDrivers.ranked(onReturn, inEmployersView)));
+                    onReturn.provenance().regime(), ForecastDrivers.ranked(onReturn, inEmployersView,
+                            rule -> taxLaw.ruleName(taxYear, rule))));
         }
         return drivers;
     }
@@ -139,7 +144,9 @@ public class DraftForecastService {
     static DraftForecast forecastOf(ComputedTax tax, EmployerCredit credit, LocalDate dueDate, LocalDate asOf,
             int revision, List<String> notIncluded) {
         Optional<Money> byEmployer = credit.amount();
-        Money liability = tax.dues().interestAndFees().stream().map(ComputedTax.Owed::amount).reduce(tax.figures().bill(), Money::plus);
+        Money interest = owed(tax, "INTEREST");
+        Money fees = owed(tax, "FEE");
+        Money liability = tax.figures().bill().plus(interest).plus(fees);
         Money otherCredits = tax.figures().credits().minus(byEmployer.orElse(Money.ZERO));
         Money unrounded = liability.minus(byEmployer.orElse(Money.ZERO)).minus(otherCredits);
         Money net = tax.figures().finalAmount();
@@ -148,9 +155,14 @@ public class DraftForecastService {
         Optional<LocalDate> payableBy = settlement == DraftForecast.Settlement.PAYABLE_NOW
                 ? Optional.of(nextInstalmentOwed(tax, asOf).orElse(dueDate))
                 : Optional.empty();
-        return new DraftForecast(liability, byEmployer, credit.basis(), credit.parts(), otherCredits, net.minus(unrounded),
+        return new DraftForecast(liability, tax.figures().bill(), interest, fees, byEmployer, credit.basis(), credit.parts(), otherCredits, net.minus(unrounded),
                 net, settlement, payableBy,
                 tax.dues().interestOnRefund(), tax.provenance().regime(), asOf, revision, notIncluded, List.of());
+    }
+
+    private static Money owed(ComputedTax tax, String kind) {
+        return tax.dues().interestAndFees().stream().filter(owed -> owed.kind().equals(kind)).map(ComputedTax.Owed::amount)
+                .reduce(Money.ZERO, Money::plus);
     }
 
     private static Optional<LocalDate> nextInstalmentOwed(ComputedTax tax, LocalDate asOf) {

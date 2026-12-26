@@ -34,35 +34,44 @@ class ExplanationsTest {
     @Test
     void explanation_whenTheTextHoldsAFigure_isRefused() {
         // Given / When / Then — content states no number (SC-2)
-        assertThatThrownBy(() -> new Explanation(STANDARD, "{out} is up to 75000.", Map.of()))
+        assertThatThrownBy(() -> new Explanation(STANDARD, "Standard deduction", "{out} is up to 75000.", Map.of()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("holds a figure");
     }
 
     @Test
     void explanation_whenAPlaceholderIsMisspelt_isRefused() {
         // Given / When / Then
-        assertThatThrownBy(() -> new Explanation(STANDARD, "{output} is deducted.", Map.of()))
+        assertThatThrownBy(() -> new Explanation(STANDARD, "Standard deduction", "{output} is deducted.", Map.of()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("{output}");
     }
 
     @Test
     void explanation_whenALimitsSentenceHoldsAPlaceholder_isRefused() {
         // Given / When / Then — a limit's sentence has no figure to fill
-        assertThatThrownBy(() -> new Explanation(STANDARD, "{out} is deducted.", Map.of("salary", "Capped at {in}.")))
+        assertThatThrownBy(() -> new Explanation(STANDARD, "Standard deduction", "{out} is deducted.", Map.of("salary", "Capped at {in}.")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("{in}");
     }
 
     @Test
     void explanation_whenATextIsBlank_isRefused() {
         // Given / When / Then
-        assertThatThrownBy(() -> new Explanation(STANDARD, " ", Map.of()))
+        assertThatThrownBy(() -> new Explanation(STANDARD, "Standard deduction", " ", Map.of()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("blank");
+    }
+
+    @Test
+    void explanation_whenTheNameIsBlankOrHoldsAPlaceholder_isRefused() {
+        // Given / When / Then — a page shows the name alone, so nothing would fill a placeholder
+        assertThatThrownBy(() -> new Explanation(STANDARD, " ", "{out} is deducted.", Map.of()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(".name is blank");
+        assertThatThrownBy(() -> new Explanation(STANDARD, "Deduction of {out}", "{out} is deducted.", Map.of()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("{out}");
     }
 
     @Test
     void explanations_whenALimitIsExplainedButNoSentenceNamesTheOthers_isRefused() {
         // Given / When / Then — F37.3 needs the sentence for the limits that did not bind
-        Explanation explanation = new Explanation(STANDARD, "{out} is deducted.", STANDARD_LIMITS);
+        Explanation explanation = new Explanation(STANDARD, "Standard deduction", "{out} is deducted.", STANDARD_LIMITS);
         assertThatThrownBy(() -> new Explanations(Optional.empty(), Map.of(STANDARD, explanation), Map.of(), ExplanationTerms.none(), Map.of(), Sentences.NONE))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("otherLimits");
     }
@@ -77,14 +86,14 @@ class ExplanationsTest {
     @Test
     void rulePack_whenAnExplanationNamesTheRulesOwnLimits_isAccepted() {
         // Given / When / Then
-        assertThatCode(() -> with(new Explanation(STANDARD, "{out} is deducted.", STANDARD_LIMITS)))
+        assertThatCode(() -> with(new Explanation(STANDARD, "Standard deduction", "{out} is deducted.", STANDARD_LIMITS)))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void rulePack_whenAnExplanationMissesOneOfItsRulesLimits_isRefusedNamingBoth() {
         // Given / When / Then — a renamed or added limit must not lose its sentence silently
-        assertThatThrownBy(() -> with(new Explanation(STANDARD, "{out} is deducted.",
+        assertThatThrownBy(() -> with(new Explanation(STANDARD, "Standard deduction", "{out} is deducted.",
                 Map.of("statutory amount", "It is the amount the law sets."))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("SAL-STANDARD-DEDUCTION-NEW-TAX-REGIME").hasMessageContaining("[salary, statutory amount]");
@@ -93,7 +102,7 @@ class ExplanationsTest {
     @Test
     void rulePack_whenAnExplanationIsOfNoRuleOfTheYear_isRefused() {
         // Given / When / Then
-        assertThatThrownBy(() -> with(new Explanation(new RuleId("SAL-NOT-A-RULE"), "{out} is deducted.", Map.of())))
+        assertThatThrownBy(() -> with(new Explanation(new RuleId("SAL-NOT-A-RULE"), "Not a rule", "{out} is deducted.", Map.of())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not a rule of the year");
     }
 }

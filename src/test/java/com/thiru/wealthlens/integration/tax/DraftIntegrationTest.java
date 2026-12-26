@@ -129,6 +129,55 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void createDraft_whenItCopiesAnother_startsWithItsEntriesAndLeavesItAlone() {
+        // Given
+        save(ADD_EMPLOYMENT.formatted("175000"), "\"rev-0\"");
+
+        // When
+        ResponseEntity<String> copied = copyOf(OWNER, profileId, 2026);
+
+        // Then
+        assertThat(copied.getStatusCode()).as(copied.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(copied.getHeaders().getETag()).isEqualTo("\"rev-0\"");
+        JsonNode copy = JsonMapper.builder().build().readTree(copied.getBody());
+        JsonNode source = JsonMapper.builder().build().readTree(call(HttpMethod.GET, OWNER, "/drafts/" + draftId, null, null).getBody());
+        assertThat(copy.get("inputs")).isEqualTo(source.get("inputs"));
+        assertThat(copy.get("label").asString()).isEqualTo("What if");
+        assertThat(workspaces.findAll().getFirst().getPrimaryDraftId()).isEqualTo(draftId);
+
+        // And a change to the copy is the copy's alone
+        String copyId = copy.get("id").asString();
+        assertThat(call(HttpMethod.PATCH, OWNER, "/drafts/" + copyId, ADD_EMPLOYMENT.formatted("99"), "\"rev-0\"").getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(call(HttpMethod.GET, OWNER, "/drafts/" + draftId, null, null).getHeaders().getETag()).isEqualTo("\"rev-1\"");
+    }
+
+    @Test
+    void createDraft_whenTheCopiedDraftIsAnotherYearsOrAnotherAccounts_isRefusedAndMakesNone() {
+        // Given
+        call(HttpMethod.POST, OTHER, "/profiles", """
+                {"name": "Self", "pan": "FGHIJ5678K", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
+                 "residentialStatus": "RESIDENT"}""", null);
+        String others = profiles.findAll().stream().filter(profile -> !profile.getId().equals(profileId)).findFirst().orElseThrow().getId();
+
+        // When
+        ResponseEntity<String> anotherYear = copyOf(OWNER, profileId, 2025);
+        ResponseEntity<String> anotherAccount = copyOf(OTHER, others, 2026);
+
+        // Then
+        assertThat(anotherYear.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(anotherYear.getBody()).contains("only within its own profile and tax year");
+        assertThat(anotherAccount.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(anotherAccount.getBody()).contains("This account holds no such profile");
+        assertThat(drafts.findAll()).hasSize(1);
+    }
+
+    private ResponseEntity<String> copyOf(String caller, String profile, int year) {
+        return call(HttpMethod.POST, caller, "/profiles/" + profile + "/workspaces/" + year + "/drafts",
+                "{\"label\": \"What if\", \"copyOf\": \"" + draftId + "\"}", null);
+    }
+
+    @Test
     void workspace_whenYearNeverStarted_refusesAndWritesNothing() {
         // When — the setup started 2026 only
         ResponseEntity<String> read = call(HttpMethod.GET, OWNER, "/profiles/" + profileId + "/workspaces/2027", null, null);

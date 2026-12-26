@@ -1,5 +1,10 @@
 package com.thiru.wealthlens.tax.planning.workspace;
 
-/** What a client sends to start a draft: its label only, so any other field is refused as unknown (W-395b). */
-public record NewDraftRequest(String label) {
+/**
+ * What a client sends to start a draft, so any other field is refused as unknown (W-395b).
+ *
+ * @param label the draft's label
+ * @param copyOf the id of a draft of the same profile and year whose entries it starts with (W-763); null for a blank draft
+ */
+public record NewDraftRequest(String label, String copyOf) {
 }

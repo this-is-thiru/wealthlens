@@ -20,10 +20,12 @@ import com.thiru.wealthlens.tax.engine.rules.id.CertificateCode;
 import com.thiru.wealthlens.tax.engine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.id.ReturnKind;
+import com.thiru.wealthlens.tax.engine.rules.id.RuleId;
 import com.thiru.wealthlens.tax.engine.rules.id.RuleSetId;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.engine.rules.money.Rate;
+import com.thiru.wealthlens.tax.engine.rules.pack.Explanation;
 import com.thiru.wealthlens.tax.engine.rules.pack.RulePack;
 import com.thiru.wealthlens.tax.engine.rules.pack.RulePackProvider;
 import com.thiru.wealthlens.tax.engine.rules.pack.TemporallyApportionedCap;
@@ -94,7 +96,31 @@ public class TaxLaw {
      * @throws IllegalArgumentException where no pack ships for the year
      */
     public List<ClaimPlaybook> claimPlaybooks(TaxYearId year) {
-        return pack(year).claims().stream().map(ClaimPlaybook::of).toList();
+        RulePack pack = pack(year);
+        return pack.claims().stream().map(claim -> ClaimPlaybook.of(claim, pack)).toList();
+    }
+
+    /**
+     * What a page calls a rule of the year where its id would be shown (W-765).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     * @throws IllegalStateException where the year's content names no such rule
+     */
+    public String ruleName(TaxYearId year, String rule) {
+        Explanation explained = pack(year).explanations().byRule().get(new RuleId(rule));
+        if (explained == null) {
+            throw new IllegalStateException("The content of TY " + year.label() + " has no name for " + rule);
+        }
+        return explained.name();
+    }
+
+    /**
+     * A regime of the year in plain words (W-765).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public String regimeName(TaxYearId year, String regime) {
+        return pack(year).explanations().regimeTerms().get(new RegimeCode(regime));
     }
 
     /**

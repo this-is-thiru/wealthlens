@@ -2,6 +2,7 @@ package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.tax.engine.api.ComputedTax;
 import com.thiru.wealthlens.tax.engine.api.TaxCalculator;
+import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.api.TaxOptimiser;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.input.FilingFacts;
@@ -41,6 +42,7 @@ public class DraftCalendarService {
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
     private final TaxOptimiser taxOptimiser;
+    private final TaxLaw taxLaw;
     private final Clock clock;
 
     /**
@@ -66,7 +68,7 @@ public class DraftCalendarService {
         List<DraftCalendar.Entry> entries = new ArrayList<>();
         for (ComputedTax.AdvanceTax.Instalment instalment : base.dues().advanceTax().instalments()) {
             entries.add(new DraftCalendar.Entry(instalment.dueOn(), DraftCalendar.Kind.ADVANCE_TAX_INSTALMENT,
-                    "ADV-INSTALMENTS", Optional.of(instalment.stillOwed()), Optional.of(instalment.paidByThen()),
+                    "ADV-INSTALMENTS", taxLaw.ruleName(inputs.taxYear(), "ADV-INSTALMENTS"), Optional.of(instalment.stillOwed()), Optional.of(instalment.paidByThen()),
                     Optional.empty(), costOfNotPaying(inputs, measuredAsOf, instalment.dueOn(), instalment.stillOwed(), baseOwed),
                     Optional.empty()));
         }
@@ -83,7 +85,7 @@ public class DraftCalendarService {
         return taxOptimiser.priceDeductionRoom(inputs).stream()
                 .filter(room -> room.taxSaved().isGreaterThan(Money.ZERO))
                 .map(room -> new DraftCalendar.Entry(inputs.temporal().taxYearEnd(), DraftCalendar.Kind.DEDUCTION_PAID_BY,
-                        room.rule(), Optional.of(room.room()), Optional.of(room.counted()), Optional.empty(), room.taxSaved(),
+                        room.rule(), taxLaw.ruleName(inputs.taxYear(), room.rule()), Optional.of(room.room()), Optional.of(room.counted()), Optional.empty(), room.taxSaved(),
                         Optional.empty()))
                 .toList();
     }
@@ -98,7 +100,8 @@ public class DraftCalendarService {
                         && !due.regime().equals(inputs.regime().value()))
                 .map(due -> new DraftCalendar.Entry(due.by().orElseThrow(), DraftCalendar.Kind.REGIME_ELECTION,
                         due.regime() + due.withdraws().map(earlier -> " · withdraws " + earlier).orElse("")
-                                + due.form().map(form -> " · Form No. " + form).orElse(""), Optional.empty(),
+                                + due.form().map(form -> " · Form No. " + form).orElse(""),
+                        taxLaw.regimeName(inputs.taxYear(), due.regime()), Optional.empty(),
                         Optional.empty(), Optional.empty(), due.standingBill().minus(due.bill()), Optional.empty()))
                 .toList();
     }
@@ -109,6 +112,7 @@ public class DraftCalendarService {
                 .max(Comparator.comparing(ComputedTax.AdvanceTax.Instalment::dueOn))
                 .map(ComputedTax.AdvanceTax.Instalment::stillOwed).orElse(Money.ZERO);
         return new DraftCalendar.Entry(paidBy, DraftCalendar.Kind.DEFERMENT_RELIEF_PAID_BY, "INT-DEFERMENT",
+                taxLaw.ruleName(inputs.taxYear(), "INT-DEFERMENT"),
                 Optional.of(stillOwed), Optional.of(inputs.filing().advanceTaxPaidBy(paidBy)), Optional.empty(),
                 costOfNotPaying(inputs, measuredAsOf, paidBy, stillOwed, owed(base)), Optional.empty());
     }
@@ -129,7 +133,8 @@ public class DraftCalendarService {
             cost = owed(taxCalculator.compute(at(inputs, dayLate, furnishedOn(filing, dayLate)))).minus(onTime);
         }
         Optional<Money> payable = Optional.of(base.figures().finalAmount()).filter(amount -> amount.isGreaterThan(Money.ZERO));
-        return new DraftCalendar.Entry(due, DraftCalendar.Kind.RETURN_DUE, "INT-LATE-RETURN", payable, Optional.empty(),
+        return new DraftCalendar.Entry(due, DraftCalendar.Kind.RETURN_DUE, "INT-LATE-RETURN",
+                taxLaw.ruleName(inputs.taxYear(), "INT-LATE-RETURN"), payable, Optional.empty(),
                 filing.furnishedOn(), cost.floorAtZero(), dueDateNotice(base));
     }
 

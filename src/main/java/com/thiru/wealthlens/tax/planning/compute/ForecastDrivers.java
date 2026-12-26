@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.UnaryOperator;
 
 /**
  * The rules that most drive a forecast (F29.3; W-113a C1a): each rule's lines totalled on the return and in an employer's
@@ -30,14 +31,14 @@ final class ForecastDrivers {
     }
 
     /** At most three, the largest difference first, ties by rule id; a rule equal on both sides is none. */
-    static List<DraftForecast.Driver> ranked(ComputedTax onReturn, ComputedTax inEmployersView) {
+    static List<DraftForecast.Driver> ranked(ComputedTax onReturn, ComputedTax inEmployersView, UnaryOperator<String> names) {
         Map<String, Money> returned = totals(onReturn, COMPARED_KINDS);
         Map<String, Money> employers = totals(inEmployersView, employersKinds());
         Map<String, String> kinds = kinds(onReturn);
         kinds(inEmployersView).forEach(kinds::putIfAbsent);
         Set<String> rules = union(returned.keySet(), employers.keySet());
         return rules.stream()
-                .map(rule -> new DraftForecast.Driver(rule, kinds.get(rule), returned.getOrDefault(rule, Money.ZERO),
+                .map(rule -> new DraftForecast.Driver(rule, names.apply(rule), kinds.get(rule), returned.getOrDefault(rule, Money.ZERO),
                         employers.getOrDefault(rule, Money.ZERO)))
                 .filter(driver -> driver.onReturn().compareTo(driver.inEmployersView()) != 0)
                 .sorted(Comparator.comparing(ForecastDrivers::difference).reversed()

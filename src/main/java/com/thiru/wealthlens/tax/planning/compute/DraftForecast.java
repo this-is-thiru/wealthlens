@@ -11,7 +11,10 @@ import java.util.Optional;
  * (PRD F29; {@code DR 20} F29; W-113, D-664). {@code liability − byEmployer − otherCredits + rounding = net}, where
  * {@code rounding} is s.516 / s.288B's to the nearest ₹10 and {@code net} is the computation's final amount.
  *
- * @param liability the bill with the interest and fees owed on it, unrounded
+ * @param liability the bill with the interest and fees owed on it, unrounded: {@code bill + interest + fees}
+ * @param bill the tax alone, before any credit (W-764)
+ * @param interest the interest owed for paying or filing late
+ * @param fees the fees owed for filing late or revising
  * @param byEmployer the part of tax at source the employer deducts for the full year: the employer's projection where
  *     every employment's year with its employer is entered and the person states the employer's part, which it then
  *     replaces (W-465), else the stated part; empty where not stated, and then all tax at source is in
@@ -32,7 +35,7 @@ import java.util.Optional;
  * @param drivers for each employment, the rules whose figures differ most between that employer's view of the year and
  *     the return (F29.3; W-113a); none where the draft has no employment
  */
-public record DraftForecast(Money liability, Optional<Money> byEmployer, Optional<Basis> byEmployerBasis,
+public record DraftForecast(Money liability, Money bill, Money interest, Money fees, Optional<Money> byEmployer, Optional<Basis> byEmployerBasis,
         List<EmployerPart> byEmployment, Money otherCredits, Money rounding, Money net,
         Settlement settlement, Optional<LocalDate> payableBy, List<ComputedTax.Owed> interestOnRefund, String regime,
         LocalDate asOf, int revision, List<String> notIncluded, List<EmployerDrivers> drivers) {
@@ -46,7 +49,7 @@ public record DraftForecast(Money liability, Optional<Money> byEmployer, Optiona
 
     /** This forecast with its drivers. */
     DraftForecast withDrivers(List<EmployerDrivers> ranked) {
-        return new DraftForecast(liability, byEmployer, byEmployerBasis, byEmployment, otherCredits, rounding, net, settlement,
+        return new DraftForecast(liability, bill, interest, fees, byEmployer, byEmployerBasis, byEmployment, otherCredits, rounding, net, settlement,
                 payableBy, interestOnRefund, regime, asOf, revision, notIncluded, ranked);
     }
 
@@ -86,11 +89,12 @@ public record DraftForecast(Money liability, Optional<Money> byEmployer, Optiona
      * fee — not the tax they move.
      *
      * @param rule the rule id
+     * @param plainName what a page calls the rule (W-765)
      * @param kind the lines' kind
      * @param onReturn the lines' total on the return
      * @param inEmployersView the lines' total in the employer's view; nil where it has none
      */
-    public record Driver(String rule, String kind, Money onReturn, Money inEmployersView) {
+    public record Driver(String rule, String plainName, String kind, Money onReturn, Money inEmployersView) {
     }
 
     /** How the year settles, as the draft stands. */
