@@ -179,6 +179,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
+| W-750 | B, `m1.75` | none | Nothing |
 | W-782 to W-786 | A, `m1.111` | V84 | §1.95: a kind for every stock before the start, or V84 stops it; what each fund holds after it |
 | W-787 to W-790 | A, `m1.112` | none | Nothing |
 | W-791 to W-795 | A, `m1.113` | none | Nothing |
@@ -294,6 +295,17 @@ folder, `pg_dump` as before every start) and remove it; a code any trade, sale o
 PSQL -1 -v code='<stock code>' <<'EOF'
 DELETE FROM portfolio.instrument_aliases WHERE stock_code = :'code';
 DELETE FROM portfolio.instruments WHERE stock_code = :'code' AND kind IS NULL;
+EOF
+```
+
+A test code its trades use, which has no ISIN to confirm it by, is given a kind instead. The six found on 2026-12-26 (staging `A`, `ASHOKLEYDUMMY`, `DFFGGGGG`,
+`INVESTMENT TRACKER`, `STOCK_CODE`; prod `ASHOKLEYDUMMY`) are company shares (owner, 2026-12-26), as they are charged today. `deploy-m1.99.sh` does it after the
+backup and before the start, and stops on any other code with no kind:
+
+```zsh
+PSQL -1 -v code='<stock code>' <<'EOF'
+UPDATE portfolio.instruments SET kind = 'COMPANY_SHARE', confirmed_at = now() AT TIME ZONE 'UTC'
+WHERE stock_code = :'code' AND kind IS NULL AND asset_type = 'EQUITY';
 EOF
 ```
 

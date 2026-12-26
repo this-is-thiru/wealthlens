@@ -26,6 +26,8 @@ import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.importing.repository.BrokerImportStartRepository;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.profitloss.service.ChargeYearRefold;
+import com.thiru.wealthlens.portfolio.profitloss.service.HolderYearRefold;
 import com.thiru.wealthlens.portfolio.profitloss.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
@@ -80,7 +82,8 @@ class BrokerHolderResetServiceTest {
                 tradeOutcomeRepository, transactionRepository, tradeAmendmentRepository, holdingCorrectionRepository,
                 securityMovementRepository, heldTradeRepository, pendingTradeRepository, coveredPeriodRepository,
                 brokerImportStartRepository, userChargeRepository, appliedCorporateActionRepository,
-                lastlyPerformedCorporateActionRepo, profitAndLossService, events, entityManager);
+                lastlyPerformedCorporateActionRepo, new HolderYearRefold(tradeOutcomeRepository,
+                new ChargeYearRefold(userChargeRepository, profitAndLossService), profitAndLossService), events, entityManager);
     }
 
     @Test

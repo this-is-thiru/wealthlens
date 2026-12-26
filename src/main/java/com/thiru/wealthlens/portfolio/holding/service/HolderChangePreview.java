@@ -53,8 +53,7 @@ public class HolderChangePreview {
     public AccountHolderMergeEffect ofMerge(String email, String holderId, String intoId) {
         return undone(() -> {
             AccountHolderEntity merged = accountHolders.resolve(email, Optional.of(holderId));
-            AccountHolderMergeEffect effect = new AccountHolderMergeEffect(merged.getId(), intoId, moved(email, merged.getId()),
-                    leftBehind(email, merged.getId()));
+            AccountHolderMergeEffect effect = new AccountHolderMergeEffect(merged.getId(), intoId, moved(email, merged.getId()));
             accountHolders.merge(email, holderId, intoId);
             entityManager.flush();
             return effect;
@@ -82,11 +81,7 @@ public class HolderChangePreview {
                 recordCounts.ofHolder(CustodyTransferEntity.class, email, holderId),
                 recordCounts.ofHolder(AppliedCorporateActionEntity.class, email, holderId),
                 recordCounts.ofHolder(UserChargeEntity.class, email, holderId),
-                recordCounts.ofHolder(ChargeAccountEntity.class, email, holderId));
-    }
-
-    private AccountHolderMergeEffect.LeftBehind leftBehind(String email, String holderId) {
-        return new AccountHolderMergeEffect.LeftBehind(
+                recordCounts.ofHolder(ChargeAccountEntity.class, email, holderId),
                 recordCounts.ofHolder(ProfitAndLossEntity.class, email, holderId),
                 recordCounts.ofHolder(HeldTradeEntity.class, email, holderId),
                 recordCounts.ofHolder(HoldingCorrectionEntity.class, email, holderId));

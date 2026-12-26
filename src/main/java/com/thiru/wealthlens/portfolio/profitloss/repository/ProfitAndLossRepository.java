@@ -14,6 +14,8 @@ public interface ProfitAndLossRepository extends JpaRepository<ProfitAndLossEnti
 
     List<ProfitAndLossEntity> findAllByEmail(String email);
 
+    List<ProfitAndLossEntity> findByEmailAndAccountHolderId(String email, String accountHolderId);
+
     List<ProfitAndLossEntity> findByEmailAndFinancialYear(String email, String financialYear);
 
     /** The years with a stored profit and loss, newest first: one holder's, or every holder's where the id is null (W-728). */
