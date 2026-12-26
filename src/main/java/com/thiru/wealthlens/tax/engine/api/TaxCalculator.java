@@ -30,6 +30,7 @@ import com.thiru.wealthlens.tax.engine.result.ComputationProjector;
 import com.thiru.wealthlens.tax.engine.result.ComputationReceipt;
 import com.thiru.wealthlens.tax.engine.result.TaxComputation;
 import com.thiru.wealthlens.tax.engine.rules.condition.ConditionContext;
+import com.thiru.wealthlens.tax.engine.rules.condition.HeadCode;
 import com.thiru.wealthlens.tax.engine.rules.condition.ReturnFacts;
 import com.thiru.wealthlens.tax.engine.rules.filing.FilledCell;
 import com.thiru.wealthlens.tax.engine.rules.filing.ItrFormSelector;
@@ -169,7 +170,8 @@ public class TaxCalculator {
         ElectionOutcome<T> outcome = (ElectionOutcome<T>) made;
         return new ElectionComparison.Resolved(name, election.describe(outcome.chosen(), pack), outcome.mode().name(),
                 outcome.alternatives().stream().map(alternative -> new ElectionComparison.Priced(
-                        election.describe(alternative.choice(), pack), alternative.netPayable())).toList());
+                        election.describe(alternative.choice(), pack), alternative.netPayable(), election.ownResidences(alternative.choice()),
+                        election.absorptionOrder(alternative.choice()).stream().map(HeadCode::name).toList())).toList());
     }
 
     /**

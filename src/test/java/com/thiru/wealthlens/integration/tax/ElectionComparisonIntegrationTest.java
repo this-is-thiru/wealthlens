@@ -79,6 +79,31 @@ class ElectionComparisonIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void compareElections_whenHousesAreNamed_answersEachChoicesHousesByIdAndName() {
+        // Given — two houses not let, one of them named; each may be an own residence
+        String draftId = draft();
+        String house = "{\"op\": \"add\", \"path\": \"/entered/houseProperties/-\", \"value\": {\"id\": \"%s\", %s\"occupancy\": \"OWN_RESIDENCE\","
+                + " \"expectedLettingValue\": {\"amountInRupees\": 300000}, \"rentReceivable\": {\"amountInRupees\": 0},"
+                + " \"unrealisedRent\": {\"amountInRupees\": 0}, \"vacantPartOfYear\": false, \"localTaxesPaid\": {\"amountInRupees\": 0},"
+                + " \"ownershipShare\": {\"fraction\": 1}, \"arrearsReceived\": {\"amountInRupees\": 0},"
+                + " \"acquiredOrConstructedOn\": null, \"loans\": []}}";
+        ResponseEntity<String> entered = call(HttpMethod.PATCH, OWNER, "/drafts/" + draftId, "["
+                + house.formatted("h1", "\"name\": \"Pune flat\", ") + ", " + house.formatted("h2", "") + "]", "\"rev-1\"");
+        assertThat(entered.getStatusCode()).as(entered.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(entered.getBody()).contains("Pune flat");
+
+        // When
+        ResponseEntity<String> compared = call(HttpMethod.POST, OWNER, "/drafts/" + draftId + "/compare-elections", null, null);
+
+        // Then — as entered comes first: both houses, the second without a name
+        assertThat(compared.getStatusCode()).as(compared.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode both = JsonMapper.builder().build().readTree(compared.getBody()).at("/elections/1/priced/0/ownResidences");
+        assertThat(both.findValuesAsString("id")).containsExactly("h1", "h2");
+        assertThat(both.at("/0/name").asString()).isEqualTo("Pune flat");
+        assertThat(both.at("/1/name").isNull()).isTrue();
+    }
+
+    @Test
     void compareElections_whenAnotherAccountAsks_expected400() {
         // Given
         String draftId = draft();

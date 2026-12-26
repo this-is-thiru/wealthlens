@@ -72,6 +72,11 @@ public final class SetOffOrderElection implements Election<List<HeadCode>> {
         return "absorption order " + choice;
     }
 
+    @Override
+    public List<HeadCode> absorptionOrder(List<HeadCode> choice) {
+        return choice;
+    }
+
     /** Every order of {@code rest} after {@code prefix}, taking the heads in their declared order — so it comes first. */
     private static void permute(List<HeadCode> prefix, List<HeadCode> rest, List<List<HeadCode>> orders) {
         if (rest.isEmpty()) {

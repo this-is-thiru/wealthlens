@@ -2,6 +2,7 @@ package com.thiru.wealthlens.tax.engine.election;
 
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.pipeline.NodeContext;
+import com.thiru.wealthlens.tax.engine.rules.condition.HeadCode;
 import com.thiru.wealthlens.tax.engine.rules.id.NodeId;
 import com.thiru.wealthlens.tax.engine.rules.id.RuleId;
 import com.thiru.wealthlens.tax.engine.rules.pack.RulePack;
@@ -46,4 +47,14 @@ public sealed interface Election<T> permits HouseElection, RegimeElection, SetOf
 
     /** The choice in words, for its line. */
     String describe(T choice, RulePack pack);
+
+    /** The houses the choice specifies as own residences, by position in the entered facts from 0; none where it chooses no house. */
+    default List<Integer> ownResidences(T choice) {
+        return List.of();
+    }
+
+    /** The order in which the choice has the heads absorb a loss; none where it chooses no order. */
+    default List<HeadCode> absorptionOrder(T choice) {
+        return List.of();
+    }
 }

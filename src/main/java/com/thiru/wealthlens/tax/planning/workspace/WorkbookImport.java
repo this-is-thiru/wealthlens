@@ -24,6 +24,6 @@ public class WorkbookImport {
     /** The rows the user mapped to a component. */
     private List<Integer> rowsMapped = new ArrayList<>();
 
-    /** The rows the user chose to leave out. */
+    /** The rows left out: those the user chose, and those that only add up the rows above them (W-802). */
     private List<Integer> rowsLeftOut = new ArrayList<>();
 }
