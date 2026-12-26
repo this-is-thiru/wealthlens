@@ -627,10 +627,14 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void compute_whenTheDraftIsForAYearHeldForGainsOnly_expected400NamingTheYearsComputed() {
-        // Given — a draft for TY 2024-25, which a person may keep though only its capital gains are worked out (W-636)
+        // Given — a draft for TY 2024-25 stored before W-749 refused new ones: only its capital gains are worked out (W-636)
         String profileId = holderId();
-        call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2024/drafts", "{\"label\": \"Old\"}", null);
+        call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \"Old\"}", null);
         String draftId = filingDraftRepository.findAll().getFirst().getId();
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(postgresDataSource);
+        jdbcTemplate.update("UPDATE tax.tax_year_workspaces SET tax_year_start = ? WHERE id = (SELECT workspace_id FROM tax.tax_filing_drafts WHERE id = ?)",
+                2024, draftId);
+        jdbcTemplate.update("UPDATE tax.tax_filing_drafts SET tax_year_start = ? WHERE id = ?", 2024, draftId);
         assertThat(call(HttpMethod.PATCH, OWNER, "/drafts/" + draftId, ENTRIES.formatted("0"), "\"rev-0\"").getStatusCode())
                 .isEqualTo(HttpStatus.OK);
 

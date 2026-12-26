@@ -9,12 +9,15 @@ import com.thiru.wealthlens.tax.planning.workspace.FilingDraft;
 import com.thiru.wealthlens.tax.planning.workspace.FilingDraftRepository;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -37,6 +40,9 @@ class DraftFamilyLinksIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private FamilyMemberRepository familyMemberRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private ResponseEntity<String> call(HttpMethod method, String path, String body, String ifMatch) {
         HttpHeaders headers = new HttpHeaders();
@@ -109,6 +115,52 @@ class DraftFamilyLinksIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         assertThat(coveredBy(draftId).get(0).asString()).isEqualTo(memberId("Bala"));
+    }
+
+    private ResponseEntity<String> deleteMember(String name) {
+        String profileId = taxpayerProfileRepository.findAll().getFirst().getId();
+        return call(HttpMethod.DELETE, "/profiles/" + profileId + "/family-members/" + memberId(name), null, null);
+    }
+
+    @Test
+    void deleteFamilyMember_whenADraftNamesOneOfTwo_keepsThatOneAndDeletesTheOther() {
+        // Given
+        String draftId = draftWithSpouseThenParent();
+        call(HttpMethod.PATCH, "/drafts/" + draftId, premiumFor("\"" + memberId("Bala") + "\""), "\"rev-0\"");
+
+        // When
+        ResponseEntity<String> named = deleteMember("Bala");
+        ResponseEntity<String> unnamed = deleteMember("Asha");
+
+        // Then — the draft still names Bala, now the only member
+        assertThat(named.getStatusCode().value()).isEqualTo(400);
+        assertThat(named.getBody()).contains("Mine").contains("names this family member");
+        assertThat(unnamed.getStatusCode().value()).as(unnamed.getBody()).isEqualTo(200);
+        assertThat(coveredBy(draftId).get(0).asString()).isEqualTo(memberId("Bala"));
+        assertThat(familyMemberRepository.findAll()).hasSize(1);
+    }
+
+    /** Where a position was stored before W-503: the draft itself, a version's full state, or the patch an older version kept. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "UPDATE tax.tax_filing_drafts SET inputs_json = '{\"entered\": {\"healthPayments\": [{\"familyMembers\": [1]}]}}'",
+            "UPDATE tax.tax_draft_revisions SET full_state_json = '{\"entered\": {\"disabledDependantSupport\": [{\"familyMember\": 1}]}}'",
+            "UPDATE tax.tax_draft_revisions SET full_state_json = NULL, change_set_json = '[{\"op\": \"add\","
+                    + " \"path\": \"/entered/healthPayments/0/familyMembers/0\", \"value\": 1}]'",
+            "UPDATE tax.tax_draft_revisions SET full_state_json = NULL, change_set_json = '[{\"op\": \"add\","
+                    + " \"path\": \"/entered/healthPayments/-\", \"value\": {\"familyMembers\": [1]}}]'"})
+    void deleteFamilyMember_whenAStoredVersionNamesOneByPosition_keepsEveryMember(String storedBeforeW503) {
+        // Given — position 1 is Bala; without Asha it would be nobody
+        draftWithSpouseThenParent();
+        jdbcTemplate.update(storedBeforeW503);
+
+        // When
+        ResponseEntity<String> refused = deleteMember("Asha");
+
+        // Then
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(refused.getBody()).contains("Mine").contains("by their place in the list");
+        assertThat(familyMemberRepository.findAll()).hasSize(2);
     }
 
     @Test

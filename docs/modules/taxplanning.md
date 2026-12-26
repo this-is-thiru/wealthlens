@@ -69,18 +69,23 @@ cannot be removed, since each is required (W-760).
 | `POST /api/v1/me/tax/profiles/{profileId}/family-members` | `@Valid FamilyMemberRequest` → `FamilyMemberResponse` (PAN masked) | `profile/controller/TaxProfileReferenceController.java:29` – `:39` |
 | `GET /api/v1/me/tax/profiles/{profileId}/family-members` | → `List<FamilyMemberResponse>` (logs `FAMILY_MEMBERS` read) | `profile/controller/TaxProfileReferenceController.java:41` – `:44`; `profile/TaxProfileReferenceService.java:47` – `:51` |
 | `PUT /api/v1/me/tax/profiles/{profileId}/family-members/{id}` | `@Valid FamilyMemberRequest` → `FamilyMemberResponse` | `profile/controller/TaxProfileReferenceController.java:46` – `:50` |
+| `DELETE /api/v1/me/tax/profiles/{profileId}/family-members/{id}` | deletes it; 400 naming the draft where one names it, or names members by position (W-748) | `profile/controller/TaxProfileReferenceController.java`; `jobs/ProfileReferenceRemoval.java` |
 | `POST /api/v1/me/tax/profiles/{profileId}/employers` | `@Valid EmployerRequest` → `EmployerResponse` (TAN and PAN masked) | `profile/controller/TaxProfileReferenceController.java:52` – `:55` |
 | `GET /api/v1/me/tax/profiles/{profileId}/employers` | → `List<EmployerResponse>` | `profile/controller/TaxProfileReferenceController.java:57` – `:60` |
 | `PUT /api/v1/me/tax/profiles/{profileId}/employers/{id}` | `@Valid EmployerRequest` → `EmployerResponse` | `profile/controller/TaxProfileReferenceController.java:62` – `:66` |
+| `DELETE /api/v1/me/tax/profiles/{profileId}/employers/{id}` | deletes it (W-748) | `profile/controller/TaxProfileReferenceController.java`; `jobs/ProfileReferenceRemoval.java` |
 | `POST /api/v1/me/tax/profiles/{profileId}/landlords` | `@Valid LandlordRequest` → `LandlordResponse` (PAN masked) | `profile/controller/TaxProfileReferenceController.java:68` – `:71` |
 | `GET /api/v1/me/tax/profiles/{profileId}/landlords` | → `List<LandlordResponse>` | `profile/controller/TaxProfileReferenceController.java:73` – `:76` |
 | `PUT /api/v1/me/tax/profiles/{profileId}/landlords/{id}` | `@Valid LandlordRequest` → `LandlordResponse` | `profile/controller/TaxProfileReferenceController.java:78` – `:82` |
+| `DELETE /api/v1/me/tax/profiles/{profileId}/landlords/{id}` | deletes it; 400 naming the draft where one names it (W-748) | `profile/controller/TaxProfileReferenceController.java`; `jobs/ProfileReferenceRemoval.java` |
 | `POST /api/v1/me/tax/profiles/{profileId}/lenders` | `@Valid LenderRequest` → `LenderResponse` (PAN masked) | `profile/controller/TaxProfileReferenceController.java:84` – `:87` |
 | `GET /api/v1/me/tax/profiles/{profileId}/lenders` | → `List<LenderResponse>` | `profile/controller/TaxProfileReferenceController.java:89` – `:92` |
 | `PUT /api/v1/me/tax/profiles/{profileId}/lenders/{id}` | `@Valid LenderRequest` → `LenderResponse` | `profile/controller/TaxProfileReferenceController.java:94` – `:98` |
+| `DELETE /api/v1/me/tax/profiles/{profileId}/lenders/{id}` | deletes it; 400 naming the draft where one names it (W-748) | `profile/controller/TaxProfileReferenceController.java`; `jobs/ProfileReferenceRemoval.java` |
 | `POST /api/v1/me/tax/profiles/{profileId}/bank-accounts` | `@Valid BankAccountRequest` → `BankAccountResponse` | `profile/controller/TaxProfileReferenceController.java:100` – `:103` |
 | `GET /api/v1/me/tax/profiles/{profileId}/bank-accounts` | → `List<BankAccountResponse>` | `profile/controller/TaxProfileReferenceController.java:105` – `:108` |
 | `PUT /api/v1/me/tax/profiles/{profileId}/bank-accounts/{id}` | `@Valid BankAccountRequest` → `BankAccountResponse` | `profile/controller/TaxProfileReferenceController.java:110` – `:114` |
+| `DELETE /api/v1/me/tax/profiles/{profileId}/bank-accounts/{id}` | deletes it (W-748) | `profile/controller/TaxProfileReferenceController.java`; `jobs/ProfileReferenceRemoval.java` |
 
 ### Workspaces, drafts and salary import (`workspace/controller/`)
 
@@ -88,13 +93,15 @@ cannot be removed, since each is required (W-760).
 |---|---|---|
 | `GET /api/v1/me/tax/profiles/{profileId}/workspaces/{taxYear}` | → `WorkspaceResponse` (creates the workspace on first asking) | `workspace/controller/DraftController.java:45` – `:48`; `workspace/DraftService.java:52` – `:65` |
 | `GET /api/v1/me/tax/profiles/{profileId}/workspaces/{taxYear}/drafts` | → `List<DraftView>` (logs `DRAFT` read per draft) | `workspace/controller/DraftController.java:50` – `:53`; `workspace/DraftService.java:76` – `:80` |
-| `POST /api/v1/me/tax/profiles/{profileId}/workspaces/{taxYear}/drafts` | `NewDraftRequest` (`label`; `copyOf`, a draft of the same profile and year whose entries the new one starts with, W-763) → `DraftView` + `ETag: "rev-0"` | `workspace/controller/DraftController.java:55` – `:59`, `:107` – `:113` |
+| `POST /api/v1/me/tax/profiles/{profileId}/workspaces/{taxYear}/drafts` | `NewDraftRequest` (`label`; `copyOf`, a draft of the same profile and year whose entries the new one starts with, W-763) → `DraftView` + `ETag: "rev-0"`; 400 for a year held for capital gains only (W-749) | `workspace/controller/DraftController.java:55` – `:59`, `:107` – `:113` |
 | `GET /api/v1/me/tax/tax-years` | → `List<TaxYearChoices>`: each year a draft can be made for, its regimes, the kinds of return its forms serve (W-706), and `filing`: the days a return is due by, each with who it is for, and the last day for a late or a revised one, from `RETURN-DUE-DATE` (`tax/engine/api/FilingDates.java`, W-761) | `workspace/controller/TaxYearController.java`; `tax/engine/api/TaxLaw.java` (`taxYears`) |
 | `GET /api/v1/me/tax/declarations/{taxYear}` | → `List<DeclarationQuestion>` (empty when no pack ships for the year; no access log) | `workspace/controller/DraftController.java:62` – `:65`; `workspace/DraftService.java:71` – `:73`; `tax/engine/api/TaxCalculator.java:606` – `:615` |
 | `GET /api/v1/me/tax/drafts/{draftId}` | → `DraftView` + `ETag: "rev-N"` (logs `DRAFT` read) | `workspace/controller/DraftController.java:67` – `:70`; `workspace/DraftService.java:141` – `:145` |
 | `PATCH /api/v1/me/tax/drafts/{draftId}` | `If-Match: "rev-N"` + `JsonNode` (RFC 6902 patch array) → `DraftView` + new `ETag`, or **409** `DraftConflict` + current `ETag` | `workspace/controller/DraftController.java:72` – `:80`, `:103` – `:121` |
 | `POST /api/v1/me/tax/drafts/{draftId}/status` | `@Valid DraftStatusRequest` (`status`, optional `regimeCode`) → `DraftView` + `ETag` | `workspace/controller/DraftController.java:82` – `:86` |
 | `POST /api/v1/me/tax/drafts/{draftId}/primary` | → `WorkspaceResponse` | `workspace/controller/DraftController.java:88` – `:91` |
+| `PUT /api/v1/me/tax/drafts/{draftId}/label` | `@Valid DraftLabelRequest` (`label`) → `DraftView` + the same `ETag`; any status (W-747) | `workspace/controller/DraftController.java`; `workspace/DraftService.java`, `rename` |
+| `DELETE /api/v1/me/tax/drafts/{draftId}` | deletes it with its versions and computations; 400 where it was ever marked as filed (W-747) | `workspace/controller/DraftController.java`; `jobs/DraftDeletion.java` |
 | `GET /api/v1/me/tax/drafts/{draftId}/revisions` | `Pageable` → `PagedModel<RevisionResponse>` (the latest save first, each with `savedAt`; W-744) | `workspace/controller/DraftController.java:93` – `:96`; `workspace/DraftService.java:219` – `:223` |
 | `GET /api/v1/me/tax/drafts/{draftId}/revisions/{number}` | → `JsonNode` (inputs from the revision's stored full state, or an old patch replay; logs `DRAFT_REVISION` read; 400 when an old revision predates entry ids and cannot be shown exactly, W-578) | `workspace/controller/DraftController.java:98` – `:101`; `workspace/DraftService.java` |
 | `POST /api/v1/me/tax/drafts/{draftId}/salary-import` | `multipart/form-data` part `file` (`.xlsx`) → `SalaryImportPreview` (stores nothing) | `workspace/controller/SalaryImportController.java:32` – `:36` |

@@ -149,9 +149,8 @@ public class DraftService {
     }
 
     private DraftView started(String email, String profileId, int taxYearStart, String label, String inputsJson) {
-        if (label == null || label.isBlank()) {
-            throw new BadRequestException("A draft needs a label");
-        }
+        requireLabel(label);
+        taxLaw.requireNotGainsOnly(TaxYearId.of(taxYearStart));
         TaxYearWorkspace workspace = workspaceMadeIfAbsent(email, profileId, taxYearStart);
         FilingDraft draft = new FilingDraft();
         draft.setId(UUID.randomUUID().toString());
@@ -171,6 +170,24 @@ public class DraftService {
             workspaceRepository.save(workspace);
         }
         return view(draft);
+    }
+
+    /**
+     * Renames a draft in any status (W-747): its label is not an entry, so no revision is written and a filed draft stays as filed.
+     * Only the label is written, so a save of its entries at the same moment is not undone.
+     */
+    public DraftView rename(String email, String draftId, String label) {
+        requireLabel(label);
+        owned(email, draftId);
+        draftRepository.rename(draftId, label);
+        taxAccessLog.record(email, ReadSubject.DRAFT, draftId);
+        return view(owned(email, draftId));
+    }
+
+    private static void requireLabel(String label) {
+        if (label == null || label.isBlank()) {
+            throw new BadRequestException("A draft needs a label");
+        }
     }
 
     /**

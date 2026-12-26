@@ -9,10 +9,12 @@ import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Source;
 import com.thiru.wealthlens.portfolio.importing.repository.BrokerImportStartRepository;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.UserRecordCounts;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfileRepository;
+import jakarta.persistence.EntityManager;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -49,6 +51,7 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
     @Autowired private BrokerImportStartRepository brokerImportStartRepository;
     @Autowired private TaxpayerProfileRepository taxpayerProfileRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private EntityManager entityManager;
 
     @BeforeEach
     void registerStocks() {
@@ -205,6 +208,94 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
         assertThat(after.get("resets").get(0).get("brokerName").asString()).isEqualTo("ZERODHA");
     }
 
+    @Test
+    void previewReset_whenTheBrokerHasRecords_answersWhatTheResetThenDeletesAndKeepsThemAll() {
+        // Given
+        String holderId = ownHolderId(USER);
+        seedTwoBrokerTrades(USER, holderId);
+        setImportStart(USER, holderId, "ZERODHA", "2023-04-01");
+        saveCoveredPeriod(USER, holderId, BrokerName.ZERODHA);
+
+        // When
+        ResponseEntity<String> preview = previewReset(USER, holderId, "ZERODHA");
+
+        // Then — two trades and one sale at Zerodha, all still there with their profit
+        assertThat(preview.getStatusCode().value()).as(preview.getBody()).isEqualTo(200);
+        JsonNode counted = JSON.readTree(preview.getBody());
+        assertThat(counted.get("transactions").asLong()).isEqualTo(2L);
+        assertThat(counted.get("tradeOutcomes").asLong()).isEqualTo(1L);
+        assertThat(counted.get("brokerImportStarts").asLong()).isEqualTo(1L);
+        assertThat(counted.get("coveredPeriods").asLong()).isEqualTo(1L);
+        assertThat(transactionRepository.findByEmailAndAccountHolderIdAndBrokerName(USER, holderId, BrokerName.ZERODHA)).hasSize(2);
+        assertThat(fy2023Profit(USER, holderId)).isEqualTo(500.0);
+        assertThat(JSON.readTree(reset(USER, holderId, "ZERODHA", "Self").getBody())).isEqualTo(counted);
+    }
+
+    @Test
+    void previewReset_whenACustodyTransferTouchesTheBroker_isRefusedAsTheResetIs() {
+        // Given
+        String holderId = ownHolderId(USER);
+        buy(USER, holderId, "ZERODHA", "INFY", 10, 100, "2023-04-10");
+        ResponseEntity<String> transfer = call(USER, HttpMethod.POST, "/api/v1/me/portfolio/custody-transfers", Map.of(
+                "accountHolderId", holderId, "fromBroker", "ZERODHA", "toBroker", "UPSTOX", "assetType", "EQUITY",
+                "stockCode", "INFY", "quantity", 5, "transferDate", "2023-05-15"));
+        assertThat(transfer.getStatusCode().value()).as(transfer.getBody()).isEqualTo(201);
+
+        // When
+        ResponseEntity<String> preview = previewReset(USER, holderId, "ZERODHA");
+
+        // Then
+        assertThat(preview.getStatusCode().value()).isEqualTo(400);
+        assertThat(JSON.readTree(preview.getBody()).get("detail"))
+                .isEqualTo(JSON.readTree(reset(USER, holderId, "ZERODHA", "Self").getBody()).get("detail"));
+    }
+
+    @Test
+    void previewDeletion_whenTheUserHasRecords_countsThemAndNoneIsLeftOnceTheyAreDeleted() {
+        // Given — four trades, two of them sales, by one holder; another user's records beside them
+        String holderId = ownHolderId(USER);
+        seedTwoBrokerTrades(USER, holderId);
+        setImportStart(USER, holderId, "ZERODHA", "2023-04-01");
+        buy(OTHER_USER, ownHolderId(OTHER_USER), "ZERODHA", "INFY", 10, 100, "2023-04-10");
+
+        // When
+        JsonNode counted = deletionPreview(USER);
+
+        // Then
+        assertThat(counted.get("transactions").asLong()).isEqualTo(4L);
+        assertThat(counted.get("tradeOutcomes").asLong()).isEqualTo(2L);
+        assertThat(counted.get("brokerImportStarts").asLong()).isEqualTo(1L);
+        assertThat(counted.get("profitAndLossYears").asLong()).isEqualTo(1L);
+        assertThat(counted.get("accountHolders").asLong()).isEqualTo(1L);
+        assertThat(transactionRepository.findByEmailAndAccountHolderIdAndBrokerName(USER, holderId, BrokerName.ZERODHA)).hasSize(2);
+        assertThat(call(USER, HttpMethod.DELETE, "/api/v1/me/portfolio", null).getStatusCode().value()).isEqualTo(200);
+        assertThat(deletionPreview(USER).valueStream().mapToLong(JsonNode::asLong).sum()).isZero();
+        assertThat(deletionPreview(OTHER_USER).get("transactions").asLong()).isEqualTo(1L);
+    }
+
+    /** A new table naming its user by email is cleared with the rest, so it is counted with the rest. */
+    @Test
+    void previewDeletion_whenATableNamesItsUser_countsIt() {
+        // When
+        long tablesNamingAUser = entityManager.getMetamodel().getEntities().stream()
+                .filter(entity -> entity.getJavaType().getName().startsWith("com.thiru.wealthlens.portfolio."))
+                .filter(entity -> entity.getAttributes().stream().anyMatch(attribute -> "email".equals(attribute.getName()))).count();
+
+        // Then
+        assertThat(UserRecordCounts.class.getRecordComponents()).hasSize((int) tablesNamingAUser);
+    }
+
+    private JsonNode deletionPreview(String email) {
+        ResponseEntity<String> preview = call(email, HttpMethod.GET, "/api/v1/me/portfolio/deletion-preview", null);
+        assertThat(preview.getStatusCode().value()).as(preview.getBody()).isEqualTo(200);
+        return JSON.readTree(preview.getBody());
+    }
+
+    private ResponseEntity<String> previewReset(String email, String holderId, String broker) {
+        return call(email, HttpMethod.POST,
+                "/api/v1/me/portfolio/account-holders/" + holderId + "/brokers/" + broker + "/reset/preview", null);
+    }
+
     private void seedTwoBrokerTrades(String email, String holderId) {
         buy(email, holderId, "ZERODHA", "INFY", 10, 100, "2023-04-10");
         sell(email, holderId, "ZERODHA", "INFY", 10, 120, "2023-06-01");
@@ -280,12 +371,17 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
         return taxpayerProfileRepository.findByEmailAndAccountHolderId(email, holderId).getFirst().getId();
     }
 
+    /** A draft for any year: one held for gains only takes no new draft since W-749, so it is made for 2026-27 and moved there. */
     private String draft(String email, String profileId, int taxYearStart) {
         ResponseEntity<String> created = call(email, HttpMethod.POST,
-                TAX + "/profiles/" + profileId + "/workspaces/" + taxYearStart + "/drafts",
+                TAX + "/profiles/" + profileId + "/workspaces/2026/drafts",
                 "{\"label\": \"Mine\"}");
         assertThat(created.getStatusCode().value()).as(created.getBody()).isEqualTo(200);
-        return JSON.readTree(created.getBody()).get("id").asString();
+        String draftId = JSON.readTree(created.getBody()).get("id").asString();
+        jdbcTemplate.update("UPDATE tax.tax_year_workspaces SET tax_year_start = ? WHERE id = (SELECT workspace_id FROM tax.tax_filing_drafts WHERE id = ?)",
+                taxYearStart, draftId);
+        jdbcTemplate.update("UPDATE tax.tax_filing_drafts SET tax_year_start = ? WHERE id = ?", taxYearStart, draftId);
+        return draftId;
     }
 
     private JsonNode viewDraft(String email, String draftId) {

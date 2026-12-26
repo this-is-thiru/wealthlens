@@ -15,6 +15,7 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-750 | · | **A merge of two account holders leaves some records behind** *(from W-746, D-1726)*: the merged holder's profit and loss years, held trades and holding corrections keep naming the holder the merge removed (`AccountHolderRows.move`). None on dev, staging or prod in the backups before m1.97. Until it is done, no merge | D-1726 | proposed to the owner, 2026-12-26 |
 
 ## Phase 2 — Operations
 

@@ -194,6 +194,28 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
         assertThat(call(HttpMethod.GET, OWNER, path, null).getBody()).contains("Renamed").doesNotContain(name);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("references")
+    void reference_whenDeleted_isGoneAndOnlyItsOwnerMayDeleteIt(String kind, String body, String name) {
+        // Given
+        String path = "/profiles/" + createdProfileId() + "/" + kind;
+        String id = JsonMapper.builder().build().readTree(call(HttpMethod.POST, OWNER, path, body).getBody()).get("id").asString();
+
+        // When
+        ResponseEntity<String> byAnother = call(HttpMethod.DELETE, OTHER, path + "/" + id, null);
+        String afterAnother = call(HttpMethod.GET, OWNER, path, null).getBody();
+        ResponseEntity<String> deleted = call(HttpMethod.DELETE, OWNER, path + "/" + id, null);
+        ResponseEntity<String> again = call(HttpMethod.DELETE, OWNER, path + "/" + id, null);
+
+        // Then
+        assertThat(byAnother.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(afterAnother).contains(name);
+        assertThat(deleted.getStatusCode()).as(deleted.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(call(HttpMethod.GET, OWNER, path, null).getBody()).isEqualTo("[]");
+        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(again.getBody()).contains("This profile holds no such record");
+    }
+
     static Stream<Arguments> referencesHoldingAPan() {
         return Stream.of(
                 Arguments.of("family-members", "\"name\": \"Asha\", \"relationship\": \"SPOUSE\", \"dateOfBirth\": \"1986-02-01\""),

@@ -446,14 +446,24 @@ public class TaxLaw {
     }
 
     /**
-     * The year's pack. A year none ships for is the caller's to correct, not a pack defect, so it is refused as their
-     * mistake and names the years they may ask for (W-263).
+     * Refuses a year held for capital gains only, which no draft can be computed for (W-636, W-749). A year no pack ships for yet
+     * passes: its rules may still come.
+     *
+     * @throws IllegalArgumentException naming the years a draft is worked out for
      */
-    RulePack pack(TaxYearId year) {
+    public void requireNotGainsOnly(TaxYearId year) {
         if (rulePacks.gainsOnlyYears().contains(year)) {
             throw new IllegalArgumentException("Only capital gains are worked out for " + year.label() + "; a whole year's tax, a draft"
                     + " or a form is worked out for " + shippedLabels());
         }
+    }
+
+    /**
+     * The year's pack. A year none ships for is the caller's to correct, not a pack defect, so it is refused as their
+     * mistake and names the years they may ask for (W-263).
+     */
+    RulePack pack(TaxYearId year) {
+        requireNotGainsOnly(year);
         if (!rulePacks.availableYears().contains(year)) {
             throw new IllegalArgumentException("Tax rules for " + year.label() + " are not available yet; the years available are " + shippedLabels());
         }
