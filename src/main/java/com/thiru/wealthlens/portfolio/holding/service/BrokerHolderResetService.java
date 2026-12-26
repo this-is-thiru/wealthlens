@@ -18,7 +18,7 @@ import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.importing.repository.BrokerImportStartRepository;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.profitloss.service.ProfitAndLossService;
+import com.thiru.wealthlens.portfolio.profitloss.service.HolderYearRefold;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -69,7 +69,7 @@ public class BrokerHolderResetService {
     private final UserChargeRepository userChargeRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
-    private final ProfitAndLossService profitAndLossService;
+    private final HolderYearRefold holderYearRefold;
     private final ApplicationEventPublisher events;
     private final EntityManager entityManager;
 
@@ -111,7 +111,7 @@ public class BrokerHolderResetService {
         entityManager.flush();
 
         long deletedWatermarks = deleteUnusedWatermarks(email, broker, affectedStocks);
-        recomputeProfitAndLoss(email, resolvedHolderId, touchedYears);
+        holderYearRefold.refold(email, resolvedHolderId, touchedYears.stream().map(FinancialYear::parse).toList());
         if (!touchedYears.isEmpty()) {
             events.publishEvent(new HoldingsReset(email, resolvedHolderId, broker, touchedYears));
         }
@@ -179,22 +179,5 @@ public class BrokerHolderResetService {
             }
         }
         return deleted;
-    }
-
-    private void recomputeProfitAndLoss(String email, String holderId, List<String> touchedYears) {
-        for (String financialYear : touchedYears) {
-            FinancialYear fy = FinancialYear.parse(financialYear);
-            List<TradeOutcomeEntity> remainingSales = tradeOutcomeRepository
-                    .findByEmailAndSellDateBetween(email, fy.startsOn().minusDays(1), fy.endsOn().plusDays(1))
-                    .stream()
-                    .filter(row -> row.getAssetType() != AssetType.LAND_OR_BUILDING)
-                    .filter(row -> holderId.equals(row.getAccountHolderId()))
-                    .toList();
-            List<UserChargeEntity> remainingCharges = userChargeRepository
-                    .findByEmailAndAccountHolderIdAndEventInAndTransactionDateBetween(
-                            email, holderId, TRADE_CHARGE_EVENTS, fy.startsOn(), fy.endsOn());
-            profitAndLossService.recomputeGains(email, holderId, financialYear, remainingSales);
-            profitAndLossService.recomputeCharges(email, holderId, financialYear, remainingCharges);
-        }
     }
 }

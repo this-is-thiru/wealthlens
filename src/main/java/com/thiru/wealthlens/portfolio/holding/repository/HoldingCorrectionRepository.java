@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -29,4 +30,9 @@ public interface HoldingCorrectionRepository extends JpaRepository<HoldingCorrec
     void deleteByEmail(String email);
 
     long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
+
+    /** Moves every row naming a merged holder to the one it was merged into (W-750, {@code AccountHolderMoved}). */
+    @Modifying
+    @Query("UPDATE HoldingCorrectionEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
+    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 }

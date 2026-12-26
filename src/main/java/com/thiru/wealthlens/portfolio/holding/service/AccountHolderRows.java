@@ -5,15 +5,23 @@ import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRep
 import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMoved;
 import com.thiru.wealthlens.portfolio.holding.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferRepository;
+import com.thiru.wealthlens.portfolio.holding.repository.HoldingCorrectionRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.importing.entity.BrokerImportStartEntity;
 import com.thiru.wealthlens.portfolio.importing.repository.BrokerImportStartRepository;
+import com.thiru.wealthlens.portfolio.profitloss.entity.ProfitAndLossEntity;
+import com.thiru.wealthlens.portfolio.profitloss.repository.ProfitAndLossRepository;
+import com.thiru.wealthlens.portfolio.profitloss.service.HolderYearRefold;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.repository.HeldTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +42,10 @@ public class AccountHolderRows {
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final SecurityMovementRepository securityMovementRepository;
     private final CustodyTransferRepository custodyTransferRepository;
+    private final HeldTradeRepository heldTradeRepository;
+    private final HoldingCorrectionRepository holdingCorrectionRepository;
+    private final ProfitAndLossRepository profitAndLossRepository;
+    private final HolderYearRefold holderYearRefold;
 
     @EventListener
     public void move(AccountHolderMoved moved) {
@@ -47,7 +59,26 @@ public class AccountHolderRows {
         securityMovementRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         securityMovementRepository.moveCounterpartyHolder(moved.email(), moved.fromId(), moved.toId());
         custodyTransferRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        heldTradeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        holdingCorrectionRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         moveAppliedCorporateActions(moved);
+        joinProfitAndLossYears(moved);
+    }
+
+    /** A holder has one row a year: a year only the merged holder has moves as it is, one both have is folded again from both's rows. */
+    private void joinProfitAndLossYears(AccountHolderMoved moved) {
+        List<FinancialYear> inBoth = new ArrayList<>();
+        for (ProfitAndLossEntity year : profitAndLossRepository.findByEmailAndAccountHolderId(moved.email(), moved.fromId())) {
+            if (profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(moved.email(), moved.toId(),
+                    year.getFinancialYear()).isPresent()) {
+                profitAndLossRepository.delete(year);
+                inBoth.add(FinancialYear.parse(year.getFinancialYear()));
+            } else {
+                year.setAccountHolderId(moved.toId());
+                profitAndLossRepository.save(year);
+            }
+        }
+        holderYearRefold.refold(moved.email(), moved.toId(), inBoth);
     }
 
     private void moveAppliedCorporateActions(AccountHolderMoved moved) {
