@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingAcquisition;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingEntryKind;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
@@ -45,6 +46,8 @@ import org.springframework.data.domain.PageRequest;
 @ExtendWith(MockitoExtension.class)
 class HoldingLedgerTest {
 
+    private static final HoldingEntryFilter ALL_ENTRIES = new HoldingEntryFilter(null, null, null, null, null, null, null);
+
     private static final String USER = "ledger@example.com";
     private static final LocalDate JAN_1 = LocalDate.of(2025, 1, 1);
     private static final HoldingKey AT_ZERODHA = new HoldingKey(USER, "ACME", BrokerName.ZERODHA, "holder");
@@ -80,7 +83,7 @@ class HoldingLedgerTest {
 
         // Then
         assertThat(entries).extracting(HoldingEntry::id).containsExactly("allotment", "transfer", "buy", "sale");
-        assertThat(ledger.newestFirst(USER, _ -> true, PageRequest.of(1, 3)).getContent()).extracting(HoldingEntry::id)
+        assertThat(ledger.newestFirst(USER, ALL_ENTRIES, PageRequest.of(1, 3)).getContent()).extracting(HoldingEntry::id)
                 .containsExactly("allotment");
     }
 
@@ -100,7 +103,7 @@ class HoldingLedgerTest {
         when(custodyTransferRepository.findAllById(ids)).thenReturn(List.of(transfer(), theirs));
 
         // When / Then
-        assertThat(ledger.newestFirst(USER, ids, _ -> true, PageRequest.of(0, 50)).getContent()).extracting(HoldingEntry::id)
+        assertThat(ledger.newestFirst(USER, ids, ALL_ENTRIES, PageRequest.of(0, 50)).getContent()).extracting(HoldingEntry::id)
                 .containsExactly("buy", "transfer", "allotment");
     }
 
@@ -110,7 +113,7 @@ class HoldingLedgerTest {
         List<String> ids = Collections.nCopies(201, "id");
 
         // When / Then
-        assertThatThrownBy(() -> ledger.newestFirst(USER, ids, _ -> true, PageRequest.of(0, 50)))
+        assertThatThrownBy(() -> ledger.newestFirst(USER, ids, ALL_ENTRIES, PageRequest.of(0, 50)))
                 .isInstanceOf(BadRequestException.class).hasMessage("Ask for at most 200 entries at once, not 201");
     }
 

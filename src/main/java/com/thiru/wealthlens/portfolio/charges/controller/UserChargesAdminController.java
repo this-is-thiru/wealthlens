@@ -7,6 +7,8 @@ import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeReconciliationService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import java.util.List;
 import java.util.Map;
@@ -30,11 +32,13 @@ public class UserChargesAdminController {
     private final UserChargeService userChargeService;
     private final ChargeReconciliationService chargeReconciliationService;
     private final AccountHolders accountHolders;
+    private final InstrumentService instrumentService;
 
     @PreAuthorize("hasRole('SUPER_USER')")
     @GetMapping("/transaction/{transactionId}")
     public ChargeBreakdownResponse contractNote(@PathVariable String email, @PathVariable String transactionId) {
-        return ChargeBreakdownResponse.from(userChargeService.findForTransaction(email, transactionId));
+        return ChargeBreakdownResponse.from(userChargeService.findForTransaction(email, transactionId),
+                chargeReconciliationService.enteredCharges(email, transactionId));
     }
 
     @PreAuthorize("hasRole('SUPER_USER')")
@@ -42,7 +46,8 @@ public class UserChargesAdminController {
     public List<UserChargeResponse> gaps(@PathVariable String email) {
         List<UserChargeEntity> gaps = userChargeService.findGaps(email);
         Map<String, String> names = accountHolders.names(gaps.stream().map(UserChargeEntity::getAccountHolderId).toList());
-        return gaps.stream().map(charge -> UserChargeResponse.from(charge, names)).toList();
+        Map<String, InstrumentLabel> labels = instrumentService.labelsOf(UserChargeEntity.stockCodes(gaps));
+        return gaps.stream().map(charge -> UserChargeResponse.from(charge, names, labels)).toList();
     }
 
     @PreAuthorize("hasRole('SUPER_USER')")

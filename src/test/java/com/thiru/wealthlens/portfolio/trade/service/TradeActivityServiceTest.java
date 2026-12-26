@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.StockRealisedProfit;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityGroup;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityResponse;
@@ -38,6 +39,9 @@ class TradeActivityServiceTest {
     private static final LocalDate DECEMBER = LocalDate.of(2024, 12, 2);
     private static final LocalDate APRIL = LocalDate.of(2025, 4, 10);
     private static final LocalDate MAY = LocalDate.of(2025, 5, 12);
+
+    @Mock
+    private InstrumentService instrumentService;
 
     @Mock
     private HoldingLedger holdingLedger;

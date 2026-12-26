@@ -32,7 +32,7 @@ class ChargeTotalsServiceTest {
     private static final String EMAIL = "totals@example.com";
     private static final LocalDate FROM = LocalDate.of(2025, 4, 1);
     private static final LocalDate TO = LocalDate.of(2025, 6, 30);
-    private static final ChargeHistoryFilter FILTER = new ChargeHistoryFilter(FROM, TO, AssetType.EQUITY, "holder-1", "infy", true);
+    private static final ChargeHistoryFilter FILTER = new ChargeHistoryFilter(FROM, TO, AssetType.EQUITY, "holder-1", "infy", true, null);
 
     @Mock
     private UserChargeService userChargeService;
@@ -45,10 +45,10 @@ class ChargeTotalsServiceTest {
 
     @Test
     void totals_whenSeveralTradesShareACode_addsEachCodeAndCountsTheRowWithoutAFigure() {
-        // Given -- 12.38 + 21.50 charged on two trades, and a third no rate card priced
-        givenHistory(charge(12.38, ChargeResolution.RESOLVED, Map.of("STT", 10.0, "GST", 2.38)),
-                charge(21.50, ChargeResolution.RESOLVED, Map.of("STT", 21.0, "OLD_FEE", 0.50)),
-                charge(0, ChargeResolution.NO_SCHEDULE, Map.of()));
+        // Given -- 12.38 + 21.50 charged on two trades, and a third no rate card priced; worth 10,000 + 21,000 + 4,000
+        givenHistory(worth(10_000, charge(12.38, ChargeResolution.RESOLVED, Map.of("STT", 10.0, "GST", 2.38))),
+                worth(21_000, charge(21.50, ChargeResolution.RESOLVED, Map.of("STT", 21.0, "OLD_FEE", 0.50))),
+                worth(4_000, charge(0, ChargeResolution.NO_SCHEDULE, Map.of())));
         when(chargeCatalogueRepository.findAll()).thenReturn(List.of(entry("STT", ChargeCategory.STATUTORY), entry("GST", ChargeCategory.TAX)));
 
         // When
@@ -58,6 +58,8 @@ class ChargeTotalsServiceTest {
         assertThat(totals.charges()).isEqualTo(3);
         assertThat(totals.withoutFigure()).isEqualTo(1);
         assertMoney(33.88, totals.totalCharges());
+        assertMoney(35_000, totals.turnover());
+        assertMoney(4_000, totals.turnoverWithoutFigure());
         assertThat(totals.byCode()).extracting(ChargeCodeTotal::code).containsExactly("STT", "GST", "OLD_FEE");
         assertThat(totals.byCode()).extracting(ChargeCodeTotal::category).containsExactly(ChargeCategory.STATUTORY, ChargeCategory.TAX, null);
         assertMoney(31.0, totals.byCode().getFirst().amount());
@@ -90,6 +92,11 @@ class ChargeTotalsServiceTest {
         charge.setTotalCharges(total);
         charge.setResolution(resolution);
         charge.setAmountByCode(amounts);
+        return charge;
+    }
+
+    private static UserChargeEntity worth(double turnover, UserChargeEntity charge) {
+        charge.setTurnover(turnover);
         return charge;
     }
 

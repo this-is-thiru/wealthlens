@@ -73,6 +73,15 @@ public record ChargeContext(
         return attributes == null ? Optional.empty() : Optional.ofNullable((InstrumentKind) attributes.get(INSTRUMENT_KIND));
     }
 
+    /** Sell the original lot on the purchase day. Only the disposal price and turnover change (W-778). */
+    public ChargeContext soldAtOnce(double salePrice) {
+        Map<AmountBasis, Double> amounts = salePrice == price ? baseAmounts
+                : Map.of(AmountBasis.TURNOVER, salePrice * quantity * lotSize);
+        return new ChargeContext(email, null, null, stockCode, accountHolderId, brokerName, assetType, segment, exchange, planCode,
+                ChargeEvent.SELL, transactionDate, null, quantity, salePrice, lotSize, amounts,
+                List.of(new LotSlice(quantity, transactionDate, price, null, null)), attributes);
+    }
+
     /** The same event carrying {@code replacement} as its attributes. */
     public ChargeContext withAttributes(Map<String, Object> replacement) {
         return new ChargeContext(email, transactionId, orderId, stockCode, accountHolderId, brokerName, assetType, segment, exchange,

@@ -163,7 +163,7 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
         body.put("accountHolderId", ravi);
         ok(call(OWNER, HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", body));
         ok(call(OWNER, HttpMethod.POST, "/api/v1/me/charges/charge-accounts", Map.of("accountHolderId", ravi, "brokerName", "ZERODHA",
-                "dematAccountId", "DP-1", "amcFrequency", "ANNUALLY")));
+                "dematAccountId", "1208160000000001", "amcFrequency", "ANNUALLY")));
 
         // When
         JsonNode renamed = json(call(OWNER, HttpMethod.PUT, ROUTE + "/" + ravi, Map.of("name", "Ravi Kumar")));

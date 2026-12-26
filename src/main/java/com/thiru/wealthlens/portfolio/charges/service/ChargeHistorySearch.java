@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.charges.service;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeHistoryFilter;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.entity.query.FilterOperation;
@@ -37,7 +38,16 @@ record ChargeHistorySearch(String email, ChargeHistoryFilter filter) {
             filters.add(QueryFilter.builder().filterKey("resolution").operation(FilterOperation.CONTAINS)
                     .values(List.copyOf(ChargeResolution.UNRESOLVED)).build());
         }
-        return QueryBuilder.build(UserMail.from(email), UserChargeEntity.SEARCHABLE_FIELDS, filters);
+        Specification<UserChargeEntity> history = QueryBuilder.build(UserMail.from(email), UserChargeEntity.SEARCHABLE_FIELDS, filters);
+        if (filter.instrumentKind() == null) {
+            return history;
+        }
+        return history.and((charge, query, criteria) -> {
+            var codes = query.subquery(String.class);
+            var instrument = codes.from(InstrumentEntity.class);
+            codes.select(instrument.get("stockCode")).where(criteria.equal(instrument.get("kind"), filter.instrumentKind()));
+            return charge.get("stockCode").in(codes);
+        });
     }
 
     private static QueryFilter filter(String filterKey, FilterOperation operation, Object value) {

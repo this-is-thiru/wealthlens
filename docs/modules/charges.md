@@ -32,15 +32,18 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
 | `POST /api/v1/me/charges/simulate` | me | `ChargeSimulationRequest` → `ChargeBreakdownResponse`; writes nothing | `controller/ChargeSimulationController.java:37` – `:40`; `service/ChargeSimulationService.java:60` – `:75` |
+| `POST /api/v1/me/charges/simulate/rate-cards` | me | `ChargeSimulationRequest` → `ApplicableRateCards` with the broker and statutory cards for that event and date. Either card can be absent independently (W-780). | `ChargeSimulationService.rateCards` |
+| `POST /api/v1/me/charges/simulate/brokers` | me | `BrokerComparisonRequest` → a `BrokerComparison` for each broker asked: its charges and, for a buy, the price that covers buying and selling after repricing the sale (W-771, W-778); writes nothing | `ChargeSimulationController.compareBrokers`; `ChargeSimulationService.compareBrokers` |
 | `GET /api/v1/me/charges/charge-schedules/{scheduleCode}` | me | → `ChargeScheduleResponse` | `controller/ChargeScheduleController.java:34` – `:37` |
 | `GET /api/v1/me/charges/charge-schedules?broker=` | me | → every card of that broker, newest start first | `ChargeScheduleController.java:39` – `:42`; `repository/ChargeScheduleRepository.java:52` |
 | `GET /api/v1/me/charges/charge-schedules/unverified` | me | → cards never checked, or checked more than 90 days ago | `ChargeScheduleController.java:51` – `:54`; `service/ChargeScheduleService.java:54`, `:114` – `:117` |
 | `GET /api/v1/me/charges/charge-catalogue` | me | → the active codes, sorted by code | `ChargeScheduleController.java:56` – `:59`; `service/ChargeCatalogueService.java:30` – `:34` |
-| `POST /api/v1/me/charges/charge-accounts` | me | `ChargeAccountRequest` → `ChargeAccountResponse`; registers or updates by broker and demat id | `controller/ChargeAccountController.java:30` – `:33`; `service/ChargeAccountService.java:34` – `:54` |
-| `GET /api/v1/me/charges/charge-accounts` | me | → the caller's accounts | `ChargeAccountController.java:35` – `:38` |
-| `GET /api/v1/me/charges/user-charges?from=&to=&assetType=&search=&gapsOnly=&accountHolderId=` | me | → a page of `UserChargeResponse`, newest trade date first, the id breaking a tie; `search` keeps rows whose stock, trade id, broker or rate card contains it (W-660), `gapsOnly=true` those the engine could not fully price (W-664) | `controller/UserChargesController.java:45` – `:53`; `service/UserChargeService.java:78` – `:94` |
-| `GET /api/v1/me/charges/user-charges/totals`, with the history's parameters (`ChargeHistoryFilter`, W-743) | me | → what the history adds up to over the same filters, by charge code (W-648) | `UserChargesController.totals`; `service/ChargeTotalsService.java` |
-| `GET /api/v1/me/charges/user-charges/transaction/{transactionId}` | me | → that trade's contract note | `UserChargesController.java:56` – `:59` |
+| `POST /api/v1/me/charges/charge-accounts` | me | `ChargeAccountRequest` → `ChargeAccountResponse`; registers a new account, and refuses one whose broker and demat id are on file (W-772) | `ChargeAccountController.register`; `ChargeAccountService.register` |
+| `PUT /api/v1/me/charges/charge-accounts/{accountId}` | me | `ChargeAccountChanges` → `ChargeAccountResponse`; changes all but the broker, the number and what was billed (W-772) | `ChargeAccountController.change`; `ChargeAccountService.change` |
+| `GET /api/v1/me/charges/charge-accounts` | me | → the caller's accounts with `nextFee` estimates (W-779) | `ChargeAccountController.accounts`, `AmcChargeService.nextFee` |
+| `GET /api/v1/me/charges/user-charges?from=&to=&assetType=&instrumentKind=&search=&gapsOnly=&accountHolderId=` | me | → a page of `UserChargeResponse` with each stock’s current `instrumentKind` when known. History and totals accept the same optional kind filter before paging (W-777). The order is newest trade date first, the id breaking a tie; `search` keeps rows whose stock, trade id, broker or rate card contains it (W-660), `gapsOnly=true` those the engine could not fully price (W-664) | `controller/UserChargesController.java:45` – `:53`; `service/UserChargeService.java:78` – `:94` |
+| `GET /api/v1/me/charges/user-charges/totals`, with the history's parameters (`ChargeHistoryFilter`, W-743) | me | → what the history adds up to over the same filters, by charge code (W-648), and what was traded, with the part whose charge is not known (W-768) | `UserChargesController.totals`; `service/ChargeTotalsService.java` |
+| `GET /api/v1/me/charges/user-charges/transaction/{transactionId}` | me | → that trade's contract note, with the charge the user typed (W-770) | `UserChargesController.java:56` – `:59` |
 | `GET /api/v1/me/charges/user-charges/gaps` | me | → rows the engine could not fully price | `UserChargesController.java:68` – `:71`; `UserChargeService.java:97` – `:99` |
 | `GET /api/v1/me/charges/user-charges/reconciliation` | me | → computed against entered, per trade | `UserChargesController.java:84` – `:87` |
 | `GET /api/v1/me/charges/user-charges/reconciliation/totals`, `…/rows?only=` | me | → that report's totals, and a page of its rows, all or only the `DIFFERENT` or `UNRESOLVED` ones (W-665) | `UserChargesController.reconciliationTotals`, `reconciliationRows` |
@@ -184,6 +187,17 @@ existing one overwritten — **even when nothing was charged**, so the gap shows
 A pricing failure is rethrown naming the trade, and the trade is not saved (W-382b, D-1090). On a V2 buy, a computation that has a figure
 replaces the entered charges as the lot's cost (`portfolio/trade/service/PortfolioService.java:571` – `:574`; `dto/context/ChargeComputation.java:37`
 – `:39`).
+
+**Broker comparisons (W-778).** On a purchase, `sellingCharges` quotes a same-day sale at the original price.
+For `breakEvenPrice`, divide the purchase outlay plus the estimated sale fee by the units and round up to four decimals.
+Reprice the sale at that price, preserving the lot's original cost. Repeat until proceeds cover the outlay and the new sale fee.
+Return no estimate after 12 unsuccessful quotes, when either side is unresolved or when a stated basis cannot be inferred from price.
+The result covers both legs. A discontinuous card can have a lower covering price.
+
+**Maintenance estimate (W-779).** The account list estimates one cycle from the day after the last covered day, or from opening.
+The period ends a day before the next quarterly or annual anniversary of that start. The admin chooses the actual billing day.
+An inactive account or one without a known start has no estimate. An unresolved charge gives a resolution and no amount.
+The estimate uses the same engine and account facts as billing and records nothing.
 
 **The AMC cycle** (`AmcChargeService.java:69` – `:160`): every `ACTIVE` account of the frequency whose `last_billed_through` is before
 `billedThrough`, minus accounts held for erasure (`:87` – `:90`; `repository/ChargeAccountRepository.java:24` – `:26`). Each is priced as an

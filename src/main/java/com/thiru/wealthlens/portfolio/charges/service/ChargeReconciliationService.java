@@ -99,6 +99,12 @@ public class ChargeReconciliationService {
                 transactionsWithoutComputation);
     }
 
+    /** What the user typed as one trade's charge; empty where nothing was typed, which is stored as nil, or the trade is gone (W-770). */
+    public Optional<Double> enteredCharges(String email, String transactionId) {
+        return transactionRepository.findById(transactionId).filter(transaction -> transaction.getEmail().equals(email))
+                .map(TransactionEntity::getBrokerCharges).filter(entered -> entered != 0);
+    }
+
     /** A page of the report's rows, of one kind when asked. A row compares two tables, so it is made before it can be picked (W-665). */
     public Page<ChargeReconciliationResponse.Row> rows(String email, Optional<ReconciliationRowKind> only, Pageable pageable) {
         List<ChargeReconciliationResponse.Row> asked = reconcile(email).rows().stream()

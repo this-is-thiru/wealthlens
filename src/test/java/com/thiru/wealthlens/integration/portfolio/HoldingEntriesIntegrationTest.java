@@ -9,6 +9,9 @@ import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
+import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import java.io.ByteArrayInputStream;
@@ -48,6 +51,9 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private CorporateActionService corporateActionService;
+
+    @Autowired
+    private InstrumentRepository instruments;
 
     @BeforeEach
     void registerTheTradedIsins() {
@@ -126,6 +132,96 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
         assertThat(firstQuarter.get("entries").asInt()).isEqualTo(2);
         assertMoney(1000.0, firstQuarter.get("boughtRupees").asDouble());
         assertThat(firstQuarter.get("lastDate").asString()).isEqualTo("2025-03-10");
+    }
+
+    @Test
+    void allocation_whenAnEquityKindIsMissing_keepsItSeparateFromSharesAndFunds() {
+        // Given — 300 in shares, 100 in an ETF and 100 unclassified, all bought before the register was updated
+        buyEquities();
+
+        // When
+        JsonNode combined = get(PORTFOLIO + "/analytics/asset-allocation");
+        JsonNode split = get(PORTFOLIO + "/analytics/asset-allocation?splitByKind=true");
+
+        // Then
+        assertThat(combined.size()).isOne();
+        assertMoney(500, combined.get(0).get("investedValue").asDouble());
+        assertThat(split.size()).isEqualTo(3);
+        assertMoney(300, ofKind(split, "COMPANY_SHARE").get("investedValue").asDouble());
+        assertThat(ofKind(split, "COMPANY_SHARE").get("percentage").asDouble()).isEqualTo(60.0);
+        assertThat(ofKind(split, "EXCHANGE_TRADED_FUND").get("percentage").asDouble()).isEqualTo(20.0);
+        assertThat(split.valueStream().filter(row -> !row.path("instrumentKind").isString()).count()).isOne();
+    }
+
+    @Test
+    void stocks_whenTheRegisterDistinguishesFunds_namesTheKindOnTheHoldingAndItsLots() {
+        // Given
+        buyEquities();
+
+        // When
+        JsonNode stocks = get(PORTFOLIO + "/stocks");
+        JsonNode lots = get(PORTFOLIO + "/stocks/FUND");
+
+        // Then
+        assertThat(holdingOf(stocks, "FUND", "ZERODHA").get("instrumentKind").asString()).isEqualTo("EXCHANGE_TRADED_FUND");
+        assertThat(holdingOf(stocks, "OTHER", "ZERODHA").path("instrumentKind").isString()).isFalse();
+        assertThat(lots.get(0).get("instrumentKind").asString()).isEqualTo("EXCHANGE_TRADED_FUND");
+    }
+
+    @Test
+    void tradeActivity_whenEquitiesDifferByKind_splitsBothSidesAndKeepsTheTypeTotal() {
+        // Given
+        buyEquities();
+        trade("FUND", "SELL", 1, 110, "2025-03-10");
+
+        // When
+        JsonNode activity = get(PORTFOLIO + "/analytics/trade-activity");
+        JsonNode grouped = activity.get("byInstrumentKind");
+
+        // Then
+        assertThat(activity.get("byAssetType").size()).isOne();
+        assertMoney(500, activity.get("byAssetType").get(0).get("boughtRupees").asDouble());
+        assertThat(grouped.size()).isEqualTo(3);
+        JsonNode fund = ofKind(grouped, "EXCHANGE_TRADED_FUND");
+        assertMoney(100, fund.get("boughtRupees").asDouble());
+        assertMoney(110, fund.get("soldRupees").asDouble());
+    }
+
+    @Test
+    void entries_whenInstrumentKindIsGiven_narrowThePageTotalsIdsAndWorkbookTogether() throws IOException {
+        // Given
+        buyEquities();
+        String movement = credit(MovementReasonCode.IPO_CREDIT);
+        classify("IPO_CREDIT", InstrumentKind.REIT);
+        String filter = "instrumentKind=REIT";
+
+        // When / Then
+        assertNarrowedTo(filter, List.of("IPO_CREDIT"));
+        assertNarrowedTo(filter + "&kind=TRADE", List.of());
+        assertThat(get(PORTFOLIO + "/holding-entries/totals?" + filter).get("entries").asInt()).isOne();
+        assertThat(get(PORTFOLIO + "/holding-entries?instrumentKind=INVIT&ids=" + movement).get("content").size()).isZero();
+        assertThat(get(PORTFOLIO + "/holding-entries?instrumentKind=COMPANY_SHARE&size=1")
+                .get("content").get(0).get("stockCode").asString()).isEqualTo("BOUGHT");
+    }
+
+    private void buyEquities() {
+        registerIsins("FUND", "OTHER");
+        trade("BOUGHT", "BUY", 3, 100, "2025-01-10");
+        trade("FUND", "BUY", 1, 100, "2025-01-11");
+        trade("OTHER", "BUY", 1, 100, "2025-01-12");
+        classify("BOUGHT", InstrumentKind.COMPANY_SHARE);
+        classify("FUND", InstrumentKind.EXCHANGE_TRADED_FUND);
+    }
+
+    private void classify(String code, InstrumentKind kind) {
+        InstrumentEntity instrument = instruments.findById(code).orElseThrow();
+        instrument.is(kind);
+        instruments.save(instrument);
+    }
+
+    private static JsonNode ofKind(JsonNode rows, String kind) {
+        return rows.valueStream().filter(row -> row.path("instrumentKind").isString()
+                && kind.equals(row.get("instrumentKind").asString())).findFirst().orElseThrow();
     }
 
     private void assertNarrowedTo(String query, List<String> stockCodes) throws IOException {

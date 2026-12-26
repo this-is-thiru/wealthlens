@@ -12,6 +12,8 @@ import com.thiru.wealthlens.portfolio.charges.service.ChargeReconciliationServic
 import com.thiru.wealthlens.portfolio.charges.service.ChargeTotalsService;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import java.util.List;
@@ -41,13 +43,15 @@ public class UserChargesController {
     private final ChargeReconciliationService chargeReconciliationService;
     private final ChargeTotalsService chargeTotalsService;
     private final AccountHolders accountHolders;
+    private final InstrumentService instrumentService;
 
     /** Charge history, newest first. */
     @GetMapping
     public PagedModel<UserChargeResponse> history(@CallerEmail String email, @ParameterObject ChargeHistoryFilter filter, Pageable pageable) {
         Page<UserChargeEntity> charges = userChargeService.searchHistory(email, filter, pageable);
         Map<String, String> names = accountHolders.names(charges.map(UserChargeEntity::getAccountHolderId).getContent());
-        return new PagedModel<>(charges.map(charge -> UserChargeResponse.from(charge, names)));
+        Map<String, InstrumentLabel> labels = instrumentService.labelsOf(UserChargeEntity.stockCodes(charges.getContent()));
+        return new PagedModel<>(charges.map(charge -> UserChargeResponse.from(charge, names, labels)));
     }
 
     /** What the history adds up to over the same filters, so its table can be read a page at a time (W-648, W-743). */
@@ -59,7 +63,8 @@ public class UserChargesController {
     /** The contract note for one trade, line by line. */
     @GetMapping("/transaction/{transactionId}")
     public ChargeBreakdownResponse contractNote(@CallerEmail String email, @PathVariable String transactionId) {
-        return ChargeBreakdownResponse.from(userChargeService.findForTransaction(email, transactionId));
+        return ChargeBreakdownResponse.from(userChargeService.findForTransaction(email, transactionId),
+                chargeReconciliationService.enteredCharges(email, transactionId));
     }
 
     /**
@@ -73,7 +78,8 @@ public class UserChargesController {
     public List<UserChargeResponse> gaps(@CallerEmail String email) {
         List<UserChargeEntity> gaps = userChargeService.findGaps(email);
         Map<String, String> names = accountHolders.names(gaps.stream().map(UserChargeEntity::getAccountHolderId).toList());
-        return gaps.stream().map(charge -> UserChargeResponse.from(charge, names)).toList();
+        Map<String, InstrumentLabel> labels = instrumentService.labelsOf(UserChargeEntity.stockCodes(gaps));
+        return gaps.stream().map(charge -> UserChargeResponse.from(charge, names, labels)).toList();
     }
 
     /**

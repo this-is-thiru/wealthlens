@@ -19,6 +19,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeCategory;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeRuleSource;
+import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeLine;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
@@ -63,12 +64,35 @@ class AmcChargeServiceTest {
     @Mock
     private HeldAccounts heldAccounts;
 
+    @Mock
+    private ChargeEngine chargeEngine;
+
     private AmcChargeService service;
 
     @BeforeEach
     void setUp() {
         service = new AmcChargeService(chargeAccountRepository, userChargeService,
-                heldAccounts);
+                heldAccounts, chargeEngine);
+    }
+
+    @Test
+    void nextFee_whenTheFirstCycleHasNoCard_reportsThePeriodWithoutInventingAnAmount() {
+        // Given — opened on 1 April 2024 and billed annually
+        ChargeAccountEntity account = account(DEMAT, null);
+        when(chargeEngine.compute(any())).thenReturn(ChargeComputation.empty(ChargeResolution.NO_SCHEDULE));
+
+        // When
+        var estimate = service.nextFee(account).orElseThrow();
+
+        // Then
+        assertThat(estimate.billedThrough()).isEqualTo(LocalDate.of(2025, 3, 31));
+        assertThat(estimate.amount()).isEmpty();
+        assertThat(estimate.resolution()).isEqualTo(ChargeResolution.NO_SCHEDULE);
+        account.setOpenedOn(null);
+        assertThat(service.nextFee(account)).isEmpty();
+        account.setOpenedOn(LocalDate.of(2024, 4, 1));
+        account.setStatus(EntityStatus.INACTIVE);
+        assertThat(service.nextFee(account)).isEmpty();
     }
 
     @Test

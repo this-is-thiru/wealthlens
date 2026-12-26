@@ -9,6 +9,7 @@ import com.thiru.wealthlens.shared.web.AdminApi;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -63,6 +64,6 @@ public class AmcCycleController {
 
     private List<ChargeAccountResponse> named(List<ChargeAccountEntity> accounts) {
         Map<String, String> names = accountHolders.names(accounts.stream().map(ChargeAccountEntity::getAccountHolderId).toList());
-        return accounts.stream().map(account -> ChargeAccountResponse.from(account, names)).toList();
+        return accounts.stream().map(account -> ChargeAccountResponse.from(account, names, Optional.empty())).toList();
     }
 }

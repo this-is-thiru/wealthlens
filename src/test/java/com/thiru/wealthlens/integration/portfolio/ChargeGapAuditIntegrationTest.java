@@ -142,7 +142,7 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
         // Given -- a Zerodha account billed annually; the card's AMC is ₹300 and the statutory card adds GST 18 %
         Map<String, Object> account = new HashMap<>();
         account.put("brokerName", "ZERODHA");
-        account.put("dematAccountId", "DEMAT-AUDIT");
+        account.put("dematAccountId", "1208160000000009");
         account.put("openedOn", "2025-04-01");
         account.put("amcFrequency", "ANNUALLY");
         account.put("status", "ACTIVE");

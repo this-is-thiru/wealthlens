@@ -5,12 +5,21 @@ import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.dto.context.LotSlice;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
+import com.thiru.wealthlens.portfolio.charges.dto.request.BrokerComparisonRequest;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeSimulationRequest;
+import com.thiru.wealthlens.portfolio.charges.dto.response.ApplicableRateCards;
+import com.thiru.wealthlens.portfolio.charges.dto.response.BrokerComparison;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeBreakdownResponse;
+import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeScheduleResponse;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
+import com.thiru.wealthlens.portfolio.charges.engine.ChargeScheduleResolver;
+import com.thiru.wealthlens.portfolio.charges.engine.InstrumentAttributes;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -55,14 +64,34 @@ public class ChargeSimulationService {
      */
     private static final BigDecimal LOT_QUANTITY_TOLERANCE = new BigDecimal("0.0001");
 
+    /** A fund is priced to four decimals. */
+    private static final int PRICE_DECIMALS = 4;
+
+    /** Bound repeated engine calls even for a card whose fees increase faster than proceeds. */
+    private static final int MAX_SALE_QUOTES = 12;
+
+    private final ChargeScheduleResolver scheduleResolver;
+    private final InstrumentAttributes instrumentAttributes;
     private final ChargeEngine chargeEngine;
     private final AccountHolders accountHolders;
 
-    public ChargeBreakdownResponse simulate(String email, ChargeSimulationRequest request) {
-        validate(request);
-        Optional.ofNullable(request.getAccountHolderId()).ifPresent(holderId -> accountHolders.resolve(email, Optional.of(holderId)));
+    /** Resolve each card independently so the user can still see statutory rates for a broker with no card. */
+    public ApplicableRateCards rateCards(String email, ChargeSimulationRequest request) {
+        ChargeContext context = instrumentAttributes.describe(singleBrokerTrade(email, request));
+        return new ApplicableRateCards(scheduleResolver.resolve(context).map(ChargeScheduleResponse::from),
+                scheduleResolver.resolveStatutory(context).map(ChargeScheduleResponse::from));
+    }
 
-        ChargeContext context = toContext(email, request);
+    private ChargeContext singleBrokerTrade(String email, ChargeSimulationRequest request) {
+        validate(request);
+        require(request.getBrokerName() != null, "brokerName is required to pick a rate card");
+        requireOwnHolder(email, request);
+
+        return toContext(email, request, request.getBrokerName());
+    }
+
+    public ChargeBreakdownResponse simulate(String email, ChargeSimulationRequest request) {
+        ChargeContext context = singleBrokerTrade(email, request);
         ChargeComputation computation = chargeEngine.compute(context);
 
         log.debug("Simulated {} {} on {} for {}: {} charged across {} lines",
@@ -72,11 +101,60 @@ public class ChargeSimulationService {
         return ChargeBreakdownResponse.from(computation);
     }
 
+    /** @throws BadRequestException if the trade names a broker too, since which was meant is not known */
+    public List<BrokerComparison> compareBrokers(String email, BrokerComparisonRequest request) {
+        ChargeSimulationRequest trade = request.trade();
+        validate(trade);
+        require(trade.getBrokerName() == null, "Name the brokers in brokerNames alone, not on the trade");
+        requireOwnHolder(email, trade);
+        return request.brokerNames().stream().distinct().map(broker -> compared(toContext(email, trade, broker))).toList();
+    }
+
+    private BrokerComparison compared(ChargeContext context) {
+        ChargeComputation charges = chargeEngine.compute(context);
+        Optional<Double> selling = context.event() != ChargeEvent.BUY || charges.resolution().isUnresolved() ? Optional.empty()
+                : Optional.of(chargeEngine.compute(context.soldAtOnce(context.price()))).filter(sale -> !sale.resolution().isUnresolved())
+                        .map(ChargeComputation::total);
+        return new BrokerComparison(context.brokerName(), ChargeBreakdownResponse.from(charges), selling,
+                selling.flatMap(sale -> breakEvenPrice(context, charges.total(), sale)));
+    }
+
+    /** A stated premium or settlement amount does not say how it changes with price. Never replace it with turnover. */
+    private Optional<Double> breakEvenPrice(ChargeContext bought, double buying, double selling) {
+        if (bought.baseAmounts().size() != 1
+                || Double.compare(bought.amount(AmountBasis.TURNOVER), bought.price() * bought.quantity() * bought.lotSize()) != 0
+                || !bought.baseAmounts().containsKey(AmountBasis.TURNOVER)) {
+            return Optional.empty();
+        }
+        BigDecimal units = BigDecimal.valueOf(bought.quantity()).multiply(BigDecimal.valueOf(bought.lotSize()));
+        BigDecimal cost = BigDecimal.valueOf(bought.price()).multiply(units).add(BigDecimal.valueOf(buying));
+        BigDecimal required = cost.add(BigDecimal.valueOf(selling));
+        for (int attempt = 0; attempt < MAX_SALE_QUOTES; attempt++) {
+            BigDecimal price = required.divide(units, PRICE_DECIMALS, RoundingMode.CEILING);
+            double quote = price.doubleValue();
+            if (!Double.isFinite(quote) || !Double.isFinite(quote * bought.quantity() * bought.lotSize())) {
+                return Optional.empty();
+            }
+            ChargeComputation sale = chargeEngine.compute(bought.soldAtOnce(quote));
+            if (sale.resolution().isUnresolved()) {
+                return Optional.empty();
+            }
+            required = cost.add(BigDecimal.valueOf(sale.total()));
+            if (BigDecimal.valueOf(quote).multiply(units).compareTo(required) >= 0) {
+                return Optional.of(quote);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private void requireOwnHolder(String email, ChargeSimulationRequest request) {
+        Optional.ofNullable(request.getAccountHolderId()).ifPresent(holderId -> accountHolders.resolve(email, Optional.of(holderId)));
+    }
+
     private static void validate(ChargeSimulationRequest request) {
         if (request == null) {
             throw new BadRequestException("A trade to simulate must be supplied");
         }
-        require(request.getBrokerName() != null, "brokerName is required to pick a rate card");
         require(request.getAssetType() != null, "assetType is required to pick a rate card");
         require(request.getEvent() != null, "event is required: a charge applies to a buy or a sell, not to both");
         require(request.getTransactionDate() != null,
@@ -91,13 +169,14 @@ public class ChargeSimulationService {
 
     /**
      * A buy or a sell names its scrip: without it no instrument is found, so a scheme's own charge, such as an exit load,
-     * would be silently absent (W-365). An account event such as an AMC cycle names none.
+     * would be silently absent (W-365). An account event such as an AMC cycle names none, and a share may leave it out: its charges are
+     * the broker's and the law's, never its own (W-771). An exchange-traded fund, also {@code EQUITY}, is then priced as a share.
      */
     private static void requireStockOnATrade(ChargeSimulationRequest request) {
         boolean isTrade = request.getEvent() == ChargeEvent.BUY || request.getEvent() == ChargeEvent.SELL;
         boolean namesStock = request.getStockCode() != null && !request.getStockCode().isBlank();
-        require(!isTrade || namesStock,
-                "stockCode is required on a BUY or a SELL: it finds the scheme's own charges, such as an exit load");
+        require(!isTrade || namesStock || request.getAssetType() == AssetType.EQUITY,
+                "stockCode is required on a BUY or a SELL of anything but a share: it finds the scheme's own charges, such as an exit load");
     }
 
     /**
@@ -149,16 +228,16 @@ public class ChargeSimulationService {
         }
     }
 
-    private static ChargeContext toContext(String email, ChargeSimulationRequest request) {
+    private static ChargeContext toContext(String email, ChargeSimulationRequest request, BrokerName brokerName) {
         int lotSize = request.getLotSize() > 0 ? request.getLotSize() : 1;
 
         return new ChargeContext(
                 email,
                 null,
                 request.getOrderId(),
-                request.getStockCode(),
+                Optional.ofNullable(request.getStockCode()).filter(code -> !code.isBlank()).orElse(null),
                 request.getAccountHolderId(),
-                request.getBrokerName(),
+                brokerName,
                 request.getAssetType(),
                 request.getSegment(),
                 request.getExchange(),

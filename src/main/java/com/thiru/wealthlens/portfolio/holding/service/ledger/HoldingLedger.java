@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.holding.service.ledger;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingAcquisition;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryTotals;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingEntryKind;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferEntity;
@@ -11,6 +12,8 @@ import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferLotRepos
 import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
@@ -22,8 +25,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -52,6 +55,7 @@ public class HoldingLedger {
     private final CustodyTransferRepository custodyTransferRepository;
     private final CustodyTransferLotRepository custodyTransferLotRepository;
     private final UserChargeService userChargeService;
+    private final InstrumentService instrumentService;
 
     /** Every live entry, oldest first; within a day movements, then transfers, then trades in the order they were made. */
     public List<HoldingEntry> entriesOf(String email) {
@@ -72,17 +76,32 @@ public class HoldingLedger {
         return List.copyOf(entries);
     }
 
-    /** What all the wanted entries add up to, not one page of them (W-715). */
-    public HoldingEntryTotals totals(String email, Predicate<HoldingEntry> wanted) {
-        return HoldingEntryTotals.of(entriesOf(email).stream().filter(wanted).toList());
+    /** Apply the same selection before paging, adding the totals or exporting the workbook. */
+    public List<HoldingEntry> entriesOf(String email, HoldingEntryFilter filter) {
+        return matching(entriesOf(email), filter);
     }
 
-    public Page<HoldingEntry> newestFirst(String email, Predicate<HoldingEntry> wanted, Pageable pageable) {
-        return page(entriesOf(email).reversed().stream().filter(wanted).toList(), pageable);
+    private List<HoldingEntry> matching(List<HoldingEntry> entries, HoldingEntryFilter filter) {
+        List<HoldingEntry> candidates = entries.stream().filter(filter.matchingEntryFields()).toList();
+        if (filter.instrumentKind() == null) {
+            return candidates;
+        }
+        Map<String, InstrumentKind> kinds = instrumentService.kindsOf(candidates.stream().map(HoldingEntry::stockCode)
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
+        return candidates.stream().filter(entry -> kinds.get(entry.stockCode()) == filter.instrumentKind()).toList();
+    }
+
+    /** What all the wanted entries add up to, not one page of them (W-715). */
+    public HoldingEntryTotals totals(String email, HoldingEntryFilter filter) {
+        return HoldingEntryTotals.of(entriesOf(email, filter));
+    }
+
+    public Page<HoldingEntry> newestFirst(String email, HoldingEntryFilter filter, Pageable pageable) {
+        return page(entriesOf(email, filter).reversed(), pageable);
     }
 
     /** The user's live entries among these ids, newest first (W-668); an id that is unknown, voided or another user's is left out. */
-    public Page<HoldingEntry> newestFirst(String email, Collection<String> ids, Predicate<HoldingEntry> wanted, Pageable pageable) {
+    public Page<HoldingEntry> newestFirst(String email, Collection<String> ids, HoldingEntryFilter filter, Pageable pageable) {
         if (ids.size() > MOST_IDS) {
             throw new BadRequestException("Ask for at most " + MOST_IDS + " entries at once, not " + ids.size());
         }
@@ -90,7 +109,7 @@ public class HoldingLedger {
                 securityMovementRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList(),
                 custodyTransferRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList(),
                 transactionRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList());
-        return page(entries.reversed().stream().filter(wanted).toList(), pageable);
+        return page(matching(entries, filter).reversed(), pageable);
     }
 
     private static Page<HoldingEntry> page(List<HoldingEntry> entries, Pageable pageable) {

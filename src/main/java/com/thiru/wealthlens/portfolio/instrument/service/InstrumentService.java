@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.instrument.service;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentChoice;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentResponse;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
@@ -157,6 +158,13 @@ public class InstrumentService {
     public Map<String, InstrumentKind> kindsOf(Collection<String> stockCodes) {
         return instrumentRepository.findAllById(stockCodes).stream().filter(instrument -> instrument.getKind() != null)
                 .collect(Collectors.toMap(InstrumentEntity::getStockCode, InstrumentEntity::getKind));
+    }
+
+    /** Read the name and kind for a page of charges together (W-769, W-777). */
+    @Transactional(readOnly = true)
+    public Map<String, InstrumentLabel> labelsOf(Collection<String> stockCodes) {
+        return instrumentRepository.findAllById(stockCodes).stream().collect(Collectors.toMap(InstrumentEntity::getStockCode,
+                instrument -> new InstrumentLabel(instrument.getName(), instrument.getKind())));
     }
 
     /** The day on file alone; empty when the owner has not stated one. */

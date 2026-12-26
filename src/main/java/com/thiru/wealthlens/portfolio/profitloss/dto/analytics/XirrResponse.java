@@ -18,4 +18,5 @@ public class XirrResponse {
     private Boolean converged;
     private Boolean includesOpenPositions;
     private String message;
+    private XirrCoverage coverage;
 }
