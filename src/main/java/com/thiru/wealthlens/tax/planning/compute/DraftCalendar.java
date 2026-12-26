@@ -35,6 +35,7 @@ public record DraftCalendar(LocalDate asOf, LocalDate measuredAsOf, String regim
      * @param on the date
      * @param kind what is due then
      * @param rule the row that dates it or charges for missing it
+     * @param plainName what a page calls that row, or for a change of regime the regime moved to (W-765)
      * @param amountToPay what paying it in full takes; empty where nothing is to be paid
      * @param paidByThen advance tax paid by the date, or for a deduction what counted under its ceiling; empty for the return
      * @param furnishedOn for the return, the day it was furnished; empty otherwise, and where not yet furnished
@@ -42,7 +43,7 @@ public record DraftCalendar(LocalDate asOf, LocalDate measuredAsOf, String regim
      *     where nothing is left to miss
      * @param note for the return, how the date stated differs from the law's (W-628); empty where it does not, and otherwise
      */
-    public record Entry(LocalDate on, Kind kind, String rule, Optional<Money> amountToPay, Optional<Money> paidByThen,
+    public record Entry(LocalDate on, Kind kind, String rule, String plainName, Optional<Money> amountToPay, Optional<Money> paidByThen,
             Optional<LocalDate> furnishedOn, Money costOfMissing, Optional<String> note) {
     }
 

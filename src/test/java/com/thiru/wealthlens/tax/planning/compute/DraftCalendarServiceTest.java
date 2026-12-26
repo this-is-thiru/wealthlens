@@ -52,7 +52,7 @@ class DraftCalendarServiceTest {
     private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
     private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
-    private static final DraftCalendarService SERVICE = new DraftCalendarService(null, null, CALCULATOR, OPTIMISER, null);
+    private static final DraftCalendarService SERVICE = new DraftCalendarService(null, null, CALCULATOR, OPTIMISER, LAW, null);
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 
@@ -106,6 +106,10 @@ class DraftCalendarServiceTest {
         // 1,974 + March 87,700 × 1 % = 877; 4,033, so 7,934 − 4,033 = 3,901
         DraftCalendar.Entry relief = entry(entries, LocalDate.of(2027, 3, 31), DraftCalendar.Kind.DEFERMENT_RELIEF_PAID_BY);
         assertThat(relief.rule()).isEqualTo("INT-DEFERMENT");
+        assertThat(relief.plainName()).isEqualTo("Interest for late advance tax instalments");
+        assertThat(entries).filteredOn(entry -> entry.kind() != DraftCalendar.Kind.DEFERMENT_RELIEF_PAID_BY)
+                .extracting(DraftCalendar.Entry::plainName)
+                .containsOnly("Advance tax instalment", "Interest for a late return");
         assertThat(relief.amountToPay()).contains(Money.of("87750"));
         assertThat(relief.costOfMissing()).isEqualTo(Money.of("3901"));
     }
@@ -206,6 +210,7 @@ class DraftCalendarServiceTest {
         // Then — DeductionRoomPricingTest: 1,00,000 of room saves 20,800; 50,000 counted
         DraftCalendar.Entry room = entry(entries, LocalDate.of(2027, 3, 31), DraftCalendar.Kind.DEDUCTION_PAID_BY);
         assertThat(room.rule()).isEqualTo("DED-SCHEDULE-XV");
+        assertThat(room.plainName()).isEqualTo("Savings and payments under Schedule XV");
         assertThat(room.amountToPay()).contains(Money.of("100000"));
         assertThat(room.paidByThen()).contains(Money.of("50000"));
         assertThat(room.costOfMissing()).isEqualTo(Money.of("20800"));
@@ -271,6 +276,7 @@ class DraftCalendarServiceTest {
         // Then — RegimeElectionTest: 1,09,200 against 1,01,400, so 7,800
         DraftCalendar.Entry election = entry(entries, DUE, DraftCalendar.Kind.REGIME_ELECTION);
         assertThat(election.rule()).isEqualTo("FIRST_SCHEDULE_RATES");
+        assertThat(election.plainName()).isEqualTo("the old regime");
         assertThat(election.amountToPay()).isEmpty();
         assertThat(election.costOfMissing()).isEqualTo(Money.of("7800"));
     }

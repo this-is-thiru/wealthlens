@@ -55,7 +55,9 @@ public class DraftController {
     @PostMapping("/profiles/{profileId}/workspaces/{taxYear}/drafts")
     public ResponseEntity<DraftView> create(@CallerEmail String email, @PathVariable String profileId,
             @PathVariable int taxYear, @Valid @RequestBody NewDraftRequest request) {
-        return tagged(draftService.createDraft(email, profileId, taxYear, request.label()));
+        return tagged(request.copyOf() == null
+                ? draftService.createDraft(email, profileId, taxYear, request.label())
+                : draftService.copyDraft(email, profileId, taxYear, request));
     }
 
     /** The questions the year's return asks that the engine cannot compute, for a draft's {@code /filing/declarations} (W-090a2). */

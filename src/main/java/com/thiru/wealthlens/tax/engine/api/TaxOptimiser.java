@@ -68,7 +68,7 @@ public class TaxOptimiser {
     public List<PricedClaim> priceClaims(EngineInputs inputs) {
         RulePack pack = law.pack(inputs.taxYear());
         return ClaimPricing.price(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs).stream()
-                .map(measured -> new PricedClaim(ClaimPlaybook.of(measured.claim()), measured.allowed(), measured.worth(),
+                .map(measured -> new PricedClaim(ClaimPlaybook.of(measured.claim(), pack), measured.allowed(), measured.worth(),
                         measured.finalAmount(), measured.finalAmountWithout()))
                 .toList();
     }

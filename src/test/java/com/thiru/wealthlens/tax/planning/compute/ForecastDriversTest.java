@@ -25,7 +25,7 @@ class ForecastDriversTest {
                 step("INT-DEFERMENT", "INTEREST", "7479"));
 
         // When
-        List<DraftForecast.Driver> drivers = ForecastDrivers.ranked(onReturn, inEmployersView);
+        List<DraftForecast.Driver> drivers = ForecastDrivers.ranked(onReturn, inEmployersView, rule -> "Name of " + rule);
 
         // Then — 1,00,000 and 1,00,000 by rule id, then 666 + 1,998 = 2,664; the 1,000 fee is fourth and dropped
         assertThat(drivers).extracting(DraftForecast.Driver::rule)
@@ -35,6 +35,7 @@ class ForecastDriversTest {
         assertThat(drivers.get(1).inEmployersView()).isEqualByComparingTo(Money.ZERO);
         assertThat(drivers.get(2).onReturn()).isEqualByComparingTo(Money.of("2664"));
         assertThat(drivers.get(2).kind()).isEqualTo("INTEREST");
+        assertThat(drivers.get(2).plainName()).isEqualTo("Name of INT-DEFERMENT");
     }
 
     @Test
@@ -45,7 +46,7 @@ class ForecastDriversTest {
                 step("DED-SCHEDULE-XV", "DEDUCTION", "150000"));
 
         // When
-        List<DraftForecast.Driver> drivers = ForecastDrivers.ranked(onReturn, inEmployersView);
+        List<DraftForecast.Driver> drivers = ForecastDrivers.ranked(onReturn, inEmployersView, rule -> "Name of " + rule);
 
         // Then — 12,00,000 and 12,00,000.00 are equal, so the salary is no driver
         assertThat(drivers).singleElement().satisfies(driver -> {

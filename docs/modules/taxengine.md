@@ -105,7 +105,9 @@ forbids cites it (`:161` – `:170`). Run against the shipped pack by `T1SlabAnd
 
 A notice has a severity (`INFO`, `ATTENTION`, `ACTION_REQUIRED`, `UNVERIFIED_RULE`) and cannot abort a run
 (`trace/Severity.java:11` – `:30`; `trace/Notice.java:23` – `:48`). `ExplanationRenderer` turns a line into the pack's own words, falling
-back to the rule id, never a blank (`api/ExplanationRenderer.java`).
+back to the rule id, never a blank (`api/ExplanationRenderer.java`). Each explanation also has a `name`, what a page calls the rule in
+place of its id; `TaxLaw.ruleName` reads it and `TaxLaw.regimeName` a regime's (W-765). A claim's regimes are read from the rules that
+allow its amount: its own, or those the catalogue lists in `allowedBy` (`api/ClaimPlaybook.java`, W-766).
 
 ### Worked examples (by hand)
 

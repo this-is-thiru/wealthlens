@@ -425,6 +425,18 @@ class ClaimCatalogueTest {
     }
 
     @Test
+    void verify_whenAnEntryIsAllowedByARuleNotInTheTimeline_isRefused() {
+        // Given
+        Timeline timeline = edited(entries ->
+                ((ObjectNode) entries.path(HEALTH_ENTRY)).putArray("allowedBy").add("DED-NOT-A-RULE"));
+
+        // When / Then
+        assertThatThrownBy(() -> ClaimCatalogue.of(timeline).verify(timeline))
+                .isInstanceOf(PackValidationException.class)
+                .hasMessageContaining("DED-HEALTH-FAMILY is allowed by rule DED-NOT-A-RULE, which is not in the timeline");
+    }
+
+    @Test
     void of_whenTheHealthEntryIsMarkedPartC_isRefusedByI24() {
         // Given — red check 2: s.126 sits in Part B (heading p.159), so no step warns of the late-return bar
         Timeline timeline = edited(entries -> ((ObjectNode) entries.path(HEALTH_ENTRY)).put("chapterViiiPart", "C"));
@@ -666,13 +678,13 @@ class ClaimCatalogueTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("both Acts");
         assertThatThrownBy(() -> new ClaimGuidance(Optional.empty(), List.of(step), null, List.of(), List.of()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("empty lists for none");
-        assertThatThrownBy(() -> new ClaimCatalogueEntry(HOUSE_RENT, none, " ", ClaimChannel.RETURN_ONLY,
+        assertThatThrownBy(() -> new ClaimCatalogueEntry(HOUSE_RENT, none, none, " ", ClaimChannel.RETURN_ONLY,
                 Optional.empty(), AbsenceFromForm16.CLAIMABLE_IN_RETURN, basis, guidance))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("needs a rule, covers");
-        assertThatThrownBy(() -> new ClaimCatalogueEntry(HOUSE_RENT, null, "SEC-DONATIONS", ClaimChannel.RETURN_ONLY,
+        assertThatThrownBy(() -> new ClaimCatalogueEntry(HOUSE_RENT, null, none, "SEC-DONATIONS", ClaimChannel.RETURN_ONLY,
                 Optional.empty(), AbsenceFromForm16.CLAIMABLE_IN_RETURN, basis, guidance))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("an empty list for none");
-        assertThatThrownBy(() -> new ClaimCatalogueEntry(HOUSE_RENT, none, "SEC-DONATIONS", ClaimChannel.RETURN_ONLY,
+        assertThatThrownBy(() -> new ClaimCatalogueEntry(HOUSE_RENT, none, none, "SEC-DONATIONS", ClaimChannel.RETURN_ONLY,
                 Optional.empty(), AbsenceFromForm16.CLAIMABLE_IN_RETURN, basis, null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("guidance");
     }
@@ -808,7 +820,7 @@ class ClaimCatalogueTest {
         CompiledClaim shipped = pack.claims().getFirst();
         ClaimCatalogueEntry entry = shipped.entry();
         CompiledClaim stranger = new CompiledClaim(new ClaimCatalogueEntry(entry.rule(), List.of(new RuleId("DED-NOT-A-RULE")),
-                entry.section(), entry.channel(), entry.chapterViiiPart(), entry.ifMissingFromForm16(), entry.basis(),
+                entry.allowedBy(), entry.section(), entry.channel(), entry.chapterViiiPart(), entry.ifMissingFromForm16(), entry.basis(),
                 entry.guidance()), shipped.plainName(), shipped.summary(), Map.of());
 
         // When / Then

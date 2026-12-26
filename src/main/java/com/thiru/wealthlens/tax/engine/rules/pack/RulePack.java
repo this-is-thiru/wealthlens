@@ -263,6 +263,16 @@ public record RulePack(
         return sets.stream().flatMap(set -> ruleSet(set).members().stream()).collect(Collectors.toUnmodifiableSet());
     }
 
+    /** Whether any of the rule's versions is written for the regime; {@link #disallows} is the other half of the answer (D-165). */
+    public boolean isWrittenFor(RegimeCode regime, RuleId rule) {
+        return rule(rule).versions().stream().anyMatch(version -> version.regimes().appliesIn(regime));
+    }
+
+    /** Whether a list the regime refers to forbids the rule there. */
+    public boolean disallows(RegimeCode regime, RuleId rule) {
+        return regimes.get(regime).disallowances().stream().anyMatch(set -> disallowanceSets.get(set).disallows(rule));
+    }
+
     public RuleRow rule(RuleId id) {
         RuleRow row = rules.get(id);
         if (row == null) {

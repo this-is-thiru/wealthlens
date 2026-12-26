@@ -129,6 +129,26 @@ public class DraftService {
 
     /** A blank draft at revision nil; the workspace's first becomes its primary. */
     public DraftView createDraft(String email, String profileId, int taxYearStart, String label) {
+        return started(email, profileId, taxYearStart, label, DraftInputsMapper.blank());
+    }
+
+    /**
+     * A draft at revision nil holding what another of the profile's drafts for the year holds now (W-763). Only the entries are
+     * copied: the status, the regime acted on and the earlier versions stay the other draft's.
+     *
+     * @throws BadRequestException if the other draft is not this account's, or is of another profile or year
+     */
+    public DraftView copyDraft(String email, String profileId, int taxYearStart, NewDraftRequest request) {
+        FilingDraft source = owned(email, request.copyOf());
+        if (!source.getProfileId().equals(profileId) || source.getTaxYearStart() != taxYearStart) {
+            throw new BadRequestException("A draft can be copied only within its own profile and tax year");
+        }
+        taxAccessLog.record(email, ReadSubject.DRAFT, source.getId());
+        String entries = DraftInputsMapper.text(DraftInputsMapper.tree(source.getInputsJson(), familyOf(source)));
+        return started(email, profileId, taxYearStart, request.label(), entries);
+    }
+
+    private DraftView started(String email, String profileId, int taxYearStart, String label, String inputsJson) {
         if (label == null || label.isBlank()) {
             throw new BadRequestException("A draft needs a label");
         }
@@ -141,7 +161,7 @@ public class DraftService {
         draft.setTaxYearStart(taxYearStart);
         draft.setLabel(label);
         draft.setStatus(DraftStatus.DRAFT);
-        draft.setInputsJson(DraftInputsMapper.blank());
+        draft.setInputsJson(inputsJson);
         draftRepository.save(draft);
         DraftRevision first = revision(draft, 0, email, false);
         first.setFullStateJson(draft.getInputsJson());

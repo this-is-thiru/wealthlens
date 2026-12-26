@@ -119,6 +119,7 @@ public record ClaimCatalogue(List<ClaimCatalogueEntry> entries, List<RuleId> not
         return PackJson.construct(path, () -> new ClaimCatalogueEntry(
                 new RuleId(PackJson.text(node, "rule", path)),
                 PackJson.arrayOrEmpty(node, "covers", path, element -> new RuleId(element.node().asString())),
+                PackJson.arrayOrEmpty(node, "allowedBy", path, element -> new RuleId(element.node().asString())),
                 PackJson.text(node, "section", path),
                 PackJson.enumValue(node, "channel", path, ClaimChannel.class),
                 PackJson.optionalText(node, "chapterViiiPart", path)
@@ -195,6 +196,8 @@ public record ClaimCatalogue(List<ClaimCatalogueEntry> entries, List<RuleId> not
             }
             entry.covers().stream().filter(covered -> !timeline.rules().containsKey(covered)).forEach(covered ->
                     problems.add(where + " covers rule " + covered + ", which is not in the timeline"));
+            entry.allowedBy().stream().filter(rule -> !timeline.rules().containsKey(rule)).forEach(rule ->
+                    problems.add(where + " is allowed by rule " + rule + ", which is not in the timeline"));
             if (!timeline.sections().containsKey(entry.section())) {
                 problems.add(where + " names section " + entry.section() + ", which the section catalogue does not have");
             }

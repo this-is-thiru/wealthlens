@@ -79,7 +79,7 @@ class ExplanationCompilationTest {
         // Given
         Timeline misspelt = withExplanations("""
                 {"otherLimits": "Not these: {limits}.", "explanations": [
-                  {"rule": "SAL-HOUSE-RENT-ALLOWANCES", "what": "{out} is not taxed."}]}""");
+                  {"rule": "SAL-HOUSE-RENT-ALLOWANCES", "name": "A name", "what": "{out} is not taxed."}]}""");
 
         // When / Then
         assertThatThrownBy(() -> RulePackCompiler.compile(misspelt, TaxYearId.of(2026)))
@@ -92,7 +92,7 @@ class ExplanationCompilationTest {
         // Given
         Timeline misspelt = withExplanations("""
                 {"otherLimits": "Not these: {limits}.", "explanations": [
-                  {"rule": "SAL-STANDARD-DEDUCTION-NEW-TAX-REGIME", "what": "{out} is deducted.",
+                  {"rule": "SAL-STANDARD-DEDUCTION-NEW-TAX-REGIME", "name": "A name", "what": "{out} is deducted.",
                    "byLimit": {"statutory amount": "The law's amount.", "salary": "Your salary.", "wages": "Wages."}}]}""");
 
         // When / Then
@@ -158,7 +158,7 @@ class ExplanationCompilationTest {
     void compile_whenARuleIsBothExplainedAndListed_isRefused() {
         // Given
         Timeline both = withExplanations("""
-                {"explanations": [{"rule": "CG-DEPOSIT", "what": "This gain of {in} is left out."}],
+                {"explanations": [{"rule": "CG-DEPOSIT", "name": "A name", "what": "This gain of {in} is left out."}],
                  "notALine": [{"rule": "CG-DEPOSIT", "reason": "Refuses the sale."}]}""");
 
         // When / Then

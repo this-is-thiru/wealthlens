@@ -55,6 +55,9 @@ class DraftForecastServiceTest {
 
         // Then — 87,750 + 228 = 87,978; 75,000 − 60,000 = 15,000; 87,978 − 60,000 − 15,000 = 12,978, to the nearest ₹10 12,980
         assertThat(forecast.liability()).isEqualTo(Money.of("87978"));
+        assertThat(forecast.bill()).isEqualTo(Money.of("87750"));
+        assertThat(forecast.interest()).isEqualTo(Money.of("228"));
+        assertThat(forecast.fees()).isEqualTo(Money.ZERO);
         assertThat(forecast.byEmployer()).contains(Money.of("60000"));
         assertThat(forecast.byEmployerBasis()).contains(DraftForecast.Basis.STATED);
         assertThat(forecast.byEmployment()).isEmpty();
@@ -62,6 +65,22 @@ class DraftForecastServiceTest {
         assertThat(forecast.rounding()).isEqualTo(Money.of("2"));
         assertThat(forecast.net()).isEqualTo(Money.of("12980"));
         assertThat(forecast.settlement()).isEqualTo(DraftForecast.Settlement.PAYABLE_NOW);
+    }
+
+    @Test
+    void forecastOf_whenAFeeIsOwedToo_keepsItApartFromTheInterest() {
+        // Given — 228 and 877 of interest and the 5,000 late fee
+        ComputedTax tax = tax("87750", List.of(DEFERMENT.getFirst(), new ComputedTax.Owed("INT-LATE-RETURN", "INTEREST", Money.of("877")),
+                new ComputedTax.Owed("FEE-LATE-RETURN", "FEE", Money.of("5000"))), "75000", NOTHING_PAID, "18860");
+
+        // When
+        DraftForecast forecast = DraftForecastService.forecastOf(tax, stated("60000"), DUE, SIXTH_NOVEMBER, 1, List.of());
+
+        // Then — 228 + 877 = 1,105; 87,750 + 1,105 + 5,000 = 93,855
+        assertThat(forecast.bill()).isEqualTo(Money.of("87750"));
+        assertThat(forecast.interest()).isEqualTo(Money.of("1105"));
+        assertThat(forecast.fees()).isEqualTo(Money.of("5000"));
+        assertThat(forecast.liability()).isEqualTo(Money.of("93855"));
     }
 
     @Test

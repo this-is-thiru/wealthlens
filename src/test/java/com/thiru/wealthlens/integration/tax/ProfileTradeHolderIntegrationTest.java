@@ -6,7 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -15,6 +18,8 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpEntity;
@@ -296,5 +301,37 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(call(HttpMethod.GET, "/profiles/" + id, null).getBody()).contains("\"accountHolderId\":\"" + ashaId + "\"");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/capital-gains/2026", "/held-assets"})
+    void view_whenTradesWaitForAnAnswer_isRefusedWithTheReasonAndHowMany(String page) {
+        // Given — two sales found short of shares, and one row that waits for no answer of the user's
+        String self = idOf(profile("Self", "ABCDE1234F", quoted(ownHolderId(OWNER))));
+        waiting("p-1", PendingReasonCode.EXCEEDS_HOLDING);
+        waiting("p-2", PendingReasonCode.EXCEEDS_HOLDING);
+        waiting("p-3", PendingReasonCode.AWAITING_CORPORATE_ACTION);
+
+        // When
+        ResponseEntity<String> refused = call(HttpMethod.GET, "/profiles/" + self + page, null);
+
+        // Then
+        assertThat(refused.getStatusCode()).as(refused.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
+        JsonNode problem = JsonMapper.builder().build().readTree(refused.getBody());
+        assertThat(problem.at("/refusal/reason").asString()).isEqualTo("TRADES_WAITING");
+        assertThat(problem.at("/refusal/waitingTrades").asInt()).isEqualTo(2);
+        assertThat(problem.get("detail").asString()).startsWith("2 trades are held for your answer");
+    }
+
+    private void waiting(String id, PendingReasonCode reason) {
+        TransactionEntity trade = new TransactionEntity();
+        trade.setId(id);
+        trade.setEmail(OWNER);
+        trade.setStockCode("INFY");
+        trade.setAssetType(AssetType.EQUITY);
+        trade.setQuantity(1.0);
+        PendingTradeEntity row = savePendingTemporary(trade);
+        row.setReasonCode(reason);
+        pendingTradeRepository.save(row);
     }
 }

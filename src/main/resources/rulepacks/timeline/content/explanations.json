@@ -1,5 +1,5 @@
 {
-  "_note": "Plain-language sentences for trace lines (PRD F37; W-116, D-671). Content: it changes no number and holds none (SC-2) — {out} is the line's figure and {in} what it started from, filled from the trace. byLimit is keyed by each limit's name exactly as the rule's least-of names it, and the pack refuses an entry whose limits differ. Drafted by Claude from each rule's section entry and limit names, for the owner's adoption (C5). Every rule of the timeline is explained here or listed in notALine with the reason it never names a trace line of its own (W-325d, D-672 C2a); the compiler refuses a listed rule the timeline does not hold or one also explained, and copies notALine into no pack. reasons word the reason codes the engine publishes when a line names no limit, filling each fact by name; terms.regime names each regime in plain words, never its legal title (W-327a, D-678 C3a); the compiler refuses an unworded code or regime.",
+  "_note": "Plain-language sentences for trace lines (PRD F37; W-116, D-671). Content: it changes no number and holds none (SC-2) — {out} is the line's figure and {in} what it started from, filled from the trace. byLimit is keyed by each limit's name exactly as the rule's least-of names it, and the pack refuses an entry whose limits differ. name is what a page calls the rule where its id would be shown (W-765). Drafted by Claude from each rule's section entry and limit names, for the owner's adoption (C5). Every rule of the timeline is explained here or listed in notALine with the reason it never names a trace line of its own (W-325d, D-672 C2a); the compiler refuses a listed rule the timeline does not hold or one also explained, and copies notALine into no pack. reasons word the reason codes the engine publishes when a line names no limit, filling each fact by name; terms.regime names each regime in plain words, never its legal title (W-327a, D-678 C3a); the compiler refuses an unworded code or regime.",
   "otherLimits": "Raising any of the other limits alone would not change it: {limits}.",
   "reasons": [
     {
@@ -912,175 +912,216 @@
     "FINAL_AMOUNT_UNCHANGED": "Making this claim does not change what you finally pay: the amount payable, with any interest and fees, is rounded as the law requires, and the rounding takes up what this claim is worth. It is still yours to make."
   },
   "explanations": [
-    {"rule": "CG-BUYBACK-EXEMPT", "what": "This gain of {in} is left out of capital gains: the company paid the tax on this buy-back, so the shareholder's income from it is exempt."},
-    {"rule": "CG-TERM-UNIT-OTHER-EARLIER", "what": "This line decides whether the {in} gain on units of a fund that is not equity-oriented, sold before the holding period was shortened, is short-term or long-term, from how long they were held."},
-    {"rule": "CG-TERM-TRUST-UNIT-EARLIER", "what": "This line decides whether the {in} gain on units of a REIT or an InvIT, sold before the holding period was shortened, is short-term or long-term, from how long they were held."},
-    {"rule": "CG-TERM-BOND-UNLISTED-EARLIER", "what": "This line decides whether the {in} gain on an unlisted bond, sold before the holding period was shortened, is short-term or long-term, from how long it was held."},
-    {"rule": "CG-TERM-GOLD-BOND-EARLIER", "what": "This line decides whether the {in} gain on a gold bond sold off an exchange before the holding period was shortened is short-term or long-term, from how long it was held."},
-    {"rule": "CG-BUYBACK-NIL", "what": "The consideration for capital gains is {out} from a payment of {in}."},
-    {"rule": "OS-BUYBACK-DIVIDEND", "what": "The payment of {in} gives dividend income of {out}."},
+    {"rule": "CG-BUYBACK-EXEMPT", "name": "Buy-back on which the company paid the tax", "what": "This gain of {in} is left out of capital gains: the company paid the tax on this buy-back, so the shareholder's income from it is exempt."},
+    {"rule": "CG-TERM-UNIT-OTHER-EARLIER", "name": "Holding period of other fund units sold under the earlier rule", "what": "This line decides whether the {in} gain on units of a fund that is not equity-oriented, sold before the holding period was shortened, is short-term or long-term, from how long they were held."},
+    {"rule": "CG-TERM-TRUST-UNIT-EARLIER", "name": "Holding period of REIT and InvIT units sold under the earlier rule", "what": "This line decides whether the {in} gain on units of a REIT or an InvIT, sold before the holding period was shortened, is short-term or long-term, from how long they were held."},
+    {"rule": "CG-TERM-BOND-UNLISTED-EARLIER", "name": "Holding period of an unlisted bond sold under the earlier rule", "what": "This line decides whether the {in} gain on an unlisted bond, sold before the holding period was shortened, is short-term or long-term, from how long it was held."},
+    {"rule": "CG-TERM-GOLD-BOND-EARLIER", "name": "Holding period of a gold bond sold off an exchange under the earlier rule", "what": "This line decides whether the {in} gain on a gold bond sold off an exchange before the holding period was shortened is short-term or long-term, from how long it was held."},
+    {"rule": "CG-BUYBACK-NIL", "name": "Sale value of shares bought back", "what": "The consideration for capital gains is {out} from a payment of {in}."},
+    {"rule": "OS-BUYBACK-DIVIDEND", "name": "Buy-back payment taxed as dividend", "what": "The payment of {in} gives dividend income of {out}."},
     {
       "rule": "ADV-INSTALMENTS",
+      "name": "Advance tax instalment",
       "what": "This line works out how much advance tax was still owed by an instalment date."
     },
     {
       "rule": "ADV-LIABILITY",
+      "name": "Whether advance tax is due",
       "what": "This line works out whether you must pay advance tax this year, and how much."
     },
     {
       "rule": "BUS-CHARGE-EXPENSE",
+      "name": "Charges on business trades",
       "what": "Of the {in} of this charge on your trades, {out} is deducted from the profit."
     },
     {
       "rule": "BUS-CHARGE-MISC",
+      "name": "Other charges on business trades",
       "what": "Of the {in} of other charges on your trades, {out} is deducted from the profit."
     },
     {
       "rule": "BUS-CHARGE-STT",
+      "name": "Securities transaction tax on business trades",
       "what": "Of the {in} of securities transaction tax on your trades, {out} is deducted from the profit."
     },
     {
       "rule": "BUS-DERIVATIVE",
+      "name": "Futures and options result",
       "what": "Your futures and options made {out} before charges, which is business income and not a capital gain."
     },
     {
       "rule": "BUS-SPECULATION",
+      "name": "Intraday share trading result",
       "what": "Your intraday share sales fetched {in} and made {out} before charges, which is business income and not a capital gain."
     },
     {
       "rule": "CG-CHARGE-COST",
+      "name": "Charges on the purchase",
       "what": "Of the {in} charged on the purchase, {out} is deducted in working out the gain."
     },
     {
       "rule": "CG-CHARGE-MISC",
+      "name": "Other charges on a sale",
       "what": "Of the {in} of other charges, {out} is deducted in working out the gain."
     },
     {
       "rule": "CG-CHARGE-STT",
+      "name": "Securities transaction tax on a sale",
       "what": "Of the {in} of securities transaction tax, {out} is deducted in working out the gain."
     },
     {
       "rule": "CG-CHARGE-TRANSFER",
+      "name": "Charges on the sale",
       "what": "Of the {in} charged on the sale, {out} is deducted in working out the gain."
     },
     {
       "rule": "CG-DEPOSIT",
+      "name": "Deposit left out of capital gains",
       "what": "This gain of {in} is left out of capital gains: a deposit's earnings are entered as interest under income from other sources."
     },
     {
       "rule": "CG-EXEMPT-RESIDENTIAL-HOUSE",
+      "name": "Gain put into a house",
       "what": "Of the {in} gain, the part put into a residential house is not taxed, leaving {out}."
     },
     {
       "rule": "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
+      "name": "Earlier house exemption taken back",
       "what": "Of the {in} gain an earlier year left untaxed for a new house, {out} is taxed this year as a long-term gain."
     },
     {
       "rule": "CG-GIFT-ESOP",
+      "name": "Gift of employee stock option shares",
       "what": "The law of the year taxes a gift of shares received under an employee stock option plan as a transfer."
     },
     {
       "rule": "CG-GOLD-BOND-REDEMPTION",
+      "name": "Sovereign gold bond redeemed",
       "what": "This gain of {in} is left out of capital gains: the law does not treat the redemption of this sovereign gold bond as a transfer."
     },
     {
       "rule": "CG-FULL-VALUE-STAMPDUTY",
+      "name": "Sale value by the stamp duty value",
       "what": "The full value of the consideration is {out}, the price being {in}."
     },
     {
       "rule": "CG-COST-PREVIOUS-OWNER",
+      "name": "Previous owner's cost",
       "what": "In place of the {in} the property cost you, its previous owner's cost of {out} is taken as its cost of acquisition."
     },
     {
       "rule": "CG-COST-PREVIOUS-OWNER-VALUE",
+      "name": "Value on the day the previous owner got it",
       "what": "In place of the {in} the property cost you, its value of {out} on the day its previous owner acquired it is taken as its cost of acquisition."
     },
     {
       "rule": "CG-COST-LIQUIDATION-VALUE",
+      "name": "Value when the company was wound up",
       "what": "In place of the {in} the property cost the company, its value of {out} on the date of distribution is taken as its cost of acquisition."
     },
     {
       "rule": "CG-COST-TAXED-ON-RECEIPT",
+      "name": "Value already taxed when you received it",
       "what": "In place of the {in} the property cost you, the value of {out} taxed as your income when you received it is taken as its cost of acquisition."
     },
     {
       "rule": "CG-COST-FAIR-MARKET-VALUE",
+      "name": "Fair market value taken as the cost",
       "what": "In place of the {in} the property cost with its charges, {out} is taken as its cost of acquisition."
     },
     {
       "rule": "CG-COST-GRANDFATHER",
+      "name": "Cost raised to the older market value",
       "what": "The historic value and the proceeds determine whether the cost of {in} rises to {out}."
     },
     {
       "rule": "CG-COST-IMPROVEMENT",
+      "name": "Cost of improving a property",
       "what": "Of {in} spent improving the property, {out} is deducted as a cost of improvement."
     },
     {
       "rule": "CG-INDEXED-COST-LAND-BUILDING",
+      "name": "Land or building cost raised for inflation",
       "what": "With its cost indexed for inflation, the {in} gain is {out}."
     },
     {
       "rule": "CG-INDEXED-COST-LONG-TERM",
+      "name": "Cost raised for inflation",
       "what": "Sold before the index was withdrawn, so its cost is raised for inflation: the {in} gain becomes {out}."
     },
     {
       "rule": "CG-TERM-BOND-LISTED",
+      "name": "Holding period of a listed bond",
       "what": "This line decides whether the {in} gain on a listed bond or debenture is short-term or long-term, from how long it was held."
     },
     {
       "rule": "CG-TERM-BOND-MARKET-LINKED",
+      "name": "Market-linked debenture, always short-term",
       "what": "This line treats the {in} gain on a market-linked debenture as short-term, however long it was held."
     },
     {
       "rule": "CG-TERM-BOND-UNLISTED",
+      "name": "Unlisted bond, always short-term",
       "what": "This line treats the {in} gain on an unlisted bond or debenture as short-term, however long it was held."
     },
     {
       "rule": "CG-TERM-GOLD-BOND-LISTED",
+      "name": "Holding period of a gold bond sold on an exchange",
       "what": "This line decides whether the {in} gain on a sovereign gold bond sold on a stock exchange is short-term or long-term, from how long it was held."
     },
     {
       "rule": "CG-TERM-GOLD-BOND-OTHER",
+      "name": "Holding period of a gold bond sold off an exchange",
       "what": "This line decides whether the {in} gain on a sovereign gold bond not sold on a stock exchange is short-term or long-term, from how long it was held."
     },
     {
       "rule": "CG-TERM-LAND-BUILDING",
+      "name": "Holding period of land or a building",
       "what": "This line decides whether the {in} gain is short-term or long-term, from how long the asset was held."
     },
     {
       "rule": "CG-TERM-LISTED-SECURITY",
+      "name": "Holding period of a listed security",
       "what": "This line decides whether the {in} gain is short-term or long-term, from how long the asset was held."
     },
     {
       "rule": "CG-TERM-UNIT-EQUITY-ORIENTED",
+      "name": "Holding period of equity fund units",
       "what": "This line decides whether the {in} gain on units of an equity-oriented fund is short-term or long-term, from how long they were held."
     },
     {
       "rule": "CG-TERM-UNIT-OTHER-LISTED",
+      "name": "Holding period of other fund units sold on an exchange",
       "what": "This line decides whether the {in} gain on units of a fund that is not equity-oriented, sold on a stock exchange, is short-term or long-term, from how long they were held."
     },
     {
       "rule": "CG-TERM-UNIT-OTHER",
+      "name": "Holding period of other fund units",
       "what": "This line decides whether the {in} gain on units of a fund that is not equity-oriented is short-term or long-term, from how long they were held."
     },
     {
       "rule": "CG-TERM-UNIT-SPECIFIED",
+      "name": "Debt fund units, always short-term",
       "what": "This line treats the {in} gain on units of a fund invested mainly in debt, bought since the law's start date, as short-term, however long they were held."
     },
     {
       "rule": "CREDIT-TAX-PAID",
+      "name": "Tax already paid",
       "what": "{out} of tax already paid is credited against your bill."
     },
     {
       "rule": "DED-AGNIVEER-GOVERNMENT",
+      "name": "Government's contribution to the Agniveer Corpus Fund",
       "what": "{out} of the government's contribution to your Agniveer Corpus Fund is deducted."
     },
     {
       "rule": "DED-AGNIVEER-OWN",
+      "name": "Your contribution to the Agniveer Corpus Fund",
       "what": "{out} of your own subscription to the Agniveer Corpus Fund is deducted."
     },
     {
       "rule": "DED-DEPOSIT-INTEREST-SENIOR",
+      "name": "Deposit interest of a senior citizen",
       "what": "{out} of your deposit interest is deducted.",
       "byLimit": {
         "the interest": "All of the interest is deducted, since it is within the limit.",
@@ -1089,14 +1130,17 @@
     },
     {
       "rule": "DED-DISABILITY",
+      "name": "Your disability",
       "what": "{out} is deducted because you are a person with disability."
     },
     {
       "rule": "DED-DISABILITY-SEVERE",
+      "name": "Your severe disability",
       "what": "{out} is deducted because you are a person with severe disability."
     },
     {
       "rule": "DED-DISABLED-DEPENDANT",
+      "name": "Care of a dependant with disability",
       "what": "{out} is deducted for the care of a dependant with disability.",
       "byLimit": {
         "the amount spent or deposited": "The deduction is what you spent or deposited, which is within the limit.",
@@ -1105,6 +1149,7 @@
     },
     {
       "rule": "DED-DISABLED-DEPENDANT-SEVERE",
+      "name": "Care of a dependant with severe disability",
       "what": "{out} is deducted for the care of a dependant with severe disability.",
       "byLimit": {
         "the amount spent or deposited": "The deduction is what you spent or deposited, which is within the limit.",
@@ -1113,86 +1158,107 @@
     },
     {
       "rule": "DED-DONATION-CASH",
+      "name": "Donations in cash",
       "what": "Donations paid in cash above the amount allowed are not deducted; {out} is deducted on this line."
     },
     {
       "rule": "DED-DONATION-HALF",
+      "name": "Donations deducted at half",
       "what": "{out} is deducted for donations allowed at half their amount."
     },
     {
       "rule": "DED-DONATION-QUALIFYING",
+      "name": "Limit on donations",
       "what": "This line sets the qualifying limit that some donations are deducted within: a share of your adjusted gross total income."
     },
     {
       "rule": "DED-DONATION-WHOLE",
+      "name": "Donations deducted in full",
       "what": "{out} is deducted for donations allowed in full."
     },
     {
       "rule": "DED-EDUCATION-LOAN",
+      "name": "Interest on an education loan",
       "what": "{out} of the interest on your loan for higher education is deducted."
     },
     {
       "rule": "DED-ELECTRIC-VEHICLE-LOAN",
+      "name": "Interest on an electric vehicle loan",
       "what": "{out} of the interest on your loan for an electric vehicle is deducted."
     },
     {
       "rule": "DED-HEALTH-CASH-PERMITTED",
+      "name": "Health check-up paid in cash",
       "what": "Only a preventive health check-up may be paid in cash; {out} of this cash payment is deducted."
     },
     {
       "rule": "DED-HEALTH-CHECKUP",
+      "name": "Preventive health check-up",
       "what": "This line splits your preventive health check-ups between your own family's limit and your parents', as you claimed them."
     },
     {
       "rule": "DED-HEALTH-FAMILY",
+      "name": "Health insurance and care for you and your family",
       "what": "{out} is deducted for health insurance and care for you and your family."
     },
     {
       "rule": "DED-HEALTH-FAMILY-SENIOR",
+      "name": "Health insurance and care for a family with a senior citizen",
       "what": "{out} is deducted for health insurance and care for you and your family, at the senior citizen's limit."
     },
     {
       "rule": "DED-HEALTH-PARENTS",
+      "name": "Health insurance and care for your parents",
       "what": "{out} is deducted for health insurance and care for your parents."
     },
     {
       "rule": "DED-HEALTH-PARENTS-SENIOR",
+      "name": "Health insurance and care for senior citizen parents",
       "what": "{out} is deducted for health insurance and care for your parents, at the senior citizen's limit."
     },
     {
       "rule": "DED-HEALTH-SPREAD",
+      "name": "Health cover paid for several years at once",
       "what": "You paid {in} at once for several years of health cover or care."
     },
     {
       "rule": "DED-HOUSE-LOAN",
+      "name": "Interest on a house loan",
       "what": "{out} of the interest on your loan for a house is deducted."
     },
     {
       "rule": "DED-HOUSE-LOAN-EARLIER",
+      "name": "Interest on a loan for a first house",
       "what": "{out} of the interest on your loan for a first house is deducted."
     },
     {
       "rule": "DED-NPS-EMPLOYER-GOVT",
+      "name": "Government employer's pension contribution",
       "what": "{out} of your government employer's contribution to your pension account is deducted."
     },
     {
       "rule": "DED-NPS-EMPLOYER-NEW-TAX-REGIME",
+      "name": "Employer's pension contribution under the default regime",
       "what": "{out} of your employer's contribution to your pension account is deducted under the default regime."
     },
     {
       "rule": "DED-NPS-EMPLOYER-OTHER",
+      "name": "Employer's pension contribution",
       "what": "{out} of your employer's contribution to your pension account is deducted."
     },
     {
       "rule": "DED-NPS-OWN",
+      "name": "Your own pension contribution",
       "what": "{out} of your own contribution to your pension account is deducted."
     },
     {
       "rule": "DED-PREMIUM-SHARE",
+      "name": "Limit on a life insurance premium",
       "what": "This line limits a life insurance premium to a share of the policy's sum assured before it counts towards your savings deduction."
     },
     {
       "rule": "DED-RENT-PAID",
+      "name": "Rent you paid",
       "what": "Of the {in} rent you paid, {out} is deducted.",
       "byLimit": {
         "rent less 10% of total income": "It is limited by how far your rent exceeds a share of your total income; paying more rent would raise it, up to the next limit.",
@@ -1202,6 +1268,7 @@
     },
     {
       "rule": "DED-SAVINGS-INTEREST",
+      "name": "Savings account interest",
       "what": "{out} of your savings account interest is deducted.",
       "byLimit": {
         "the interest": "All of the interest is deducted, since it is within the limit.",
@@ -1210,10 +1277,12 @@
     },
     {
       "rule": "DED-SCHEDULE-XV",
+      "name": "Savings and payments under Schedule XV",
       "what": "{out} is deducted for your savings and payments under Schedule XV."
     },
     {
       "rule": "DED-SPECIFIED-DISEASE",
+      "name": "Treatment of a specified disease",
       "what": "{out} is deducted for the treatment of a specified disease.",
       "byLimit": {
         "paid less reimbursed": "The deduction is what you paid less what was reimbursed, which is within the limit.",
@@ -1222,6 +1291,7 @@
     },
     {
       "rule": "DED-SPECIFIED-DISEASE-SENIOR",
+      "name": "Treatment of a senior citizen's specified disease",
       "what": "{out} is deducted for the treatment of a specified disease of a senior citizen.",
       "byLimit": {
         "paid less reimbursed": "The deduction is what you paid less what was reimbursed, which is within the limit.",
@@ -1230,186 +1300,232 @@
     },
     {
       "rule": "DED-WITHIN-GROSS-TOTAL",
+      "name": "Deductions limited to your income",
       "what": "Your deductions of {in} together are limited to your gross total income of {out}."
     },
     {
       "rule": "FEE-LATE-RETURN",
+      "name": "Fee for a late return",
       "what": "A fee of {out} is charged for furnishing the return after its due date."
     },
     {
       "rule": "FEE-REVISED-RETURN",
+      "name": "Fee for a revised return",
       "what": "A fee of {out} is charged for revising the return."
     },
     {
       "rule": "HP-ANNUAL-VALUE",
+      "name": "Annual value of a house",
       "what": "The annual value of this house is {out}."
     },
     {
       "rule": "HP-ARREARS",
+      "name": "Arrears of rent",
       "what": "{out} of the arrears of rent you received is income from house property."
     },
     {
       "rule": "HP-INTEREST",
+      "name": "Interest on the loan for a let house",
       "what": "{out} of the interest on the loan for this house is deducted."
     },
     {
       "rule": "HP-OWN-RESIDENCE",
+      "name": "House you live in",
       "what": "A house you live in yourself has no annual value, so no income arises from it."
     },
     {
       "rule": "HP-OWN-RESIDENCE-INTEREST",
+      "name": "Interest on the loan for the house you live in",
       "what": "{out} of the interest on the loan for the house you live in is deducted."
     },
     {
       "rule": "HP-OWN-RESIDENCE-INTEREST-CAP",
+      "name": "Limit on interest for the houses you live in",
       "what": "{out} of the interest on the loans for the houses you live in is deducted, within the limit for those houses together."
     },
     {
       "rule": "HP-OWN-RESIDENCE-PRE-CONSTRUCTION",
+      "name": "Interest from before the house you live in was finished",
       "what": "{out} is deducted this year as an instalment of the interest from before the house you live in was finished."
     },
     {
       "rule": "HP-PRE-CONSTRUCTION",
+      "name": "Interest from before the house was finished",
       "what": "{out} is deducted this year as an instalment of the interest from before this house was finished."
     },
     {
       "rule": "HP-STANDARD-DEDUCTION",
+      "name": "Standard deduction from house rent",
       "what": "From the house's annual value of {in}, {out} is deducted as the standard deduction."
     },
     {
       "rule": "HP-UNREALISED-RENT",
+      "name": "Rent you could not collect",
       "what": "Rent you could not realise is left out before this house's annual value is found."
     },
     {
       "rule": "INT-ADVANCE-SHORTFALL",
+      "name": "Interest for too little advance tax",
       "what": "Interest of {out} is charged because the advance tax paid fell short of what was due for the year."
     },
     {
       "rule": "INT-DEFERMENT",
+      "name": "Interest for late advance tax instalments",
       "what": "Interest of {out} is charged because advance tax instalments were paid late or short."
     },
     {
       "rule": "INT-LATE-RETURN",
+      "name": "Interest for a late return",
       "what": "Interest of {out} is charged because the return was furnished after its due date."
     },
     {
       "rule": "INT-REFUND",
+      "name": "Interest on your refund",
       "what": "Interest of {out} is paid to you on your refund."
     },
     {
       "rule": "OS-BANKER-COMMISSION",
+      "name": "Banker's commission on securities interest",
       "what": "{out} paid to a banker to realise interest on securities is deducted."
     },
     {
       "rule": "OS-BUSINESS-TRUST",
+      "name": "Income from a business trust",
       "what": "{out} distributed by a business trust on your units is income from other sources."
     },
     {
       "rule": "OS-COMMUTED-PENSION",
+      "name": "Commuted pension from an insurer's fund",
       "what": "{out} of a commuted pension from an insurer's pension fund is deducted."
     },
     {
       "rule": "OS-COMPENSATION-INTEREST",
+      "name": "Deduction from interest on compensation",
       "what": "{out} of the interest on compensation is deducted."
     },
     {
       "rule": "OS-COMPENSATION-INTEREST-INCOME",
+      "name": "Interest on compensation",
       "what": "{out} of interest on compensation is income from other sources."
     },
     {
       "rule": "OS-DEATH-GRATUITY",
+      "name": "Government gratuity on an employee's death",
       "what": "{out} of a government gratuity received on an employee's death is deducted."
     },
     {
       "rule": "OS-DIVIDEND",
+      "name": "Dividends",
       "what": "{out} of dividends is income from other sources."
     },
     {
       "rule": "OS-DIVIDEND-INTEREST",
+      "name": "Interest paid to earn dividends",
       "what": "{out} of interest you paid to earn dividend and unit income is deducted, within the share of that income allowed."
     },
     {
       "rule": "OS-FAMILY-PENSION",
+      "name": "Deduction from family pension",
       "what": "{out} of your family pension is deducted."
     },
     {
       "rule": "OS-FAMILY-PENSION-NEW-TAX-REGIME",
+      "name": "Deduction from family pension under the default regime",
       "what": "{out} of your family pension is deducted under the default regime."
     },
     {
       "rule": "OS-FORFEITED-ADVANCE",
+      "name": "Advance forfeited on a sale that fell through",
       "what": "{out} of an advance forfeited when the sale of an asset fell through is income from other sources."
     },
     {
       "rule": "OS-GIFT",
+      "name": "Gifts of money",
       "what": "{out} of sums received as gifts is income from other sources."
     },
     {
       "rule": "OS-GIFT-COVID-DEATH",
+      "name": "Money received after a Covid death",
       "what": "{out} received by the family of a person whose death was related to the Covid pandemic is left out of income."
     },
     {
       "rule": "OS-GIFT-EXCLUSION",
+      "name": "Gift that is not taxed",
       "what": "{out} of this gift is left out of income, on the ground you claimed."
     },
     {
       "rule": "OS-GIFT-IMMOVABLE",
+      "name": "Gift of land or a building",
       "what": "{out} of this gift of land or a building is income from other sources."
     },
     {
       "rule": "OS-GIFT-PROPERTY-BOUGHT",
+      "name": "Property bought below its value",
       "what": "{out} of this property bought below its value is income from other sources."
     },
     {
       "rule": "OS-GIFT-PROPERTY-FREE",
+      "name": "Property received free",
       "what": "{out} of property received free this year is income from other sources."
     },
     {
       "rule": "OS-INTEREST",
+      "name": "Interest income",
       "what": "{out} of interest is income from other sources."
     },
     {
       "rule": "OS-KEYMAN-POLICY",
+      "name": "Keyman insurance policy",
       "what": "{out} received under a keyman insurance policy is income from other sources."
     },
     {
       "rule": "OS-LIFE-POLICY",
+      "name": "Life insurance payout",
       "what": "{out} received under this life policy is income from other sources."
     },
     {
       "rule": "OS-LIFE-POLICY-RATIO",
+      "name": "Life insurance payout that is not taxed",
       "what": "{out} received under this life policy is left out of income, its premium being within the share of the sum assured allowed."
     },
     {
       "rule": "OS-OTHER-EXPENDITURE",
+      "name": "Spending to earn other income",
       "what": "{out} spent to earn this income is deducted."
     },
     {
       "rule": "OS-PF-TAXABLE-INTEREST",
+      "name": "Taxable provident fund interest",
       "what": "This line finds the interest on your own provident fund contributions above the threshold, which is taxed under other sources."
     },
     {
       "rule": "OS-RESIDUAL",
+      "name": "Other income",
       "what": "{out} of this income falls under other sources, under no other head."
     },
     {
       "rule": "OS-TAX-DEDUCTED",
+      "name": "Tax deducted from other income",
       "what": "{out} of tax deducted from this income counts as income you received."
     },
     {
       "rule": "OS-TERMINATION-COMPENSATION",
+      "name": "Compensation for the end of a job",
       "what": "{out} of compensation for the end or change of your employment is income from other sources."
     },
     {
       "rule": "PERQ-ACCOM-FURNITURE",
+      "name": "Furniture in your employer's home",
       "what": "Furniture in the accommodation your employer provides is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-ACCOM-GOVERNMENT",
+      "name": "Home from the government as employer",
       "what": "Accommodation the government provides you as its employee is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-ACCOM-HOTEL",
+      "name": "Hotel stay from your employer",
       "what": "Hotel accommodation from your employer is valued at {out} as a perquisite.",
       "byLimit": {
         "hotel charges": "It is valued at the hotel charges your employer paid, which are below the share of your salary.",
@@ -1418,6 +1534,7 @@
     },
     {
       "rule": "PERQ-ACCOM-LEASED",
+      "name": "Home leased by your employer",
       "what": "Accommodation your employer leases for you is valued at {out} as a perquisite.",
       "byLimit": {
         "lease rental": "It is valued at the lease rental your employer pays, which is below the share of your salary.",
@@ -1426,42 +1543,52 @@
     },
     {
       "rule": "PERQ-ACCOM-OWNED",
+      "name": "Home owned by your employer",
       "what": "Accommodation your employer owns and provides is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-ASSET-TRANSFER-CAR",
+      "name": "Car your employer gave or sold you",
       "what": "A car your employer transferred to you is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-ASSET-TRANSFER-ELECTRONIC",
+      "name": "Computer or electronics your employer gave or sold you",
       "what": "A computer or electronic item your employer transferred to you is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-ASSET-TRANSFER-OTHER",
+      "name": "Other asset your employer gave or sold you",
       "what": "An asset your employer transferred to you is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-ASSET-USE",
+      "name": "Use of your employer's asset",
       "what": "The use of an asset belonging to or hired by your employer is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-ASSET-USE-EXCLUDED",
+      "name": "Use of an asset that is not taxed",
       "what": "The use of this kind of asset from your employer is not taxed as a perquisite."
     },
     {
       "rule": "TDS-SALARY-LOWERING-PARTICULARS",
+      "name": "What may lower the tax cut from your pay",
       "what": "Only these particulars you give your employer may lower the tax it deducts from your salary; the rest may only raise it."
     },
     {
       "rule": "TDS-SALARY-EVIDENCED-CLAIMS",
+      "name": "Claims your employer may ask proof for",
       "what": "Your employer may ask you to show evidence for these claims before it counts them in the tax it deducts from your salary."
     },
     {
       "rule": "TDS-START-UP-DEFERRAL",
+      "name": "Tax on start-up shares paid later",
       "what": "If your employer is an eligible start-up, the tax on shares it gives you is paid later: after a set period from the end of the year, or sooner if you sell them or leave that employer."
     },
     {
       "rule": "PERQ-CAR-CONVEYANCE",
+      "name": "Other vehicle from your employer",
       "what": "The use of a conveyance from your employer is valued at {out} as a perquisite.",
       "byLimit": {
         "the expenditure less the Table's amount per month": "It is your employer's expenditure less the fixed amount the rules allow for official use.",
@@ -1470,6 +1597,7 @@
     },
     {
       "rule": "PERQ-CAR-EMPLOYEE",
+      "name": "Your own car paid for by your employer",
       "what": "The use of your own car, paid for by your employer, is valued at {out} as a perquisite.",
       "byLimit": {
         "the expenditure less the Table's amount for official use": "It is your employer's expenditure less the fixed amount the rules allow for official use.",
@@ -1478,118 +1606,147 @@
     },
     {
       "rule": "PERQ-CAR-OWNRUN-ELECTRIC",
+      "name": "Employer's electric car, you pay to run it privately",
       "what": "Your employer's electric car, used partly privately with you meeting its private running is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-CAR-OWNRUN-LARGE",
+      "name": "Employer's larger car, you pay to run it privately",
       "what": "Your employer's larger car, used partly privately with you meeting its private running is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-CAR-OWNRUN-SMALL",
+      "name": "Employer's smaller car, you pay to run it privately",
       "what": "Your employer's smaller car, used partly privately with you meeting its private running is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-CAR-PARTLY-ELECTRIC",
+      "name": "Employer's electric car, partly private use",
       "what": "Your employer's electric car, used partly privately with your employer meeting its running is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-CAR-PARTLY-LARGE",
+      "name": "Employer's larger car, partly private use",
       "what": "Your employer's larger car, used partly privately with your employer meeting its running is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-CAR-PARTLY-SMALL",
+      "name": "Employer's smaller car, partly private use",
       "what": "Your employer's smaller car, used partly privately with your employer meeting its running is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-CAR-PATH-OFFICIAL",
+      "name": "Vehicle used only for work",
       "what": "A vehicle used wholly for official duties is not taxed as a perquisite."
     },
     {
       "rule": "PERQ-CAR-PRIVATE",
+      "name": "Employer's car, only private use",
       "what": "Your employer's car, used only privately with your employer meeting its running is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-CARRIER-TRAVEL",
+      "name": "Travel from an employer that is a carrier",
       "what": "Free or cheaper travel from your employer, a carrier, is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-CLUB",
+      "name": "Club expenses paid by your employer",
       "what": "Club expenditure your employer paid is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-CLUB-BUSINESS",
+      "name": "Club expenses for business",
       "what": "Club expenditure incurred wholly for business is not taxed as a perquisite."
     },
     {
       "rule": "PERQ-CLUB-BUSINESS-UNIFORM",
+      "name": "Club expenses for business, on the rules' conditions",
       "what": "Club expenditure incurred wholly for business, on the conditions the rules set, is not taxed as a perquisite."
     },
     {
       "rule": "PERQ-CLUB-UNIFORM",
+      "name": "Health club or sports facility for all employees",
       "what": "A health club or sports facility provided uniformly to all employees is not taxed as a perquisite."
     },
     {
       "rule": "PERQ-CREDIT-CARD",
+      "name": "Credit card paid by your employer",
       "what": "Expenses on a credit card your employer provides or pays for is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-CREDIT-CARD-OFFICIAL",
+      "name": "Credit card used for work",
       "what": "Credit card expenses incurred wholly for official purposes are not taxed as a perquisite."
     },
     {
       "rule": "PERQ-EDUCATION",
+      "name": "Education paid by your employer",
       "what": "Education your employer pays for a member of your household is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-EDUCATION-FREE",
+      "name": "Free education for your child",
       "what": "Free education for your child by reason of your employment is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-EMPLOYER-ACCRETION",
+      "name": "Growth on your employer's fund contributions",
       "what": "{out} of the interest and other accretion on your employer's contributions is taxed as a perquisite."
     },
     {
       "rule": "PERQ-EMPLOYER-CONTRIBUTION",
+      "name": "Employer's fund contributions above the limit",
       "what": "{out} of your employer's contributions to your provident, pension and superannuation funds is taxed as a perquisite."
     },
     {
       "rule": "PERQ-GIFT",
+      "name": "Gift from your employer",
       "what": "A gift, voucher or token from your employer is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-HOLIDAY",
+      "name": "Holiday paid by your employer",
       "what": "Holiday expenses your employer paid is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-LOAN",
+      "name": "Loan from your employer",
       "what": "An interest-free or cheaper loan from your employer is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-LOAN-PETTY",
+      "name": "Small loan from your employer",
       "what": "A small loan from your employer, within the limit, is not taxed as a perquisite."
     },
     {
       "rule": "PERQ-MEAL",
+      "name": "Free food from your employer",
       "what": "Free food and drink from your employer is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-MEAL-AT-WORK",
+      "name": "Food at work",
       "what": "Food and drink at work beyond the amount allowed for each meal is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-MEAL-REMOTE",
+      "name": "Food at a remote or off-shore workplace",
       "what": "Food at work in a remote area or an off-shore installation is not taxed as a perquisite."
     },
     {
       "rule": "PERQ-MEAL-TEA-SNACKS",
+      "name": "Tea and snacks at work",
       "what": "Tea or snacks at work are not taxed as a perquisite."
     },
     {
       "rule": "PERQ-MEAL-VOUCHER",
+      "name": "Meal vouchers",
       "what": "Meal vouchers beyond the amount allowed for each meal is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-MEDABROAD-STAY",
+      "name": "Treatment and stay abroad paid by your employer",
       "what": "Medical treatment and stay abroad paid by your employer comes to {out} on this line.",
       "byLimit": {
         "the treatment and stay": "It is set by what the treatment and stay cost.",
@@ -1598,62 +1755,77 @@
     },
     {
       "rule": "PERQ-MEDABROAD-TRAVEL",
+      "name": "Travel abroad for treatment paid by your employer",
       "what": "Of the {in} your employer spent on travel abroad for medical treatment, {out} is taxed as a perquisite."
     },
     {
       "rule": "PERQ-OTHER-BENEFIT",
+      "name": "Other benefit from your employer",
       "what": "Another benefit or amenity from your employer is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-RPF-CONTRIBUTION",
+      "name": "Employer's provident fund contribution above the limit",
       "what": "{out} of your employer's contribution to your recognised provident fund, the part above a share of your salary, is taxed as a perquisite."
     },
     {
       "rule": "PERQ-RPF-INTEREST",
+      "name": "Provident fund interest above the notified rate",
       "what": "{out} of the interest on your recognised provident fund, the part above the notified rate, is taxed as a perquisite."
     },
     {
       "rule": "PERQ-SERVICES",
+      "name": "Household staff paid by your employer",
       "what": "A sweeper, gardener, watchman or personal attendant your employer pays for is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-SPECIFIED-EMPLOYEE",
+      "name": "Pay limit for taxing some benefits",
       "what": "Some benefits are taxed only for an employee whose pay in money exceeds a limit; this line checks that limit."
     },
     {
       "rule": "PERQ-SPECIFIED-SECURITY",
+      "name": "Shares from your employer",
       "what": "Shares or securities your employer allotted or transferred to you free or cheaper is valued at {out} as a perquisite."
     },
     {
       "rule": "PERQ-TELEPHONE",
+      "name": "Telephone paid by your employer",
       "what": "Telephone and mobile phone expenses your employer pays are not taxed as a perquisite."
     },
     {
       "rule": "PERQ-UTILITY",
+      "name": "Gas, electricity or water from your employer",
       "what": "Gas, electricity or water your employer provides for your household is valued at {out} as a perquisite."
     },
     {
       "rule": "RATE-AGRICULTURAL-FIRST-SCHEDULE",
+      "name": "Farming income in the old regime's rates",
       "what": "On {in}, your net agricultural income with the amount the law leaves untaxed, the tax of {out} is taken off, so that income sets only your rate."
     },
     {
       "rule": "RATE-AGRICULTURAL-FIRST-SCHEDULE-AGE-60TO79",
+      "name": "Farming income in a senior citizen's old regime rates",
       "what": "On {in}, your net agricultural income with the amount the law leaves untaxed, the tax of {out} is taken off, so that income sets only your rate."
     },
     {
       "rule": "RATE-AGRICULTURAL-FIRST-SCHEDULE-AGE-80",
+      "name": "Farming income in a very senior citizen's old regime rates",
       "what": "On {in}, your net agricultural income with the amount the law leaves untaxed, the tax of {out} is taken off, so that income sets only your rate."
     },
     {
       "rule": "RATE-AGRICULTURAL-NEW-TAX-REGIME",
+      "name": "Farming income in the default regime's rates",
       "what": "On {in}, your net agricultural income with the amount the law leaves untaxed, the tax of {out} is taken off, so that income sets only your rate."
     },
     {
       "rule": "RATE-CG-LONG-LISTED-EQUITY",
+      "name": "Tax on long-term gains from listed shares and equity funds",
       "what": "On {in} of long-term gain on listed shares and equity funds, the tax is {out}."
     },
     {
       "rule": "RATE-CG-LONG-OTHER",
+      "name": "Tax on other long-term gains",
       "what": "This long-term capital gain comes to {out} on this line.",
       "byLimit": {
         "twelve and one-half per cent of the gain": "It is the lower of the two ways the law allows, here the one without indexation.",
@@ -1662,130 +1834,162 @@
     },
     {
       "rule": "RATE-CG-SHORT-LISTED-EQUITY",
+      "name": "Tax on short-term gains from listed shares and equity funds",
       "what": "On {in} of short-term gain on listed shares and equity funds, the tax is {out}."
     },
     {
       "rule": "RATE-CG-BY-TRANSFER-DATE",
+      "name": "Gains taxed at the rate of the sale day",
       "what": "The flat rates your capital gains of the year are taxed at, each sale at the rate of the day it was made."
     },
     {
       "rule": "RATE-CG-SHORTFALL-ORDER",
+      "name": "Unused basic exemption set against gains",
       "what": "This line takes from your gains taxed at special rates any part of the basic exemption your other income leaves unused."
     },
     {
       "rule": "RATE-HEALTH-EDUCATION-CESS",
+      "name": "Health and education cess",
       "what": "On tax and surcharge of {in}, the health and education cess is {out}."
     },
     {
       "rule": "RATE-ROUND-PAYABLE",
+      "name": "Rounding of the tax payable",
       "what": "The tax payable of {in} is rounded to {out}."
     },
     {
       "rule": "RATE-ROUND-TOTAL-INCOME",
+      "name": "Rounding of your total income",
       "what": "Your total income of {in} is rounded to {out}."
     },
     {
       "rule": "RATE-SLAB-FIRST-SCHEDULE",
+      "name": "Tax at the old regime's rates",
       "what": "This is the tax on your income at the old regime's slab rates."
     },
     {
       "rule": "RATE-SLAB-FIRST-SCHEDULE-AGE-60TO79",
+      "name": "Tax at a senior citizen's old regime rates",
       "what": "This is the tax on your income at the old regime's slab rates for a senior citizen."
     },
     {
       "rule": "RATE-SLAB-FIRST-SCHEDULE-AGE-80",
+      "name": "Tax at a very senior citizen's old regime rates",
       "what": "This is the tax on your income at the old regime's slab rates for a very senior citizen."
     },
     {
       "rule": "RATE-SLAB-NEW-TAX-REGIME",
+      "name": "Tax at the default regime's rates",
       "what": "This is the tax on your income at the default regime's slab rates."
     },
     {
       "rule": "RATE-SUR-FIRST-SCHEDULE",
+      "name": "Surcharge under the old regime",
       "what": "On tax of {in}, the surcharge under the old regime is {out}."
     },
     {
       "rule": "RATE-SUR-FIRST-SCHEDULE-CEILING",
+      "name": "Relief from the old regime's surcharge",
       "what": "Marginal relief of {out} keeps the surcharge from taking more than your income above its threshold."
     },
     {
       "rule": "RATE-SUR-FIRST-SCHEDULE-EXCLUDING",
+      "name": "Surcharge under the old regime, some income left out",
       "what": "On tax of {in}, the surcharge under the old regime is {out}."
     },
     {
       "rule": "RATE-SUR-FIRST-SCHEDULE-LIMIT",
+      "name": "Capped surcharge on dividends and gains, old regime",
       "what": "On tax of {in} from dividends and gains whose surcharge is capped, the surcharge is {out}."
     },
     {
       "rule": "RATE-SUR-NEW-TAX-REGIME",
+      "name": "Surcharge under the default regime",
       "what": "On tax of {in}, the surcharge under the default regime is {out}."
     },
     {
       "rule": "RATE-SUR-NEW-TAX-REGIME-CEILING",
+      "name": "Relief from the default regime's surcharge",
       "what": "Marginal relief of {out} keeps the surcharge from taking more than your income above its threshold."
     },
     {
       "rule": "RATE-SUR-NEW-TAX-REGIME-EXCLUDING",
+      "name": "Surcharge under the default regime, some income left out",
       "what": "On tax of {in}, the surcharge under the default regime is {out}."
     },
     {
       "rule": "RATE-SUR-NEW-TAX-REGIME-LIMIT",
+      "name": "Capped surcharge on dividends and gains, default regime",
       "what": "On tax of {in} from dividends and gains whose surcharge is capped, the surcharge is {out}."
     },
     {
       "rule": "REBATE-NEW-TAX-REGIME",
+      "name": "Rebate under the default regime",
       "what": "On tax of {in}, a rebate of {out} is allowed under the default regime."
     },
     {
       "rule": "REBATE-NEW-TAX-REGIME-EXCESS",
+      "name": "Rebate for income just above the limit",
       "what": "On tax of {in}, a rebate of {out} keeps the tax from exceeding your income above the rebate's limit."
     },
     {
       "rule": "REBATE-RESIDENT-INDIVIDUAL",
+      "name": "Rebate for a resident",
       "what": "On tax of {in}, a rebate of {out} is allowed to a resident individual."
     },
     {
       "rule": "REL-ARREARS-COMMUTATION",
+      "name": "Relief on a commuted pension",
       "what": "Of the {in} commuted pension you received, a relief of {out} takes back the tax it costs at this year's average rate above the average of the years before."
     },
     {
       "rule": "REL-ARREARS-COMPENSATION",
+      "name": "Relief on compensation for the end of a job",
       "what": "Of the {in} compensation you received on the end of your employment, a relief of {out} takes back the tax it costs at this year's average rate above the average of the years before."
     },
     {
       "rule": "REL-ARREARS-GRATUITY-LONG",
+      "name": "Relief on gratuity after long service",
       "what": "Of the {in} gratuity you received, a relief of {out} takes back the tax it costs at this year's average rate above the average of the years before."
     },
     {
       "rule": "REL-ARREARS-GRATUITY-SHORT",
+      "name": "Relief on gratuity after shorter service",
       "what": "Of the {in} gratuity you received, a relief of {out} takes back the tax it costs at this year's average rate above the average of the years before."
     },
     {
       "rule": "REL-ARREARS-SALARY",
+      "name": "Relief on late or early salary",
       "what": "Of the {in} salary you received in arrears or in advance, a relief of {out} takes back the tax it costs this year above what it would have cost in the years it belongs to."
     },
     {
       "rule": "RET-COMMUTED-PENSION-FUND",
+      "name": "Commuted pension from a pension fund",
       "what": "Of the {in} commuted pension you received from a pension fund, {out} is not taxed."
     },
     {
       "rule": "RET-COMMUTED-PENSION-GOVERNMENT",
+      "name": "Commuted pension from the government",
       "what": "Of the {in} commuted pension you received from the government, {out} is not taxed."
     },
     {
       "rule": "RET-COMMUTED-PENSION-OTHER",
+      "name": "Commuted pension",
       "what": "Of the {in} commuted pension you received, {out} is not taxed."
     },
     {
       "rule": "RET-GRATUITY-AGGREGATE",
+      "name": "Gratuity, limit across all employers",
       "what": "Of the {in} gratuity you received, {out} is not taxed within the ceiling across all your employers and years."
     },
     {
       "rule": "RET-GRATUITY-GOVERNMENT",
+      "name": "Government gratuity",
       "what": "Of the {in} government gratuity you received, {out} is not taxed."
     },
     {
       "rule": "RET-GRATUITY-OTHER",
+      "name": "Gratuity",
       "what": "{out} of your gratuity is not taxed.",
       "byLimit": {
         "gratuity received": "All of the gratuity is exempt, since it is within the other limits.",
@@ -1795,6 +1999,7 @@
     },
     {
       "rule": "RET-GRATUITY-STATUTORY",
+      "name": "Gratuity under the gratuity law",
       "what": "{out} of your gratuity is not taxed.",
       "byLimit": {
         "gratuity received": "All of the gratuity is exempt, since it is within the statutory amount.",
@@ -1803,14 +2008,17 @@
     },
     {
       "rule": "RET-LEAVE-ENCASHMENT-AGGREGATE",
+      "name": "Leave encashment, limit across all employers",
       "what": "Of the {in} leave encashment you received, {out} is not taxed within the ceiling across all your employers and years."
     },
     {
       "rule": "RET-LEAVE-ENCASHMENT-GOVERNMENT",
+      "name": "Government leave encashment",
       "what": "Of the {in} leave encashment you received from the government, {out} is not taxed."
     },
     {
       "rule": "RET-LEAVE-ENCASHMENT-OTHER",
+      "name": "Leave encashment",
       "what": "{out} of your leave encashment is not taxed.",
       "byLimit": {
         "payment received": "All of the payment is exempt, since it is within the other limits.",
@@ -1822,22 +2030,27 @@
     },
     {
       "rule": "RET-PF-BALANCE-SERVICE",
+      "name": "Provident fund balance after long service",
       "what": "{out} of your provident fund balance is tax-free, because you served long enough, counting earlier employers whose balance was moved into this fund."
     },
     {
       "rule": "RET-PF-BALANCE-BEYOND-CONTROL",
+      "name": "Provident fund balance when a job ended beyond your control",
       "what": "{out} of your provident fund balance is tax-free, because your job ended for a cause beyond your control."
     },
     {
       "rule": "RET-PF-BALANCE-MOVED",
+      "name": "Provident fund balance moved to another fund",
       "what": "{out} of your provident fund balance is tax-free, because it was moved to a new employer's fund or, in full, to the pension scheme."
     },
     {
       "rule": "RET-PF-DEDUCTION-EPF",
+      "name": "Tax cut from a provident fund balance",
       "what": "This is the tax the employees' provident fund should deduct from a taxable balance."
     },
     {
       "rule": "RET-RETRENCHMENT",
+      "name": "Retrenchment compensation",
       "what": "{out} of your retrenchment compensation is not taxed.",
       "byLimit": {
         "compensation received": "All of the compensation is exempt, since it is within the other limits.",
@@ -1847,10 +2060,12 @@
     },
     {
       "rule": "RET-RETRENCHMENT-APPROVED-SCHEME",
+      "name": "Retrenchment compensation under an approved scheme",
       "what": "Of the {in} retrenchment compensation you received under an approved scheme, {out} is not taxed."
     },
     {
       "rule": "RET-VOLUNTARY-RETIREMENT",
+      "name": "Voluntary retirement compensation",
       "what": "{out} of your voluntary retirement compensation is not taxed.",
       "byLimit": {
         "compensation received": "All of the compensation is exempt, since it is within the limit.",
@@ -1859,6 +2074,7 @@
     },
     {
       "rule": "SAL-ALW-CHILDREN-EDUCATION",
+      "name": "Children's education allowance",
       "what": "{out} of your children's education allowance is not taxed.",
       "byLimit": {
         "allowance received": "All of the allowance is exempt, since it is within the limit.",
@@ -1867,6 +2083,7 @@
     },
     {
       "rule": "SAL-ALW-CONVEYANCE",
+      "name": "Conveyance allowance",
       "what": "{out} of your conveyance allowance is not taxed.",
       "byLimit": {
         "allowance received": "All of the allowance is exempt, since you spent at least as much on conveyance for your duties.",
@@ -1875,6 +2092,7 @@
     },
     {
       "rule": "SAL-ALW-HOSTEL",
+      "name": "Children's hostel allowance",
       "what": "{out} of your children's hostel allowance is not taxed.",
       "byLimit": {
         "allowance received": "All of the allowance is exempt, since it is within the limit.",
@@ -1883,10 +2101,12 @@
     },
     {
       "rule": "SAL-ALW-TRANSPORT-DISABLED",
+      "name": "Transport allowance for a person with disability",
       "what": "Of the {in} transport allowance you received, {out} is not taxed."
     },
     {
       "rule": "SAL-ALW-UNIFORM",
+      "name": "Uniform allowance",
       "what": "{out} of your uniform allowance is not taxed.",
       "byLimit": {
         "allowance received": "All of the allowance is exempt, since you spent at least as much on the uniform.",
@@ -1895,6 +2115,7 @@
     },
     {
       "rule": "SAL-ENTMT-ALLOWANCE",
+      "name": "Entertainment allowance",
       "what": "{out} of your entertainment allowance is deducted from your salary.",
       "byLimit": {
         "one-fifth of salary": "The deduction is capped by a share of your salary.",
@@ -1903,6 +2124,7 @@
     },
     {
       "rule": "SAL-HOUSE-RENT-ALLOWANCE",
+      "name": "House rent allowance",
       "what": "Of the {in} house rent allowance you received for this home, {out} is not taxed.",
       "byLimit": {
         "allowance received": "All of the allowance is exempt: it is below both other limits.",
@@ -1912,10 +2134,12 @@
     },
     {
       "rule": "SAL-LEAVE-TRAVEL-CHILDREN",
+      "name": "Children covered by leave travel",
       "what": "The leave travel concession covers a limited number of your surviving children; this line applies that count."
     },
     {
       "rule": "SAL-LEAVE-TRAVEL-CONCESSION",
+      "name": "Leave travel concession",
       "what": "{out} of your leave travel concession is not taxed.",
       "byLimit": {
         "amount actually incurred": "The exemption is what you actually spent on the journey, which is within the fare allowed.",
@@ -1924,38 +2148,47 @@
     },
     {
       "rule": "SAL-SALARY-FOR-ACCOM",
+      "name": "Salary counted for your employer's home",
       "what": "This is the salary your accommodation is valued against: the pay lines the law counts for it."
     },
     {
       "rule": "SAL-SALARY-FOR-EMPLOYEE-PENSION",
+      "name": "Salary counted for your pension contribution",
       "what": "This is the salary your own pension contribution is measured against: the pay lines the law counts for it."
     },
     {
       "rule": "SAL-SALARY-FOR-EMPLOYER-PENSION",
+      "name": "Salary counted for your employer's pension contribution",
       "what": "This is the salary your employer's pension contribution is measured against: the pay lines the law counts for it."
     },
     {
       "rule": "SAL-SALARY-FOR-ENTMT",
+      "name": "Salary counted for entertainment allowance",
       "what": "This is the salary the entertainment allowance deduction is measured against: the pay lines the law counts for it."
     },
     {
       "rule": "SAL-SALARY-FOR-GRATUITY",
+      "name": "Salary counted for gratuity and leave encashment",
       "what": "This is the salary your gratuity and leave encashment are measured against: the pay lines the law counts for it."
     },
     {
       "rule": "SAL-SALARY-FOR-HRA",
+      "name": "Salary counted for house rent allowance",
       "what": "This is the salary your house rent allowance is measured against: the pay lines the law counts for it."
     },
     {
       "rule": "SAL-SALARY-FOR-RPF",
+      "name": "Salary counted for the provident fund",
       "what": "This is the salary your employer's provident fund contribution is measured against: the pay lines the law counts for it."
     },
     {
       "rule": "SAL-SALARY-INCLUDES",
+      "name": "Salary",
       "what": "{out} of what you received is salary."
     },
     {
       "rule": "SAL-STANDARD-DEDUCTION-ANY-OTHER-CASE",
+      "name": "Standard deduction from salary",
       "what": "{out} is deducted from your salary as the standard deduction.",
       "byLimit": {
         "statutory amount": "It is the amount the law sets, whatever you spend.",
@@ -1964,6 +2197,7 @@
     },
     {
       "rule": "SAL-STANDARD-DEDUCTION-NEW-TAX-REGIME",
+      "name": "Standard deduction from salary under the default regime",
       "what": "{out} is deducted from your salary as the standard deduction.",
       "byLimit": {
         "statutory amount": "It is the amount the law sets, whatever you spend.",
@@ -1972,38 +2206,47 @@
     },
     {
       "rule": "SAL-TAX-ON-EMPLOYMENT",
+      "name": "Tax on employment",
       "what": "{out} of tax on employment is deducted from your salary."
     },
     {
       "rule": "SETOFF-ACROSS-HEADS",
+      "name": "Loss set against other kinds of income",
       "what": "This line sets a loss under one head against your income under the other heads."
     },
     {
       "rule": "SETOFF-BUSINESS",
+      "name": "Futures and options loss set against other income",
       "what": "This line sets a futures and options loss against your other income, which the law allows for any income but salary."
     },
     {
       "rule": "SETOFF-CARRIED-BUSINESS",
+      "name": "Futures and options loss from earlier years",
       "what": "This line follows a futures and options loss, which is carried forward and set against business income."
     },
     {
       "rule": "SETOFF-CARRIED-SPECULATION",
+      "name": "Intraday loss from earlier years",
       "what": "This line follows a loss from intraday share trades, which is set only against intraday profit."
     },
     {
       "rule": "SETOFF-CARRIED-CAPITAL-GAINS",
+      "name": "Capital loss from earlier years",
       "what": "This line sets a capital loss carried from an earlier year against this year's gains."
     },
     {
       "rule": "SETOFF-CARRIED-DISALLOWED-PART",
+      "name": "Part of an earlier house loss the default regime disallows",
       "what": "This line deals with the part of a carried house property loss that comes from a deduction the default regime disallows: set off in the old regime, lost in the default one."
     },
     {
       "rule": "SETOFF-CARRIED-HOUSE-PROPERTY",
+      "name": "House property loss from earlier years",
       "what": "This line sets a house property loss carried from an earlier year against this year's income from house property."
     },
     {
       "rule": "SETOFF-HOUSE-PROPERTY",
+      "name": "House property loss set against other income",
       "what": "{out} of your loss from house property is set off against your other income.",
       "byLimit": {
         "the loss": "All of the loss is set off, since it is within the limit.",
@@ -2012,18 +2255,22 @@
     },
     {
       "rule": "SETOFF-WITHIN-CAPITAL-GAINS",
+      "name": "Capital losses set against gains",
       "what": "This line totals your capital gains and losses of each kind and sets a loss against gains in the order shown."
     },
     {
       "rule": "STT-PURCHASE-DELIVERY",
+      "name": "Securities transaction tax on the purchase",
       "what": "This line reads whether securities transaction tax was chargeable on the purchase, which decides how the gain is taxed."
     },
     {
       "rule": "STT-SALE-DELIVERY",
+      "name": "Securities transaction tax on a delivery sale",
       "what": "This line reads whether securities transaction tax was chargeable on the sale, which decides how the gain is taxed."
     },
     {
       "rule": "STT-SALE-NONDELIVERY",
+      "name": "Securities transaction tax on an intraday sale",
       "what": "This line reads whether securities transaction tax was chargeable on the sale, which decides how the gain is taxed."
     }
   ],

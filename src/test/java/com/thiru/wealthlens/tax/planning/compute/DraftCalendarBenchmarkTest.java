@@ -36,7 +36,7 @@ class DraftCalendarBenchmarkTest {
         // Given — T13-1, sold 1-9-2026, nothing paid: every instalment and the relief day take a run
         TaxLaw law = new TaxLaw(
                 ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
-        DraftCalendarService service = new DraftCalendarService(null, null, new TaxCalculator(law), new TaxOptimiser(law), null);
+        DraftCalendarService service = new DraftCalendarService(null, null, new TaxCalculator(law), new TaxOptimiser(law), law, null);
         EngineInputs inputs = DraftCalendarServiceTest.inputs(LocalDate.of(2026, 9, 1), Optional.empty());
         LocalDate due = inputs.filing().dueDate();
         for (int i = 0; i < WARM_UP; i++) {

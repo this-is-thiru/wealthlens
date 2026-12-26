@@ -169,13 +169,15 @@ public final class RulePackCompiler {
                 Set<String> placeholders = new TreeSet<>(ClaimCatalogue.placeholdersOf(parsed.get(rule)));
                 placeholders.addAll(ClaimCatalogue.placeholdersIn(plainName, summary));
                 copy.set("figures", figures(timeline, taxYear, placeholders));
-                if (copy.has("covers")) {
-                    ArrayNode covered = copy.putArray("covers");
-                    entry.path("covers").forEach(id -> {
-                        if (yearsRules.contains(new RuleId(id.asString()))) {
-                            covered.add(id);
-                        }
-                    });
+                for (String field : List.of("covers", "allowedBy")) {
+                    if (copy.has(field)) {
+                        ArrayNode ofTheYear = copy.putArray(field);
+                        entry.path(field).forEach(id -> {
+                            if (yearsRules.contains(new RuleId(id.asString()))) {
+                                ofTheYear.add(id);
+                            }
+                        });
+                    }
                 }
                 kept.add(copy);
             }
@@ -244,7 +246,8 @@ public final class RulePackCompiler {
                             byLimit.put(limit, sentence);
                         }
                     });
-                    kept.add(canonical(object().put("rule", rule.value()).put("what", explanation.what()).set("byLimit", byLimit)));
+                    kept.add(canonical(object().put("rule", rule.value()).put("name", explanation.name())
+                            .put("what", explanation.what()).set("byLimit", byLimit)));
                 }
             }
             requireEveryReasonAndRegimeWorded(timeline, explanations);

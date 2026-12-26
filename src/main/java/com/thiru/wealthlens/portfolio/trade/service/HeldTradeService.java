@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.WaitingTradesRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
@@ -18,6 +19,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.WaitingTradesReason;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.HeldTradeRepository;
@@ -25,6 +27,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
 import java.time.LocalDate;
@@ -504,8 +507,8 @@ public class HeldTradeService {
     public void requireNoneOpen(UserMail userMail, String action) {
         long open = openCount(userMail);
         if (open > 0) {
-            throw new BadRequestException(open + " trades are held for your answer (" + PENDING_TRADES_ROUTE
-                    + "); answer them before " + action);
+            throw new ExplainedRefusalException(open + " trades are held for your answer (" + PENDING_TRADES_ROUTE
+                    + "); answer them before " + action, new WaitingTradesRefusal(WaitingTradesReason.TRADES_WAITING, open));
         }
     }
 

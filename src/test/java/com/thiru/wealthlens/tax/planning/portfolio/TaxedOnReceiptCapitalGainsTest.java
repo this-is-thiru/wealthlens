@@ -282,7 +282,7 @@ class TaxedOnReceiptCapitalGainsTest {
         }
         Files.delete(copy.resolve("law/rules/CG-COST-TAXED-ON-RECEIPT.json"));
         strip("content/claim-catalogue.json", ",\\s*\\{\\s*\"rule\": \"CG-COST-TAXED-ON-RECEIPT\",\\s*\"because\": \"[A-Z_]+\"\\s*\\}");
-        strip("content/explanations.json", ",\\s*\\{\\s*\"rule\": \"CG-COST-TAXED-ON-RECEIPT\",\\s*\"what\": \"[^\"]*\"\\s*\\}");
+        strip("content/explanations.json", ",\\s*\\{\\s*\"rule\": \"CG-COST-TAXED-ON-RECEIPT\",\\s*\"name\": \"[^\"]*\",\\s*\"what\": \"[^\"]*\"\\s*\\}");
         strip("content/coverage.json", ", \"CG-COST-TAXED-ON-RECEIPT\"");
         strip("content/sections/SEC-CAPITAL-GAINS-PREVIOUS-OWNER.json",
                 ",\\s*\\{\\s*\"name\": \"The value taxed as your income[\\s\\S]*?\\]\\s*\\}(?=\\s*\\])");

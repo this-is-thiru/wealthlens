@@ -3,12 +3,17 @@ package com.thiru.wealthlens.tax.engine.api;
 import com.thiru.wealthlens.tax.engine.rules.catalogue.ClaimCatalogueEntry;
 import com.thiru.wealthlens.tax.engine.rules.catalogue.ClaimStep;
 import com.thiru.wealthlens.tax.engine.rules.catalogue.CompiledClaim;
+import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
+import com.thiru.wealthlens.tax.engine.rules.id.RuleId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.engine.rules.pack.RulePack;
 import com.thiru.wealthlens.tax.engine.rules.temporal.Provision;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 /**
  * How one claim is made, as the year's claim catalogue states it ({@code DR 22}; W-118 C2a): what it is, on what
@@ -22,12 +27,14 @@ import java.util.function.UnaryOperator;
  * @param summary its section's summary
  * @param basis how it reaches the tax, and where the law says so
  * @param guidance what the person does
+ * @param regimes the regimes the claim may be made in, by code order; one it may not be made in is left out (W-766)
  */
 public record ClaimPlaybook(String rule, List<String> covers, String plainName, String summary, Basis basis,
-        Guidance guidance) {
+        Guidance guidance, List<Regime> regimes) {
 
     public ClaimPlaybook {
         covers = List.copyOf(covers);
+        regimes = List.copyOf(regimes);
     }
 
     /**
@@ -63,6 +70,14 @@ public record ClaimPlaybook(String rule, List<String> covers, String plainName, 
             boolean warnsOfLateReturnBar) {
     }
 
+    /**
+     * A regime the claim may be made in.
+     *
+     * @param inPart whether the regime forbids some of what the claim is made of, and allows the rest
+     */
+    public record Regime(String regime, boolean inPart) {
+    }
+
     public record Request(String whom, String askFor) {
     }
 
@@ -74,7 +89,7 @@ public record ClaimPlaybook(String rule, List<String> covers, String plainName, 
     }
 
     /** The compiled claim, each {@code {{RULE-ID.field}}} replaced by the year's figure in rupees. */
-    static ClaimPlaybook of(CompiledClaim claim) {
+    static ClaimPlaybook of(CompiledClaim claim, RulePack pack) {
         UnaryOperator<String> filled = text -> filled(text, claim.figures());
         ClaimCatalogueEntry entry = claim.entry();
         return new ClaimPlaybook(entry.rule().value(), entry.covers().stream().map(rule -> rule.value()).toList(),
@@ -91,7 +106,18 @@ public record ClaimPlaybook(String rule, List<String> covers, String plainName, 
                                 .map(item -> new Evidence(filled.apply(item.name()), filled.apply(item.closedBy()),
                                         item.from().name(), item.recordedAs().name()))
                                 .toList(),
-                        entry.guidance().mistakes().stream().map(filled).toList()));
+                        entry.guidance().mistakes().stream().map(filled).toList()),
+                regimes(entry, pack));
+    }
+
+    /** Read from the rules that allow the claim's amount: a rule it only covers, such as a limit, is forbidden nowhere. */
+    private static List<Regime> regimes(ClaimCatalogueEntry entry, RulePack pack) {
+        List<RuleId> allowing = entry.allowedBy().isEmpty() ? List.of(entry.rule()) : entry.allowedBy();
+        return pack.regimes().keySet().stream().sorted(Comparator.comparing(RegimeCode::value)).flatMap(regime -> {
+            List<RuleId> written = allowing.stream().filter(rule -> pack.isWrittenFor(regime, rule)).toList();
+            long allowed = written.stream().filter(rule -> !pack.disallows(regime, rule)).count();
+            return allowed == 0 ? Stream.empty() : Stream.of(new Regime(regime.value(), allowed < written.size()));
+        }).toList();
     }
 
     private static Step step(ClaimStep step, UnaryOperator<String> filled) {
