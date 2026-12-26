@@ -260,6 +260,18 @@ public class PortfolioQueryService {
         return profitAndLoss;
     }
 
+    /** The year of every holder added into one (W-728); the route above answers one holder's, the login's own when none is named. */
+    public ProfitAndLossResponse getEveryHoldersProfitAndLoss(UserMail userMail, String financialYear) {
+        ProfitAndLossResponse profitAndLoss = profitAndLossService.getEveryHoldersProfitAndLoss(userMail, financialYear);
+        profitAndLoss.setHeldTrades(heldTradeService.openCount(userMail));
+        return profitAndLoss;
+    }
+
+    /** The financial years with figures, newest first: every holder's, or one holder's. */
+    public List<String> getProfitAndLossYears(UserMail userMail, Optional<String> accountHolderId) {
+        return profitAndLossService.financialYears(userMail, accountHolders.narrowedTo(userMail.getEmail(), accountHolderId));
+    }
+
     /** How many trades are held for the owner's answer, and so missing from every holding read (W-440e3). */
     public long heldTrades(UserMail userMail) {
         return heldTradeService.openCount(userMail);

@@ -15,6 +15,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.PropertyPreviousOwner;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
+import com.thiru.wealthlens.shared.entity.query.SearchableField;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -315,6 +316,13 @@ public class TradeOutcomeEntity {
 
     @Embedded
     private AuditColumns auditMetadata = new AuditColumns();
+
+    /** What a search of property sales may filter on (W-729). */
+    public static final Map<String, SearchableField> SEARCHABLE_FIELDS = Map.of(
+            "asset_type", SearchableField.constant("assetType", AssetType.class),
+            "stock_name", SearchableField.text("stockName"),
+            "acquisition_mode", SearchableField.constant("acquisitionMode", AcquisitionMode.class),
+            "property_kind", SearchableField.constant("propertyKind", PropertyKind.class));
 
     @PrePersist
     void assignIdIfAbsent() {

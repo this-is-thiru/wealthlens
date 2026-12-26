@@ -70,6 +70,25 @@ class HoldingCorrectionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void corrections_whenNarrowed_keepsThoseThatMatchEveryPartGiven() {
+        // Given: one correction of the own holder's INFY at Zerodha
+        trade("BUY", 10, 1000, "2024-01-01");
+        trade("SELL", 4, 1200, "2024-03-01");
+        TradeOutcomeEntity altered = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
+        altered.setNetProfit(altered.getNetProfit() + 1);
+        tradeOutcomeRepository.save(onFile(altered));
+        assertThat(ok(rebuild()).get("status").asString()).isEqualTo("REBUILT");
+        String own = ownHolderId(EMAIL);
+
+        // When / Then
+        assertThat(corrections("?stockCode=INFY&brokerName=ZERODHA&accountHolderId=" + own).size()).isEqualTo(1);
+        assertThat(corrections("?stockCode=&accountHolderId=").size()).isEqualTo(1);
+        assertThat(corrections("?stockCode=TCS").size()).isZero();
+        assertThat(corrections("?brokerName=UPSTOX").size()).isZero();
+        assertThat(corrections("?accountHolderId=" + holderId(EMAIL, "Ravi")).size()).isZero();
+    }
+
+    @Test
     void rebuild_whenTheReplayAgreesAndNothingChanges_writesNoCorrection() {
         // Given: two buys and a sale the trade path made, so a rebuild finds no difference
         trade("BUY", 10, 1000, "2024-01-01");
@@ -124,7 +143,11 @@ class HoldingCorrectionIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode corrections() {
-        ResponseEntity<String> page = call(HttpMethod.GET, CORRECTIONS, "USER", null);
+        return corrections("");
+    }
+
+    private JsonNode corrections(String narrowedTo) {
+        ResponseEntity<String> page = call(HttpMethod.GET, CORRECTIONS + narrowedTo, "USER", null);
         assertThat(page.getStatusCode().value()).as(page.getBody()).isEqualTo(200);
         return ok(page).get("content");
     }

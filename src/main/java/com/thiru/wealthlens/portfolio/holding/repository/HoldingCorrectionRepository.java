@@ -13,11 +13,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public interface HoldingCorrectionRepository extends JpaRepository<HoldingCorrectionEntity, String> {
 
+    /** Each narrowing parameter holds for every row while it is null (W-727). */
+    String KEPT = " AND (:stockCode IS NULL OR c.stockCode = :stockCode)"
+            + " AND (:brokerName IS NULL OR c.brokerName = :brokerName)"
+            + " AND (:accountHolderId IS NULL OR c.accountHolderId = :accountHolderId)";
+
     /** One user's corrections, newest first; a row stored before creation times were written comes last of the new ones. */
-    @Query(value = "SELECT c FROM HoldingCorrectionEntity c WHERE c.email = :email"
+    @Query(value = "SELECT c FROM HoldingCorrectionEntity c WHERE c.email = :email" + KEPT
             + " ORDER BY c.auditMetadata.createdAt DESC NULLS LAST, c.id DESC",
-            countQuery = "SELECT COUNT(c) FROM HoldingCorrectionEntity c WHERE c.email = :email")
-    Page<HoldingCorrectionEntity> pageForEmail(@Param("email") String email, Pageable pageable);
+            countQuery = "SELECT COUNT(c) FROM HoldingCorrectionEntity c WHERE c.email = :email" + KEPT)
+    Page<HoldingCorrectionEntity> pageForEmail(@Param("email") String email, @Param("stockCode") String stockCode,
+            @Param("brokerName") BrokerName brokerName, @Param("accountHolderId") String accountHolderId, Pageable pageable);
 
     @Transactional
     void deleteByEmail(String email);

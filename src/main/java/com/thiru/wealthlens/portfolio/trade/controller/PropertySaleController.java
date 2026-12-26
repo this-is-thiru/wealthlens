@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.controller;
 
+import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleResponse;
 import com.thiru.wealthlens.portfolio.trade.service.PropertySaleService;
@@ -7,6 +8,7 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Where a land or building's sale is entered, listed and removed, since it is not a broker trade (W-088g9, W-225). */
@@ -30,9 +33,11 @@ public class PropertySaleController {
         return propertySaleService.recordSale(UserMail.from(email), request);
     }
 
+    /** @param search kept where each of its words is in the property's name, how it was acquired, its kind, or the day it was bought or sold (W-729) */
     @GetMapping("/properties/sales")
-    public PagedModel<PropertySaleResponse> sales(@CallerEmail String email, Pageable pageable) {
-        return new PagedModel<>(propertySaleService.sales(UserMail.from(email), pageable));
+    public PagedModel<PropertySaleResponse> sales(@CallerEmail String email, @RequestParam Optional<String> search,
+            @RequestParam Optional<AcquisitionMode> acquisitionMode, Pageable pageable) {
+        return new PagedModel<>(propertySaleService.sales(UserMail.from(email), search, acquisitionMode, pageable));
     }
 
     @DeleteMapping("/properties/sales/{id}")
