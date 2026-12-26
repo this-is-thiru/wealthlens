@@ -67,7 +67,8 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     /** The codes these tests trade, so each trade carries an ISIN (W-522). */
     @BeforeEach
     void registerTheTradedIsins() {
-        registerIsins("INFY", "TCS", "OTHERFUND");
+        registerIsins("INFY", "TCS");
+        registerIsins(AssetType.MUTUAL_FUND, "OTHERFUND");
     }
 
     private static final String OWNER = "audit-owner@example.com";
@@ -548,6 +549,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     @Test
     void addTransactionV2_whenFractionalLotsSumBelowTheirTrueTotal_sellsTheWholeHolding() {
         // Given — units 0.1 and 0.7 on two days: 0.8 held, summing to 0.7999999999999999 (W-274, G-2; scenario 6)
+        putOnFile(STOCK, AssetType.MUTUAL_FUND);
         postV2(OWNER, fundTrade(TransactionType.BUY, 0.1, 100.0, JAN_5));
         postV2(OWNER, fundTrade(TransactionType.BUY, 0.7, 100.0, FEB_5));
 
@@ -562,6 +564,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     @Test
     void addTransactionV2_whenFractionalSaleEmptiesTheLots_leavesNoHolding() {
         // Given — units 0.1 on 5 Jan and 0.2 on 5 Feb (W-274, G-5, PS-5; scenario 10)
+        putOnFile(STOCK, AssetType.MUTUAL_FUND);
         String path = "/api/v1/me/portfolio/transaction/v2";
         post(OWNER, path, fundTrade(TransactionType.BUY, 0.1, 100.0, JAN_5));
         post(OWNER, path, fundTrade(TransactionType.BUY, 0.2, 100.0, FEB_5));
@@ -584,6 +587,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     @Test
     void addTransactionV2_whenTheSaleExceedsTheHoldingByAWholeUnitFraction_isStillRefused() {
         // Given — 0.7 units held
+        putOnFile(STOCK, AssetType.MUTUAL_FUND);
         postV2(OWNER, fundTrade(TransactionType.BUY, 0.7, 100.0, JAN_5));
 
         // When — 0.8 asked, 0.1 more than held: far above the 1e-9 tolerance
@@ -597,6 +601,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     @Test
     void getMutualFunds_whenAStoredLotHasNothingLeft_leavesItOut() {
         // Given — one fund lot of 0.5 units and a residue lot of 2.7755575615628914E-17 units left by a past V1 sale
+        putOnFile(STOCK, AssetType.MUTUAL_FUND);
         postV2(OWNER, fundTrade(TransactionType.BUY, 0.5, 100.0, JAN_5));
         Map<String, Object> other = fundTrade(TransactionType.BUY, 0.2, 100.0, FEB_5);
         other.put("stockCode", "OTHERFUND");

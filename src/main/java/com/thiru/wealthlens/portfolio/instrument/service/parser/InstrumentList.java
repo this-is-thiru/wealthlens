@@ -12,7 +12,7 @@ public enum InstrumentList {
     AMFI(";", "ISIN Div Payout/ ISIN Growth", "ISIN Div Reinvestment", "Scheme Name", "Plan", "Option"),
     /** NSE's lists of shares, of REITs and of InvITs, which share one header; the series tells them apart. */
     NSE_SECURITIES(",", "SYMBOL", "NAME OF COMPANY", "SERIES", "ISIN NUMBER"),
-    NSE_ETFS(",", "Symbol", "SecurityName", "ISINNumber", "ETF Underlying"),
+    NSE_ETFS(",", "Symbol", "SecurityName", "ISINNumber", "ETF Underlying", "Underlying Key"),
     /** BSE's daily prices, which name every security it trades. */
     BSE_DAILY(",", "Src", "FinInstrmId", "ISIN", "FinInstrmNm");
 

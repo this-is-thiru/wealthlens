@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,7 +28,8 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
     /** The codes these tests trade, so each trade carries an ISIN (W-522). */
     @BeforeEach
     void registerTheTradedIsins() {
-        registerIsins("INFY", "TCS", "PARAGPARIKHFLEXICAP", "UNKNOWNFUND");
+        registerIsins("INFY", "TCS");
+        registerIsins(AssetType.MUTUAL_FUND, "PARAGPARIKHFLEXICAP", "UNKNOWNFUND");
     }
 
     @Test
@@ -264,6 +266,7 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
         alias.put("brokerName", null);
         alias.put("value", "INF879O01027");
         alias.put("stockCode", "MY_FLEXI_CAP");
+        putOnFile("MY_FLEXI_CAP", AssetType.MUTUAL_FUND);
         putOnFile(List.of(alias));
         tradeV2(fund("MY_FLEXI_CAP", "BUY", 40, 100, "2025-06-10"));
         assertEquals(200, tradeV2(fund("MY_FLEXI_CAP", "SELL", 40, 110, "2026-05-01")).getStatusCode().value());

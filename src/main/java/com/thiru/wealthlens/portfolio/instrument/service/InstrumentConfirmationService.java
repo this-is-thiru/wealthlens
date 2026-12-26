@@ -2,7 +2,6 @@ package com.thiru.wealthlens.portfolio.instrument.service;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentConfirmationRequest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentResponse;
-import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
@@ -46,23 +45,24 @@ public class InstrumentConfirmationService {
         if (stockCodes.size() < confirmations.size()) {
             throw new BadRequestException("A stock code is listed twice; nothing was confirmed");
         }
-        Map<String, InstrumentEntity> onFile = byCode(stockCodes);
-        confirmations.forEach(confirmation -> requireConfirmable(confirmation, onFile.get(confirmation.stockCode())));
-        instrumentAliasService.state(confirmations.stream()
-                .flatMap(confirmation -> confirmation.identifiers().stream().map(identifier -> identifier.of(confirmation.stockCode())))
-                .toList());
         Map<String, InstrumentEntity> instruments = byCode(stockCodes);
+        confirmations.forEach(confirmation -> requireConfirmable(confirmation, instruments.get(confirmation.stockCode())));
         LocalDateTime now = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
         confirmations.forEach(confirmation -> {
-            InstrumentEntity instrument = instruments.get(confirmation.stockCode());
+            InstrumentEntity instrument = instruments.computeIfAbsent(confirmation.stockCode(), InstrumentEntity::of);
             instrument.setName(confirmation.name());
             instrument.is(confirmation.kind());
             instrument.setCategory(confirmation.category());
+            instrument.setFundUnderlying(confirmation.underlying());
             Optional.ofNullable(confirmation.bondFacts()).ifPresent(instrument::setBondFacts);
             Optional.ofNullable(confirmation.maturesOn()).ifPresent(instrument::setMaturesOn);
             instrument.setConfirmedAt(now);
         });
-        instrumentRepository.saveAll(instruments.values());
+        // Written at once: the identifiers saved next reference these rows
+        instrumentRepository.saveAllAndFlush(instruments.values());
+        instrumentAliasService.state(confirmations.stream()
+                .flatMap(confirmation -> confirmation.identifiers().stream().map(identifier -> identifier.of(confirmation.stockCode())))
+                .toList());
         log.info("Instruments confirmed: {}", confirmations.size());
         Map<String, List<InstrumentAliasEntity>> aliases = instrumentAliasRepository.findByStockCodeIn(stockCodes).stream()
                 .collect(Collectors.groupingBy(InstrumentAliasEntity::getStockCode));
@@ -81,16 +81,16 @@ public class InstrumentConfirmationService {
                 || confirmation.maturesOn() != null && kind != InstrumentKind.BOND && kind != InstrumentKind.GOLD_BOND) {
             throw new BadRequestException(confirmation.stockCode() + " is a " + kind + ", which has no bond's facts; nothing was confirmed");
         }
-        if (onFile == null) {
-            if (confirmation.identifiers().stream().noneMatch(identifier -> identifier.kind() == InstrumentAliasKind.ISIN)) {
-                throw new BadRequestException(confirmation.stockCode() + " is not on file, so it needs its ISIN; nothing was confirmed");
-            }
-            return;
+        if (onFile == null && confirmation.identifiers().stream().noneMatch(identifier -> identifier.kind() == InstrumentAliasKind.ISIN)) {
+            throw new BadRequestException(confirmation.stockCode() + " is not on file, so it needs its ISIN; nothing was confirmed");
         }
-        AssetType assetType = confirmation.kind().assetType();
-        if (onFile.getAssetType() != null && onFile.getAssetType() != assetType) {
+        if (onFile != null && onFile.getAssetType() != kind.assetType()) {
             throw new BadRequestException(confirmation.stockCode() + "'s trades are recorded as " + onFile.getAssetType() + ", but a "
-                    + confirmation.kind() + " is " + assetType + "; correct the trades first. Nothing was confirmed");
+                    + kind + " is " + kind.assetType() + "; correct the trades first. Nothing was confirmed");
+        }
+        if (kind.underlying().isPresent() == (confirmation.underlying() != null)) {
+            throw new BadRequestException(confirmation.stockCode() + " is a " + kind + (kind.underlying().isPresent()
+                    ? ", whose kind says what it holds; leave underlying out" : ", so say what it holds as underlying") + ". Nothing was confirmed");
         }
     }
 }

@@ -21,6 +21,7 @@ import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.profitloss.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
@@ -271,13 +272,19 @@ public abstract class AbstractIntegrationTest {
         return "IN" + String.format("%09d", Math.floorMod(key.hashCode(), 1_000_000_000)) + "0";
     }
 
-    /** Puts a fixture's instrument on file under its type, as every stored record's is (W-650g). */
+    /** Puts a fixture's instrument on file as its type, as every stored record's is (W-650g); one on file as another type becomes this. */
     protected void putOnFile(String stockCode, AssetType assetType) {
         if (stockCode != null && assetType != null && assetType != AssetType.LAND_OR_BUILDING) {
-            new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.instruments (stock_code, asset_type) VALUES (?, ?)"
-                    + " ON CONFLICT (stock_code) DO UPDATE SET asset_type = COALESCE(instruments.asset_type, EXCLUDED.asset_type)", stockCode,
-                    assetType.name());
+            new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.instruments (stock_code, asset_type, kind) VALUES (?, ?, ?)"
+                    + " ON CONFLICT (stock_code) DO UPDATE SET asset_type = EXCLUDED.asset_type, kind = EXCLUDED.kind"
+                    + " WHERE instruments.asset_type <> EXCLUDED.asset_type", stockCode, assetType.name(), kindOf(assetType));
         }
+    }
+
+    /** A fixture's equity is a company's share unless it says otherwise (W-782); a deposit or a policy has no kind. */
+    private static String kindOf(AssetType assetType) {
+        return Arrays.stream(InstrumentKind.values()).filter(kind -> kind.assetType() == assetType).map(InstrumentKind::name).findFirst()
+                .orElse(null);
     }
 
     protected AssetEntity onFile(AssetEntity asset) {
@@ -364,12 +371,22 @@ public abstract class AbstractIntegrationTest {
      * code in the registry's shape, the same code always the same ISIN.
      */
     protected void registerIsins(String... stockCodes) {
+        registerIsins(AssetType.EQUITY, stockCodes);
+    }
+
+    protected void registerIsins(AssetType assetType, String... stockCodes) {
+        Arrays.stream(stockCodes).forEach(code -> putOnFile(code, assetType));
         instrumentAliasService.register(Arrays.stream(stockCodes).map(code -> new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null,
                 isinFor(code), code, null, null)).toList());
     }
 
-    /** Puts on file what names each instrument, each entry written with the keys of {@link InstrumentAliasRequest}. */
+    /**
+     * Puts on file what names each instrument, each entry written with the keys of {@link InstrumentAliasRequest}; one not on file yet is a
+     * company's share.
+     */
     protected void putOnFile(List<? extends Map<String, ?>> aliases) {
+        aliases.forEach(alias -> new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.instruments (stock_code, asset_type, kind)"
+                + " VALUES (?, 'EQUITY', 'COMPANY_SHARE') ON CONFLICT DO NOTHING", alias.get("stockCode")));
         instrumentAliasService.register(aliases.stream().map(alias -> new InstrumentAliasRequest(
                 InstrumentAliasKind.valueOf((String) alias.get("kind")),
                 alias.get("brokerName") == null ? null : BrokerName.valueOf((String) alias.get("brokerName")), (String) alias.get("value"),

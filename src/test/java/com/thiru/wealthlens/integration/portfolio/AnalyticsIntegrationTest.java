@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration.portfolio;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,11 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.MarketPriceEntry;
+import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.UnderlyingAllocation;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.profitloss.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.profitloss.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.profitloss.entity.model.RealisedProfits;
+import com.thiru.wealthlens.portfolio.profitloss.service.AnalyticsService;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
@@ -20,23 +24,30 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
 
     private static final String TEST_EMAIL = "analytics-test@example.com";
+
+    @Autowired
+    private AnalyticsService analyticsService;
 
     private String baseUrl() {
         return serverUrl;
@@ -94,6 +105,46 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
                 new EnumMap<>(Map.of(TradeSegment.DELIVERY, ltReport)))));
         pnl.setRealisedProfits(realised);
         profitAndLossRepository.save(pnl);
+    }
+
+    /**
+     * By hand, at cost: SHARE 22 × 100 = 2,200; GOLDETF 10 × 50 = 500 and SGB 1 × 500 = 500, both gold = 1,000; VAGUE, a fund nobody has asked
+     * about, 8 × 100 = 800; ₹4,000 in all, so 55%, 25% and 20%.
+     */
+    @Test
+    void allocationByUnderlying_whenAGoldFundAndAGoldBondAreHeld_countsBothAsGold() {
+        // Given
+        saveLot("SHARE", AssetType.EQUITY, 100, 22);
+        saveLot("GOLDETF", AssetType.EQUITY, 50, 10);
+        saveLot("SGB", AssetType.GOLD_BOND, 500, 1);
+        saveLot("VAGUE", AssetType.MUTUAL_FUND, 100, 8);
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET kind = 'EXCHANGE_TRADED_FUND', fund_underlying = 'GOLD'"
+                + " WHERE stock_code = 'GOLDETF'");
+
+        // When
+        List<UnderlyingAllocation> parts = analyticsService.allocationByUnderlying(UserMail.from(TEST_EMAIL), Optional.empty());
+
+        // Then
+        assertThat(parts).extracting(UnderlyingAllocation::underlying).containsExactly(Underlying.SHARES, Underlying.GOLD, null);
+        assertMoney(2200, parts.get(0).investedRupees());
+        assertMoney(1000, parts.get(1).investedRupees());
+        assertMoney(800, parts.get(2).investedRupees());
+        assertThat(parts).extracting(part -> Math.round(part.percentage())).containsExactly(55L, 25L, 20L);
+    }
+
+    private void saveLot(String stockCode, AssetType assetType, double price, double quantity) {
+        AssetEntity lot = new AssetEntity();
+        lot.setEmail(TEST_EMAIL);
+        lot.setAccountHolderId(ownHolderId(TEST_EMAIL));
+        lot.setStockCode(stockCode);
+        lot.setStockName(stockCode);
+        lot.setAssetType(assetType);
+        lot.setBrokerName(BrokerName.ZERODHA);
+        lot.setPrice(price);
+        lot.setQuantity(quantity);
+        lot.setTransactionDate(LocalDate.of(2025, 5, 2));
+        lot.setTransactionType(TransactionType.BUY);
+        saveAsset(lot);
     }
 
     private void seedData_MultipleTrades() {
@@ -232,7 +283,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
                 .expectBody().jsonPath("$.totalTrades").isEqualTo(2);
         get(analytics + "portfolio-summary?accountHolderId=" + sister).expectStatus().isEqualTo(200)
                 .expectBody().jsonPath("$.totalTrades").isEqualTo(0).jsonPath("$.totalRealizedProfit").isEqualTo(0.0);
-        for (String figures : List.of("portfolio-summary", "asset-allocation", "performance-metrics", "trade-activity")) {
+        for (String figures : List.of("portfolio-summary", "asset-allocation", "allocation-by-underlying", "performance-metrics", "trade-activity")) {
             get(analytics + figures + "?accountHolderId=" + stranger).expectStatus().isEqualTo(400);
         }
     }

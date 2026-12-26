@@ -6,6 +6,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentValuation;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentValuation.Basis;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentValuationService;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.LocalDate;
@@ -83,6 +84,8 @@ class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
         // Given — an unlisted fund (AMFI NAV 46.7762); an ETF quoted on NSE that day at a high of 114, AMFI NAV 113.2617;
         // an unlisted fund (AMFI NAV 13.4574) whose value was entered by hand as 13
         String admin = generateToken(ADMIN, "SUPER_USER");
+        putOnFile("ABSLMIP", AssetType.MUTUAL_FUND);
+        putOnFile("ABSLMIPB", AssetType.MUTUAL_FUND);
         putOnFile(List.of(
                         Map.of("kind", "ISIN", "value", "INF209K01XB7", "stockCode", "ABSLMIP"),
                         Map.of("kind", "ISIN", "value", "INF109K012R6", "stockCode", "NIFTYIWIN"),

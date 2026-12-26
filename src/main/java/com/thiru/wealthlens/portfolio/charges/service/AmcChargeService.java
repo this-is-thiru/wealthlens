@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeAccountRepository;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,7 @@ public class AmcChargeService {
     private final UserChargeService userChargeService;
     private final HeldAccounts heldAccounts;
     private final ChargeEngine chargeEngine;
+    private final Clock clock;
 
     /** Use the same account facts and rates as billing, without recording a charge or advancing the account. */
     @Transactional(readOnly = true)
@@ -56,7 +59,11 @@ public class AmcChargeService {
             return Optional.empty();
         }
         int months = 12 / account.getAmcFrequency().getBillingsPerYear();
-        LocalDate through = periodStart(account).plusMonths(months).minusDays(1);
+        // One bill covers every period left unbilled, so the next is the one that ends first from today on, however old the last
+        LocalDate today = LocalDate.now(clock);
+        LocalDate through = Stream.iterate(1, period -> period + 1)
+                .map(period -> periodStart(account).plusMonths((long) months * period).minusDays(1))
+                .filter(end -> !end.isBefore(today)).findFirst().orElseThrow();
         ChargeComputation estimate = chargeEngine.compute(cycleContext(account, through));
         Optional<Double> amount = estimate.resolution() == ChargeResolution.RESOLVED ? Optional.of(estimate.total()) : Optional.empty();
         return Optional.of(new MaintenanceEstimate(through, estimate.resolution(), amount));

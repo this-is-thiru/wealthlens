@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.profitloss.controller;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.PerformanceMetricsResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.PortfolioSummaryResponse;
+import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.UnderlyingAllocation;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrResponse;
 import com.thiru.wealthlens.portfolio.profitloss.service.AnalyticsService;
@@ -45,6 +46,12 @@ public class AnalyticsController {
             @RequestParam(defaultValue = "false") boolean splitByKind,
             @RequestParam(required = false) Optional<String> accountHolderId) {
         return ResponseEntity.ok(analyticsService.getAssetAllocation(UserMail.from(email), accountHolderId, splitByKind));
+    }
+
+    @GetMapping("/allocation-by-underlying")
+    public List<UnderlyingAllocation> allocationByUnderlying(@CallerEmail String email,
+            @RequestParam(required = false) Optional<String> accountHolderId) {
+        return analyticsService.allocationByUnderlying(UserMail.from(email), accountHolderId);
     }
 
     @GetMapping("/performance-metrics")

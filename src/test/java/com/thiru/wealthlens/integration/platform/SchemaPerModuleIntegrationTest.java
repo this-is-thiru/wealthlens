@@ -81,7 +81,7 @@ class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
 
         // When — a write to portfolio and one to tax.planning, then a failure, all in one transaction
         assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
-            jdbc.update("INSERT INTO portfolio.instruments (stock_code) VALUES ('ACME')");
+            jdbc.update("INSERT INTO portfolio.instruments (stock_code, asset_type) VALUES ('ACME', 'FD')");
             jdbc.update("INSERT INTO portfolio.instrument_aliases (id, kind, value, stock_code) VALUES ('a1', 'ISIN', 'INE000A01011', 'ACME')");
             jdbc.update("INSERT INTO tax.tax_gazette_cursor (id, year, last_number) VALUES ('c1', 2026, 1)");
             throw new IllegalStateException("fails after both writes");

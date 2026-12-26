@@ -176,7 +176,7 @@ class GoldBondDraftIntegrationTest extends AbstractIntegrationTest {
     void compute_whenAnAllottedBondIsRedeemedAtItsRegisteredMaturity_chargesOnlyTheSale() {
         // Given -- W-540q12: allotted by the issue, so no lot names a venue or a maturity; the registry holds the day, and the
         // redemption is entered without it. The same figures as the subscribed bond's, so the same bill by hand
-        registerIsins("SGB-ALLOTTED");
+        registerIsins(AssetType.GOLD_BOND, "SGB-ALLOTTED");
         String owner = generateToken(OWNER);
         post(generateToken("gold-bond-admin@example.com", "SUPER_USER"), "/api/v1/admin/portfolio/instruments/confirmations", """
                 {"instruments": [{"stockCode": "SGB-ALLOTTED", "name": "SGB", "kind": "GOLD_BOND", "identifiers": [], "maturesOn": "2026-06-01"}]}""");

@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** The lists as NSE, BSE and AMFI wrote them on 2026-12-23: their headers, spacing and closing notes, with made-up instruments (W-650c). */
@@ -40,7 +43,7 @@ class InstrumentListReaderTest {
 
         // When / Then
         assertThat(InstrumentListReader.read("etf.csv", text)).containsExactly(new ListedInstrument(InstrumentList.NSE_ETFS, "INF000A01014",
-                "ACMEAMCSILVER", InstrumentKind.EXCHANGE_TRADED_FUND, "COMMODITY", InstrumentAliasKind.NSE_SYMBOL, "ACMESILVER"));
+                "ACMEAMCSILVER", InstrumentKind.EXCHANGE_TRADED_FUND, "COMMODITY", Underlying.SILVER, InstrumentAliasKind.NSE_SYMBOL, "ACMESILVER"));
     }
 
     @Test
@@ -53,10 +56,37 @@ class InstrumentListReaderTest {
 
         // When / Then
         assertThat(InstrumentListReader.read("amfi.txt", text)).containsExactly(
-                amfi("INF000A01022", "Acme Gilt Index Fund - Direct Plan - Growth Option", InstrumentKind.MUTUAL_FUND, "Index Funds - Debt Funds"),
-                amfi("INF000A01030", "Acme Gilt Index Fund - Direct Plan - IDCW Option", InstrumentKind.MUTUAL_FUND, "Index Funds - Debt Funds"),
-                amfi("INF000A01048", "Acme Gilt Index Fund - Direct Plan - IDCW Option", InstrumentKind.MUTUAL_FUND, "Index Funds - Debt Funds"),
-                amfi("INF000A01055", "Acme Gold ETF", InstrumentKind.EXCHANGE_TRADED_FUND, "Exchange Traded Funds (ETFs) - Gold ETF"));
+                amfi("INF000A01022", "Acme Gilt Index Fund - Direct Plan - Growth Option", InstrumentKind.MUTUAL_FUND, "Index Funds - Debt Funds", Underlying.DEBT),
+                amfi("INF000A01030", "Acme Gilt Index Fund - Direct Plan - IDCW Option", InstrumentKind.MUTUAL_FUND, "Index Funds - Debt Funds", Underlying.DEBT),
+                amfi("INF000A01048", "Acme Gilt Index Fund - Direct Plan - IDCW Option", InstrumentKind.MUTUAL_FUND, "Index Funds - Debt Funds", Underlying.DEBT),
+                amfi("INF000A01055", "Acme Gold ETF", InstrumentKind.EXCHANGE_TRADED_FUND, "Exchange Traded Funds (ETFs) - Gold ETF",
+                        Underlying.GOLD));
+    }
+
+    /** Each word as the lists of 2026-12-23 write it; a fund of funds and "Other  ETFs" do not say what they hold. */
+    @Test
+    void read_whenAFundIsListed_saysWhatItHoldsOnlyWhereTheWordsDo() {
+        // Given
+        Map<String, Underlying> nse = Map.of("EQUITY,Nifty 50", Underlying.SHARES, "GLOBAL INDICES,GLOBAL INDICES", Underlying.SHARES,
+                "COMMODITY,GOLD", Underlying.GOLD, "DEBT,GSECS/GILT", Underlying.DEBT, "Hybrid,Equity/Debt", Underlying.MIXED);
+        Map<String, Underlying> amfi = Map.of("Equity Schemes - Thematic Fund", Underlying.SHARES, "Debt Scheme - Liquid Fund", Underlying.DEBT,
+                "Income/Debt Oriented Schemes - Gilt Fund", Underlying.DEBT, "Hybrid Scheme - Multi Asset Allocation", Underlying.MIXED,
+                "Exchange Traded Funds (ETFs) - Silver ETF", Underlying.SILVER);
+
+        // When / Then
+        nse.forEach((words, underlying) -> assertThat(InstrumentListReader.read("etf.csv", NSE_ETF_HEADER
+                + "ACME,X,ACME,08-Jan-24,1,INF000A01014,1," + words + "\n")).extracting(ListedInstrument::underlying).containsExactly(underlying));
+        assertThat(InstrumentListReader.read("etf.csv", NSE_ETF_HEADER + "ACME,X,ACME,08-Jan-24,1,INF000A01014,1,COMMODITY,Platinum\n"))
+                .extracting(ListedInstrument::underlying).containsOnlyNulls();
+        amfi.forEach((heading, underlying) -> assertThat(underHeading(heading)).containsExactly(underlying));
+        for (String silent : List.of("Other Scheme - Other  ETFs", "Other Scheme - FoF Domestic", "Income", "Growth")) {
+            assertThat(underHeading(silent)).as(silent).containsOnlyNulls();
+        }
+    }
+
+    private static List<Underlying> underHeading(String heading) {
+        return InstrumentListReader.read("amfi.txt", AMFI_HEADER + "Open Ended Schemes(" + heading
+                + ")\n1;INF000A01022;-;Acme Fund;Direct Plan;Growth Option;10.0;23-Dec-2026\n").stream().map(ListedInstrument::underlying).toList();
     }
 
     @Test
@@ -66,7 +96,7 @@ class InstrumentListReaderTest {
 
         // When / Then
         assertThat(InstrumentListReader.read("bse.csv", text)).containsExactly(new ListedInstrument(InstrumentList.BSE_DAILY, "INE000A01011",
-                "ACME LIMITED", null, null, InstrumentAliasKind.BSE_NUMBER, "500001"));
+                "ACME LIMITED", null, null, null, InstrumentAliasKind.BSE_NUMBER, "500001"));
     }
 
     @Test
@@ -96,10 +126,10 @@ class InstrumentListReaderTest {
     }
 
     private static ListedInstrument nse(String isin, String name, InstrumentKind kind, String symbol) {
-        return new ListedInstrument(InstrumentList.NSE_SECURITIES, isin, name, kind, null, InstrumentAliasKind.NSE_SYMBOL, symbol);
+        return new ListedInstrument(InstrumentList.NSE_SECURITIES, isin, name, kind, null, null, InstrumentAliasKind.NSE_SYMBOL, symbol);
     }
 
-    private static ListedInstrument amfi(String isin, String name, InstrumentKind kind, String category) {
-        return new ListedInstrument(InstrumentList.AMFI, isin, name, kind, category, null, null);
+    private static ListedInstrument amfi(String isin, String name, InstrumentKind kind, String category, Underlying underlying) {
+        return new ListedInstrument(InstrumentList.AMFI, isin, name, kind, category, underlying, null, null);
     }
 }

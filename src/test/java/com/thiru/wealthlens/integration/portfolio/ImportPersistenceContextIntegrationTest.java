@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartRequest;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasRequest;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -151,6 +152,7 @@ class ImportPersistenceContextIntegrationTest extends AbstractIntegrationTest {
     private void registerAliases(String[] stocks, String[] isins) {
         List<InstrumentAliasRequest> aliasRequests = new ArrayList<>();
         for (int i = 0; i < stocks.length; i++) {
+            putOnFile(stocks[i], AssetType.EQUITY);
             aliasRequests.add(new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null, isins[i], stocks[i], null, null));
         }
         aliases.register(aliasRequests);

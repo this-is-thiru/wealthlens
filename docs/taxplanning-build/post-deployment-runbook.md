@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.97` (PR #211, merge 5b4948dac), at Flyway v83.
+hosted. Dev, staging and prod run `m1.98` (PR #218, merge 0e46d89ad), at Flyway v83.
 
 | § | What | When |
 |---|---|---|
@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.95 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.96 for session A; §1.81 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -174,16 +174,12 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `5b4948dac`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `0e46d89ad`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-763 to W-767 | A, `m1.107` | none | Nothing; the packs' content layers move, and no computation goes stale |
-| W-768 to W-772 | A, `m1.108` | none | Nothing |
-| W-773 to W-777 | A, `m1.109` | none | Nothing |
-| W-778 to W-781 | A, `m1.110` | none | Nothing |
-| W-745 to W-749 | B, `m1.75` | none | Nothing |
+| W-782 to W-786 | A, `m1.111` | V84 | §1.95: a kind for every stock before the start, or V84 stops it; what each fund holds after it |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -277,6 +273,39 @@ An event already performed, or on a recorded trade, refuses all but its stock na
 one is settled by hand. An event dated differently on two databases is named and not sent, since it would be there twice.
 
 A fact stated differently on two databases is named and never filled: settle it from its source first. A rate card goes through §3. **A second run is safe:** what is on file is skipped. **Way back:** the backup.
+
+### 1.95 W-782, W-784 (D-1750) — a kind for every stock, and what each fund holds · owner · **every database · once, before and after the start with V84**
+
+**Why.** V84 refuses a stock, fund or bond with no kind. A database holding one keeps the old version running and starts the new one only once each has a
+kind. After the start, each fund already on file has yet to say what it holds; until then the split by underlying shows it as not stated.
+
+**Before the start (read-only, `PSQL`, §0.2).** The codes with no kind:
+
+```zsh
+PSQL <<< "SELECT stock_code, name, asset_type, (SELECT count(*) FROM portfolio.transactions t WHERE t.stock_code = i.stock_code) AS trades FROM portfolio.instruments i WHERE asset_type IS NULL OR (kind IS NULL AND asset_type NOT IN ('FD', 'INSURANCE')) ORDER BY stock_code;"
+```
+
+No row: nothing to do. For each real stock, confirm it as in §1.3 with its `kind`, on the version now running. For a test code nothing uses, back up (§0.2's
+folder, `pg_dump` as before every start) and remove it; a code any trade, sale or lot uses is refused by the database and nothing is removed:
+
+```zsh
+PSQL -1 -v code='<stock code>' <<'EOF'
+DELETE FROM portfolio.instrument_aliases WHERE stock_code = :'code';
+DELETE FROM portfolio.instruments WHERE stock_code = :'code' AND kind IS NULL;
+EOF
+```
+
+Run the first query again: it must give no row. **A second run is safe.** **Way back:** confirm the code again with its ISIN, or restore the backup.
+
+**After the start.** The funds that do not say what they hold:
+
+```zsh
+PSQL <<< "SELECT stock_code, name, kind, category FROM portfolio.instruments WHERE kind IN ('EXCHANGE_TRADED_FUND', 'MUTUAL_FUND') AND fund_underlying IS NULL ORDER BY stock_code;"
+```
+
+Send NSE's and AMFI's lists to `POST /api/v1/admin/portfolio/instruments/proposals`, fill in `underlying` where the answer leaves it null, and post the
+proposals to `…/instruments/confirmations`. The query then gives no row. **A second run is safe:** a fund already stated is not proposed again.
+**Way back:** confirm the fund again with the right `underlying`; the last one stated stands.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 
@@ -802,3 +831,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-26 | staging | start `m1.97` (5b4948dac; PRs #212, #209, #213, #211: W-719, W-730 to W-744, W-760 to W-762; V82, V83), §1.94, `deploy-m1.97.sh` | session B, on the owner's word | dump `staging-pre-m1.97.dump` 915035 B; v81 → v83, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before; §1.94: 0 — OK |
 | 2026-12-26 | prod | start `m1.97` (5b4948dac; PRs #212, #209, #213, #211: W-719, W-730 to W-744, W-760 to W-762; V82, V83), §1.94, `deploy-m1.97.sh` | session B, on the owner's word | dump `prod-pre-m1.97.dump` 920903 B; v81 → v83, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before; §1.94: 0 — OK |
 | 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.97` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-26 | dev | start `m1.98` (0e46d89ad; PRs #214 to #218: W-745 to W-749, W-763 to W-781; no migration), `deploy-m1.98.sh` | session B, on the owner's word | dump `dev-pre-m1.98.dump` 1608887 B; v83, 0 failed; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before — OK |
+| 2026-12-26 | staging | start `m1.98` (0e46d89ad; PRs #214 to #218: W-745 to W-749, W-763 to W-781; no migration), `deploy-m1.98.sh` | session B, on the owner's word | dump `staging-pre-m1.98.dump` 919859 B; v83, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before — OK |
+| 2026-12-26 | prod | start `m1.98` (0e46d89ad; PRs #214 to #218: W-745 to W-749, W-763 to W-781; no migration), `deploy-m1.98.sh` | session B, on the owner's word | dump `prod-pre-m1.98.dump` 925583 B; v83, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before — OK |
+| 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.98` | session B | `static data: 0 differences between dev, staging, prod` — OK |

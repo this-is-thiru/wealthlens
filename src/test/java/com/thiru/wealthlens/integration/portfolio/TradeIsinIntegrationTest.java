@@ -258,6 +258,7 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void register(String isin, String stockCode, LocalDate validFrom, LocalDate validTo) {
+        putOnFile(stockCode, AssetType.EQUITY);
         instrumentAliasService.register(List.of(new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null, isin, stockCode, validFrom,
                 validTo)));
     }
