@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.94` (PR #205, merge 34ad37a18), at Flyway v81.
+hosted. Dev, staging and prod run `m1.95` (PR #206, merge 1dbbef6f4), at Flyway v81.
 
 | § | What | When |
 |---|---|---|
@@ -171,14 +171,14 @@ It was removed (run log; its text is in git at `fccaecc81`). Way back: each data
 W-654 (D-1639) made the static data the same on dev, staging and prod on 2026-12-25 via `align-w654.sh` (run log): each dumped first, 186, 94 and 93
 differences → 0 on each, users' rows and the rebuild differences unchanged. Keeping it so is §1.92.
 
-**The next release, both sessions.** One release carries everything on `master` after `34ad37a18`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `1dbbef6f4`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-708, W-709, W-720 to W-723 | B, `m1.75` | none | Nothing: a figure changes only for a login with a second holder or shares of unknown cost |
-| W-710 to W-713 | A, `m1.102` | none | Nothing: two new lists, a workbook route and optional parameters on three lists (after `m1.95`) |
-| W-714 to W-718 | A, `m1.103` | none | Nothing: a correction dated after today is refused, and two new routes and more fields in answers (after `m1.95`) |
+| W-725, W-727, W-728, W-729 | B, `m1.75` | none | Nothing: three new reads and optional parameters on two lists |
+| W-710 to W-713 | A, `m1.102` | none | Nothing: two new lists, a workbook route and optional parameters on three lists |
+| W-714 to W-718 | A, `m1.103` | none | Nothing: a correction dated after today is refused, and two new routes and more fields in answers |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -785,3 +785,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-25 | staging | start `m1.94` (34ad37a18; PR #205: W-703 to W-707; no migration), `deploy-m1.94.sh` | session B, on the owner's word | dump `staging-pre-m1.94.dump` 905204 B; v81, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before — OK |
 | 2026-12-25 | prod | start `m1.94` (34ad37a18; PR #205: W-703 to W-707; no migration), `deploy-m1.94.sh` | session B, on the owner's word | dump `prod-pre-m1.94.dump` 911211 B; v81, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before — OK |
 | 2026-12-25 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.94` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-26 | dev | start `m1.95` (1dbbef6f4; PR #206: W-708, W-709, W-720 to W-723; no migration), `deploy-m1.95.sh` | session B, on the owner's word | dump `dev-pre-m1.95.dump` 1599646 B; v81, 0 failed; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before — OK |
+| 2026-12-26 | staging | start `m1.95` (1dbbef6f4; PR #206: W-708, W-709, W-720 to W-723; no migration), `deploy-m1.95.sh` | session B, on the owner's word | dump `staging-pre-m1.95.dump` 908286 B; v81, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before — OK |
+| 2026-12-26 | prod | start `m1.95` (1dbbef6f4; PR #206: W-708, W-709, W-720 to W-723; no migration), `deploy-m1.95.sh` | session B, on the owner's word | dump `prod-pre-m1.95.dump` 914229 B; v81, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before — OK |
+| 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.95` | session B | `static data: 0 differences between dev, staging, prod` — OK |

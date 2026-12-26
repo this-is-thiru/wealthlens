@@ -87,6 +87,52 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void checkTradebook_whenSomeTradesAreHere_marksThemAndRecordsNothing() {
+        // Given — T1 is recorded; the second file repeats it beside a new trade and one of a stock not on file
+        setStart();
+        String[] known = equity("2025-05-02", "buy", 4, 150, "T1", "O1");
+        importCoveredFile(tradebook(known), "2025-05-01", "2025-05-31").expectStatus().isEqualTo(200);
+        String[] unknown = stockRow("GAMMA", "2025-05-03", "buy", 5, 110, "T3");
+        unknown[1] = "INE000A01037";
+        byte[] file = tradebook(known, equity("2025-05-06", "sell", 9, 151.5, "T2", "O2"), unknown);
+
+        // When / Then — a sale of more than is held is new: whether it can be recorded is the import's to say
+        checked(file, HOLDER).jsonPath("$.newTrades").isEqualTo(2).jsonPath("$.alreadyRecorded").isEqualTo(1)
+                .jsonPath("$.ipoAllotments").isEqualTo(0)
+                .jsonPath("$.accountHolderId").isEqualTo(holderId(USER, HOLDER))
+                .jsonPath("$.trades[0].alreadyRecorded").isEqualTo(true).jsonPath("$.trades[0].stockCode").isEqualTo("ACME")
+                .jsonPath("$.trades[1].alreadyRecorded").isEqualTo(false).jsonPath("$.trades[1].transactionType").isEqualTo("SELL")
+                .jsonPath("$.trades[1].tradeDate").isEqualTo("2025-05-06").jsonPath("$.trades[1].quantity").isEqualTo(9.0)
+                .jsonPath("$.trades[1].price").isEqualTo(151.5)
+                .jsonPath("$.trades[2].stockCode").isEmpty();
+        assertThat(rowsOf("transactions")).isEqualTo(1);
+        assertThat(rowsOf("pending_trades")).isZero();
+
+        // When — imported, two of them wait, and a second check finds nothing new
+        importCoveredFile(file, "2025-05-01", "2025-05-31").expectStatus().isEqualTo(200);
+        assertThat(rowsOf("pending_trades")).isEqualTo(2);
+        checked(file, HOLDER).jsonPath("$.newTrades").isEqualTo(0).jsonPath("$.alreadyRecorded").isEqualTo(3);
+    }
+
+    /** The holder has no import start yet, which the import itself asks for. */
+    @Test
+    void checkTradebook_whenTheHolderNeverImported_findsEveryTradeNew() {
+        checked(tradebook(equity("2025-05-02", "buy", 4, 150, "T1", "O1")), "Holder Two")
+                .jsonPath("$.newTrades").isEqualTo(1).jsonPath("$.alreadyRecorded").isEqualTo(0);
+    }
+
+    private BodyContentSpec checked(byte[] file, String holderName) {
+        return client.post().uri("/api/v1/me/portfolio/tradebook-checks")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.of("tradebook.xlsx", file).with("brokerName", "ZERODHA").with("accountHolderId", holderId(USER, holderName)).parts())
+                .exchange().expectStatus().isEqualTo(200).expectBody();
+    }
+
+    private int rowsOf(String table) {
+        return new JdbcTemplate(postgresDataSource).queryForObject("SELECT count(*) FROM portfolio." + table + " WHERE email = ?", Integer.class, USER);
+    }
+
+    @Test
     void coverageByAccount_whenTwoHoldersHaveFiles_answersBothAtOnceEachWithItsOwnHeldSales() {
         // Given — a sale of the first holder's waits behind a gap; the second holder's one file has none
         buyBeforeGap();

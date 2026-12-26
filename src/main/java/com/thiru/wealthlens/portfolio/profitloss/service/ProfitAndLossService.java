@@ -45,6 +45,7 @@ import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -92,6 +93,27 @@ public class ProfitAndLossService {
 		ProfitAndLossResponse response = TJsonMapper.safeCopy(profitAndLossEntity, ProfitAndLossResponse.class);
 		attachCostEvidence(response, yearRows(userMail.getEmail(), accountHolderId, label));
 		return response;
+	}
+
+	/** Every holder's year added into one (W-728); it names no holder. */
+	@Transactional(readOnly = true)
+	public ProfitAndLossResponse getEveryHoldersProfitAndLoss(UserMail userMail, String financialYear) {
+		String label = FinancialYear.parse(financialYear).label();
+		List<ProfitAndLossEntity> years = profitAndLossRepository.findByEmailAndFinancialYear(userMail.getEmail(), label);
+		ProfitAndLossEntity everyHolders = new ProfitAndLossEntity(userMail.getEmail(), null, label);
+		everyHolders.setRealisedProfits(EveryHoldersProfits.sumOf(
+				years.stream().map(ProfitAndLossEntity::getRealisedProfits).filter(Objects::nonNull).toList()));
+
+		ProfitAndLossResponse response = TJsonMapper.safeCopy(everyHolders, ProfitAndLossResponse.class);
+		attachCostEvidence(response, years.stream()
+				.flatMap(year -> yearRows(userMail.getEmail(), year.getAccountHolderId(), label).stream()).toList());
+		return response;
+	}
+
+	/** The financial years with figures, newest first, of one holder or of every one (W-728). */
+	@Transactional(readOnly = true)
+	public List<String> financialYears(UserMail userMail, Optional<String> accountHolderId) {
+		return profitAndLossRepository.findFinancialYears(userMail.getEmail(), accountHolderId.orElse(null));
 	}
 
 	private static void attachCostEvidence(ProfitAndLossResponse response, List<TradeOutcomeYearRow> rows) {

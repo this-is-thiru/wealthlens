@@ -53,6 +53,16 @@ public class PortfolioController {
         return portfolioQueryService.getProfitAndLoss(UserMail.from(email), accountHolderId, financialYear);
     }
 
+    @GetMapping("/profit-and-loss/every-holder")
+    public ProfitAndLossResponse getEveryHoldersProfitAndLoss(@CallerEmail String email, @RequestParam String financialYear) {
+        return portfolioQueryService.getEveryHoldersProfitAndLoss(UserMail.from(email), financialYear);
+    }
+
+    @GetMapping("/profit-and-loss/years")
+    public List<String> getProfitAndLossYears(@CallerEmail String email, @RequestParam Optional<String> accountHolderId) {
+        return portfolioQueryService.getProfitAndLossYears(UserMail.from(email), accountHolderId);
+    }
+
     /**
      * Erases every record this user owns, in one transaction: all of them, or on a failure none, answered 500 (W-385f). The
      * answer names no email.

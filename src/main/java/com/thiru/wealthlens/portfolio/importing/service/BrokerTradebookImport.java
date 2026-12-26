@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Resolved;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTradebook;
+import com.thiru.wealthlens.portfolio.importing.dto.TradebookCheck;
 import com.thiru.wealthlens.portfolio.importing.dto.TradebookImportAnswer;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerCreditImport.CreditOutcome;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
@@ -138,6 +139,26 @@ public class BrokerTradebookImport {
         LocalDate start = brokerImportStartService.requireStart(userMail, brokerName, holder.getId());
         Map<String, LocalDate> creditDates = parseCreditDates(ipoCreditDates);
         List<BrokerCreditImport.CreditRow> credits = brokerCreditImport.rows(brokerName, holder, tradebook.credits(), creditDates);
+        FileRows rows = rowsOf(tradebook, brokerName, holder);
+        Optional<LocalDate> earlier = coverage.map(resolved -> resolved.range().coversFrom()).filter(date -> date.isBefore(start));
+        if (earlier.isPresent()) {
+            brokerImportStartService.requireNoHandEntry(userMail, brokerName, holder.getId(), start);
+        }
+        FileStart fileStart = new FileStart(userMail, brokerName, holder.getId(), earlier);
+        String fileName = file.getOriginalFilename();
+        CreditOutcome creditOutcome = recordCredits(userMail, fileName, credits, fileStart);
+        Runnable recordCoverage = () -> coverage.ifPresent(resolved -> coveredPeriods.record(userMail.getEmail(),
+                brokerName, holder.getId(), Objects.toString(fileName, ""), resolved));
+        RecordSummary recorded = record(userMail, fileName, tradebook.trades(), rows.requests(), rows.unresolvedKinds(), creditOutcome,
+                new FileWrites(fileStart, recordCoverage));
+        return new ImportedFile(holder.getId(), fileStart.appendTo(recorded.summary()), recorded, creditOutcome);
+    }
+
+    /** The file's trades as requests, in its order, each with the kind of alias that found no stock, or null where one did. */
+    private record FileRows(List<AssetRequest> requests, List<InstrumentAliasKind> unresolvedKinds) {
+    }
+
+    private FileRows rowsOf(BrokerTradebook tradebook, BrokerName brokerName, AccountHolderEntity holder) {
         List<AssetRequest> requests = new ArrayList<>();
         List<InstrumentAliasKind> unresolvedKinds = new ArrayList<>();
         Map<Instrument, Optional<String>> stockCodes = new HashMap<>();
@@ -164,18 +185,30 @@ public class BrokerTradebookImport {
                 unresolvedKinds.add(trade.instrumentKind());
             }
         }
-        Optional<LocalDate> earlier = coverage.map(resolved -> resolved.range().coversFrom()).filter(date -> date.isBefore(start));
-        if (earlier.isPresent()) {
-            brokerImportStartService.requireNoHandEntry(userMail, brokerName, holder.getId(), start);
-        }
-        FileStart fileStart = new FileStart(userMail, brokerName, holder.getId(), earlier);
-        String fileName = file.getOriginalFilename();
-        CreditOutcome creditOutcome = recordCredits(userMail, fileName, credits, fileStart);
-        Runnable recordCoverage = () -> coverage.ifPresent(resolved -> coveredPeriods.record(userMail.getEmail(),
-                brokerName, holder.getId(), Objects.toString(fileName, ""), resolved));
-        RecordSummary recorded = record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome,
-                new FileWrites(fileStart, recordCoverage));
-        return new ImportedFile(holder.getId(), fileStart.appendTo(recorded.summary()), recorded, creditOutcome);
+        return new FileRows(requests, unresolvedKinds);
+    }
+
+    /**
+     * Reads a file as {@link #importTrades} would and says which of its trades an earlier import settled, recording nothing (W-725). It
+     * needs no import start, and refuses a file the import would refuse for its layout, a renamed stock or an unknown buyback.
+     */
+    public TradebookCheck check(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId, Optional<String> exchangeName,
+                                MultipartFile file) {
+        AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), accountHolderId);
+        BrokerTradebook tradebook = read(file, brokerName, exchangeName, false);
+        return importFileReads.during(() -> {
+            FileRows rows = rowsOf(tradebook, brokerName, holder);
+            Set<String> settled = assignTradeKeys(userMail, rows.requests(), tenderPairOrder.order(rows.requests()));
+            List<TradebookCheck.Row> trades = IntStream.range(0, rows.requests().size()).mapToObj(index -> {
+                AssetRequest request = rows.requests().get(index);
+                return new TradebookCheck.Row(tradebook.trades().get(index).row(),
+                        rows.unresolvedKinds().get(index) == null ? request.getStockCode() : null, request.getStockName(),
+                        request.getTransactionType(), request.getTransactionDate(), request.getExchangeName(), request.getQuantity(),
+                        request.getPrice(), settled.contains(request.getIdempotencyKey()));
+            }).toList();
+            int alreadyRecorded = Math.toIntExact(trades.stream().filter(TradebookCheck.Row::alreadyRecorded).count());
+            return new TradebookCheck(holder.getId(), trades.size() - alreadyRecorded, alreadyRecorded, tradebook.credits().size(), trades);
+        });
     }
 
     private BrokerTradebook read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName, boolean allowEmpty) {

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import java.net.URI;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -96,5 +97,47 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
         assertMoney(480.0, delivery(ravis).get("sellAmount").asDouble());
         assertMoney(80.0, delivery(ravis).get("profit").asDouble());
         assertThat(own.has("outSourcedRealisedProfits")).isFalse();
+    }
+
+    /** Own ₹500 and Ravi's ₹80 are ₹580; sold for 1,500 + 480 and bought for 1,000 + 400 (W-728). */
+    @Test
+    void getEveryHoldersProfitAndLoss_whenTwoHoldersSell_addsTheirFigures() {
+        // Given
+        tradeBoth(holderId(OWNER, "Ravi"));
+
+        // When
+        JsonNode both = json(call(OWNER, "USER", HttpMethod.GET, "/api/v1/me/portfolio/profit-and-loss/every-holder?financialYear=" + YEAR, null));
+
+        // Then
+        assertThat(both.get("financialYear").asString()).isEqualTo(YEAR);
+        assertThat(both.get("accountHolderId").isNull()).isTrue();
+        assertMoney(1980.0, delivery(both).get("sellAmount").asDouble());
+        assertMoney(1400.0, delivery(both).get("purchaseAmount").asDouble());
+        assertMoney(580.0, delivery(both).get("profit").asDouble());
+        assertMoney(580.0, delivery(both).get("monthlyReport").get("JANUARY").get("profit").asDouble());
+        assertThat(both.get("costEvidence").get(0).asString()).isEqualTo("COMPLETE");
+
+        // And the stored years are as they were
+        assertMoney(500.0, delivery(json(call(OWNER, "USER", HttpMethod.GET, PNL, null))).get("profit").asDouble());
+    }
+
+    @Test
+    void getProfitAndLossYears_whenOnlyOneHolderSoldInAYear_listsItForThemAndForEveryone() {
+        // Given
+        String ravi = holderId(OWNER, "Ravi");
+        trade("BUY", ownHolderId(OWNER), 5, 100, "2024-05-01");
+        trade("SELL", ownHolderId(OWNER), 5, 110, "2024-06-03");
+        tradeBoth(ravi);
+        String years = "/api/v1/me/portfolio/profit-and-loss/years";
+
+        // When / Then
+        assertThat(texts(call(OWNER, "USER", HttpMethod.GET, years, null))).containsExactly("2025-2026", "2024-2025");
+        assertThat(texts(call(OWNER, "USER", HttpMethod.GET, years + "?accountHolderId=" + ravi, null))).containsExactly("2025-2026");
+        assertThat(texts(call("pnl-nobody@example.com", "USER", HttpMethod.GET, years, null))).isEmpty();
+        assertThat(call(OWNER, "USER", HttpMethod.GET, years + "?accountHolderId=no-such-holder", null).getStatusCode().value()).isEqualTo(400);
+    }
+
+    private static List<String> texts(ResponseEntity<String> response) {
+        return json(response).valueStream().map(JsonNode::asString).toList();
     }
 }
