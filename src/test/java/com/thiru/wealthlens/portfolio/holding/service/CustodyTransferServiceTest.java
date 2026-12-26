@@ -41,7 +41,7 @@ import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
 import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease.SharesArrived;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -93,7 +93,7 @@ class CustodyTransferServiceTest {
     private HoldingKeyLock holdingKeyLock;
 
     @Mock
-    private TemporaryTransactionService temporaryTransactionService;
+    private TradeCorporateActions tradeCorporateActions;
 
     @Mock
     private UserChargeService userChargeService;
@@ -233,7 +233,7 @@ class CustodyTransferServiceTest {
         CorporateActionEntity split = action("split-1");
         split.setType(CorporateActionType.STOCK_SPLIT);
         split.setExDate(MAR_1);
-        when(temporaryTransactionService.performedActionsAfter(USER, "ACME", FEB_1.minusDays(1), BrokerName.ZERODHA))
+        when(tradeCorporateActions.performedActionsAfter(USER, "ACME", FEB_1.minusDays(1), BrokerName.ZERODHA))
                 .thenReturn(List.of(split));
 
         // When / Then
@@ -368,7 +368,7 @@ class CustodyTransferServiceTest {
         // Given — a bonus due on the transfer date and not performed
         givenHolder();
         CorporateActionEntity due = action("ca-due");
-        when(temporaryTransactionService.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA)).thenReturn(List.of(due));
+        when(tradeCorporateActions.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA)).thenReturn(List.of(due));
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, request(1.0, null))).isInstanceOf(BadRequestException.class)
@@ -380,8 +380,8 @@ class CustodyTransferServiceTest {
     void record_whenActionIsPerformedOnlyAtTheSender_refusesNamingTheReceivingBroker() {
         // Given — performed at ZERODHA, still due at UPSTOX, where nothing is held yet
         givenHolder();
-        when(temporaryTransactionService.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA)).thenReturn(List.of());
-        when(temporaryTransactionService.dueActions(USER, "ACME", FEB_1, BrokerName.UPSTOX))
+        when(tradeCorporateActions.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA)).thenReturn(List.of());
+        when(tradeCorporateActions.dueActions(USER, "ACME", FEB_1, BrokerName.UPSTOX))
                 .thenReturn(List.of(action("ca-due")));
 
         // When / Then
@@ -661,7 +661,7 @@ class CustodyTransferServiceTest {
         split.setExDate(MAR_1);
         when(custodyTransferRepository.findById("t-1")).thenReturn(Optional.of(transfer));
         when(custodyTransferLotRepository.findByTransferId("t-1")).thenReturn(List.of(link));
-        when(temporaryTransactionService.performedActionsAfter(USER, "ACME", FEB_1, BrokerName.ZERODHA))
+        when(tradeCorporateActions.performedActionsAfter(USER, "ACME", FEB_1, BrokerName.ZERODHA))
                 .thenReturn(List.of(split));
 
         // When / Then

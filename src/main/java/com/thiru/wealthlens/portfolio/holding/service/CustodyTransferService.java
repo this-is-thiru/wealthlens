@@ -33,7 +33,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
 import com.thiru.wealthlens.portfolio.trade.service.LotChargeAllocator;
 import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -85,7 +85,7 @@ public class CustodyTransferService {
     private final SecurityMovementRepository securityMovementRepository;
     private final AccountHolders accountHolders;
     private final HoldingKeyLock holdingKeyLock;
-    private final TemporaryTransactionService temporaryTransactionService;
+    private final TradeCorporateActions tradeCorporateActions;
     private final UserChargeService userChargeService;
     private final TradeOutcomeService tradeOutcomeService;
     private final TradeOutcomeRepository tradeOutcomeRepository;
@@ -224,7 +224,7 @@ public class CustodyTransferService {
 
     private void requireNoBlockingAction(UserMail userMail, CustodyTransferRequest request) {
         for (BrokerName broker : List.of(request.fromBroker(), request.toBroker())) {
-            TemporaryTransactionService.requireNoBlockingAction(temporaryTransactionService.dueActions(userMail,
+            TradeCorporateActions.requireNoBlockingAction(tradeCorporateActions.dueActions(userMail,
                     request.stockCode(), request.transferDate(), broker), broker, request.stockCode(),
                     request.transferDate(), "custody transfer");
         }
@@ -233,7 +233,7 @@ public class CustodyTransferService {
     private void requireNotBeforePerformedUnitChangingAction(UserMail userMail, CustodyTransferRequest request) {
         LocalDate after = request.transferDate().minusDays(1);
         for (BrokerName broker : List.of(request.fromBroker(), request.toBroker())) {
-            Optional<CorporateActionEntity> action = temporaryTransactionService
+            Optional<CorporateActionEntity> action = tradeCorporateActions
                     .performedActionsAfter(userMail, request.stockCode(), after, broker).stream()
                     .filter(performed -> UNIT_CHANGING_ACTIONS.contains(performed.getType()))
                     .findFirst();
@@ -247,7 +247,7 @@ public class CustodyTransferService {
 
     private void requireNoActionPerformedAfterTransfer(UserMail userMail, CustodyTransferEntity transfer) {
         for (BrokerName broker : List.of(transfer.getFromBroker(), transfer.getToBroker())) {
-            Optional<CorporateActionEntity> action = temporaryTransactionService
+            Optional<CorporateActionEntity> action = tradeCorporateActions
                     .performedActionsAfter(userMail, transfer.getStockCode(), transfer.getTransferDate(), broker).stream()
                     .findFirst();
             if (action.isPresent()) {

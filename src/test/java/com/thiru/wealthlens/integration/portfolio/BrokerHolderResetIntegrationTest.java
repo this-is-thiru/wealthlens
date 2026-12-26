@@ -95,7 +95,6 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
         assertThat(second.getStatusCode().value()).as(second.getBody()).isEqualTo(200);
         JsonNode secondBody = JSON.readTree(second.getBody());
         assertThat(secondBody.get("lots").asLong()).isZero();
-        assertThat(secondBody.get("deletedHeldTrades").asLong()).isZero();
         assertThat(secondBody.get("transactions").asLong()).isZero();
         assertThat(secondBody.get("tradeOutcomes").asLong()).isZero();
         assertThat(secondBody.get("coveredPeriods").asLong()).isZero();

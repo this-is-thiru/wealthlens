@@ -17,9 +17,9 @@ performed rebuilds its holding to take it, or is refused naming it (`portfolio`)
 ## 2. Boundaries
 
 - A package of the `portfolio` module; it was the module `corporate` until W-677 (D-1652). Its tables are in the schema `portfolio` (W-694).
-- It reads and writes `portfolio`'s lots and transactions through `PortfolioService`, `TransactionService` and
-  `TemporaryTransactionService` (`service/CorporateActionService.java:17` – `:19`, `:50` – `:52`).
-- The rest of `portfolio` reads `CorporateActionType.FILTERABLE_CORPORATE_ACTIONS` to hold trades.
+- `CorporateActionService` reads and writes lots and trades through `PortfolioService` and `TransactionService`.
+- `TradeCorporateActions` checks the applied-action ledger before a trade.
+  `CorporateActionType.FILTERABLE_CORPORATE_ACTIONS` lists the actions it considers.
 - URL segment `corporate-actions` (`shared/web/ApiZones.java:26` – `:27`).
 
 ## 3. Routes
@@ -86,7 +86,7 @@ PostgreSQL tables (W-337d1, D-945; Flyway `db/migration/corporate/V2__corporate.
 
 Every email in it is an actor's, inside `AuditColumns`.
 
-**`lastly_performed_corporate_action`** (`entity/LastlyPerformedCorporateAction.java:36` – `:79`) has one row per user, stock, asset type, action type and broker: `email` (encrypted, searchable via `SearchableColumn`, indexed `lastly_performed_corporate_action_email_idx`), `stock_code`, `asset_type`, `action_type`, `action_date`, `broker_name`, and `AuditColumns`. It is the duplicate guard (§5), read by `findLastPerformedCA` (`repository/LastlyPerformedCorporateActionRepo.java:16` – `:21`).
+**`applied_corporate_actions`** (`entity/AppliedCorporateActionEntity.java`) records each action by id, user, broker and holder, with the stock code and time applied. A row without a holder can come from V49's backfill or an action performed without lots.
 
 A performed action is also copied into each lot's `corporate_actions` and each touched transaction's (`portfolio`).
 
@@ -126,10 +126,10 @@ staged again. A refused recording throws inside the transaction and leaves the s
   (`CorporateActionLegShapes.java:55`, `CorporateActionService.java:883`).
 - `NAME_OR_SYMBOL_CHANGE` (W-356a, D-1174) is recorded like any action, then applied once for every user by the admin perform
   (`:256`): a symbol is the same for every holder. Every row keyed on the old code moves to the new code and name **whatever its
-  date** — lots and transactions (each gets the rename's copy), the request a held or temporary trade is redriven through, held
+  date** — lots and transactions (each gets the rename's copy), pending
   trades, trade outcomes, user charges, instrument aliases, fund shares, bond facts, charge profiles (`StockRenameService.java:47`,
   `ChargeStockRenameService`), earlier actions naming the code (as the stock, a demerger's main stock or a stock it allots) and their
-  guard rows (`:294`; where the new code has a guard for the same user, broker and action, one row keeps the later date). The
+  applied-action rows (`StockCodeReferences.java:95` – `:97`). The
   rename's own row keeps the old code as the fact. A second run finds nothing under the old code and changes nothing. From the moment
   a rename is recorded, a trade under the old code is refused whatever its date, naming the latest code (W-356b; `portfolio.md`
   refusals), so record and apply together.
@@ -138,12 +138,10 @@ staged again. A refused recording throws inside the transaction and leaves the s
 1. **The quarter** is that `month` (JANUARY, APRIL, JULY or OCTOBER) of `year`, to the day before the next quarter starts (`:147` – `:157`).
 2. **The actions:** those performable types with a record date inside it, oldest record date first, then priority (W-314;
    `repository/CorporateActionRepository.java:26` – `:28`).
-3. **Skipped:** an action whose ex-date is ahead, whatever its kind (W-739); and an action already performed for this broker, where the guard row's `action_date` is on or after the action's
-   **ex-date**, the date step 4 writes there (`:208` – `:216`; W-381a). The trade block (`TemporaryTransactionService.isCorporateActionToPerform`)
-   reads the guard the same way.
-4. **Applied:** the rest, to this broker's lots bought **before** the record date (`portfolio`'s `stocksForCorporateActions`). Then a guard row
-   is written with the **ex-date** as its `action_date` (`:297`, `:449`, `:477`, `:656`).
-5. **No lots:** a user with none still gets the guard row (`:646` – `:652`).
+3. **Skipped** actions include those whose ex-date is ahead (W-739). An action already applied for the user and broker
+   with no remaining holdings to process answers `ALREADY_PERFORMED` (`CorporateActionService.java:359` – `:371`).
+4. **Applied** actions get a ledger row per holder (`CorporateActionService.java:717`, `:877` – `:890`).
+5. **No lots** still results in a ledger row with no holder (`CorporateActionService.java:371`).
 
 **A bonus** (`:269` – `:413`), per **account holder** at the broker (W-312, `:297` – `:317`):
 - **Count:** the holder's whole shares × new ÷ old, rounded down to whole shares (`:323` – `:327`).
@@ -154,7 +152,7 @@ staged again. A refused recording throws inside the transaction and leaves the s
 **A split** (`:453` – `:491`):
 - Each lot becomes quantity × new ÷ old at price × old ÷ new (`dto/SplitRatio.java:31` – `:39`). Cost, date and charges are unchanged, and
   transactions are left as the record of what was traded (W-213, D-438).
-- The ratio is parsed before anything changes, so a malformed stored one refuses and writes no guard row (`:455`).
+- The ratio is parsed before anything changes, so a malformed stored one refuses and writes no applied-action row (`:455`).
 
 **A demerger** (`:493` – `:574`):
 - **The ratio** is read **new:held** (W-313; `:506` – `:509`, `dto/context/DemergedStockContext.java:3` – `:6`).
@@ -254,7 +252,7 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 
 1. *Fixed by W-381a (D-1078).* The guard row stored the **ex-date** but the skip, the trade block and the replay read it against the
    **record date**, so an action whose ex-date was before its record date (the norm before T+1 settlement) was applied again on every
-   perform — a 2:1 split performed twice left 400 shares, not 200. They now read it against the ex-date. Runbook §1.6 counts the stored
+   perform — a 2:1 split performed twice left 400 shares, not 200. The ledger now identifies each action by id. Runbook §1.6 counts the stored
    actions that could have been reached.
 2. *Fixed by W-381b (D-1080).* A bonus ratio was checked only for one `:`, so `a:b` was stored and failed at perform in Java's words, and a
    missing one was a `NullPointerException`. It is now refused at entry unless it is two whole numbers above nil.

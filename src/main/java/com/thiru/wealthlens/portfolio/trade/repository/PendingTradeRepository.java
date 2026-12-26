@@ -98,8 +98,6 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
 
     long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
 
-    void deleteByEmailAndStatusAndReasonCode(String email, PendingTradeStatus status, PendingReasonCode reasonCode);
-
     @Modifying
     @Query("UPDATE PendingTradeEntity p SET p.accountHolderId = :toId WHERE p.email = :email AND p.accountHolderId = :fromId")
     int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);

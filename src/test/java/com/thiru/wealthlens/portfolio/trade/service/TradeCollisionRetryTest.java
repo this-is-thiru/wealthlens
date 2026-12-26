@@ -96,7 +96,7 @@ class TradeCollisionRetryTest {
             AssetRequest given = call.getArgument(1);
             seen.add(given);
             if (seen.size() == 1) {
-                given.setTempTransactionId("changed by the first attempt");
+                given.setIdempotencyKey("changed by the first attempt");
                 throw collision();
             }
             return "Stock buy added to portfolio";
@@ -110,8 +110,8 @@ class TradeCollisionRetryTest {
         assertEquals(2, seen.size());
         assertNotSame(original, seen.get(0));
         assertNotSame(seen.get(0), seen.get(1));
-        assertEquals(null, seen.get(1).getTempTransactionId());
-        assertEquals(null, original.getTempTransactionId());
+        assertEquals(null, seen.get(1).getIdempotencyKey());
+        assertEquals(null, original.getIdempotencyKey());
         assertThat(seen.get(1).getQuantity()).isEqualTo(10.0);
     }
 

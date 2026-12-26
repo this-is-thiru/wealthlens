@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
@@ -77,23 +76,22 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void testTransactionsForCorporateActions_whenATradeIsHeld_returnsOnlyTradesAppliedToLots() {
-        // Given (W-519): a trade stored before statuses were written, one recorded, one held behind a corporate action
+    void testTransactionsForCorporateActions_whenTwoTradesPrecedeTheAction_returnsBothNewestFirst() {
+        // Given
         String email = "heldtrade@test.com";
-        transactionRepository.save(onFile(kotakBuy(email, LocalDate.of(2024, 3, 1), null)));
-        transactionRepository.save(onFile(kotakBuy(email, LocalDate.of(2024, 4, 1), TransactionStatus.PROCESSED)));
-        transactionRepository.save(onFile(kotakBuy(email, LocalDate.of(2024, 5, 1), TransactionStatus.TEMPORARY)));
+        transactionRepository.save(onFile(kotakBuy(email, LocalDate.of(2024, 3, 1))));
+        transactionRepository.save(onFile(kotakBuy(email, LocalDate.of(2024, 4, 1))));
 
         // When
         List<TransactionEntity> result = transactionService.testTransactionsForCorporateActions(
                 email, "KOTAKBANK", BrokerName.ZERODHA, LocalDate.of(2024, 6, 1));
 
-        // Then: the held trade is not yet in the lots, so a bonus must not copy or stamp it
+        // Then
         assertEquals(List.of(LocalDate.of(2024, 4, 1), LocalDate.of(2024, 3, 1)),
                 result.stream().map(TransactionEntity::getTransactionDate).toList());
     }
 
-    private TransactionEntity kotakBuy(String email, LocalDate tradeDate, TransactionStatus status) {
+    private TransactionEntity kotakBuy(String email, LocalDate tradeDate) {
         TransactionEntity buy = new TransactionEntity();
         buy.setEmail(email);
         buy.setAccountHolderId(ownHolderId(email));
@@ -104,7 +102,6 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         buy.setTransactionType(TransactionType.BUY);
         buy.setTransactionDate(tradeDate);
         buy.setBrokerName(BrokerName.ZERODHA);
-        buy.setStatus(status);
         return buy;
     }
 

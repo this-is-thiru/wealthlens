@@ -7,8 +7,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Serializes {@link AssetRequest} to and from a {@code TEXT} JSON column (W-337e, D-949 C4a) — kept only so a
- * redrive can replay the original request ({@code TemporaryTransactionService}); no query filters inside it.
+ * Serializes {@link AssetRequest} to and from a {@code TEXT} JSON column (W-337e, D-949 C4a).
  *
  * <p>Its mapper writes the stored form, {@link StoredAssetRequest}: the execution time an upload read, hidden from API
  * callers, is kept (W-408).

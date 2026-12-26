@@ -10,12 +10,9 @@ import com.thiru.wealthlens.portfolio.charges.service.ChargeSeederService;
 import com.thiru.wealthlens.portfolio.holding.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.TransactionResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -1012,27 +1009,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    /** The flow on each transaction a redrive stored, told apart from its temporary by the link back to it. */
-    private List<TradeFlow> redrivenFlows() {
-        return transactionRepository.findAll().stream()
-                .filter(transaction -> transaction.getSourceTempTransactionId() != null)
-                .map(TransactionEntity::getTradeFlow)
-                .toList();
-    }
-
-    private void waiting(Map<String, Object> trade, TradeFlow flow) {
-        TransactionEntity temp = new TransactionEntity();
-        temp.setEmail(OWNER);
-        temp.setAccountHolderId(ownHolderId(OWNER));
-        temp.setStockCode(STOCK);
-        temp.setBrokerName(BrokerName.ZERODHA);
-        temp.setTransactionType(TransactionType.valueOf((String) trade.get("transactionType")));
-        temp.setStatus(TransactionStatus.TEMPORARY);
-        temp.setTradeFlow(flow);
-        temp.setAssetRequest(asRequest(trade));
-        savePendingTemporary(temp);
-    }
-
     private static int columnOf(Row header, String name) {
         for (Cell cell : header) {
             if (name.equals(cell.getStringCellValue())) {
@@ -1040,21 +1016,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
             }
         }
         throw new IllegalStateException("No column " + name);
-    }
-
-    private static AssetRequest asRequest(Map<String, Object> body) {
-        AssetRequest request = new AssetRequest();
-        request.setStockCode((String) body.get("stockCode"));
-        request.setStockName((String) body.get("stockName"));
-        request.setExchangeName((String) body.get("exchangeName"));
-        request.setBrokerName(BrokerName.valueOf((String) body.get("brokerName")));
-        request.setAssetType(AssetType.valueOf((String) body.get("assetType")));
-        request.setPrice((Double) body.get("price"));
-        request.setQuantity((Double) body.get("quantity"));
-        request.setTransactionType(TransactionType.valueOf((String) body.get("transactionType")));
-        request.setAccountHolder((String) body.get("accountHolder"));
-        request.setTransactionDate(LocalDate.parse((String) body.get("transactionDate")));
-        return request;
     }
 
     private static Map<String, Object> trade(TransactionType type, double quantity, double price, LocalDate date) {

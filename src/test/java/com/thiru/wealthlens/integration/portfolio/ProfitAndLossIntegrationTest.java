@@ -12,7 +12,6 @@ import com.thiru.wealthlens.portfolio.profitloss.entity.model.RealisedProfits;
 import com.thiru.wealthlens.portfolio.profitloss.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioService;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
@@ -31,9 +30,6 @@ public class ProfitAndLossIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private TransactionService transactionService;
-
-    @Autowired
-    private TemporaryTransactionService temporaryTransactionService;
 
     @Test
     void getProfitAndLoss_whenExisting_shouldReturnData() {

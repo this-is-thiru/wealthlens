@@ -105,9 +105,8 @@ class StagedCorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertThat(stored.getStatus()).isEqualTo(StagedCorporateActionStatus.PROMOTED);
         assertThat(stored.getPromotedActionId()).isEqualTo(actionId);
 
-        // And nothing was performed: no applied-action ledger row and no last-performed watermark
+        // And nothing was performed: no applied-action ledger row
         assertThat(appliedCorporateActionRepository.findAll()).isEmpty();
-        assertThat(lastlyPerformedCorporateActionRepo.findAll()).isEmpty();
 
         // And promoting the same row again is refused without recording a second action
         ResponseEntity<String> again = call(HttpMethod.POST, ROUTE + "/staged-1/promote", "SUPER_USER", bonusBody());

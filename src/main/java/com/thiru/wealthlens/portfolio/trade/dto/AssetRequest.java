@@ -31,13 +31,6 @@ import lombok.ToString;
 @NoArgsConstructor
 @ToString
 public class AssetRequest {
-    /**
-     * The temporary row a redrive replays, set by the redrive itself; never read from a body, since it becomes the saved row's
-     * id and a caller naming another user's transaction would replace it (W-385a, D-911).
-     */
-    @JsonIgnore
-    private String tempTransactionId;
-
     /** Server-side only: stamped when resolving a pending trade with RECORD_CORRECTED naming a corporate action (W-540b2). */
     @JsonIgnore
     private CorporateActionType corporateActionType;
@@ -158,9 +151,6 @@ public class AssetRequest {
         transactionEntity.setSegment(segment);
         transactionEntity.setTradeNature(tradeNature);
         transactionEntity.setProduct(product);
-        if (tempTransactionId != null) {
-            transactionEntity.setSourceTempTransactionId(tempTransactionId);
-        }
         if (corporateActionType != null) {
             transactionEntity.setCorporateActionType(corporateActionType);
         }

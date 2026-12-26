@@ -1,19 +1,14 @@
 package com.thiru.wealthlens.integration.portfolio;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
-import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeResolution;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
-import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
-import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
+import com.thiru.wealthlens.integration.MigrationDatabase;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
+import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -25,15 +20,12 @@ class PendingTradeMigrationIntegrationTest extends AbstractIntegrationTest {
 
     private static final String USER = "migration-v48@example.com";
 
-    @Autowired
-    private PendingTradeRepository pendingTradeRepository;
-
     @Test
-    void v48DataStep_whenRunTwice_migratesHeldAndTemporaryRowsIdempotently() throws IOException {
+    void v48DataStep_whenRunTwice_migratesHeldAndTemporaryRowsIdempotently() throws IOException, SQLException {
         // Given — legacy rows in held_trades (HELD, WAITING, SAME_TRADE) and transactions (TEMPORARY + PROCESSED)
-        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        String holderId = ownHolderId(USER);
-        putOnFile("RELIANCE", AssetType.EQUITY);
+        MigrationDatabase database = MigrationDatabase.atVersion("pending_trade_migration", "47");
+        JdbcTemplate jdbc = database.jdbc();
+        String holderId = "self";
         jdbc.update("INSERT INTO portfolio.held_trades (id, email, status, source, trade_flow, reason, resembles_id,"
                 + " idempotency_key, stock_code, broker_name, account_holder_id, transaction_type, quantity, price,"
                 + " transaction_date, asset_request_json) VALUES"
@@ -52,32 +44,18 @@ class PendingTradeMigrationIntegrationTest extends AbstractIntegrationTest {
 
         String migrationSql = dataStatementsOfV48();
 
-        // When — run V48's data step twice
+        // When — Flyway runs the data step once, then repeat it.
+        database.migrateTo("48");
         jdbc.execute(migrationSql);
-        jdbc.execute(migrationSql);
 
-        // Then — all 4 legacy rows migrated with exact status and reason code, TEMPORARY removed from transactions, PROCESSED kept
-        List<PendingTradeEntity> migrated = pendingTradeRepository.findAll();
-        assertThat(migrated).hasSize(4);
-
-        PendingTradeEntity held = pendingTradeRepository.findById("h-held").orElseThrow();
-        assertThat(held.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
-        assertThat(held.getReasonCode()).isEqualTo(PendingReasonCode.RESEMBLES_RECORDED);
-        assertThat(held.getResemblesId()).isEqualTo("tx-1");
-
-        PendingTradeEntity waiting = pendingTradeRepository.findById("h-wait").orElseThrow();
-        assertThat(waiting.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
-        assertThat(waiting.getReasonCode()).isEqualTo(PendingReasonCode.WAITING_BEHIND);
-
-        PendingTradeEntity same = pendingTradeRepository.findById("h-same").orElseThrow();
-        assertThat(same.getStatus()).isEqualTo(PendingTradeStatus.SAME_TRADE);
-        assertThat(same.getReasonCode()).isEqualTo(PendingReasonCode.RESEMBLES_RECORDED);
-        assertThat(same.getResolution()).isEqualTo(PendingTradeResolution.SAME_TRADE);
-
-        PendingTradeEntity temp = pendingTradeRepository.findById("t-temp").orElseThrow();
-        assertThat(temp.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
-        assertThat(temp.getReasonCode()).isEqualTo(PendingReasonCode.AWAITING_CORPORATE_ACTION);
-
+        // Then
+        assertThat(jdbc.queryForList("SELECT id, status, reason_code, resembles_id, resolution FROM portfolio.pending_trades ORDER BY id"))
+                .extracting(row -> row.get("id"), row -> row.get("status"), row -> row.get("reason_code"),
+                        row -> row.get("resembles_id"), row -> row.get("resolution"))
+                .containsExactly(tuple("h-held", "PENDING", "RESEMBLES_RECORDED", "tx-1", null),
+                        tuple("h-same", "SAME_TRADE", "RESEMBLES_RECORDED", "tx-2", "SAME_TRADE"),
+                        tuple("h-wait", "PENDING", "WAITING_BEHIND", null, null),
+                        tuple("t-temp", "PENDING", "AWAITING_CORPORATE_ACTION", null, null));
         Long tempLeft = jdbc.queryForObject("SELECT COUNT(*) FROM portfolio.transactions WHERE status = 'TEMPORARY'", Long.class);
         Long realLeft = jdbc.queryForObject("SELECT COUNT(*) FROM portfolio.transactions WHERE id = 't-real'", Long.class);
         Long legacyHeldLeft = jdbc.queryForObject("SELECT COUNT(*) FROM portfolio.held_trades WHERE email = ?", Long.class, USER);

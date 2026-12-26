@@ -8,7 +8,6 @@ public record UserRecordCounts(
         long tradeAmendments,
         long profitAndLossYears,
         long pendingTrades,
-        long heldTrades,
         long holdingCorrections,
         long securityMovements,
         long custodyTransfers,
@@ -17,6 +16,5 @@ public record UserRecordCounts(
         long brokerImportStarts,
         long coveredPeriods,
         long appliedCorporateActions,
-        long corporateActionWatermarks,
         long accountHolders) {
 }

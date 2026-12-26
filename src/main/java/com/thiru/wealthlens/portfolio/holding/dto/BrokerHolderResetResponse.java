@@ -13,13 +13,11 @@ public record BrokerHolderResetResponse(
         long tradeAmendments,
         long holdingCorrections,
         long securityMovements,
-        long deletedHeldTrades,
         long pendingTrades,
         long coveredPeriods,
         long brokerImportStarts,
         long userCharges,
         long appliedCorporateActions,
-        long corporateActionWatermarks,
         List<String> recomputedFinancialYears) {
 
     public BrokerHolderResetResponse {

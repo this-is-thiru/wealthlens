@@ -11,7 +11,6 @@ import com.thiru.wealthlens.portfolio.export.service.EntityExportService;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioService;
@@ -138,10 +137,9 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void export_whenTransactionsAreFiltered_writesOnlyTheRecordedTradesTheFiltersMatch() throws IOException {
-        // Given — two recorded trades and a held one (W-386d: the export ignored the filters and wrote held trades too)
-        saveTransaction(trade("INFY", TransactionStatus.PROCESSED));
-        saveTransaction(trade("TCS", TransactionStatus.PROCESSED));
-        saveTransaction(trade("INFY", TransactionStatus.TEMPORARY));
+        // Given — only one of the two trades matches the filter.
+        saveTransaction(trade("INFY"));
+        saveTransaction(trade("TCS"));
         EntityExportRequest request = new EntityExportRequest();
         request.setEntityName("transactions");
         request.setSelectedColumns(List.of("stockCode"));
@@ -165,7 +163,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private TransactionEntity trade(String stockCode, TransactionStatus status) {
+    private TransactionEntity trade(String stockCode) {
         TransactionEntity trade = new TransactionEntity();
         trade.setEmail(TEST_EMAIL);
         trade.setAccountHolderId(ownHolderId(TEST_EMAIL));
@@ -176,7 +174,6 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         trade.setTransactionType(TransactionType.BUY);
         trade.setTransactionDate(LocalDate.of(2025, 6, 2));
         trade.setBrokerName(BrokerName.ZERODHA);
-        trade.setStatus(status);
         return trade;
     }
 

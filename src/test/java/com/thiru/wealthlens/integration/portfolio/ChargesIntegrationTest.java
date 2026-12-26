@@ -44,7 +44,6 @@ import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
-import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
@@ -1453,7 +1452,6 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         transaction.setPrice(price);
         transaction.setTransactionDate(date);
         transaction.setBrokerCharges(enteredCharges);
-        transaction.setStatus(TransactionStatus.PROCESSED);
         return transaction;
     }
 

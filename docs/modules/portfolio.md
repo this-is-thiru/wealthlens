@@ -23,7 +23,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 - **`tax` sees only three named interfaces**, marked on the types: `holdings` (`OpenLotsService`, `AccountHolders`, `HeldTradeService`
   and the three events), `instruments` (`InstrumentService`, `InstrumentFundSharesService`) and `gains` (`CapitalGainsSummaryService`,
   `IntradayTradesService`), each with the values it answers. No repository and no stored row is among them.
-- **It calls** `portfolio.event`'s repositories to hold trades (`trade/service/TemporaryTransactionService.java:37` – `:40`); `portfolio.charges` through `ChargeRecordingGateway`
+- **It calls** `TradeCorporateActions` to identify due actions (`trade/service/TradeCorporateActions.java:37`) and `portfolio.charges` through `ChargeRecordingGateway`
   (`trade/service/PortfolioService.java:70`, `:480`, `:663`); `portfolio.charges`' `UserChargeService` and `ChargeAccountService` on erasure
   (`trade/service/UserRecordsErasureService.java:50` – `:51`).
 - **Called by** `portfolio.template` (the upload template, `EntityExportService.template()`, and its columns, `AssetRequestParser.columns()`),
@@ -147,12 +147,12 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
 - No index is declared on it; the "oldest lot of a day" finder orders by `audit_metadata.created_at`, not id (W-337e, D-949;
   `holding/repository/PortfolioRepository.java`), since the id carries no time order here.
 
-**`transactions`** (`trade/entity/TransactionEntity.java`), one trade as received, or a held one:
+**`transactions`** (`trade/entity/TransactionEntity.java`) stores one row per recorded trade.
 - The same trade facts as a lot, plus `total_value`, `transaction_type`, `comment` and `order_execution_time`.
-- **De-duplication:** `idempotency_key` (unique, sparse), `trade_fingerprint` (indexed, not unique), `submitted_at`, and
-  `source_temp_transaction_id` (unique, sparse) linking a redriven trade to the held one it came from.
-- **State:** `status` (`TEMPORARY`, `PROCESSED`, `FAILED`; `trade/dto/enums/TransactionStatus.java:3` – `:7`), `asset_request` (the original
-  request, `AssetRequestConverter`, encrypting PII on a held trade), and `trade_flow` (set by the server: `V2` since W-416c; `V1`, or none, on a row stored before — a fact, read by no path).
+- **De-duplication** uses `idempotency_key` (unique, sparse), `trade_fingerprint` (indexed, not unique) and `submitted_at`.
+- On older trades, `source_temp_transaction_id` (unique, sparse) links a redriven trade to the held one it came from.
+- `asset_request_json` stores the original request through `AssetRequestConverter`.
+  `trade_flow` identifies the flow that recorded the trade (`V2` since W-416c, `V1` or none on older rows).
 - Indexes are declared on the Flyway migration itself, not created at start: `PortfolioIndexInitializer`, which used to build them on
   startup and carry on when one could not, is gone (W-337e) — a migration either lands cleanly or fails the deploy.
 
@@ -210,8 +210,7 @@ child row links one `source_lot_id` to one `destination_lot_id` with `moved_quan
 
 **Recording a trade** (`TransactionService.java:59` – `:105`). Before a trade changes a lot it is recognised as a repeat, in this order:
 1. **An `idempotencyKey`** this user already used: the earlier trade, unchanged.
-2. **A `tempTransactionId`** (set only by a redrive, never from a body; W-385a) some processed trade of this user came from: the earlier trade.
-3. **The same fingerprint** within `app.portfolio.idempotency.window-seconds` (60). The fingerprint is a SHA-256 of email, stock, broker,
+2. **The same fingerprint** within `app.portfolio.idempotency.window-seconds` (60). The fingerprint is a SHA-256 of email, stock, broker,
    holder, asset type, side, quantity, price and date (`trade/service/TradeFingerprint.java:26` – `:38`).
 
 A repeat answers "Transaction already recorded; this submission was a repeat and changed nothing" (`PortfolioService.java:61` – `:62`).
@@ -288,17 +287,17 @@ sale's charge is its share of the whole lot, as live, and never more than is unr
 its lots answers `REFUSED_MOVED_LOTS`, which also refuses a late trade; any other refusal lets a late trade stand (W-575, W-576). `HoldingRebuildDryRun` adds both broker keys and their custody entries so dry
 runs match rebuilds (`HoldingRebuildDryRun.java:243` – `:252`, `:450` – `:470`).
 
-**Held trades** (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065; `HeldTradeService`, `HeldTradeRelease`, table `held_trades`).
+**Held trades** (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065; `HeldTradeService`, `PendingTradeRelease`, table `pending_trades`).
 Whichever of a trade entered by hand and its imported copy comes second is held. A trade entered by hand (V2 or a template upload
 row) resembling an imported one by the rule below is held after its own checks, kept with the flow that received it and recorded
 through V2 when answered, one held as V1 before W-416c too; in an upload, the later rows of its stock wait behind it in the sheet's order. An import row
 with the same broker, holder, stock, side, date and quantity as a trade entered by hand (V2 or the template upload — not a
 corporate action's row, not an imported one), its price within 0.05, is held instead of recorded; every later row of that stock in
-the file waits behind it. While any row is held or waiting, the next import and upload are refused; V2 and corporate actions
-only for that stock and broker; a name change renames held rows too. `POST /api/v1/me/portfolio/held-trades/{id}/answers`:
-`SAME_TRADE` drops the row and keeps its key, `DIFFERENT_TRADE` records it; then the waiting rows are recorded in execution order
-until one resembles a trade entered by hand or V2 refuses one, which is held in its turn. A row leaves the table in the transaction
-that records it. While any is held or waiting (W-440e3, D-1066): the holding lists answer header `X-Held-Trades` (the count, 0 when
+the file waits behind it. Other stocks can still be imported or uploaded. A name change renames pending rows too.
+At `POST /api/v1/me/portfolio/pending-trades/{id}/resolution`,
+`SAME_TRADE` keeps the key without recording another trade. `RECORD` records it. Waiting rows are then released in execution order
+until one resembles a trade entered by hand or V2 refuses one, which is held in its turn. A recorded row
+gets status `RECORDED`. While any is held or waiting (W-440e3, D-1066), the holding lists answer header `X-Held-Trades` (the count, 0 when
 none), P&L field `heldTrades`, and `tax.planning`'s capital-gains read (`CapitalGainsAdapter`) and held-lots view refuse.
 The key an upload row had before W-440a (`upload:{digest of user, quarter and file}:{row}`) is no longer looked up: no database held one
 (D-1062).
@@ -361,17 +360,13 @@ no more than (n + 1) × 0.005 sells every unit held, its money unchanged (D-1060
 Rights credits, separate entitlement lapses, partly paid calls and bond face-value reductions are replayed as dated corporate actions
 (W-540i2). A call adds to the unit cost; a lapse closes the remaining entitlement, and a bond reduction records the action without closing the lot.
 
-**A corporate action is never waited for** (W-540d3c, D-1342). `TemporaryTransactionService.dueActions` names the split, bonus, demerger or conversion due
-before a trade for its stock and broker — recorded in the trade's quarter up to its date and not performed for this user and broker, or
-earlier, not performed and reaching a lot held from before its record date — and V2 performs them first, oldest record date first, through
+**A corporate action is never waited for** (W-540d3c, D-1342). `TradeCorporateActions.dueActions` finds actions due by the trade date for this stock, user and broker. V2 performs them in ex-date order (record date when absent), then priority, through
 the `CorporateActionsDue` event (`portfolio.event`'s `DueCorporateActions`); the answer ends "; applied first: TYPE record-date, …". An action
 that cannot be performed (a bonus with no allotment date) refuses the trade with its own reason. A trade dated **before** an action
 already performed (`performedActionsAfter`) has `LateTradeRebuild` name its holder in the applied-action ledger and rebuild its key so the
-action reaches it; a key the rebuild refuses (a V1-era trade on it) refuses the trade naming the action, "… would miss it". Nothing new
-is stored `TEMPORARY`; rows stored so before were drained, and the redrive removed, by W-540m (D-1360).
+action reaches it. A key the rebuild refuses (a V1-era trade on it) refuses the trade naming the action, "… would miss it".
 
-"Performed" means a guard row of that type whose `action_date` is on or after the action's ex-date, the date performing writes there
-(`TemporaryTransactionService.java:125` – `:138`; W-381a, D-1078).
+`AppliedCorporateActionRepository.appliedAmong` identifies performed actions by action id, user and broker.
 
 **The flow** (`PortfolioService.java:74` – `:134`, V2; W-416c removed V1, D-1193).
 - **A buy** is always a lot of its own (`:425` – `:441`).
@@ -398,14 +393,13 @@ left:
 - **Charges** are summed.
 - **`transactionQuantities`** gives the quantity per buy date, and **`daysHeld`** the days from each buy date to today.
 
-**Erasure** (`UserRecordsErasureService.java:60` – `:97`) deletes, in this order:
-- `assets`, `trade_outcomes`, `transactions` and `profit_and_loss`;
-- the held trades and `lastly_performed_corporate_action`;
-- `user_charges` and `charge_accounts`;
-- `broker_import_starts`.
+**Erasure** (`UserRecordsErasureService.erase`) clears these records in one transaction, rolling back on failure.
+- Lots, trade outcomes, transactions and P&L
+- Applied corporate actions, holding corrections, trade amendments, security movements and custody transfers
+- User charges and charge accounts
+- Broker import starts, covered periods, pending trades and account holders
 
-Each delete runs even when an earlier one failed, and the report names what failed. Account erasure (W-237d) calls it and fails if
-anything is left (`trade/service/PortfolioRecordErasure.java:25` – `:31`).
+Account erasure calls the same service through `PortfolioRecordErasure`.
 
 **A V2 sale's outcome rows** (`trade/service/TradeOutcomeRecorder.java:60` – `:177`), one per matched lot:
 - **The sale's charges** are split across the lots by quantity, per charge code. Each lot takes the running total up to it, less
@@ -538,8 +532,8 @@ requirement, both gone with the port (W-337e).
 | `PortfolioServiceTest` | 36 |
 | `CallerMistakeIntegrationTest` | 16 that reach a trade route |
 | `AssetRequestParserTest` | 15 |
-| `TransactionServiceIdempotencyTest` | 12 |
-| `TemporaryTransactionServiceTest` | 10 |
+| `TransactionServiceIdempotencyTest` | 10 |
+| `TradeCorporateActionsTest` | 5 |
 | `TradeCollisionRetryTest` | 7 |
 | `TransactionServiceTest`, `TransactionServiceChargesTest`, `TradeFingerprintTest` | 5 each |
 | `SecurityMovementServiceTest`, `SecurityMovementIntegrationTest` | 12, 5 |
@@ -560,8 +554,8 @@ these routes too.
 ## 8. Known gaps (1 – 9 placed as W-385, D-911; 10 – 18 as W-386, D-912)
 
 1. **Fixed by W-385a (D-1070): a caller could overwrite any stored transaction, another user's included.** `AssetRequest.tempTransactionId`
-   bound from the body and became the saved row's id; it is now `@JsonIgnore` (`trade/dto/AssetRequest.java:31` – `:36`), set only by the
-   redrive (`PortfolioService.java:432`), and `TradeIdOwnershipIntegrationTest` holds it. Runbook §1.4 counts any row taken over before.
+   bound from the body and became the saved row's id. The field is now absent. A body naming it gets a 400 naming the field
+   (`TradeIdOwnershipIntegrationTest`). Runbook §1.4 counts any row taken over before.
 2. *Fixed by W-385b (D-1081).* A sale took lots of any segment: delivery 10 + intraday 5, an intraday sale of 5 left delivery 5 and
    intraday 5. The lookup (`PortfolioRepository.findEligibleHoldingsForSell`) and the upload's rounding check
    now keep to the sale's segment. Runbook §1.9 counts stored rows that crossed.
@@ -601,7 +595,7 @@ these routes too.
 13. *Fixed by W-386c (D-1097).* A sale with a corporate-action type, and a trade with no side, handed to the buy fold reached no figure, the
     second with only an error log; both are now refused naming the trade (`ProfitAndLossService.dispatch`).
 14. *Fixed by W-386d (D-1098).* The transactions export ignored the request's filters and wrote held trades as if recorded; it now
-    applies the filters as the search does and leaves `TEMPORARY` trades out (`TransactionService.exportedTransactions`).
+    applies the search filters to recorded trades (`TransactionService.exportedTransactions`).
 15. *Fixed by W-386e (D-1101).* Javadoc that was no longer true: `ProfitAndLossService` linked an old package's `ProfitAndLossEntity` and
     `AccountType`, and described an `EQUITY` gate and Phases B and C that are gone; `RealisedProfits` described a `yearlyBrokerCharges`
     hierarchy; `ProfitAndLossContext.from` carried an orphaned second Javadoc block.

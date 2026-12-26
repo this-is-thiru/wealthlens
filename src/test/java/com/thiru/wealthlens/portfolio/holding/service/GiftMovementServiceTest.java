@@ -44,7 +44,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
-import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -101,7 +101,7 @@ class GiftMovementServiceTest {
     private DeliveryTradeCorrection deliveryTradeCorrection;
 
     @Mock
-    private TemporaryTransactionService temporaryTransactionService;
+    private TradeCorporateActions tradeCorporateActions;
 
     @Mock
     private UserChargeService userChargeService;
@@ -127,7 +127,7 @@ class GiftMovementServiceTest {
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
                 portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, deliveryTradeCorrection, userChargeService,
-                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher, mock(InstrumentService.class),
+                tradeOutcomeService, tradeCorporateActions, transactionRepository, custodyTransferRepository, eventPublisher, mock(InstrumentService.class),
                 Clock.systemUTC());
     }
 
@@ -192,7 +192,7 @@ class GiftMovementServiceTest {
         split.setRatio("2:1");
         split.setRecordDate(FEB_1);
         split.setExDate(FEB_1);
-        lenient().when(temporaryTransactionService.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA))
+        lenient().when(tradeCorporateActions.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA))
                 .thenReturn(List.of(split));
 
         // When
@@ -457,7 +457,7 @@ class GiftMovementServiceTest {
         split.setRatio("2:1");
         split.setRecordDate(FEB_1);
         split.setExDate(FEB_1);
-        when(temporaryTransactionService.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA))
+        when(tradeCorporateActions.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA))
                 .thenReturn(List.of(split));
 
         // When / Then
