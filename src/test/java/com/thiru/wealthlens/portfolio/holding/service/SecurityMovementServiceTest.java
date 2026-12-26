@@ -41,6 +41,7 @@ import com.thiru.wealthlens.portfolio.trade.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -113,7 +114,8 @@ class SecurityMovementServiceTest {
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
                 portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, deliveryTradeCorrection, userChargeService,
-                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher, mock(InstrumentService.class));
+                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher, mock(InstrumentService.class),
+                Clock.systemUTC());
         holder.setId("own-id");
         holder.setEmail(EMAIL);
     }
@@ -537,7 +539,7 @@ class SecurityMovementServiceTest {
         rebuildSucceeds();
 
         // When
-        SecurityMovementResponse answer = service.voidMovement(USER, "m-1");
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-1", Optional.empty());
 
         // Then
         assertThat(answer.voided()).isTrue();
@@ -554,7 +556,7 @@ class SecurityMovementServiceTest {
         when(securityMovementRepository.findById("m-1")).thenReturn(Optional.of(stored));
 
         // When
-        SecurityMovementResponse answer = service.voidMovement(USER, "m-1");
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-1", Optional.empty());
 
         // Then
         assertThat(answer.voided()).isTrue();
@@ -580,7 +582,7 @@ class SecurityMovementServiceTest {
         rebuildSucceeds();
 
         // When
-        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift-debit");
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift-debit", Optional.empty());
 
         // Then — both rows are voided and both holdings rebuilt
         assertThat(answer.voided()).isTrue();
@@ -610,7 +612,7 @@ class SecurityMovementServiceTest {
         rebuildSucceeds();
 
         // When
-        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift-credit");
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift-credit", Optional.empty());
 
         // Then
         assertThat(answer.voided()).isTrue();
@@ -633,7 +635,7 @@ class SecurityMovementServiceTest {
         rebuildSucceeds();
 
         // When
-        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift");
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift", Optional.empty());
 
         // Then
         assertThat(answer.voided()).isTrue();
@@ -652,7 +654,7 @@ class SecurityMovementServiceTest {
                 HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the replay cannot take a sale", List.of(), null, null, List.of()));
 
         // When / Then
-        assertThatThrownBy(() -> service.voidMovement(USER, "m-1")).isInstanceOf(BadRequestException.class)
+        assertThatThrownBy(() -> service.voidMovement(USER, "m-1", Optional.empty())).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("the replay cannot take a sale");
     }
 
@@ -660,7 +662,7 @@ class SecurityMovementServiceTest {
     void voidMovement_whenTheIdIsAnotherUsers_answersAsNotFound() {
         // When / Then
         when(securityMovementRepository.findById("other-id")).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.voidMovement(USER, "other-id")).isInstanceOf(BadRequestException.class)
+        assertThatThrownBy(() -> service.voidMovement(USER, "other-id", Optional.empty())).isInstanceOf(BadRequestException.class)
                 .hasMessage("No security movement found with id: other-id");
         verify(holdingRebuild, never()).rebuild(any(), any());
     }
