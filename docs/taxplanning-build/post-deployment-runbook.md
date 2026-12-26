@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.98` (PR #218, merge 0e46d89ad), at Flyway v83.
+hosted. Dev, staging and prod run `m1.99` (PR #221, merge 5c74f1bc9), at Flyway v84.
 
 | § | What | When |
 |---|---|---|
@@ -174,14 +174,11 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `0e46d89ad`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `5c74f1bc9`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-750 | B, `m1.75` | none | Nothing |
-| W-782 to W-786 | A, `m1.111` | V84 | §1.95: a kind for every stock before the start, or V84 stops it; what each fund holds after it |
-| W-787 to W-790 | A, `m1.112` | none | Nothing |
 | W-791 to W-795 | A, `m1.113` | none | Nothing |
 | W-796 to W-799 | A, `m1.114` | V85 | §1.96: a check before the start; V85 drops two tables and a column, so the backup is their only copy |
 
@@ -282,6 +279,8 @@ A fact stated differently on two databases is named and never filled: settle it 
 
 **Why.** V84 refuses a stock, fund or bond with no kind. A database holding one keeps the old version running and starts the new one only once each has a
 kind. After the start, each fund already on file has yet to say what it holds; until then the split by underlying shows it as not stated.
+
+**Where it stands (2026-12-26).** Before the start: done with `m1.99` on dev, staging and prod (run log). After the start: still to do on each, 37 funds.
 
 **Before the start (read-only, `PSQL`, §0.2).** The codes with no kind:
 
@@ -883,3 +882,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-26 | staging | start `m1.98` (0e46d89ad; PRs #214 to #218: W-745 to W-749, W-763 to W-781; no migration), `deploy-m1.98.sh` | session B, on the owner's word | dump `staging-pre-m1.98.dump` 919859 B; v83, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before — OK |
 | 2026-12-26 | prod | start `m1.98` (0e46d89ad; PRs #214 to #218: W-745 to W-749, W-763 to W-781; no migration), `deploy-m1.98.sh` | session B, on the owner's word | dump `prod-pre-m1.98.dump` 925583 B; v83, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before — OK |
 | 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.98` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-26 | dev | start `m1.99` (5c74f1bc9; PRs #219 to #221: W-750, W-782 to W-790; V84), §1.95 before the start, `deploy-m1.99.sh` | session B, on the owner's word | dump `dev-pre-m1.99.dump` 1612966 B; v83 → v84, 0 failed; §1.95: no stock without a kind; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before; 37 funds do not say what they hold — OK |
+| 2026-12-26 | staging | start `m1.99` (5c74f1bc9; PRs #219 to #221: W-750, W-782 to W-790; V84), §1.95 before the start, `deploy-m1.99.sh` | session B, on the owner's word | dump `staging-pre-m1.99.dump` 925000 B; v83 → v84, 0 failed; §1.95: 5 test stocks marked company shares; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before; 37 funds do not say what they hold — OK |
+| 2026-12-26 | prod | start `m1.99` (5c74f1bc9; PRs #219 to #221: W-750, W-782 to W-790; V84), §1.95 before the start, `deploy-m1.99.sh` | session B, on the owner's word | dump `prod-pre-m1.99.dump` 930442 B; v83 → v84, 0 failed; §1.95: `ASHOKLEYDUMMY` marked a company share; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before; 37 funds do not say what they hold — OK |
+| 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.99` | session B | `static data: 0 differences between dev, staging, prod` — OK |

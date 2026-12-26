@@ -43,6 +43,7 @@ The rest of each module's gaps (W-357b's audits).
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-724 | · | **Remove the import route that answers a sentence** *(W-722)*: `POST /api/v1/me/portfolio/transactions/broker-imports` does what `POST …/tradebook-imports` does and answers text. With it, `/api/v1/public/finances/calculate` (now `/finances/loans`) and `/finances/interest-rate` (`/finances/sips` does not yet answer the return a SIP needs) | D-1694, 2026-12-25; D-1753 | after the front end sends its files to `tradebook-imports` and stops calling the two calculators |
+| W-800 | · | **Remove what the new front end no longer uses.** List every route, then every method, column and table, that neither the new front end nor an admin step uses, and agree the list with the owner before removing anything. To check first, from the design documents as of 2026-12-26 (design repository `2674e25`): prices typed by hand for the yearly return (`currentPrices`; `09-analytics.md` drops them), the charge differences page (`/me/charges/user-charges/reconciliation`; `13-charges.md` puts a box on one trade instead), the Excel template and its upload (`/me/portfolio/transactions/uploads`, `/public/templates`; no design document names them), `/me/charges/charge-schedules/unverified` and `/me/portfolio/mutual-funds` | owner, 2026-12-26 | after the new front end is live and the old one is switched off; W-724 with it |
 
 ## Phase 5 — Parked and later
 
