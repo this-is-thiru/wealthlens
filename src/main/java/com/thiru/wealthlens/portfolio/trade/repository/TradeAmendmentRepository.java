@@ -14,6 +14,8 @@ public interface TradeAmendmentRepository extends JpaRepository<TradeAmendmentEn
 
     List<TradeAmendmentEntity> findByEmailAndTransactionId(String email, String transactionId);
 
+    List<TradeAmendmentEntity> findByEmailAndKind(String email, AmendmentKind kind);
+
     boolean existsByEmailAndTransactionIdAndKind(String email, String transactionId, AmendmentKind kind);
 
     void deleteByEmail(String email);

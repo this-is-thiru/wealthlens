@@ -15,6 +15,8 @@ public interface CustodyTransferRepository extends JpaRepository<CustodyTransfer
 
     List<CustodyTransferEntity> findByEmailAndVoidedFalse(String email);
 
+    List<CustodyTransferEntity> findByEmailAndVoidedTrue(String email);
+
     List<CustodyTransferEntity> findByEmailAndStockCodeInAndVoidedFalse(String email, Collection<String> stockCodes);
 
     @Query("SELECT t FROM CustodyTransferEntity t WHERE t.email = :email AND t.accountHolderId = :accountHolderId"

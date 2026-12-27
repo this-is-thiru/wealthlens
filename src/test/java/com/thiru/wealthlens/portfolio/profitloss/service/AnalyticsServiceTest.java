@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
@@ -44,6 +45,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -103,7 +105,7 @@ class AnalyticsServiceTest {
     /** The real ledger over the mocked tables, so each figure is tested from the rows it comes from. */
     @BeforeEach
     void setUp() {
-        HoldingLedger holdingLedger = new HoldingLedger(transactionRepository, securityMovementRepository, custodyTransferRepository,
+        HoldingLedger holdingLedger = new HoldingLedger(transactionRepository, mock(TradeAmendmentRepository.class), securityMovementRepository, custodyTransferRepository,
                 custodyTransferLotRepository, userChargeService, instrumentService);
         analyticsService = new AnalyticsService(portfolioRepository, holdingLedger, profitAndLossRepository, tradeOutcomeRepository,
                 accountHolders, clock, instrumentService);

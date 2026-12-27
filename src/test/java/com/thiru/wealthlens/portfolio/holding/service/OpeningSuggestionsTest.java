@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.holding.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
@@ -24,6 +25,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
+import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import java.time.LocalDate;
 import java.util.List;
@@ -68,7 +70,7 @@ class OpeningSuggestionsTest {
 
     @BeforeEach
     void setUp() {
-        service = new OpeningSuggestions(pendingTradeRepository, new HoldingLedger(transactionRepository, securityMovementRepository,
+        service = new OpeningSuggestions(pendingTradeRepository, new HoldingLedger(transactionRepository, mock(TradeAmendmentRepository.class), securityMovementRepository,
                 custodyTransferRepository, custodyTransferLotRepository, userChargeService, instrumentService), corporateActionRepository,
                 coveredPeriods, securityMovementService);
         lenient().when(coveredPeriods.blockingGaps(USER, BrokerName.ZERODHA, HOLDER)).thenReturn(List.of());

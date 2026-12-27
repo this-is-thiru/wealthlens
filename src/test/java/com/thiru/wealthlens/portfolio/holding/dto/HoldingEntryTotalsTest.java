@@ -69,6 +69,22 @@ class HoldingEntryTotalsTest {
     }
 
     @Test
+    void of_whenADayHasTwoTrades_addsThemAndGivesEveryDayOldestFirst() {
+        // Given: on 30 June 10 at 100 with 5 of charges and 4 sold at 150 with 2, and 1 at 50 on 10 April
+        LocalDate june = LocalDate.of(2025, 6, 30);
+        LocalDate april = LocalDate.of(2025, 4, 10);
+
+        // When
+        List<HoldingEntryTotals.DayTotals> days = HoldingEntryTotals.of(List.of(trade(TransactionType.BUY, 10, 100, 5, june),
+                trade(TransactionType.SELL, 4, 150, 2, june), trade(TransactionType.BUY, 1, 50, 0, april))).days();
+
+        // Then
+        assertThat(days).extracting(HoldingEntryTotals.DayTotals::date).containsExactly(april, june);
+        assertTotals(days.getFirst().boughtRupees(), days.getFirst().soldRupees(), days.getFirst().chargesRupees(), 50, 0, 0);
+        assertTotals(days.getLast().boughtRupees(), days.getLast().soldRupees(), days.getLast().chargesRupees(), 1000, 600, 7);
+    }
+
+    @Test
     void of_whenThereIsNoEntry_hasNoDates() {
         // When
         HoldingEntryTotals totals = HoldingEntryTotals.of(List.of());

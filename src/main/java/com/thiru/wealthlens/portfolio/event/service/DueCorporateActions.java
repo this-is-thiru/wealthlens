@@ -5,6 +5,8 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutc
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.CorporateActionsDue;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -28,7 +30,7 @@ public class DueCorporateActions {
                     new IllegalStateException("The due corporate action " + id + " is no longer stored"));
             PerformedAction performed = corporateActionService.performPendingCorporateAction(due.email(), action, due.brokerName());
             if (performed.outcome() == CorporateActionPerformOutcome.SKIPPED) {
-                throw new IllegalArgumentException(performed.reason());
+                throw TradeRefusal.of(TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED, performed.reason());
             }
         }
     }

@@ -7,6 +7,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -408,6 +409,91 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("resolution", "NOT_A_TRADE")).exchange().expectStatus().isEqualTo(200)
                 .expectBody().jsonPath("$.alreadyResolved").isEqualTo(true);
+    }
+
+    @Test
+    void list_whenAnsweredTradesAreAsked_givesTheLatestAnswerFirstAndOneOfAnUnknownDayLast() {
+        // Given: the later answer is to the earlier trade; one answer has no day, and one trade still waits
+        answered("INFY", PendingTradeStatus.RECORDED, LocalDate.of(2025, 5, 3), LocalDateTime.of(2025, 6, 1, 9, 0));
+        answered("TCS", PendingTradeStatus.NOT_A_TRADE, LocalDate.of(2025, 5, 1), LocalDateTime.of(2025, 6, 2, 9, 0));
+        answered("BAJAJ", PendingTradeStatus.RECORDED, LocalDate.of(2025, 5, 2), null);
+        savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:open", TransactionType.SELL, 1, 10.0, LocalDate.of(2025, 5, 4));
+
+        // When / Then
+        client.get().uri("/api/v1/me/portfolio/pending-trades?status=RECORDED,NOT_A_TRADE,SAME_TRADE")
+                .header("Authorization", "Bearer " + generateToken(USER)).exchange().expectStatus().isEqualTo(200).expectBody()
+                .jsonPath("$.content[*].stockCode").isEqualTo(List.of("TCS", "INFY", "BAJAJ"));
+        client.get().uri("/api/v1/me/portfolio/pending-trades?status=RECORDED&reasonCode=EXCEEDS_HOLDING")
+                .header("Authorization", "Bearer " + generateToken(USER)).exchange().expectStatus().isEqualTo(200).expectBody()
+                .jsonPath("$.content[*].stockCode").isEqualTo(List.of("INFY", "BAJAJ"));
+    }
+
+    @Test
+    void release_whenATradeIsRefused_givesItsReasonAsACode() {
+        // Given: TCS was renamed, and the 10 INFY of an allotment are already a buy entered by hand at its price
+        rename("TCS", "TCSNEW");
+        client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("stockCode", "INFY", "stockName", "INFY", "exchangeName", "NSE", "brokerName", "ZERODHA",
+                        "assetType", "EQUITY", "transactionType", "BUY", "quantity", 10, "price", 100, "transactionDate", "2025-04-01"))
+                .exchange().expectStatus().isEqualTo(200);
+        PendingTradeEntity renamed = savePending("TCS", PendingReasonCode.AWAITING_CORPORATE_ACTION, null, TransactionType.BUY, 1, 3500.0,
+                LocalDate.of(2025, 5, 2));
+        PendingTradeEntity allotted = savePending("INFY", PendingReasonCode.AWAITING_CORPORATE_ACTION, "broker-trade:ipo", TransactionType.BUY,
+                10, 100.0, LocalDate.of(2025, 5, 3));
+        allotted.setMovementReason(MovementReasonCode.IPO_CREDIT);
+        pendingTradeRepository.save(allotted);
+
+        // When / Then
+        client.post().uri("/api/v1/me/portfolio/pending-trades/release").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200).expectBody()
+                .jsonPath("$.failures[*].id").isEqualTo(List.of(renamed.getId(), allotted.getId()))
+                .jsonPath("$.failures[*].reason").isEqualTo(List.of("STOCK_RENAMED", "ENTERED_BY_HAND"))
+                .jsonPath("$.failed." + renamed.getId()).value(String.class, why -> assertThat(why).contains("was renamed TCSNEW"));
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + renamed.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(400).expectBody()
+                .jsonPath("$.refusal.reason").isEqualTo("STOCK_RENAMED")
+                .jsonPath("$.detail").value(String.class, why -> assertThat(why).endsWith("; it stays pending"));
+    }
+
+    @Test
+    void resolve_whenTheTradeBehindIsRefused_givesItsReasonAsACode() {
+        // Given: a sale to drop and a purchase behind it, of a stock renamed since
+        PendingTradeEntity dropped = savePending("TCS", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:d", TransactionType.SELL, 4, 150.0,
+                LocalDate.of(2025, 5, 2));
+        PendingTradeEntity behind = savePending("TCS", PendingReasonCode.WAITING_BEHIND, "broker-trade:b", TransactionType.BUY, 7, 120.0,
+                LocalDate.of(2025, 5, 3));
+        rename("TCS", "TCSNEW");
+
+        // When / Then
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + dropped.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE")).exchange().expectStatus().isEqualTo(200).expectBody()
+                .jsonPath("$.failures.length()").isEqualTo(1)
+                .jsonPath("$.failures[0].id").isEqualTo(behind.getId())
+                .jsonPath("$.failures[0].reason").isEqualTo("STOCK_RENAMED");
+    }
+
+    private void answered(String stockCode, PendingTradeStatus status, LocalDate tradedOn, LocalDateTime answeredAt) {
+        PendingTradeEntity row = savePending(stockCode, PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:" + stockCode, TransactionType.SELL,
+                1, 10.0, tradedOn);
+        row.setStatus(status);
+        row.setResolvedAt(answeredAt);
+        pendingTradeRepository.save(row);
+    }
+
+    private void rename(String from, String to) {
+        CorporateActionEntity rename = new CorporateActionEntity();
+        rename.setStockCode(from);
+        rename.setStockName(from);
+        rename.setToStockCode(to);
+        rename.setType(CorporateActionType.NAME_OR_SYMBOL_CHANGE);
+        rename.setAssetType(AssetType.EQUITY);
+        rename.setRecordDate(LocalDate.of(2025, 4, 15));
+        rename.setExDate(LocalDate.of(2025, 4, 15));
+        rename.setPriority(1);
+        corporateActionRepository.save(rename);
     }
 
     @Test

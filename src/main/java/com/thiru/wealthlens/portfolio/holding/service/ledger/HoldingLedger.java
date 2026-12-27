@@ -4,7 +4,9 @@ import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingAcquisition;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryTotals;
+import com.thiru.wealthlens.portfolio.holding.dto.RemovedEntryResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingEntryKind;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
@@ -14,7 +16,10 @@ import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementReposit
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.AmendmentKind;
+import com.thiru.wealthlens.portfolio.trade.entity.TradeAmendmentEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -50,6 +55,7 @@ public class HoldingLedger {
     private static final int MOST_IDS = 200;
 
     private final TransactionRepository transactionRepository;
+    private final TradeAmendmentRepository tradeAmendmentRepository;
     private final SecurityMovementRepository securityMovementRepository;
     private final CustodyTransferRepository custodyTransferRepository;
     private final CustodyTransferLotRepository custodyTransferLotRepository;
@@ -97,6 +103,26 @@ public class HoldingLedger {
 
     public Page<HoldingEntry> newestFirst(String email, HoldingEntryFilter filter, Pageable pageable) {
         return page(entriesOf(email, filter).reversed(), pageable);
+    }
+
+    /** The user's entries that no longer count, narrowed the same way, the latest removed first and those of an unknown day last (W-834). */
+    public Page<RemovedEntryResponse> removed(String email, HoldingEntryFilter filter, Pageable pageable) {
+        Map<String, String> tradeReasons = tradeAmendmentRepository.findByEmailAndKind(email, AmendmentKind.VOID).stream()
+                .collect(Collectors.toMap(TradeAmendmentEntity::getTransactionId, TradeAmendmentEntity::getReason, (_, later) -> later));
+        List<HoldingEntry> entries = matching(oldestFirst(email, securityMovementRepository.findByEmailAndVoidedTrue(email),
+                custodyTransferRepository.findByEmailAndVoidedTrue(email), transactionRepository.findByEmailAndVoidedAtIsNotNull(email)), filter);
+        List<RemovedEntryResponse> removed = entries.reversed().stream().map(entry -> removedEntry(entry, tradeReasons))
+                .sorted(Comparator.comparing(RemovedEntryResponse::removedAt, Comparator.nullsLast(Comparator.reverseOrder()))).toList();
+        return new PageImpl<>(removed.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList(), pageable, removed.size());
+    }
+
+    private static RemovedEntryResponse removedEntry(HoldingEntry entry, Map<String, String> tradeReasons) {
+        HoldingEntryResponse response = HoldingEntryResponse.from(entry);
+        return switch (entry) {
+            case HoldingEntry.Trade(var row, _) -> new RemovedEntryResponse(response, row.getVoidedAt(), tradeReasons.get(row.getId()));
+            case HoldingEntry.Movement(var row) -> new RemovedEntryResponse(response, row.getVoidedAt(), row.getVoidReason());
+            case HoldingEntry.Transfer(var row) -> new RemovedEntryResponse(response, row.getVoidedAt(), row.getVoidReason());
+        };
     }
 
     /** The user's live entries among these ids, newest first (W-668); an id that is unknown, voided or another user's is left out. */

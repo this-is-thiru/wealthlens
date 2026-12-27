@@ -13,10 +13,12 @@ import com.thiru.wealthlens.portfolio.importing.dto.BrokerCredit;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.instrument.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -233,7 +235,7 @@ public class BrokerCreditImport {
         }
         AssetRequest credit = HeldTradeService.asRequest(row);
         handEnteredBuy(row.getEmail(), HoldingKey.of(row), credit.getQuantity(), credit.getPrice()).ifPresent(buy -> {
-            throw new BadRequestException(handEnteredBuyRefusal(row.getStockCode(), buy));
+            throw TradeRefusal.of(TradeRefusalReason.ENTERED_BY_HAND, handEnteredBuyRefusal(row.getStockCode(), buy));
         });
         securityMovementService.record(userMail, movement(row.getAccountHolderId(), row.getBrokerName(), row.getStockCode(),
                 row.getTransactionDate(), row.getMovementReason(), credit));

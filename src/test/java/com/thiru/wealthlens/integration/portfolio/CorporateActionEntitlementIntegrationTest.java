@@ -8,6 +8,7 @@ import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.HoldingOutcome;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.PerformedAction;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutcome;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionSkipReason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
@@ -130,6 +131,7 @@ class CorporateActionEntitlementIntegrationTest extends AbstractChargeAuditInteg
         // Then
         assertThat(refused.outcome()).isEqualTo(CorporateActionPerformOutcome.SKIPPED);
         assertThat(refused.reason()).contains(ownHolderId(EMAIL), "legacy opening holding");
+        assertThat(refused.skipReason()).isEqualTo(CorporateActionSkipReason.HOLDING_NOT_RECONCILED);
         assertThat(credits()).isEmpty();
         assertThat(appliedActions.findByEmail(EMAIL)).isEmpty();
         assertMoney(3, portfolioRepository.findByEmail(EMAIL).getFirst().getQuantity());

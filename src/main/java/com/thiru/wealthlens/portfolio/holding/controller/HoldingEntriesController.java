@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.holding.controller;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryTotals;
+import com.thiru.wealthlens.portfolio.holding.dto.RemovedEntryResponse;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.trade.controller.TransactionController;
@@ -44,6 +45,12 @@ public class HoldingEntriesController {
     @GetMapping("/totals")
     public HoldingEntryTotals totals(@CallerEmail String email, @ParameterObject HoldingEntryFilter filter) {
         return holdingLedger.totals(email, filter);
+    }
+
+    /** The entries that no longer count, with the day and any reason, narrowed as the list is (W-834). */
+    @GetMapping("/removed")
+    public PagedModel<RemovedEntryResponse> removed(@CallerEmail String email, @ParameterObject HoldingEntryFilter filter, Pageable pageable) {
+        return new PagedModel<>(holdingLedger.removed(email, filter, pageable));
     }
 
     @GetMapping("/{id}")
