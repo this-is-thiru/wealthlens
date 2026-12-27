@@ -10,6 +10,7 @@ import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
+import com.thiru.wealthlens.portfolio.trade.dto.RecordedShareEvidence;
 import com.thiru.wealthlens.portfolio.trade.dto.ShareEvidence;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -38,16 +39,18 @@ public class ShareEvidenceService {
     private final EntityManager entities;
     private final InstrumentService instruments;
     private final TradeOutcomeRepository outcomes;
+    private final SaleSourceLinks saleSourceLinks;
     private final ApplicationEventPublisher events;
 
-    public ShareEvidence record(String email, String id, ShareEvidence evidence) {
+    public RecordedShareEvidence record(String email, String id, ShareEvidence evidence) {
         HoldingEntry entry = ledger.entryOf(email, id).orElseThrow(() -> new BadRequestException("No such live entry"));
         HoldingKey key = switch (entry) {
             case HoldingEntry.Trade trade -> HoldingKey.of(trade.row());
             case HoldingEntry.Movement movement -> HoldingKey.of(movement.row());
             case HoldingEntry.Transfer transfer -> throw new BadRequestException("State the choice on the original acquisition");
         };
-        locks.holdFor(key);
+        List<HoldingKey> holdings = evidence.acquisition() == null ? List.of(key) : saleSourceLinks.holdingsToTrace(key);
+        holdings.forEach(locks::holdFor);
         String json = TJsonMapper.writeValueAsString(evidence);
         boolean changed = switch (entry) {
             case HoldingEntry.Trade trade -> writeTrade(key, trade.row(), evidence, json);
@@ -57,12 +60,14 @@ public class ShareEvidenceService {
         if (!instruments.kindOf(key.stockCode()).equals(Optional.of(InstrumentKind.COMPANY_SHARE))) {
             throw new BadRequestException("Share evidence requires a registered company share");
         }
-        if (changed) {
+        SaleSourceLinks.Trace trace = evidence.acquisition() == null ? new SaleSourceLinks.Trace(false, List.of())
+                : saleSourceLinks.trace(holdings);
+        if (changed || trace.linked()) {
             List<String> years = outcomes.saleDatesForShare(email, key.accountHolderId(), key.stockCode()).stream()
                     .map(day -> FinancialYear.containing(day).label()).distinct().toList();
             events.publishEvent(new HoldingCorrected(email, key.accountHolderId(), id, years));
         }
-        return evidence;
+        return RecordedShareEvidence.of(evidence, trace.notTraced());
     }
 
     private boolean writeTrade(HoldingKey key, TransactionEntity trade, ShareEvidence evidence, String json) {

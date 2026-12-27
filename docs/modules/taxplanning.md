@@ -150,7 +150,8 @@ The erasure route is in the `me` zone. The other three are in the `admin` zone (
 
 | Method and path | Body / params → answer | Where |
 |---|---|---|
-| `POST /api/v1/me/tax/profiles/{profileId}/erasure` | → **202** `ErasureReceipt(profileId, requestedAt, eraseOn, erased, heldUntilThen, contact)`; the profile is held at once and erased by the retention purge once `app.privacy.erasure-hold` has passed | `erasure/controller/ErasureController.java:27` – `:31`; `erasure/ErasureService.java:30` – `:40`; `erasure/ErasureReceipt.java:12` – `:26` |
+| `POST /api/v1/me/tax/profiles/{profileId}/erasure` | → **202** `ErasureReceipt(profileId, requestedAt, eraseOn, erased, heldUntilThen, erasedAt, contact)`; the profile is held at once and erased by the retention purge once `app.privacy.erasure-hold` has passed | `erasure/controller/ErasureController.java:27` – `:31`; `erasure/ErasureService.java:30` – `:40`; `erasure/ErasureReceipt.java:12` – `:26` |
+| `GET /api/v1/me/tax/profile-erasures` | → the receipt of each profile the caller asked to erase, latest first; `erasedAt` once done; kept a year after that (W-756) | `erasure/controller/ErasureController.java`; `erasure/ErasureService.java` |
 | `GET /api/v1/admin/tax/gazette-leads` | `Pageable` → `PagedModel<GazetteLeadResponse>`, newest `foundAt` first, the id breaking a tie | `controller/GazetteWatchController.java:29` – `:33`; `gazette/GazetteWatchService.java:30` – `:33` |
 | `PUT /api/v1/admin/tax/gazette-cursor` | `@Valid GazetteCursorRequest(year, lastNumber)` → `GazetteCursorResponse` (the cursor, `updatedBy` = the caller) | `controller/GazetteWatchController.java:36` – `:40`; `gazette/GazetteWatchService.java:41` – `:58` |
 | `POST /api/v1/admin/tax/jobs/{name}/run` | → `JobRunReceipt(job, ran)`; `ran = false` when another run holds the job's lease | `controller/TaxJobController.java:21` – `:25`; `jobs/TaxJobDirectory.java:28` – `:37`; `jobs/JobRunReceipt.java:9` |

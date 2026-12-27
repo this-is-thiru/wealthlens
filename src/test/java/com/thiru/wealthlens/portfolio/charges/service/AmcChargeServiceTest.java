@@ -19,6 +19,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeCategory;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeRuleSource;
+import com.thiru.wealthlens.portfolio.charges.dto.response.MaintenanceEstimate;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeEngine;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeLine;
@@ -32,6 +33,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -115,6 +117,25 @@ class AmcChargeServiceTest {
         account.setOpenedOn(LocalDate.of(2024, 4, 1));
         account.setStatus(EntityStatus.INACTIVE);
         assertThat(service.nextFee(account)).isEmpty();
+    }
+
+    @Test
+    void feeThrough_whenARunWouldBillOrSkipTheAccount_saysWhatItWouldChargeOrWhyNot() {
+        // Given — ₹300 for the period, then no card on file
+        ChargeAccountEntity account = account(DEMAT, null);
+        when(chargeEngine.compute(any())).thenReturn(new ChargeComputation(
+                "sched-1", "ZERODHA_AMC", null, null, null, ChargeResolution.RESOLVED, List.of(), 300.0))
+                .thenReturn(ChargeComputation.empty(ChargeResolution.NO_SCHEDULE));
+
+        // When
+        MaintenanceEstimate billed = service.feeThrough(account, BILLED_THROUGH);
+        MaintenanceEstimate skipped = service.feeThrough(account, BILLED_THROUGH);
+
+        // Then
+        assertThat(billed).isEqualTo(new MaintenanceEstimate(BILLED_THROUGH, ChargeResolution.RESOLVED, Optional.of(300.0)));
+        assertThat(skipped).isEqualTo(new MaintenanceEstimate(BILLED_THROUGH, ChargeResolution.NO_SCHEDULE, Optional.empty()));
+        assertThat(account.getLastBilledThrough()).isNull();
+        verify(userChargeService, never()).computeAndRecord(any());
     }
 
     @Test

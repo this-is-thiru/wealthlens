@@ -8,6 +8,8 @@ import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfile;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,7 +37,20 @@ public class ErasureService {
         erasure.setProfileId(held.getId());
         erasure.setRequestedAt(now);
         erasures.save(erasure);
-        return new ErasureReceipt(held.getId(), now, now.plus(privacy.erasureHold()), ErasureReceipt.ERASED, ErasureReceipt.HELD,
-                privacy.contact());
+        return receiptOf(erasure);
+    }
+
+    /**
+     * The receipt of every profile this user asked to erase, latest first, since a held profile is on no list its user could find it
+     * by (W-756). Each stays until a year after its erasure.
+     */
+    @Transactional(readOnly = true)
+    public List<ErasureReceipt> receipts(String email) {
+        return erasures.findByEmailOrderByRequestedAtDescIdAsc(email).stream().map(this::receiptOf).toList();
+    }
+
+    private ErasureReceipt receiptOf(ProfileErasure erasure) {
+        return new ErasureReceipt(erasure.getProfileId(), erasure.getRequestedAt(), erasure.getRequestedAt().plus(privacy.erasureHold()),
+                ErasureReceipt.ERASED, ErasureReceipt.HELD, Optional.ofNullable(erasure.getErasedAt()), privacy.contact());
     }
 }

@@ -237,6 +237,29 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void entries_whenTheOwnerReadsOneUsers_areThatUsersNarrowedTheSameWay() {
+        // Given — the user's allotment and purchase
+        String allotted = credit(MovementReasonCode.IPO_CREDIT);
+        trade("BOUGHT", "BUY", 10, 100, "2025-01-10");
+        String path = "/api/v1/admin/portfolio/users/" + OWNER + "/holding-entries";
+
+        // When
+        JsonNode all = JSON.readTree(call("owner@example.com", "SUPER_USER", HttpMethod.GET, path, null, String.class).getBody());
+        JsonNode movements = JSON.readTree(call("owner@example.com", "SUPER_USER", HttpMethod.GET, path + "?kind=MOVEMENT", null,
+                String.class).getBody());
+        JsonNode stranger = JSON.readTree(call("owner@example.com", "SUPER_USER", HttpMethod.GET,
+                "/api/v1/admin/portfolio/users/someone-else@example.com/holding-entries", null, String.class).getBody());
+
+        // Then
+        assertThat(all.get("content")).isEqualTo(get(PORTFOLIO + "/holding-entries").get("content"));
+        assertThat(all.get("content").size()).isEqualTo(2);
+        assertThat(movements.get("content").size()).isOne();
+        assertThat(movements.get("content").get(0).get("id").asString()).isEqualTo(allotted);
+        assertThat(stranger.get("content").size()).isZero();
+        assertThat(call(OWNER, HttpMethod.GET, path, null, String.class).getStatusCode().value()).isEqualTo(403);
+    }
+
+    @Test
     void entry_whenItIsAnotherUsers_answers404() {
         // Given
         String id = credit(MovementReasonCode.IPO_CREDIT);

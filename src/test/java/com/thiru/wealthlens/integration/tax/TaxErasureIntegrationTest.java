@@ -356,6 +356,26 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void receipts_whenAProfileWasAskedToBeErased_canBeReadAgainBeforeAndAfterTheErasure() {
+        // Given
+        assertThat(call(HttpMethod.GET, "/profile-erasures", null).getBody()).isEqualTo("[]");
+        String held = createdProfile("ABCDE1234F");
+        createdProfile("PQRSX5678K");
+        String receipt = erase(held).getBody();
+
+        // When
+        ResponseEntity<String> whileHeld = call(HttpMethod.GET, "/profile-erasures", null);
+        clock.set("2027-11-07T10:00:00Z");
+        runner.run(retentionPurge);
+        ResponseEntity<String> afterwards = call(HttpMethod.GET, "/profile-erasures", null);
+
+        // Then — the same receipt while held; once done it says when
+        assertThat(whileHeld.getBody()).isEqualTo("[" + receipt + "]").doesNotContain("\"erasedAt\":\"");
+        assertThat(afterwards.getBody()).contains(held, "\"requestedAt\":\"2026-11-07T10:00:00Z\"",
+                "\"erasedAt\":\"2027-11-07T10:00:00Z\"");
+    }
+
+    @Test
     void retentionPurge_whenTheHoldHasPassed_erasesEverythingUnderTheProfileAndNothingElse() {
         // Given — every collection holds one record under each profile, plus reads: 7 scoped + 1 draft + 1 profile + 1 revision
         // + 1 computation + 3 access records + 1 document, 1 attempt and 1 confirmation (W-131a) + its stored bytes (W-131b) = 18

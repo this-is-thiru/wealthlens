@@ -14,6 +14,8 @@ public interface ProfileErasureRepository extends JpaRepository<ProfileErasure, 
 
     List<ProfileErasure> findByErasedAtIsNullAndRequestedAtGreaterThanEqual(LocalDateTime requestedFrom);
 
+    List<ProfileErasure> findByEmailOrderByRequestedAtDescIdAsc(String email);
+
     /** Deletes the records of the profile erasures this person asked for, with their account (W-237d). */
     @Transactional
     void deleteByEmail(String email);

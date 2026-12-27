@@ -23,6 +23,11 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
             + " AND t.accountHolderId = :holder AND t.stockCode = :stock")
     List<LocalDate> saleDatesForShare(@Param("email") String email, @Param("holder") String holder, @Param("stock") String stock);
 
+    /** The brokers where this holder sold the share in a row that names no purchase or credit, as rows stored before V86 do not. */
+    @Query("SELECT DISTINCT t.brokerName FROM TradeOutcomeEntity t WHERE t.email = :email"
+            + " AND t.accountHolderId = :holder AND t.stockCode = :stock AND t.sourceBuyEntryId IS NULL")
+    List<BrokerName> brokersOfSalesWithoutSource(@Param("email") String email, @Param("holder") String holder, @Param("stock") String stock);
+
     /** Only explicit declarations flow down live custody links. UNION also ends a repeated path. */
     @Query(nativeQuery = true, value = """
             WITH RECURSIVE evidence(entry_id, body, mode, prior_route, date_bound) AS (

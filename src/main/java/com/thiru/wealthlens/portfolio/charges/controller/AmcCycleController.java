@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.charges.controller;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmcChargeFrequency;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeAccountResponse;
+import com.thiru.wealthlens.portfolio.charges.dto.response.MaintenanceEstimate;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.charges.service.AmcChargeService;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
@@ -10,6 +11,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -36,14 +38,15 @@ public class AmcCycleController {
      * <p>There is no scheduler: the cycle runs when somebody calls it. That makes silent
      * non-billing the failure mode — months can pass with nobody billed and nothing saying so — and
      * this is the endpoint that makes the gap visible. Safe to poll: it writes nothing and moves no
-     * billing watermark.
+     * billing watermark. Each account comes with its fee; one without an amount is one a run would skip (W-754).
      */
     @PreAuthorize("hasRole('SUPER_USER')")
     @GetMapping("/charge-accounts/due")
     public List<ChargeAccountResponse> amcDue(
             @RequestParam AmcChargeFrequency frequency,
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate billedThrough) {
-        return named(amcChargeService.findDue(frequency, billedThrough));
+        return named(amcChargeService.findDue(frequency, billedThrough),
+                account -> Optional.of(amcChargeService.feeThrough(account, billedThrough)));
     }
 
     /**
@@ -59,11 +62,12 @@ public class AmcCycleController {
     public List<ChargeAccountResponse> imposeAmc(
             @RequestParam AmcChargeFrequency frequency,
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate billedThrough) {
-        return named(amcChargeService.runCycle(frequency, billedThrough));
+        return named(amcChargeService.runCycle(frequency, billedThrough), account -> Optional.empty());
     }
 
-    private List<ChargeAccountResponse> named(List<ChargeAccountEntity> accounts) {
+    private List<ChargeAccountResponse> named(List<ChargeAccountEntity> accounts,
+            Function<ChargeAccountEntity, Optional<MaintenanceEstimate>> fee) {
         Map<String, String> names = accountHolders.names(accounts.stream().map(ChargeAccountEntity::getAccountHolderId).toList());
-        return accounts.stream().map(account -> ChargeAccountResponse.from(account, names, Optional.empty())).toList();
+        return accounts.stream().map(account -> ChargeAccountResponse.from(account, names, fee.apply(account))).toList();
     }
 }

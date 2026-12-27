@@ -62,10 +62,12 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `GET /api/v1/me/portfolio/holding-entries/totals` | me | the same parameters but `ids` → `HoldingEntryTotals`: how many entries, their first and last day and brokers, and what was bought, sold and charged in all and by quarter, price times quantity of trades alone (W-715) | `HoldingEntriesController.java`; `holding/dto/HoldingEntryTotals.java` |
 | `GET /api/v1/me/portfolio/holding-entries/download` | me | the same parameters but `ids` → an `.xlsx` of every matching entry, every column, oldest first (W-713) | `export/controller/EntityExportController.java`; `EntityExportService.holdingEntries` |
 | `GET /api/v1/me/portfolio/holding-entries/{id}` | me | → one entry of any kind, by the id a holding's `acquisitions` names; 404 for an unknown, voided or other user's | the same |
-| `PUT /api/v1/me/portfolio/holding-entries/{id}/share-evidence` | me | Replace a company share's seller evidence or acquisition history on a live trade or credit. Returns the recorded `ShareEvidence`. | `trade/controller/ShareEvidenceController` |
+| `PUT /api/v1/me/portfolio/holding-entries/{id}/share-evidence` | me | Replace a company share's seller evidence or acquisition history on a live trade or credit. Returns `RecordedShareEvidence`: the evidence and `salesNotTraced` (W-752). | `trade/controller/ShareEvidenceController` |
 | `GET /api/v1/me/portfolio/transactions` | me | optional `search`, every word in the stock's code or name, the broker, buy or sell, or the day (W-683) → trades only (shares also arrive by allotment, gift and transfer: `holding-entries`): a page of `TransactionResponse`, newest first, each with its charges | `trade/controller/TransactionController.java:32` – `:35`; `trade/service/TransactionService.java:128` – `:163` |
 | `POST /api/v1/me/portfolio/transactions/search` | me | `BulkGetRequest` → a page of matches | `TransactionController.java:26` – `:30` |
 | `GET /api/v1/admin/portfolio/users/{email}/stocks`, `…/mutual-funds` | admin | one user's holdings | `holding/controller/HoldingsAdminController.java:21` – `:37` |
+| `GET /api/v1/admin/portfolio/users/{email}/holding-entries` | admin | the parameters of `/me`'s list but `ids` → that user's entries, the same page: where a correction of a trade starts (W-753) | `holding/controller/HoldingsAdminController.java` |
+| `POST /api/v1/admin/portfolio/stock-codes/{stockCode}/fold/preview` | admin | `StockCodeFoldRequest` → the `StockCodeFold` counts the fold would answer, or its refusal; the fold is run and undone (W-755) | `instrument/service/StockCodeFoldPreview.java` |
 | `GET /api/v1/me/portfolio/profit-and-loss?financialYear=` | me | → `ProfitAndLossResponse` for that year, empty when none | `PortfolioController.java:53` – `:57`; `profitloss/service/ProfitAndLossService.java:239` – `:249` |
 | `GET /api/v1/me/portfolio/profit-and-loss/every-holder?financialYear=` | me | → `ProfitAndLossResponse` of every account holder added into one, naming none (W-728) | `PortfolioController.java`; `profitloss/service/EveryHoldersProfits.java` |
 | `GET /api/v1/me/portfolio/profit-and-loss/years` | me | optional `accountHolderId` → the financial years with figures, newest first (W-728) | `PortfolioController.java`; `ProfitAndLossService.financialYears` |
@@ -486,6 +488,9 @@ All values are rupees per share. The instrument still needs the historical `NOT_
 - On the original purchase or credit, send `acquisition` with `acquiredOn` and `choice`. For `ACTUAL_COST` omit
   the valuation fields. For `FAIR_MARKET_VALUE` supply `valuedOn` and `valuePerUnitRupees` on that date's units.
   The choice applies to subsequent partial sales of the same lot. A custody transfer is not a new acquisition.
+- A sale stored before V86 names no purchase. Recording an acquisition replays the holding and writes the missing
+  link; no amount changes. A sale the replay cannot tie to one purchase is listed in `salesNotTraced`, and the choice
+  is not used for it (W-752, `trade/service/SaleSourceLinks.java`).
 - For a gift, will or inheritance, also supply `receivedOn` and `taxedOnReceipt`. The acquisition date is the
   previous owner's. A taxed receipt or an unresolved first year is outside this calculation.
 
