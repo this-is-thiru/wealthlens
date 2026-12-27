@@ -21,12 +21,19 @@ import java.util.List;
  * @param differingFields the top-level fields that disagree, or a single entry saying the card is
  *                        absent from the database entirely — a different problem, and one a
  *                        restart fixes
+ * @param differences     both values of each differing field (W-830); empty when the database has none
  */
-public record ChargeScheduleDrift(String scheduleCode, String fileName, List<String> differingFields) {
+public record ChargeScheduleDrift(String scheduleCode, String fileName, List<String> differingFields,
+        List<FieldDifference> differences) {
 
     static final String ABSENT = "absent from the database";
 
     public static ChargeScheduleDrift absent(String scheduleCode, String fileName) {
-        return new ChargeScheduleDrift(scheduleCode, fileName, List.of(ABSENT));
+        return new ChargeScheduleDrift(scheduleCode, fileName, List.of(ABSENT), List.of());
+    }
+
+    /** @param differences none when the two match */
+    public static ChargeScheduleDrift of(String scheduleCode, String fileName, List<FieldDifference> differences) {
+        return new ChargeScheduleDrift(scheduleCode, fileName, differences.stream().map(FieldDifference::field).toList(), differences);
     }
 }

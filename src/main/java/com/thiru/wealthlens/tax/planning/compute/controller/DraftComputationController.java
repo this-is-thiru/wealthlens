@@ -24,6 +24,7 @@ import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist;
 import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklistService;
 import com.thiru.wealthlens.tax.planning.compute.DraftElectionComparison;
 import com.thiru.wealthlens.tax.planning.compute.DraftFirstFigure;
+import com.thiru.wealthlens.tax.planning.compute.DraftFirstFigurePreview;
 import com.thiru.wealthlens.tax.planning.compute.DraftFirstFigureRequest;
 import com.thiru.wealthlens.tax.planning.compute.DraftFirstFigureService;
 import com.thiru.wealthlens.tax.planning.compute.DraftForecast;
@@ -37,6 +38,8 @@ import com.thiru.wealthlens.tax.planning.compute.DraftReconciliationService;
 import com.thiru.wealthlens.tax.planning.compute.DraftRegimeComparison;
 import com.thiru.wealthlens.tax.planning.compute.EmployerEstimate;
 import com.thiru.wealthlens.tax.planning.compute.EmployerEstimateService;
+import com.thiru.wealthlens.tax.planning.compute.FirstFigurePreview;
+import com.thiru.wealthlens.tax.planning.compute.FirstFigurePreviewRequest;
 import com.thiru.wealthlens.tax.planning.compute.ItrFormRequest;
 import com.thiru.wealthlens.tax.planning.compute.TdsProjection;
 import com.thiru.wealthlens.tax.planning.compute.TdsProjectionService;
@@ -73,6 +76,7 @@ public class DraftComputationController {
     private final DraftClaimIntegrityService claimIntegrityService;
     private final DraftDocumentChecklistService documentChecklistService;
     private final DraftFirstFigureService firstFigureService;
+    private final DraftFirstFigurePreview firstFigurePreview;
     private final DraftOnboardingService onboardingService;
     private final ComputationReportService reportService;
     private final EmployerEstimateService employerEstimateService;
@@ -88,6 +92,13 @@ public class DraftComputationController {
     public DraftFirstFigure firstFigure(@CallerEmail String email, @PathVariable String profileId,
             @PathVariable int taxYear, @Valid @RequestBody DraftFirstFigureRequest request) {
         return firstFigureService.firstFigure(email, profileId, taxYear, request);
+    }
+
+    /** The figures {@link #firstFigure} would show, with no draft kept (W-757). */
+    @PostMapping("/profiles/{profileId}/workspaces/{taxYear}/first-figure/preview")
+    public FirstFigurePreview previewFirstFigure(@CallerEmail String email, @PathVariable String profileId,
+            @PathVariable int taxYear, @Valid @RequestBody FirstFigurePreviewRequest request) {
+        return firstFigurePreview.of(email, profileId, taxYear, request);
     }
 
     @PostMapping("/drafts/{draftId}/compare-regimes")

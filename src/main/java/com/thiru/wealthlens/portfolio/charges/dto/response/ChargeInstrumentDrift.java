@@ -23,13 +23,20 @@ import java.util.List;
  * @param fileName        the shipped file it was compared against
  * @param differingFields the top-level fields that disagree, or a single entry saying the profile is absent from the
  *                        database entirely — a different problem, and one a seed fixes
+ * @param differences     both values of each differing field (W-830); empty when the database has none
  */
 public record ChargeInstrumentDrift(String stockCode, @JsonFormat(shape = JsonFormat.Shape.STRING,
-        pattern = TCollectionUtil.DATE_FORMAT) LocalDate startDate, String fileName, List<String> differingFields) {
+        pattern = TCollectionUtil.DATE_FORMAT) LocalDate startDate, String fileName, List<String> differingFields,
+        List<FieldDifference> differences) {
 
     static final String ABSENT = "absent from the database";
 
     public static ChargeInstrumentDrift absent(String stockCode, LocalDate startDate, String fileName) {
-        return new ChargeInstrumentDrift(stockCode, startDate, fileName, List.of(ABSENT));
+        return new ChargeInstrumentDrift(stockCode, startDate, fileName, List.of(ABSENT), List.of());
+    }
+
+    /** @param differences none when the two match */
+    public static ChargeInstrumentDrift of(String stockCode, LocalDate startDate, String fileName, List<FieldDifference> differences) {
+        return new ChargeInstrumentDrift(stockCode, startDate, fileName, differences.stream().map(FieldDifference::field).toList(), differences);
     }
 }

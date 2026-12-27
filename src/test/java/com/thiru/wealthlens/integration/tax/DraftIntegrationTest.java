@@ -1011,6 +1011,34 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void previewFirstFigure_whenGrossPayAndADueDateAreGiven_showsTheSameFiguresAndKeepsNoDraft() {
+        // Given — the figures worked out in the first figure's own test: nil under the new regime, 1,63,800 (88,920 at least) under the old
+        long draftsBefore = drafts.count();
+        long revisionsBefore = revisions.count();
+        long computationsBefore = computations.count();
+
+        // When
+        String body = "{\"grossPay\": {\"amountInRupees\": 1200000}, \"dueDate\": \"2027-07-31\"}";
+        ResponseEntity<String> preview = call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2026/first-figure/preview", body, null);
+
+        // Then
+        assertThat(preview.getStatusCode()).as(preview.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode figures = JsonMapper.builder().build().readTree(preview.getBody()).get("figures");
+        assertThat(figures.size()).isEqualTo(2);
+        assertThat(figures.at("/0/regime").asString()).isEqualTo("NEW_TAX_REGIME");
+        assertThat(figures.at("/0/figures/bill/amountInRupees").decimalValue()).isEqualByComparingTo("0");
+        assertThat(figures.at("/1/regime").asString()).isEqualTo("FIRST_SCHEDULE_RATES");
+        assertThat(figures.at("/1/figures/bill/amountInRupees").decimalValue()).isEqualByComparingTo("163800");
+        assertThat(figures.at("/1/band/lower/amountInRupees").decimalValue()).isEqualByComparingTo("88920");
+        assertThat(preview.getBody()).doesNotContain("receipt", "draftId");
+        assertThat(drafts.count()).isEqualTo(draftsBefore);
+        assertThat(revisions.count()).isEqualTo(revisionsBefore);
+        assertThat(computations.count()).isEqualTo(computationsBefore);
+        assertThat(call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2026/first-figure/preview",
+                "{\"dueDate\": \"2027-07-31\"}", null).getBody()).contains("A first figure needs /grossPay");
+    }
+
+    @Test
     void firstFigure_whenGrossPayAndADueDateAreGiven_computesBothRegimesCoarseAndAnswersStepOne() throws Exception {
         // Given — gross pay 12,00,000, the return due 31-07-2027, the profile born 1985
 

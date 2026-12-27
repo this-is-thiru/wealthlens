@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.event.dto.HeldCorporateActionFilter;
 import com.thiru.wealthlens.portfolio.event.dto.HeldCorporateActionResponse;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
@@ -12,6 +13,7 @@ import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferEntity;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -47,6 +49,8 @@ class HeldCorporateActionsTest {
     private AppliedCorporateActionRepository appliedCorporateActionRepository;
     @Mock
     private CorporateActionService corporateActionService;
+    @Mock
+    private AccountHolders accountHolders;
 
     @InjectMocks
     private HeldCorporateActions heldCorporateActions;
@@ -131,6 +135,24 @@ class HeldCorporateActionsTest {
     }
 
     @Test
+    void list_whenTwoPeopleHeldTheShares_namesBothOnOneRowAndIsNarrowedByEachPart() {
+        // Given: Self and Ravi at Zerodha, Ravi alone at Upstox
+        recorded(split("split", JUNE_1));
+        entries(tradeOf("self", BrokerName.ZERODHA), tradeOf("ravi", BrokerName.ZERODHA), tradeOf("ravi", BrokerName.UPSTOX));
+        when(accountHolders.names(any())).thenReturn(Map.of("self", "Self", "ravi", "Ravi"));
+
+        // When / Then: one row for each broker, its people by name
+        assertThat(list(Optional.empty())).hasSize(2);
+        assertThat(list(new HeldCorporateActionFilter(null, null, BrokerName.ZERODHA, null))).singleElement()
+                .extracting(HeldCorporateActionResponse::holders).isEqualTo(List.of(
+                        new HeldCorporateActionResponse.Holder("ravi", "Ravi"), new HeldCorporateActionResponse.Holder("self", "Self")));
+        assertThat(list(new HeldCorporateActionFilter(null, null, null, "self"))).singleElement()
+                .extracting(HeldCorporateActionResponse::brokerName).isEqualTo(BrokerName.ZERODHA);
+        assertThat(list(new HeldCorporateActionFilter(null, "ACME", null, "ravi"))).hasSize(2);
+        assertThat(list(new HeldCorporateActionFilter(null, "OTHER", null, null))).isEmpty();
+    }
+
+    @Test
     void list_whenNothingWasEverHeld_isEmpty() {
         // Given
         entries();
@@ -140,7 +162,11 @@ class HeldCorporateActionsTest {
     }
 
     private List<HeldCorporateActionResponse> list(Optional<Boolean> applied) {
-        return heldCorporateActions.list(USER, applied, PageRequest.of(0, 50)).getContent();
+        return list(new HeldCorporateActionFilter(applied.orElse(null), null, null, null));
+    }
+
+    private List<HeldCorporateActionResponse> list(HeldCorporateActionFilter filter) {
+        return heldCorporateActions.list(USER, filter, PageRequest.of(0, 50)).getContent();
     }
 
     private void entries(HoldingEntry... entries) {
@@ -164,6 +190,12 @@ class HeldCorporateActionsTest {
     private static AppliedCorporateActionEntity applied(String actionId, LocalDateTime at) {
         return AppliedCorporateActionEntity.builder().corporateActionId(actionId).email(USER).stockCode("ACME")
                 .brokerName(BrokerName.ZERODHA).appliedAt(at).build();
+    }
+
+    private static HoldingEntry tradeOf(String holderId, BrokerName broker) {
+        HoldingEntry.Trade bought = (HoldingEntry.Trade) trade(TransactionType.BUY, 10, JUNE_1.minusDays(9), broker);
+        bought.row().setAccountHolderId(holderId);
+        return bought;
     }
 
     private static HoldingEntry trade(TransactionType side, double quantity, LocalDate date, BrokerName broker) {

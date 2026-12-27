@@ -14,6 +14,8 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeCategory;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeSide;
+import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeSchedulePreview;
+import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeScheduleResponse;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeScheduleResolver;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeRule;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeScheduleEntity;
@@ -173,6 +175,43 @@ class ChargeScheduleServiceTest {
         assertThatThrownBy(() -> service.publish(card("ZERODHA_EQ_2025_04", APRIL)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("ZERODHA_EQ_2025_07");
+    }
+
+    @Test
+    void preview_whenAnOpenCardCoversTheSameScope_namesItAndItsLastDayAndWritesNothing() {
+        // Given
+        ChargeScheduleEntity incumbent = card("ZERODHA_EQ_2025_04", APRIL);
+        givenIncumbent(incumbent);
+
+        // When
+        ChargeSchedulePreview preview = service.preview(card("ZERODHA_EQ_2025_07", JULY));
+
+        // Then — a card from 1 July closes the old one on 30 June
+        assertThat(preview.closes()).map(ChargeScheduleResponse::scheduleCode).contains("ZERODHA_EQ_2025_04");
+        assertThat(preview.closesOn()).contains(LocalDate.of(2025, 6, 30));
+        assertThat(incumbent.getEndDate()).isNull();
+        verify(chargeScheduleRepository, never()).save(any());
+        verifyNoInteractions(chargeScheduleResolver);
+    }
+
+    @Test
+    void preview_whenNoOpenCardCoversTheScope_namesNone() {
+        // Given
+        givenNoIncumbent();
+
+        // When / Then
+        assertThat(service.preview(card("ZERODHA_EQ_2025_07", JULY)))
+                .isEqualTo(new ChargeSchedulePreview(Optional.empty(), Optional.empty()));
+    }
+
+    @Test
+    void preview_whenPublishingWouldBeRefused_isRefusedInTheSameWords() {
+        // Given
+        givenIncumbent(card("ZERODHA_EQ_2025_07", JULY));
+
+        // When / Then
+        assertThatThrownBy(() -> service.preview(card("ZERODHA_EQ_2025_04", APRIL))).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Publishing it would end that card before it began");
     }
 
     @Test

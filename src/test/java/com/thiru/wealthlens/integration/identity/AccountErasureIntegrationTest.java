@@ -309,6 +309,32 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void waiting_whenTwoAccountsAreHeldAndOneIsErased_listsTheOneStillWaiting() throws IOException, InterruptedException {
+        // Given — Anu asks, Bala a day later
+        requestErasure().expectStatus().isEqualTo(202);
+        clock.set("2027-06-11T08:00:00Z");
+        accountErasureService.request(BALA);
+
+        // When
+        JsonNode held = waitingAsOwner();
+        clock.set(HOLD_ENDS);
+        runner.run(accountErasure);
+        JsonNode afterwards = waitingAsOwner();
+
+        // Then — the longest waiting first; once Anu's year is over only Bala waits
+        assertThat(held.findValuesAsString("email")).containsExactly(ANU, BALA);
+        assertThat(held.findValuesAsString("erasedFrom")).containsExactly(HOLD_ENDS, "2028-06-11T08:00:00Z");
+        assertThat(afterwards.findValuesAsString("email")).containsExactly(BALA);
+    }
+
+    private JsonNode waitingAsOwner() throws IOException, InterruptedException {
+        HttpResponse<String> answer = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
+                        URI.create(serverUrl + "/api/v1/admin/privacy/erasure"))
+                .header("Authorization", "Bearer " + generateToken(OWNER, "SUPER_USER")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        return JsonMapper.builder().build().readTree(answer.body()).get("content");
+    }
+
+    @Test
     void request_whenAskedTwice_keepsTheFirstRequest() {
         // Given
         requestErasure().expectStatus().isEqualTo(202);

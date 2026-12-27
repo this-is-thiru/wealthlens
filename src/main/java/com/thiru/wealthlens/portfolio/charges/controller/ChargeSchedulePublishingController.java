@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.charges.controller;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeScheduleRequest;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeInstrumentDrift;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeScheduleDrift;
+import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeSchedulePreview;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeScheduleResponse;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeSeedReport;
 import com.thiru.wealthlens.portfolio.charges.service.ChargeScheduleService;
@@ -44,6 +45,13 @@ public class ChargeSchedulePublishingController {
     @PostMapping("/charge-schedules")
     public ChargeScheduleResponse publish(@Valid @RequestBody ChargeScheduleRequest schedule) {
         return ChargeScheduleResponse.from(chargeScheduleService.publish(schedule.asSchedule()));
+    }
+
+    /** The card a publish would close and on which day, or its refusal; nothing is written (W-759). */
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @PostMapping("/charge-schedules/preview")
+    public ChargeSchedulePreview preview(@Valid @RequestBody ChargeScheduleRequest schedule) {
+        return chargeScheduleService.preview(schedule.asSchedule());
     }
 
     /**

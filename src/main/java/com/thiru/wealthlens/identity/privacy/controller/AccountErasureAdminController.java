@@ -7,6 +7,8 @@ import com.thiru.wealthlens.identity.privacy.ReappliedErasures;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +30,13 @@ public class AccountErasureAdminController {
     @PreAuthorize("hasRole('SUPER_USER')")
     public ReappliedErasures reapply(@Valid @RequestBody ErasureReapplication reapplication) {
         return service.reapply(reapplication);
+    }
+
+    /** The accounts waiting to be erased (W-831). */
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @GetMapping
+    public PagedModel<AccountErasureReceipt> waiting(Pageable pageable) {
+        return new PagedModel<>(service.waiting(pageable));
     }
 
     /** A held user's receipt: their own token stops working at the request, so the owner reads it here. */
