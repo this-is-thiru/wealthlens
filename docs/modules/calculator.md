@@ -66,14 +66,16 @@ displayed totals and can be negative. Omitted lists return empty.
 
 ### SIP projection and goal
 
-Send `calculationType` of `FUTURE_VALUE` with positive `initialAmount`, or `MONTHLY_AMOUNT` with positive `targetAmount`.
-Both require `months` (1–600) and effective `annualReturnPercent` above −100. The optional `stepUpPercent` defaults to zero.
+Send `calculationType` of `FUTURE_VALUE` with positive `initialAmount`, or `MONTHLY_AMOUNT` with positive `targetAmount`;
+both also require the effective `annualReturnPercent`, above −100. `ANNUAL_RETURN` takes `initialAmount` and `targetAmount`
+and answers the return that reaches the goal (W-801). Every question requires `months` (1–600). The optional `stepUpPercent` defaults to zero.
 For a positive raise give `stepUpFrequency` of `MONTHLY`, `QUARTERLY`, `HALF_YEARLY` or `YEARLY`. Use 10 for a 10% raise
 on this route (`dto/SIPRequest.java`, `service/SIPCalculator.java`).
 
 Each deposit earns its first month's return immediately. Twelve monthly factors compound to the annual factor.
 Raises begin in the second period. A goal uses the value of a ₹1 starting contribution to size the first deposit,
-rounds it up to whole rupees and projects again. The answer gives `initialAmount`, cumulative `invested`, `growth`
+rounds it up to whole rupees and projects again. A return is found by halving a monthly factor between 0 and 2, so a goal
+that needs more than 100% a month is refused. The answer gives `initialAmount`, `annualReturnPercent` (to four decimals), cumulative `invested`, `growth`
 and `futureValue`. Each entry in `years` gives the ending `month` and the same three cumulative figures, including a
 partial final year (`dto/SIPResponse.java`, `SIPCalculator.java`).
 

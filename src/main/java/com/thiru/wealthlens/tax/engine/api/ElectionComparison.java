@@ -34,7 +34,17 @@ public record ElectionComparison(List<Resolved> elections, List<RegimeStanding> 
         }
     }
 
-    /** One choice and the net payable it gives. */
-    public record Priced(String choice, Money bill) {
+    /**
+     * One choice and the net payable it gives.
+     *
+     * @param ownResidences for {@code HOUSES}, the houses it specifies, by position in the entered facts from 0; otherwise empty
+     * @param absorptionOrder for {@code SET_OFF_ORDER}, the heads in the order they absorb a loss, by code; otherwise empty
+     */
+    public record Priced(String choice, Money bill, List<Integer> ownResidences, List<String> absorptionOrder) {
+
+        public Priced {
+            ownResidences = List.copyOf(ownResidences);
+            absorptionOrder = List.copyOf(absorptionOrder);
+        }
     }
 }

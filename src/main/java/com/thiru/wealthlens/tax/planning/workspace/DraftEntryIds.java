@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
@@ -19,7 +20,8 @@ import tools.jackson.databind.node.ObjectNode;
  * at its next save — the upgrade-on-read {@link FamilyLinks} makes for a family member (W-503).
  *
  * <p>{@code tax.engine}'s own records read none of this: the ids are stripped from a working copy before the draft binds,
- * and each employment id is turned back into the position {@code tax.engine} expects ({@link #forEngine}, W-504b).
+ * and each employment id is turned back into the position {@code tax.engine} expects ({@link #forEngine}, W-504b). The name a
+ * user gives a house property is kept and stripped the same way (W-803).
  */
 public final class DraftEntryIds {
 
@@ -27,6 +29,8 @@ public final class DraftEntryIds {
     static final List<String> EMPLOYMENT_LINKED_KINDS = List.of("retirementPayments", "accommodations", "medicalTreatmentAbroad",
             "vehicles", "meals", "gifts", "loans", "expenseBenefits", "assetsLent", "assetsTransferred", "householdBenefits",
             "childEducation", "shareAllotments", "employerContributions", "recognisedFundInterest");
+
+    private static final int LONGEST_NAME = 100;
 
     private DraftEntryIds() {
     }
@@ -38,7 +42,7 @@ public final class DraftEntryIds {
         List<String> tenancyIds = ids(entries(entered, "tenancies"));
         List<EntryIds.House> houses = new ArrayList<>();
         for (ObjectNode house : entries(entered, "houseProperties")) {
-            houses.add(new EntryIds.House(text(house.get("id")), ids(entries(house, "loans"))));
+            houses.add(new EntryIds.House(text(house.get("id")), nameOf(house), ids(entries(house, "loans"))));
         }
         return new EntryIds(employmentIds, tenancyIds, houses);
     }
@@ -75,7 +79,7 @@ public final class DraftEntryIds {
         List<EntryIds.House> named = new ArrayList<>();
         for (int house = 0; house < houses.size(); house++) {
             List<String> loanIds = nameEntries(entries(houses.get(house), "loans"), "loan-" + house + "-");
-            named.add(new EntryIds.House(namedId(houses.get(house), "house-" + house), loanIds));
+            named.add(new EntryIds.House(namedId(houses.get(house), "house-" + house), nameOf(houses.get(house)), loanIds));
         }
         return named;
     }
@@ -184,7 +188,7 @@ public final class DraftEntryIds {
 
     /**
      * Refuses a link stored by position, a blank or repeated entry id, or a link naming an employment, tenancy, house
-     * property or loan the draft does not hold (W-504a, W-504b). A patch that removes an entry a link still names
+     * property or loan the draft does not hold (W-504a, W-504b), and a house property's name that is no short text (W-803). A patch that removes an entry a link still names
      * therefore fails here.
      *
      * @throws IllegalArgumentException naming the path
@@ -198,6 +202,7 @@ public final class DraftEntryIds {
         List<String> houseIds = requireEntries(houseProperties, "/entered/houseProperties");
         Map<String, List<String>> loanIdsByHouse = new LinkedHashMap<>();
         for (int house = 0; house < houseProperties.size(); house++) {
+            requireName(houseProperties.get(house), "/entered/houseProperties/" + house + "/name");
             loanIdsByHouse.put(houseIds.get(house), requireEntries(entries(houseProperties.get(house), "loans"),
                     "/entered/houseProperties/" + house + "/loans"));
         }
@@ -237,13 +242,14 @@ public final class DraftEntryIds {
         requireHeld(at + "/employmentId", text(entry.get("employmentId")), employmentIds, "/entered/employments");
     }
 
-    /** {@code document} with the ids stripped, as {@code tax.engine}'s own entries bind it; the stored copy keeps them. */
+    /** {@code document} with the ids and the houses' names stripped, as {@code tax.engine}'s own entries bind it; the stored copy keeps them. */
     static JsonNode withoutIds(JsonNode document) {
         JsonNode copy = document.deepCopy();
         strip(entries(entered(copy), "employments"));
         strip(entries(entered(copy), "tenancies"));
         for (ObjectNode house : entries(entered(copy), "houseProperties")) {
             house.remove("id");
+            house.remove("name");
             strip(entries(house, "loans"));
         }
         return copy;
@@ -302,6 +308,20 @@ public final class DraftEntryIds {
         return ids;
     }
 
+    private static void requireName(ObjectNode house, String at) {
+        JsonNode name = house.get("name");
+        if (name == null || name.isNull()) {
+            return;
+        }
+        if (!name.isString() || name.asString().isBlank() || name.asString().length() > LONGEST_NAME) {
+            throw new IllegalArgumentException(at + " must be text of 1 to " + LONGEST_NAME + " characters, or absent");
+        }
+    }
+
+    private static Optional<String> nameOf(ObjectNode house) {
+        return Optional.ofNullable(text(house.get("name")));
+    }
+
     private static void requireNoPosition(ObjectNode link, String field, String at) {
         if (link.get(field) != null) {
             throw new IllegalArgumentException(at + " names an entry by position; send the id the draft gave it");
@@ -357,7 +377,7 @@ public final class DraftEntryIds {
                 for (int loan = 0; loan < loansByHouse[house]; loan++) {
                     loanIds.add("l" + house + "-" + loan);
                 }
-                houses.add(new House("h" + house, loanIds));
+                houses.add(new House("h" + house, Optional.empty(), loanIds));
             }
             return new EntryIds(List.of(), tenancyIds, houses);
         }
@@ -406,8 +426,8 @@ public final class DraftEntryIds {
             return loan >= 0 && loan < loanIds.size() ? loanIds.get(loan) : null;
         }
 
-        /** A house property's id and its loans' ids, in entry order. */
-        public record House(String id, List<String> loanIds) {
+        /** A house property's id, the name the user gave it if any, and its loans' ids, in entry order. */
+        public record House(String id, Optional<String> name, List<String> loanIds) {
 
             public House {
                 loanIds = List.copyOf(loanIds);

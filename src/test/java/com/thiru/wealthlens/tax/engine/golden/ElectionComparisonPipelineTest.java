@@ -67,6 +67,13 @@ class ElectionComparisonPipelineTest {
         assertThat(specified.chosen()).startsWith("own residences: properties [1, 2]");
         assertThat(specified.priced()).filteredOn(priced -> priced.choice().equals(specified.chosen()))
                 .extracting(ElectionComparison.Priced::bill).containsExactly(Money.of("109200"));
+        assertThat(specified.priced()).filteredOn(priced -> priced.choice().equals(specified.chosen()))
+                .extracting(ElectionComparison.Priced::ownResidences).containsExactly(List.of(0, 1));
         assertThat(specified.mode()).isEqualTo("AUTO_OPTIMISE");
+        assertThat(comparison.elections().get(2).priced()).isNotEmpty().allSatisfy(priced -> {
+            assertThat(priced.choice()).isEqualTo("absorption order " + priced.absorptionOrder());
+            assertThat(priced.absorptionOrder()).isNotEmpty();
+            assertThat(priced.ownResidences()).isEmpty();
+        });
     }
 }
