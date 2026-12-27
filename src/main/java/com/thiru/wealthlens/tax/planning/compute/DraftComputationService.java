@@ -178,7 +178,8 @@ public class DraftComputationService {
         ElectionComparison comparison = taxCalculator.compareElections(
                 assembler.assemble(email, owned, taxLaw.defaultRegime(year), LocalDate.now(clock)).inputs());
         boolean coarse = !owned.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
-        return new DraftElectionComparison(comparison.elections(), comparison.standings(), coarse,
+        return new DraftElectionComparison(comparison.elections().stream()
+                .map(resolved -> DraftElectionComparison.Resolved.of(resolved, owned.entryIds())).toList(), comparison.standings(), coarse,
                 coarse ? Optional.of(coarseSentence(year)) : Optional.empty());
     }
 

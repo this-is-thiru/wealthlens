@@ -153,6 +153,29 @@ class DraftEntryIdsTest {
     }
 
     @Test
+    void idsOf_whenAHouseIsNamed_readsTheNameAndTheEngineNeverSeesIt() {
+        // Given
+        JsonNode document = tree("""
+                {"entered": {"houseProperties": [{"id": "h0", "name": "Pune flat"}, {"id": "h1"}]}}""");
+
+        // When / Then
+        assertThat(DraftEntryIds.idsOf(document).houses()).extracting(DraftEntryIds.EntryIds.House::name)
+                .containsExactly(Optional.of("Pune flat"), Optional.empty());
+        assertThat(DraftEntryIds.forEngine(document).at("/entered/houseProperties/0/name").isMissingNode()).isTrue();
+        assertThat(document.at("/entered/houseProperties/0/name").asString()).isEqualTo("Pune flat");
+    }
+
+    @Test
+    void requireNamed_whenAHousesNameIsNoShortText_refusesNamingItsPath() {
+        // When / Then
+        for (String name : List.of("\" \"", "7", "\"" + "a".repeat(101) + "\"")) {
+            JsonNode document = tree("{\"entered\": {\"houseProperties\": [{\"id\": \"h0\", \"name\": " + name + "}]}}");
+            assertThatThrownBy(() -> DraftEntryIds.requireNamed(document)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("/entered/houseProperties/0/name must be text of 1 to 100 characters, or absent");
+        }
+    }
+
+    @Test
     void idsOf_whenTheDocumentCarriesIds_readsThemInEntryOrder() {
         // Given
         JsonNode document = tree("""
