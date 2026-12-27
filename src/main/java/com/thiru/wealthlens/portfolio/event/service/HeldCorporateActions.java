@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.event.service;
 
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionResponse;
+import com.thiru.wealthlens.portfolio.event.dto.HeldCorporateActionFilter;
 import com.thiru.wealthlens.portfolio.event.dto.HeldCorporateActionResponse;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
@@ -8,6 +9,7 @@ import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
@@ -19,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,18 +56,19 @@ public class HeldCorporateActions {
     private final CorporateActionRepository corporateActionRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final CorporateActionService corporateActionService;
+    private final AccountHolders accountHolders;
 
-    /** @param applied keeps those applied, or those not; both when empty */
-    public Page<HeldCorporateActionResponse> list(String email, Optional<Boolean> applied, Pageable pageable) {
+    public Page<HeldCorporateActionResponse> list(String email, HeldCorporateActionFilter filter, Pageable pageable) {
         Map<HoldingKey, List<HoldingEntry>> histories = historiesOf(holdingLedger.entriesOf(email));
         Map<Application, LocalDateTime> applications = applicationsOf(email);
-        List<HeldAction> held = heldActions(histories, applications).stream()
-                .filter(action -> applied.map(wanted -> wanted == action.appliedAt().isPresent()).orElse(true))
+        List<HeldAction> matching = heldActions(histories, applications).stream()
+                .filter(held -> held.matches(filter))
                 .sorted(LATEST_RECORD_FIRST).toList();
-        List<HeldAction> page = held.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList();
+        List<HeldAction> page = matching.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList();
         Map<String, List<CorporateActionLegEntity>> legs = corporateActionService.legsByActionIds(
                 page.stream().map(action -> action.action().getId()).distinct().toList());
-        return new PageImpl<>(page.stream().map(action -> action.toResponse(legs)).toList(), pageable, held.size());
+        Map<String, String> names = accountHolders.names(page.stream().flatMap(action -> action.holderIds().stream()).toList());
+        return new PageImpl<>(page.stream().map(action -> action.toResponse(legs, names)).toList(), pageable, matching.size());
     }
 
     private List<HeldAction> heldActions(Map<HoldingKey, List<HoldingEntry>> histories, Map<Application, LocalDateTime> applications) {
@@ -75,13 +79,17 @@ public class HeldCorporateActions {
                 .findByStockCodeIn(histories.keySet().stream().map(HoldingKey::stockCode).collect(Collectors.toSet())).stream()
                 .filter(action -> CorporateActionType.FILTERABLE_CORPORATE_ACTIONS.contains(action.getType()))
                 .collect(Collectors.groupingBy(CorporateActionEntity::getStockCode));
-        return histories.entrySet().stream().flatMap(history -> {
-            BrokerName broker = history.getKey().brokerName();
-            List<CorporateActionEntity> actions = actionsByStock.getOrDefault(history.getKey().stockCode(), List.of());
-            return actions.stream()
-                    .filter(action -> mayHaveHeld(history.getKey(), history.getValue(), action, appliedBefore(action, actions, broker, applications)))
-                    .map(action -> new HeldAction(action, broker, Optional.ofNullable(applications.get(new Application(action.getId(), broker)))));
-        }).distinct().toList();
+        Map<Application, HeldAction> held = new HashMap<>();
+        histories.forEach((key, entries) -> {
+            BrokerName broker = key.brokerName();
+            List<CorporateActionEntity> actions = actionsByStock.getOrDefault(key.stockCode(), List.of());
+            actions.stream()
+                    .filter(action -> mayHaveHeld(key, entries, action, appliedBefore(action, actions, broker, applications)))
+                    .forEach(action -> held.computeIfAbsent(new Application(action.getId(), broker),
+                            at -> new HeldAction(action, broker, new HashSet<>(), Optional.ofNullable(applications.get(at))))
+                            .holderIds().add(key.accountHolderId()));
+        });
+        return List.copyOf(held.values());
     }
 
     /**
@@ -130,11 +138,21 @@ public class HeldCorporateActions {
     private record Application(String actionId, BrokerName broker) {
     }
 
-    private record HeldAction(CorporateActionEntity action, BrokerName broker, Optional<LocalDateTime> appliedAt) {
+    /** @param holderIds whose shares it fell on at the broker */
+    private record HeldAction(CorporateActionEntity action, BrokerName broker, Set<String> holderIds, Optional<LocalDateTime> appliedAt) {
 
-        private HeldCorporateActionResponse toResponse(Map<String, List<CorporateActionLegEntity>> legs) {
+        private boolean matches(HeldCorporateActionFilter filter) {
+            return filter.matches(action.getStockCode(), broker, holderIds, appliedAt.isPresent());
+        }
+
+        private HeldCorporateActionResponse toResponse(Map<String, List<CorporateActionLegEntity>> legs, Map<String, String> names) {
+            List<HeldCorporateActionResponse.Holder> holders = holderIds.stream()
+                    .map(id -> new HeldCorporateActionResponse.Holder(id, names.get(id)))
+                    .sorted(Comparator.comparing(HeldCorporateActionResponse.Holder::accountHolderName,
+                            Comparator.nullsLast(Comparator.naturalOrder())))
+                    .toList();
             return new HeldCorporateActionResponse(CorporateActionResponse.from(action, legs.getOrDefault(action.getId(), List.of())),
-                    broker, appliedAt.orElse(null));
+                    broker, holders, appliedAt.orElse(null));
         }
     }
 }

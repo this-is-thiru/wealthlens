@@ -121,6 +121,29 @@ class GrievanceIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void answered_whenTwoWereAnswered_listsThemWithTheLatestAnswerFirst() throws IOException, InterruptedException {
+        // Given — two answered on different days, one still open
+        String first = JsonPath.read(raise(USER, "first").expectBody(String.class).returnResult().getResponseBody(), "$.id");
+        String second = JsonPath.read(raise(OTHER, "second").expectBody(String.class).returnResult().getResponseBody(), "$.id");
+        raise(USER, "open").expectStatus().isEqualTo(201);
+        clock.set("2027-06-05T10:00:00Z");
+        answer(second, "SUPER_USER", "Done on the 5th").expectStatus().isEqualTo(200);
+        clock.set("2027-06-06T10:00:00Z");
+        answer(first, "SUPER_USER", "Done on the 6th").expectStatus().isEqualTo(200);
+
+        // When
+        HttpResponse<String> answered = read("/api/v1/admin/privacy/grievances/answered", OWNER, "SUPER_USER");
+
+        // Then
+        assertThat(answered.statusCode()).isEqualTo(200);
+        JsonNode content = json(answered).get("content");
+        assertThat(content.size()).isEqualTo(2);
+        assertThat(content.get(0).at("/answer/text").asString()).isEqualTo("Done on the 6th");
+        assertThat(content.get(1).get("email").asString()).isEqualTo(OTHER);
+        assertThat(read("/api/v1/admin/privacy/grievances/answered", USER, "USER").statusCode()).isEqualTo(403);
+    }
+
+    @Test
     void unanswered_whenNotASuperUser_isForbidden() throws IOException, InterruptedException {
         // When / Then
         assertThat(read("/api/v1/admin/privacy/grievances", USER, "USER").statusCode()).isEqualTo(403);

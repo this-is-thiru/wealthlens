@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.event.controller;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.PerformedAction;
+import com.thiru.wealthlens.portfolio.event.dto.HeldCorporateActionFilter;
 import com.thiru.wealthlens.portfolio.event.dto.HeldCorporateActionResponse;
 import com.thiru.wealthlens.portfolio.event.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.event.service.HeldCorporateActions;
@@ -9,8 +10,8 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,10 +29,9 @@ public class UserCorporateActionController {
     private final CorporateActionService corporateActionService;
     private final HeldCorporateActions heldCorporateActions;
 
-    /** @param applied true for those applied already, false for those still to apply, both when not given */
     @GetMapping("/held")
-    public PagedModel<HeldCorporateActionResponse> held(@CallerEmail String email, @RequestParam Optional<Boolean> applied, Pageable pageable) {
-        return new PagedModel<>(heldCorporateActions.list(email, applied, pageable));
+    public PagedModel<HeldCorporateActionResponse> held(@CallerEmail String email, @ParameterObject HeldCorporateActionFilter filter, Pageable pageable) {
+        return new PagedModel<>(heldCorporateActions.list(email, filter, pageable));
     }
 
     @PutMapping("/perform")

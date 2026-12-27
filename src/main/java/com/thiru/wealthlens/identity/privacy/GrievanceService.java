@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +48,16 @@ public class GrievanceService {
     /** Unanswered grievances, the one due soonest first. */
     public List<GrievanceReceipt> unanswered() {
         return repository.findByAnsweredAtIsNullOrderByRespondByAsc().stream().map(this::receipt).toList();
+    }
+
+    /**
+     * Answered grievances, the latest answer first (W-831), kept until log retention deletes them. Only the page's number and size are
+     * read.
+     */
+    @Transactional(readOnly = true)
+    public Page<GrievanceReceipt> answered(Pageable pageable) {
+        return repository.findByAnsweredAtIsNotNullOrderByAnsweredAtDescIdAsc(
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize())).map(this::receipt);
     }
 
     public GrievanceReceipt answer(String grievanceId, GrievanceStatement statement) {

@@ -481,6 +481,10 @@ class ChargeSeederServiceTest {
 
         // Then — the one field changed, the file's value stored, the identity kept, the cache cleared
         assertThat(applied.differingFields()).containsExactly("sourceUrl");
+        assertThat(applied.differences()).singleElement().satisfies(difference -> {
+            assertThat(difference.stored().asString()).isEqualTo("https://someone-edited-this.test");
+            assertThat(difference.shipped().asString()).isEqualTo("https://zerodha.com/charges");
+        });
         assertThat(applied.fileName()).isEqualTo("zerodha-equity-delivery-2025-04-01.json");
         assertThat(stored.getSourceUrl()).isEqualTo("https://zerodha.com/charges");
         assertThat(stored.getId()).isEqualTo("database-generated-id");

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.charges.service;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeInstrumentDrift;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeScheduleDrift;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeSeedReport;
+import com.thiru.wealthlens.portfolio.charges.dto.response.FieldDifference;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeInstrumentResolver;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeScheduleResolver;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeCatalogueEntity;
@@ -179,11 +180,11 @@ public class ChargeSeederService {
                 // Possibly edited since; the shipped version must not overwrite it. Said out loud,
                 // because skipping quietly is how a database and the repository beside it come to
                 // disagree about what every user is charged with nothing reporting the difference.
-                List<String> differences = difference(onFile, schedule);
+                List<FieldDifference> differences = difference(onFile, schedule);
                 if (!differences.isEmpty()) {
                     log.warn("Charge schedule {} on file differs from the shipped file {} in {}; "
                                     + "leaving the stored card alone. GET /api/v1/admin/charges/charge-schedules/drift lists this.",
-                            schedule.getScheduleCode(), file.getFilename(), differences);
+                            schedule.getScheduleCode(), file.getFilename(), fieldsOf(differences));
                 }
                 skipped.add(schedule.getScheduleCode());
                 continue;
@@ -225,9 +226,9 @@ public class ChargeSeederService {
                 drift.add(ChargeScheduleDrift.absent(shipped.getScheduleCode(), file.getFilename()));
                 continue;
             }
-            List<String> differences = difference(onFile, shipped);
+            List<FieldDifference> differences = difference(onFile, shipped);
             if (!differences.isEmpty()) {
-                drift.add(new ChargeScheduleDrift(shipped.getScheduleCode(), file.getFilename(), differences));
+                drift.add(ChargeScheduleDrift.of(shipped.getScheduleCode(), file.getFilename(), differences));
             }
         }
         return drift;
@@ -253,9 +254,9 @@ public class ChargeSeederService {
                 .orElseThrow(() -> new BadRequestException("Rate card " + scheduleCode
                         + " is not on file; POST /api/v1/admin/charges/seed writes it"));
 
-        List<String> changed = difference(stored, shipped);
+        List<FieldDifference> changed = difference(stored, shipped);
         if (changed.isEmpty()) {
-            return new ChargeScheduleDrift(scheduleCode, file.getFilename(), changed);
+            return ChargeScheduleDrift.of(scheduleCode, file.getFilename(), changed);
         }
         try {
             chargeScheduleValidator.validate(shipped);
@@ -268,15 +269,15 @@ public class ChargeSeederService {
         // Read into the stored card, so its id and audit trail stay; a field the file leaves out would keep the
         // stored value, which is refused rather than saved half-applied
         read(file, () -> stored);
-        List<String> unapplied = difference(stored, shipped);
+        List<FieldDifference> unapplied = difference(stored, shipped);
         if (!unapplied.isEmpty()) {
             throw new IllegalStateException("Shipped charge rate card " + file.getFilename() + " leaves out "
-                    + unapplied + ", so applying it would keep the stored values; state them in the file");
+                    + fieldsOf(unapplied) + ", so applying it would keep the stored values; state them in the file");
         }
         chargeScheduleRepository.save(stored);
         chargeScheduleResolver.evictAll();
-        log.info("Applied shipped charge schedule {} from {}: {} changed", scheduleCode, file.getFilename(), changed);
-        return new ChargeScheduleDrift(scheduleCode, file.getFilename(), changed);
+        log.info("Applied shipped charge schedule {} from {}: {} changed", scheduleCode, file.getFilename(), fieldsOf(changed));
+        return ChargeScheduleDrift.of(scheduleCode, file.getFilename(), changed);
     }
 
     /**
@@ -306,19 +307,23 @@ public class ChargeSeederService {
      * owns {@code id} and {@code auditMetadata} and no file has them, so they are dropped first —
      * otherwise every card drifts and the report is noise nobody reads.
      */
-    private List<String> difference(Object onFile, Object shipped) {
+    private List<FieldDifference> difference(Object onFile, Object shipped) {
         JsonNode stored = comparable(onFile);
         JsonNode file = comparable(shipped);
 
         // One side's property names are enough: both are the same class serialised the same way, so
         // the sets are identical.
-        List<String> differing = new ArrayList<>();
+        List<FieldDifference> differing = new ArrayList<>();
         for (String field : sorted(file.propertyNames())) {
             if (!Objects.equals(stored.get(field), file.get(field))) {
-                differing.add(field);
+                differing.add(new FieldDifference(field, stored.get(field), file.get(field)));
             }
         }
         return differing;
+    }
+
+    private static List<String> fieldsOf(List<FieldDifference> differences) {
+        return differences.stream().map(FieldDifference::field).toList();
     }
 
     /** Ordered, so a report reads the same twice and a test can assert it without sorting first. */
@@ -395,9 +400,9 @@ public class ChargeSeederService {
                 drift.add(ChargeInstrumentDrift.absent(shipped.getStockCode(), shipped.getStartDate(), file.getFilename()));
                 continue;
             }
-            List<String> differences = difference(onFile, shipped);
+            List<FieldDifference> differences = difference(onFile, shipped);
             if (!differences.isEmpty()) {
-                drift.add(new ChargeInstrumentDrift(shipped.getStockCode(), shipped.getStartDate(), file.getFilename(),
+                drift.add(ChargeInstrumentDrift.of(shipped.getStockCode(), shipped.getStartDate(), file.getFilename(),
                         differences));
             }
         }
@@ -435,9 +440,9 @@ public class ChargeSeederService {
                 .orElseThrow(() -> new BadRequestException("Instrument profile " + stockCode + " from " + startDate
                         + " is not on file; POST /api/v1/admin/charges/seed writes it"));
 
-        List<String> changed = difference(stored, shipped);
+        List<FieldDifference> changed = difference(stored, shipped);
         if (changed.isEmpty()) {
-            return new ChargeInstrumentDrift(stockCode, startDate, file.getFilename(), changed);
+            return ChargeInstrumentDrift.of(stockCode, startDate, file.getFilename(), changed);
         }
         try {
             chargeScheduleValidator.validate(shipped);
@@ -449,15 +454,15 @@ public class ChargeSeederService {
         // Read into the stored profile, so its id and audit trail stay; a field the file leaves out would keep the
         // stored value, which is refused rather than saved half-applied
         read(file, () -> stored);
-        List<String> unapplied = difference(stored, shipped);
+        List<FieldDifference> unapplied = difference(stored, shipped);
         if (!unapplied.isEmpty()) {
             throw new IllegalStateException("Shipped charge instrument profile " + file.getFilename() + " leaves out "
-                    + unapplied + ", so applying it would keep the stored values; state them in the file");
+                    + fieldsOf(unapplied) + ", so applying it would keep the stored values; state them in the file");
         }
         chargeInstrumentRepository.save(stored);
         chargeInstrumentResolver.evictAll();
-        log.info("Applied shipped charge instrument profile {} from {}: {} changed", stockCode, file.getFilename(), changed);
-        return new ChargeInstrumentDrift(stockCode, startDate, file.getFilename(), changed);
+        log.info("Applied shipped charge instrument profile {} from {}: {} changed", stockCode, file.getFilename(), fieldsOf(changed));
+        return ChargeInstrumentDrift.of(stockCode, startDate, file.getFilename(), changed);
     }
 
     private List<Resource> seedFiles(String pattern, String what) {

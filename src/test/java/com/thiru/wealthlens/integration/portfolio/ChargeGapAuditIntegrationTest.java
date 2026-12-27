@@ -4,6 +4,7 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertBreakdown;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
@@ -15,7 +16,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The W-264b scenarios that passed and that {@link ChargesIntegrationTest} does not already show (D-611 C2a). Every
@@ -302,6 +305,48 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
         assertEquals(1, gaps.size(), gaps::toString);
         assertEquals("SELL", gaps.get(0).get("event").asString());
         assertEquals("NO_INSTRUMENT_PROFILE", gaps.get(0).get("resolution").asString());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void previewPublish_whenACardIsOpen_namesTheCardThePublishThenCloses() {
+        // Given -- the open Zerodha delivery card again, under a new code from 1 Jan 2027 (W-759)
+        String cards = "/api/v1/me/charges/charge-schedules/";
+        String onFile = cards + "ZERODHA_EQ_DELIVERY_2026_06";
+        String publish = "/api/v1/admin/charges/charge-schedules";
+        Map<String, Object> next = JsonMapper.builder().build()
+                .readValue(call(HttpMethod.GET, onFile, admin(), null).getBody(), LinkedHashMap.class);
+        next.put("scheduleCode", "ZERODHA_EQ_DELIVERY_2027_01");
+        next.put("startDate", "2027-01-01");
+
+        // When
+        ResponseEntity<String> preview = call(HttpMethod.POST, publish + "/preview", admin(), next);
+
+        // Then -- nothing is written until the publish, which closes the old card on the day named
+        assertEquals(200, preview.getStatusCode().value(), preview.getBody());
+        assertEquals("ZERODHA_EQ_DELIVERY_2026_06", json(preview).at("/closes/scheduleCode").asString());
+        assertEquals("2026-12-31", json(preview).get("closesOn").asString());
+        assertTrue(json(call(HttpMethod.GET, onFile, admin(), null)).path("endDate").isNull());
+        assertEquals(400, call(HttpMethod.GET, cards + "ZERODHA_EQ_DELIVERY_2027_01", admin(), null).getStatusCode().value());
+        assertEquals(403, call(HttpMethod.POST, publish + "/preview", generateToken(EMAIL), next).getStatusCode().value());
+        assertEquals(200, call(HttpMethod.POST, publish, admin(), next).getStatusCode().value());
+        assertEquals("2026-12-31", json(call(HttpMethod.GET, onFile, admin(), null)).get("endDate").asString());
+    }
+
+    @Test
+    void drift_whenAStoredCardWasEdited_givesBothValuesOfTheField() {
+        // Given -- the source of one stored card moved (W-830)
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.charge_schedules SET source_url = 'https://edited.test'"
+                + " WHERE schedule_code = 'ZERODHA_EQ_DELIVERY_2025_04'");
+
+        // When
+        JsonNode drift = json(call(HttpMethod.GET, "/api/v1/admin/charges/charge-schedules/drift", admin(), null));
+
+        // Then
+        assertEquals(1, drift.size(), drift::toString);
+        assertEquals("sourceUrl", drift.get(0).at("/differences/0/field").asString());
+        assertEquals("https://edited.test", drift.get(0).at("/differences/0/stored").asString());
+        assertEquals("https://zerodha.com/charges", drift.get(0).at("/differences/0/shipped").asString());
     }
 
     private static Map<String, Object> fund(String side, double quantity, double price, String date) {

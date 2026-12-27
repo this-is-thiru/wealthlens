@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeSchedulePreview;
+import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeScheduleResponse;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeScheduleResolver;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeScheduleRepository;
@@ -65,12 +67,7 @@ public class ChargeScheduleService {
      *                             would start before the card it replaces
      */
     public ChargeScheduleEntity publish(ChargeScheduleEntity schedule) {
-        chargeScheduleValidator.validate(schedule);
-        String code = schedule.getScheduleCode();
-        if (chargeScheduleRepository.findByScheduleCode(code).isPresent()) {
-            throw new BadRequestException("Rate card " + code + " is already on file; a correction ships in its file"
-                    + " and is applied by PUT /api/v1/admin/charges/charge-schedules/" + code + "/shipped");
-        }
+        requirePublishable(schedule);
 
         if (schedule.getStatus() == null) {
             // Status says whether a record is legitimate, not whether it is current. Leaving it
@@ -85,6 +82,27 @@ public class ChargeScheduleService {
         log.info("Published charge schedule {} for {} from {}",
                 saved.getScheduleCode(), saved.getBrokerName(), saved.getStartDate());
         return saved;
+    }
+
+    /**
+     * The card {@link #publish} would close and on which day (W-759); nothing is written.
+     *
+     * @throws BadRequestException where publishing would be refused
+     */
+    @Transactional(readOnly = true)
+    public ChargeSchedulePreview preview(ChargeScheduleEntity schedule) {
+        requirePublishable(schedule);
+        Optional<ChargeScheduleEntity> incumbent = incumbentOf(schedule);
+        return new ChargeSchedulePreview(incumbent.map(ChargeScheduleResponse::from), incumbent.map(_ -> lastDayBefore(schedule)));
+    }
+
+    private void requirePublishable(ChargeScheduleEntity schedule) {
+        chargeScheduleValidator.validate(schedule);
+        String code = schedule.getScheduleCode();
+        if (chargeScheduleRepository.findByScheduleCode(code).isPresent()) {
+            throw new BadRequestException("Rate card " + code + " is already on file; a correction ships in its file"
+                    + " and is applied by PUT /api/v1/admin/charges/charge-schedules/" + code + "/shipped");
+        }
     }
 
     public ChargeScheduleEntity findByCode(String scheduleCode) {
@@ -124,6 +142,20 @@ public class ChargeScheduleService {
     }
 
     private void supersedeIncumbent(ChargeScheduleEntity schedule) {
+        incumbentOf(schedule).ifPresent(incumbent -> {
+            incumbent.setEndDate(lastDayBefore(schedule));
+            chargeScheduleRepository.save(incumbent);
+            log.info("Superseded charge schedule {}: closed on {} by {}",
+                    incumbent.getScheduleCode(), incumbent.getEndDate(), schedule.getScheduleCode());
+        });
+    }
+
+    /**
+     * The open card of the same scope, which a new one closes.
+     *
+     * @throws BadRequestException if it starts no earlier than the new card, so closing it would end it before it began
+     */
+    private Optional<ChargeScheduleEntity> incumbentOf(ChargeScheduleEntity schedule) {
         Optional<ChargeScheduleEntity> found = chargeScheduleRepository.findOpenScheduleForScope(
                 schedule.getBrokerName(),
                 name(schedule.getAssetType()),
@@ -131,24 +163,17 @@ public class ChargeScheduleService {
                 schedule.getExchange(),
                 schedule.getPlanCode(),
                 name(schedule.getInstrumentKind()));
-
-        if (found.isEmpty()) {
-            return;
-        }
-
-        ChargeScheduleEntity incumbent = found.get();
-        LocalDate closeOn = schedule.getStartDate().minusDays(1);
-        if (closeOn.isBefore(incumbent.getStartDate())) {
+        found.filter(incumbent -> lastDayBefore(schedule).isBefore(incumbent.getStartDate())).ifPresent(incumbent -> {
             throw new BadRequestException("Charge schedule " + schedule.getScheduleCode() + " starts on "
                     + schedule.getStartDate() + ", which is not after the open schedule "
                     + incumbent.getScheduleCode() + " starting on " + incumbent.getStartDate()
                     + ". Publishing it would end that card before it began.");
-        }
+        });
+        return found;
+    }
 
-        incumbent.setEndDate(closeOn);
-        chargeScheduleRepository.save(incumbent);
-        log.info("Superseded charge schedule {}: closed on {} by {}",
-                incumbent.getScheduleCode(), closeOn, schedule.getScheduleCode());
+    private static LocalDate lastDayBefore(ChargeScheduleEntity schedule) {
+        return schedule.getStartDate().minusDays(1);
     }
 
     /** Scope dimensions are stored as strings, and an unset one must stay null to mean "any". */

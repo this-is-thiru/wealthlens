@@ -36,7 +36,9 @@ breach notices, whole-account erasure, the processing log and its retention.
 | `GET /api/v1/me/privacy/breach-notices` | me | → the caller's breach notices, newest first; the first read is recorded | `privacy/controller/UserBreachNoticeController.java:20` – `:23` |
 | `POST /api/v1/admin/privacy/erasure/reapply` | admin | `ErasureReapplication` (`snapshotTakenAt`) → `ReappliedErasures` | `privacy/controller/AccountErasureAdminController.java:27` – `:31` |
 | `GET /api/v1/admin/privacy/erasure/users/{email}` | admin | → that user's receipt | `AccountErasureAdminController.java:34` – `:38` |
+| `GET /api/v1/admin/privacy/erasure` | admin | → a page of the receipts of accounts waiting to be erased, the longest waiting first (W-831) | `AccountErasureAdminController.java` |
 | `GET /api/v1/admin/privacy/grievances` | admin | → unanswered grievances, soonest due first | `privacy/controller/GrievanceQueueController.java:27` – `:31` |
+| `GET /api/v1/admin/privacy/grievances/answered` | admin | → a page of answered grievances, the latest answer first, until log retention deletes them (W-831) | `GrievanceQueueController.java` |
 | `POST /api/v1/admin/privacy/grievances/{grievanceId}/answer` | admin | `GrievanceStatement` → `GrievanceReceipt` | `GrievanceQueueController.java:33` – `:37` |
 | `POST /api/v1/admin/privacy/breach-notices` | admin | `BreachNoticeRequest` → 201 `BreachCase` | `privacy/controller/BreachNoticeController.java:34` – `:39` |
 | `POST …/breach-notices/{noticeId}/board-intimated`, `…/board-report-sent` | admin | → `BreachCase`, the step's time recorded once | `BreachNoticeController.java:41` – `:51` |

@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +60,13 @@ public class AccountErasureService {
     public AccountErasureReceipt receipt(String email) {
         return requests.findFirstByEmailOrderByRequestedAtDesc(email).map(this::receipt)
                 .orElseThrow(() -> new BadRequestException("No erasure was requested for " + email));
+    }
+
+    /** Every account waiting to be erased, the longest waiting first (W-831). Only the page's number and size are read. */
+    @Transactional(readOnly = true)
+    public Page<AccountErasureReceipt> waiting(Pageable pageable) {
+        return requests.findByErasedAtIsNullOrderByRequestedAtAscIdAsc(PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()))
+                .map(this::receipt);
     }
 
     /** Requests asked for whose hold has passed by {@code nowUtc}, not yet erased. */

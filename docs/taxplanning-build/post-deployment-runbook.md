@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.100` (PR #224, merge ba2eb5b85), at Flyway v85.
+hosted. Dev, staging and prod run `m1.101` (PR #227, merge fa0adb96f), at Flyway v86.
 
 | § | What | When |
 |---|---|---|
@@ -174,14 +174,12 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `5c74f1bc9`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `fa0adb96f`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-801 to W-803 | A, `m1.115` | none | Nothing |
-| W-804 to W-807 | A, `m1.116` | V86 | §1.97 checks the nullable evidence and source columns |
-| W-752 to W-756 | B, `m1.75` | none | Nothing |
+| W-757 to W-759, W-830, W-831 | B, `m1.75` | none | Nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -358,6 +356,8 @@ PSQL -1 -f /w/undo_v85.sql
 The tables come back empty; an older version reads a trade without a status as recorded. Restore the two tables' rows from the backup if they are wanted.
 
 ### 1.97 W-805 to W-807 — evidence for unlisted shares · owner · each database on the first start with V86
+
+**Where it stands (2026-12-27).** Done with `m1.101` on dev, staging and prod (run log).
 
 Take the usual pre-start backup. Run this read-only check with §0.2 before and after startup.
 
@@ -911,3 +911,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-26 | staging | start `m1.100` (ba2eb5b85; PRs #222 to #224: W-751, W-791 to W-799; V85), §1.96, then §1.95 after the start, `deploy-m1.100.sh` | session B, on the owner's word | dump `staging-pre-m1.100.dump` 930597 B; v84 → v85, 0 failed; §1.96: 0 trades never recorded, `held_trades` 0 and `lastly_performed_corporate_action` 10 rows (each in `applied_corporate_actions`, checked on a copy), both tables gone; §1.95: 37 funds confirmed (SHARES 34, MIXED 2, SILVER 1), 0 not saying; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before; sales to enter by code 31 — OK |
 | 2026-12-26 | prod | start `m1.100` (ba2eb5b85; PRs #222 to #224: W-751, W-791 to W-799; V85), §1.96, then §1.95 after the start, `deploy-m1.100.sh` | session B, on the owner's word | dump `prod-pre-m1.100.dump` 936145 B; v84 → v85, 0 failed; §1.96: 0 trades never recorded, `held_trades` 0 and `lastly_performed_corporate_action` 11 rows (each in `applied_corporate_actions`, checked on a copy), both tables gone; §1.95: 37 funds confirmed (SHARES 34, MIXED 2, SILVER 1), 0 not saying; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before; sales to enter by code 46 — OK |
 | 2026-12-26 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.100` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-27 | dev | start `m1.101` (fa0adb96f; PRs #225 to #227: W-752 to W-756, W-801 to W-807; V86) with §1.97's check, `deploy-m1.101.sh` | session B, on the owner's word | dump `dev-pre-m1.101.dump` 1618264 B; v85 → v86, 0 failed; §1.97: no such column before, three empty text columns after; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before; sales to enter by code 0 — OK |
+| 2026-12-27 | staging | start `m1.101` (fa0adb96f; PRs #225 to #227: W-752 to W-756, W-801 to W-807; V86) with §1.97's check, `deploy-m1.101.sh` | session B, on the owner's word | dump `staging-pre-m1.101.dump` 931278 B; v85 → v86, 0 failed; §1.97: no such column before, three empty text columns after; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before; sales to enter by code 31 — OK |
+| 2026-12-27 | prod | start `m1.101` (fa0adb96f; PRs #225 to #227: W-752 to W-756, W-801 to W-807; V86) with §1.97's check, `deploy-m1.101.sh` | session B, on the owner's word | dump `prod-pre-m1.101.dump` 936739 B; v85 → v86, 0 failed; §1.97: no such column before, three empty text columns after; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before; sales to enter by code 46 — OK |
+| 2026-12-27 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.101` | session B | `static data: 0 differences between dev, staging, prod` — OK |

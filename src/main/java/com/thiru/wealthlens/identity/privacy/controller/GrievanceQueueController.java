@@ -7,6 +7,8 @@ import com.thiru.wealthlens.shared.web.AdminApi;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +30,13 @@ public class GrievanceQueueController {
     @PreAuthorize("hasRole('SUPER_USER')")
     public List<GrievanceReceipt> unanswered() {
         return service.unanswered();
+    }
+
+    /** What was answered, and how (W-831). */
+    @GetMapping("/answered")
+    @PreAuthorize("hasRole('SUPER_USER')")
+    public PagedModel<GrievanceReceipt> answered(Pageable pageable) {
+        return new PagedModel<>(service.answered(pageable));
     }
 
     @PostMapping("/{grievanceId}/answer")
