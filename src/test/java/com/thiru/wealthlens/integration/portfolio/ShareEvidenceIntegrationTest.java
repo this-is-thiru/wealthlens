@@ -105,6 +105,51 @@ class ShareEvidenceIntegrationTest extends AbstractChargeAuditIntegrationTest {
                 .isEqualTo(java.time.LocalDate.of(2015, 7, 10));
     }
 
+    @Test
+    void record_whenTheSalesWereStoredBeforeV86_namesTheirPurchaseAndUsesTheChoice() {
+        // Given — 10 bought, sold 4 and 6; rows stored before V86 name no purchase
+        registerIsins("INFY");
+        recordTrades();
+        String buy = tradeOutcomeRepository.findAll().getFirst().getSourceBuyEntryId();
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        jdbc.update("UPDATE portfolio.trade_outcomes SET source_buy_entry_id = NULL");
+        List<Double> gains = tradeOutcomeRepository.findAll().stream().map(TradeOutcomeEntity::getNetProfit).sorted().toList();
+
+        // When
+        ResponseEntity<String> answer = put(EMAIL, buy, Map.of("acquisition", Map.of("acquiredOn", "2000-05-01", "choice", "ACTUAL_COST")));
+
+        // Then
+        assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(200);
+        assertThat(json(answer).get("acquisition").get("choice").asString()).isEqualTo("ACTUAL_COST");
+        assertThat(json(answer).get("salesNotTraced").size()).isZero();
+        List<TradeOutcomeEntity> sales = tradeOutcomeRepository.findAll();
+        assertThat(sales).hasSize(2).allMatch(sale -> buy.equals(sale.getSourceBuyEntryId()));
+        assertThat(sales.stream().map(TradeOutcomeEntity::getNetProfit).sorted().toList()).isEqualTo(gains);
+        CapitalGainsSummary summary = summaries.summaryFor(EMAIL, "2025-2026", new TradeHolder(sales.getFirst().getAccountHolderId()));
+        assertThat(summary.valuationsByBucket().values()).hasSize(2).allMatch(value -> value.choice().isPresent());
+    }
+
+    @Test
+    void record_whenAnOlderSaleDoesNotMatchItsReplay_leavesItAndNamesIt() {
+        // Given — the sale of 4 on 2 June 2025 is stored at a purchase price the trades do not give
+        registerIsins("INFY");
+        recordTrades();
+        String buy = tradeOutcomeRepository.findAll().getFirst().getSourceBuyEntryId();
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        jdbc.update("UPDATE portfolio.trade_outcomes SET source_buy_entry_id = NULL");
+        jdbc.update("UPDATE portfolio.trade_outcomes SET original_buy_price = 900 WHERE sell_quantity = 4");
+
+        // When
+        ResponseEntity<String> answer = put(EMAIL, buy, Map.of("acquisition", Map.of("acquiredOn", "2000-05-01", "choice", "ACTUAL_COST")));
+
+        // Then
+        assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(200);
+        assertThat(json(answer).get("salesNotTraced").size()).isEqualTo(1);
+        assertThat(json(answer).get("salesNotTraced").get(0).get("soldOn").asString()).isEqualTo("2025-06-02");
+        assertThat(tradeOutcomeRepository.findAll()).filteredOn(sale -> sale.getSourceBuyEntryId() == null).singleElement()
+                .satisfies(sale -> assertThat(sale.getSellQuantity()).isEqualTo(4.0));
+    }
+
     private void sellOrBuyAtDestination(String side, String day) {
         Map<String, Object> request = trade("INFY", "DELIVERY", side, 4, 150, day);
         request.put("brokerName", "UPSTOX");

@@ -64,9 +64,18 @@ public class AmcChargeService {
         LocalDate through = Stream.iterate(1, period -> period + 1)
                 .map(period -> periodStart(account).plusMonths((long) months * period).minusDays(1))
                 .filter(end -> !end.isBefore(today)).findFirst().orElseThrow();
-        ChargeComputation estimate = chargeEngine.compute(cycleContext(account, through));
+        return Optional.of(feeThrough(account, through));
+    }
+
+    /**
+     * What a run through this day would charge the account, priced as {@link #runCycle} prices it and recording nothing (W-754). No
+     * amount means the run would skip the account; the resolution says why.
+     */
+    @Transactional(readOnly = true)
+    public MaintenanceEstimate feeThrough(ChargeAccountEntity account, LocalDate billedThrough) {
+        ChargeComputation estimate = chargeEngine.compute(cycleContext(account, billedThrough));
         Optional<Double> amount = estimate.resolution() == ChargeResolution.RESOLVED ? Optional.of(estimate.total()) : Optional.empty();
-        return Optional.of(new MaintenanceEstimate(through, estimate.resolution(), amount));
+        return new MaintenanceEstimate(billedThrough, estimate.resolution(), amount);
     }
 
     /**

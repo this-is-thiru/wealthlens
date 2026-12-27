@@ -52,7 +52,7 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 | `PATCH /api/v1/admin/charges/charge-schedules/{scheduleCode}/close?endDate=` | admin | → the closed card | `ChargeSchedulePublishingController.java:58` – `:64` |
 | `POST /api/v1/admin/charges/seed` | admin | → `ChargeSeedReport` | `ChargeSchedulePublishingController.java:69` – `:73` |
 | `GET /api/v1/admin/charges/charge-schedules/drift` | admin | → `ChargeScheduleDrift` per shipped card that differs or is absent | `ChargeSchedulePublishingController.java:88` – `:92` |
-| `GET /api/v1/admin/charges/charge-accounts/due?frequency=&billedThrough=` | admin | → the accounts a cycle would bill; writes nothing | `controller/AmcCycleController.java:40` – `:46` |
+| `GET /api/v1/admin/charges/charge-accounts/due?frequency=&billedThrough=` | admin | → the accounts a cycle would bill, each with `nextFee`: the amount a run through that day would charge, or no amount and the reason it would be skipped (W-754); writes nothing | `controller/AmcCycleController.java:40` – `:46` |
 | `POST /api/v1/admin/charges/amc/impose?frequency=&billedThrough=` | admin | → the accounts it billed | `AmcCycleController.java:56` – `:62` |
 | `GET /api/v1/admin/charges/user-charges/users/{email}/transaction/{transactionId}`, `…/gaps`, `…/reconciliation` | admin | the three `/me` reads, for one named user | `controller/UserChargesAdminController.java:23` – `:46` |
 

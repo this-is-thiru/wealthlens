@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.controller;
 
+import com.thiru.wealthlens.portfolio.trade.dto.RecordedShareEvidence;
 import com.thiru.wealthlens.portfolio.trade.dto.ShareEvidence;
 import com.thiru.wealthlens.portfolio.trade.service.ShareEvidenceService;
 import com.thiru.wealthlens.shared.web.CallerEmail;
@@ -19,7 +20,7 @@ public class ShareEvidenceController {
     private final ShareEvidenceService service;
 
     @PutMapping("/holding-entries/{id}/share-evidence")
-    public ShareEvidence record(@CallerEmail String email, @PathVariable String id, @Valid @RequestBody ShareEvidence evidence) {
+    public RecordedShareEvidence record(@CallerEmail String email, @PathVariable String id, @Valid @RequestBody ShareEvidence evidence) {
         return service.record(email, id, evidence);
     }
 }

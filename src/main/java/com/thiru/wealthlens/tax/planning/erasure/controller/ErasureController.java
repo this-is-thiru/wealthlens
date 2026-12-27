@@ -4,8 +4,10 @@ import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import com.thiru.wealthlens.tax.planning.erasure.ErasureReceipt;
 import com.thiru.wealthlens.tax.planning.erasure.ErasureService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -28,5 +30,11 @@ public class ErasureController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ErasureReceipt request(@CallerEmail String email, @PathVariable String profileId) {
         return service.request(email, profileId);
+    }
+
+    /** The receipts of the caller's requests, latest first, to read again after the page is gone (W-756). */
+    @GetMapping("/profile-erasures")
+    public List<ErasureReceipt> receipts(@CallerEmail String email) {
+        return service.receipts(email);
     }
 }

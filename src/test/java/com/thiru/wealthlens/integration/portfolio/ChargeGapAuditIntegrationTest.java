@@ -152,6 +152,8 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
                 .getStatusCode().value());
         String cycle = "/api/v1/admin/charges/amc/impose?frequency=ANNUALLY&billedThrough=2026-03-31";
 
+        JsonNode due = json(call(HttpMethod.GET, cycle.replace("amc/impose", "charge-accounts/due"), admin(), null));
+
         // When
         int billed = json(call(HttpMethod.POST, cycle, admin(), null)).size();
         int billedAgain = json(call(HttpMethod.POST, cycle, admin(), null)).size();
@@ -160,6 +162,10 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
         JsonNode charge = json(get("/api/v1/me/charges/user-charges")).get("content").get(0);
         assertEquals(1, billed);
         assertEquals(0, billedAgain);
+        // the due list said so before the run (W-754)
+        assertEquals(1, due.size());
+        assertMoney(354.0, due.get(0).get("nextFee").get("amount").asDouble());
+        assertEquals("2026-03-31", due.get(0).get("nextFee").get("billedThrough").asString());
         assertMoney(354.0, charge.get("totalCharges").asDouble());
     }
 

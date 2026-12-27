@@ -89,6 +89,11 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
                 Map.of("toStockCode", toStockCode, "toStockName", "Fold Alpha"));
     }
 
+    private ResponseEntity<String> preview(String stockCode, String role) {
+        return call(HttpMethod.POST, "/api/v1/admin/portfolio/stock-codes/" + stockCode + "/fold/preview", role,
+                Map.of("toStockCode", "FOLDA", "toStockName", "Fold Alpha"));
+    }
+
     /** B's rows were stored before W-522 and its code never registered: the case a fold exists for. */
     private void forgetTheIsinOf(String stockCode) {
         instrumentAliasRepository.deleteAll(instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, stockCode));
@@ -205,6 +210,43 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
                 .noneMatch(action -> action.getType() == CorporateActionType.NAME_OR_SYMBOL_CHANGE));
         assertThat(transactionRepository.findByStockCode("FOLDA")).allSatisfy(transaction -> assertThat(transaction.getCorporateActions())
                 .noneMatch(action -> action.getType() == CorporateActionType.NAME_OR_SYMBOL_CHANGE));
+    }
+
+    @Test
+    void preview_whenTheFoldWouldBeDone_countsWhatItMovesAndMovesNothing() {
+        // Given — FOLDB: buy 10, sell 3 = one lot, two transactions, one sale, two recorded charges
+        trade("FOLDB", "BUY", 10, "2024-01-10");
+        trade("FOLDB", "SELL", 3, "2024-01-20");
+        forgetTheIsinOf("FOLDB");
+        addSymbol("FOLDB", "FOLDB-EQ");
+
+        // When
+        ResponseEntity<String> preview = preview("FOLDB", "SUPER_USER");
+
+        // Then
+        assertThat(preview.getStatusCode().value()).as(preview.getBody()).isEqualTo(200);
+        assertThat(counts(preview)).containsEntry("lots", 1).containsEntry("transactions", 2).containsEntry("saleOutcomes", 1)
+                .containsEntry("aliases", 1).containsEntry("recordedCharges", 2);
+        assertThat(portfolioRepository.findByStockCode("FOLDA")).isEmpty();
+        assertThat(portfolioRepository.findByStockCode("FOLDB")).hasSize(1);
+        assertThat(transactionRepository.findByStockCode("FOLDB")).hasSize(2);
+        assertThat(chargesOf("FOLDB")).isEqualTo(2);
+        assertThat(instrumentRepository.findAll()).extracting("stockCode").contains("FOLDA", "FOLDB");
+        assertThat(counts(fold("FOLDB", "FOLDA", "SUPER_USER"))).isEqualTo(counts(preview));
+    }
+
+    @Test
+    void preview_whenTheFoldWouldBeRefused_isRefusedInTheSameWords() {
+        // Given — both codes registered, each with its ISIN
+        trade("FOLDB", "BUY", 2, "2024-01-10");
+
+        // When
+        ResponseEntity<String> preview = preview("FOLDB", "SUPER_USER");
+
+        // Then
+        assertThat(preview.getStatusCode().value()).isEqualTo(400);
+        assertThat(detail(preview)).isEqualTo(detail(fold("FOLDB", "FOLDA", "SUPER_USER")));
+        assertThat(preview("FOLDB", "USER").getStatusCode().value()).isEqualTo(403);
     }
 
     @Test

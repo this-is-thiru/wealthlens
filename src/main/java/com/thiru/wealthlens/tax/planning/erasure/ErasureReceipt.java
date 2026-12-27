@@ -2,10 +2,12 @@ package com.thiru.wealthlens.tax.planning.erasure;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * What a user is told when they ask for a profile to be erased (W-235): what will be erased, that nothing is kept after
- * {@code eraseOn}, why it is held until then, and who answers questions (r.9). Times are UTC.
+ * {@code eraseOn}, why it is held until then, and who answers questions (r.9). {@code erasedAt} is when it was done, absent until
+ * then. Times are UTC.
  */
 public record ErasureReceipt(
         String profileId,
@@ -13,6 +15,7 @@ public record ErasureReceipt(
         LocalDateTime eraseOn,
         List<String> erased,
         String heldUntilThen,
+        Optional<LocalDateTime> erasedAt,
         String contact) {
 
     static final List<String> ERASED = List.of("the profile", "its family members, employers, landlords, lenders and bank accounts",
