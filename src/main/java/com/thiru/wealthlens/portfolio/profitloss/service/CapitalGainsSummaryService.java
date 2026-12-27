@@ -34,6 +34,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.PropertyPreviousOwner;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleValuations;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
+import com.thiru.wealthlens.portfolio.trade.dto.ShareEvidence;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
@@ -42,6 +43,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.SaleShortfall;
 import com.thiru.wealthlens.portfolio.trade.service.SaleValuationBasis;
 import com.thiru.wealthlens.portfolio.trade.service.TradeFingerprint;
+import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.time.Clock;
@@ -126,7 +128,11 @@ public class CapitalGainsSummaryService {
                 year.startsOn().minusDays(1), year.endsOn().plusDays(1)).stream()
                 .filter(row -> holder.includes(row.getAccountHolderId()))
                 .toList();
-        InstrumentFacts facts = factsOf(rows, year);
+        Map<String, TradeOutcomeRepository.RecordedEvidence> recorded = rows.stream().anyMatch(row -> row.getAssetType() == AssetType.EQUITY)
+                ? tradeOutcomeRepository.shareEvidence(email, holder.accountHolderId()).stream().collect(Collectors.toMap(
+                        TradeOutcomeRepository.RecordedEvidence::getEntryId, Function.identity()))
+                : Map.of();
+        InstrumentFacts facts = factsOf(rows, year, recorded);
         List<SaleWithoutFacts> withoutFacts = Stream.of(withoutKnownCost(rows).stream(),
                         rows.stream().flatMap(row -> withoutFacts(row, facts, year).stream()), withoutChargesByCode(rows).stream())
                 .flatMap(Function.identity())
@@ -135,16 +141,19 @@ public class CapitalGainsSummaryService {
         Map<String, List<InstrumentValuation>> observations = instrumentValuationService.forStocks(rows.stream()
                 .filter(SaleValuationBasis::carriesValuations).map(TradeOutcomeEntity::getStockCode)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<String, ShareEvidence> evidence = recorded.values().stream().collect(Collectors.toMap(
+                TradeOutcomeRepository.RecordedEvidence::getEntryId, row -> TJsonMapper.safeRead(row.getBody(), ShareEvidence.class)));
         Map<BucketKey, List<TradeOutcomeEntity>> groups = rows.stream()
                 .filter(row -> !hasUnknownCost(row) && !withoutBreakup(row) && withoutFacts(row, facts, year).isEmpty())
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate,
                         Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(TradeOutcomeEntity::getId))
-                .collect(Collectors.groupingBy(row -> keyOf(row, facts, observations, eachSaleApart), LinkedHashMap::new, Collectors.toList()));
+                .collect(Collectors.groupingBy(row -> keyOf(row, facts, observations,
+                        eachSaleApart || SaleValuationBasis.hasEvidence(row, evidence)), LinkedHashMap::new, Collectors.toList()));
         List<CapitalGainsBucket> buckets = new ArrayList<>();
         Map<Integer, SaleValuations> valuations = new TreeMap<>();
         groups.forEach((key, group) -> {
             if (SaleValuationBasis.carriesValuations(group.getFirst())) {
-                valuations.put(buckets.size(), SaleValuationBasis.of(group, observations));
+                valuations.put(buckets.size(), SaleValuationBasis.of(group, observations, evidence));
             }
             CapitalGainsAmounts amounts = group.stream().map(CapitalGainsSummaryService::amountsOf)
                     .reduce(CapitalGainsAmounts::plus).orElseThrow();
@@ -239,12 +248,13 @@ public class CapitalGainsSummaryService {
                             boolean eachSaleApart) {
         boolean individual = eachSaleApart || row.getAssetType() == AssetType.LAND_OR_BUILDING
                 || !SaleValuationBasis.observationsFor(row, observations).isEmpty();
-        return BucketKey.of(row, facts.isFund(row), facts.fundSharesOf(row), facts.bondFactsOf(row), facts.kindOf(row), maturityOf(row),
+        return BucketKey.of(row, facts, maturityOf(row),
                 individual ? Optional.of(row.getId()) : Optional.empty());
     }
 
     /** What is on file of the instruments sold, each read once. */
-    private InstrumentFacts factsOf(List<TradeOutcomeEntity> rows, FinancialYear year) {
+    private InstrumentFacts factsOf(List<TradeOutcomeEntity> rows, FinancialYear year,
+                                    Map<String, TradeOutcomeRepository.RecordedEvidence> recorded) {
         Map<String, InstrumentKind> kinds = instrumentService.kindsOf(codesSold(rows, AssetType.EQUITY));
         Set<String> funds = new TreeSet<>(codesSold(rows, AssetType.MUTUAL_FUND));
         kinds.forEach((code, kind) -> {
@@ -257,7 +267,7 @@ public class CapitalGainsSummaryService {
         Map<String, BondFacts> bondFacts = new HashMap<>();
         codesSold(rows, AssetType.BOND).forEach(code ->
                 instrumentService.bondFactsOf(code).ifPresent(facts -> bondFacts.put(code, facts)));
-        return new InstrumentFacts(kinds, fundShares, bondFacts);
+        return new InstrumentFacts(kinds, fundShares, bondFacts, recorded);
     }
 
     private static Set<String> codesSold(List<TradeOutcomeEntity> rows, AssetType assetType) {
@@ -288,7 +298,8 @@ public class CapitalGainsSummaryService {
     }
 
     /** What is on file of the instruments sold in one year, by stock code; a kind only of those traded as a share. */
-    private record InstrumentFacts(Map<String, InstrumentKind> kinds, Map<String, FundShares> fundShares, Map<String, BondFacts> bondFacts) {
+    private record InstrumentFacts(Map<String, InstrumentKind> kinds, Map<String, FundShares> fundShares, Map<String, BondFacts> bondFacts,
+                                   Map<String, TradeOutcomeRepository.RecordedEvidence> recorded) {
 
         Optional<InstrumentKind> kindOf(TradeOutcomeEntity row) {
             return row.getAssetType() == AssetType.EQUITY && row.getStockCode() != null ? Optional.ofNullable(kinds.get(row.getStockCode()))
@@ -394,14 +405,21 @@ public class CapitalGainsSummaryService {
             AcquisitionDateBound acquiredOnBound, PreviousOwnerAcquisition previousOwnerAcquisition,
             LocalDate transferredOn, Optional<LocalDate> maturesOn, Optional<CorporateActionType> disposalCorporateAction) {
 
-        static BucketKey of(TradeOutcomeEntity row, boolean fund, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
-                            Optional<InstrumentKind> instrumentKind, Optional<LocalDate> maturesOn, Optional<String> saleId) {
-            AcquisitionDateBound bound = row.getAcquisitionDateBound() == null
-                    ? AcquisitionDateBound.EXACT : row.getAcquisitionDateBound();
-            PreviousOwnerAcquisition previousOwnerAcquisition = row.getPreviousOwnerAcquisition() == null
-                    ? PreviousOwnerAcquisition.UNSTATED : row.getPreviousOwnerAcquisition();
+        static BucketKey of(TradeOutcomeEntity row, InstrumentFacts facts, Optional<LocalDate> maturesOn, Optional<String> saleId) {
+            // A receiving broker may have only the transfer date and route. Use the original credit behind its custody links.
+            Optional<TradeOutcomeRepository.RecordedEvidence> source = Optional.ofNullable(row.getSourceBuyEntryId())
+                    .map(facts.recorded()::get);
+            AcquisitionMode mode = source.map(TradeOutcomeRepository.RecordedEvidence::getMode)
+                    .map(AcquisitionMode::valueOf).orElse(row.getAcquisitionMode());
+            AcquisitionDateBound bound = source.map(TradeOutcomeRepository.RecordedEvidence::getDateBound)
+                    .map(AcquisitionDateBound::valueOf).orElse(row.getAcquisitionDateBound() == null
+                            ? AcquisitionDateBound.EXACT : row.getAcquisitionDateBound());
+            PreviousOwnerAcquisition previousOwnerAcquisition = source.map(TradeOutcomeRepository.RecordedEvidence::getPriorRoute)
+                    .map(PreviousOwnerAcquisition::valueOf).orElse(row.getPreviousOwnerAcquisition() == null
+                            ? PreviousOwnerAcquisition.UNSTATED : row.getPreviousOwnerAcquisition());
+            boolean fund = facts.isFund(row);
             return new BucketKey(row.getAssetType(), saleId,
-                    fundShares, bondFacts, instrumentKind, Optional.ofNullable(row.getPropertyKind()),
+                    facts.fundSharesOf(row), facts.bondFactsOf(row), facts.kindOf(row), Optional.ofNullable(row.getPropertyKind()),
                     Optional.ofNullable(row.getStampDutyValue()),
                     Optional.ofNullable(row.getAgreement()),
                     row.getImprovements() == null ? List.of() : List.copyOf(row.getImprovements()),
@@ -412,7 +430,7 @@ public class CapitalGainsSummaryService {
                     sttEvidenceOf(fund, row.getSellChargeBreakup()),
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
-                    Acquisition.stored(row.getAcquisitionMode(), row.getAcquisitionCorporateAction()),
+                    Acquisition.stored(mode, row.getAcquisitionCorporateAction()),
                     acquiredOnOf(row), bound, previousOwnerAcquisition, transferredOnOf(row), maturesOn,
                     Optional.ofNullable(row.getDisposalCorporateAction()));
         }
@@ -475,10 +493,13 @@ public class CapitalGainsSummaryService {
         String valued = valuations.entrySet().stream()
                 .filter(entry -> !entry.getValue().observations().isEmpty()
                         || !entry.getValue().unavailable().isEmpty()
-                        || !entry.getValue().notListedOn().isEmpty())
+                        || !entry.getValue().notListedOn().isEmpty()
+                        || entry.getValue().offer().isPresent() || entry.getValue().choice().isPresent())
                 .map(entry -> entry.getKey() + ":" + entry.getValue().stockCodes()
                         + entry.getValue().observations() + new TreeMap<>(entry.getValue().unavailable())
-                        + (entry.getValue().notListedOn().isEmpty() ? "" : entry.getValue().notListedOn()))
+                        + (entry.getValue().notListedOn().isEmpty() ? "" : entry.getValue().notListedOn())
+                        + entry.getValue().offer().map(Object::toString).orElse("")
+                        + entry.getValue().choice().map(Object::toString).orElse(""))
                 .collect(Collectors.joining("\n", "\n", ""));
         String gifted = giftsMade.isEmpty() ? "" : "\ngifts:" + giftsMade;
         String base = valued.isBlank() ? material : material + valued;

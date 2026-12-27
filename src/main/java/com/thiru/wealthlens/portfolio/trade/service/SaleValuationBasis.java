@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentValuation.Basis;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleValuations;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleValuations.Observation;
+import com.thiru.wealthlens.portfolio.trade.dto.ShareEvidence;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -36,7 +37,8 @@ public final class SaleValuationBasis {
         return row.getAssetType() == AssetType.EQUITY || row.getAssetType() == AssetType.MUTUAL_FUND;
     }
 
-    public static SaleValuations of(List<TradeOutcomeEntity> rows, Map<String, List<InstrumentValuation>> observations) {
+    public static SaleValuations of(List<TradeOutcomeEntity> rows, Map<String, List<InstrumentValuation>> observations,
+                                    Map<String, ShareEvidence> evidence) {
         List<String> stockCodes = rows.stream().map(TradeOutcomeEntity::getStockCode)
                 .filter(Objects::nonNull).distinct().sorted().toList();
         Map<ObservationKey, BigDecimal> values = new TreeMap<>(KEY_ORDER);
@@ -51,7 +53,38 @@ public final class SaleValuationBasis {
                 .map(entry -> new Observation(entry.getKey().valuedOn(), entry.getValue(),
                         entry.getKey().exchange(), entry.getKey().quotedOn()))
                 .toList();
-        return new SaleValuations(stockCodes, published, unavailable, List.copyOf(notListed));
+        TradeOutcomeEntity sale = rows.getFirst();
+        Optional<SaleValuations.OfferSale> offer = Optional.ofNullable(sale.getSourceSellTransactionId())
+                .map(evidence::get).map(ShareEvidence::offer)
+                .map(fact -> new SaleValuations.OfferSale(fact.transferredOn(), fact.listedOn(), fact.listingExchange(),
+                        fact.valuePerUnitRupees().multiply(BigDecimal.valueOf(sale.getSellQuantity()))));
+        Optional<SaleValuations.LotChoice> choice = Optional.ofNullable(sale.getSourceBuyEntryId())
+                .map(evidence::get).map(ShareEvidence::acquisition).map(history -> choiceOf(sale, history));
+        return new SaleValuations(stockCodes, published, unavailable, List.copyOf(notListed), offer, choice);
+    }
+
+    public static boolean hasEvidence(TradeOutcomeEntity row, Map<String, ShareEvidence> evidence) {
+        return (row.getSourceSellTransactionId() != null && evidence.containsKey(row.getSourceSellTransactionId()))
+                || (row.getSourceBuyEntryId() != null && evidence.containsKey(row.getSourceBuyEntryId()));
+    }
+
+    private static SaleValuations.LotChoice choiceOf(TradeOutcomeEntity sale, ShareEvidence.AcquisitionHistory history) {
+        Optional<BigDecimal> amount = Optional.ofNullable(history.valuePerUnitRupees()).map(value -> {
+            List<CorporateActionEntity> later = actionsAfter(sale, history.valuedOn());
+            if (later.stream().anyMatch(action -> isReshape(action.getType()))) {
+                throw new IllegalArgumentException("A corporate action reshaped the lot after the elected value date");
+            }
+            return valueOf(sale, value, later);
+        });
+        return new SaleValuations.LotChoice(history.acquiredOn(), Optional.ofNullable(history.receivedOn()),
+                Optional.ofNullable(history.valuedOn()), amount);
+    }
+
+    private static List<CorporateActionEntity> actionsAfter(TradeOutcomeEntity row, LocalDate date) {
+        return row.getAppliedCorporateActions() == null ? List.of()
+                : row.getAppliedCorporateActions().stream()
+                        .filter(action -> action.getExDate() != null && action.getExDate().isAfter(date))
+                        .sorted(Comparator.comparing(CorporateActionEntity::getExDate)).toList();
     }
 
     private static void addValues(TradeOutcomeEntity row, List<InstrumentValuation> observations,
@@ -61,6 +94,12 @@ public final class SaleValuationBasis {
                 .collect(Collectors.groupingBy(InstrumentValuation::valuedOn, TreeMap::new, Collectors.toList()));
         for (Map.Entry<LocalDate, List<InstrumentValuation>> entry : byDate.entrySet()) {
             LocalDate date = entry.getKey();
+            List<CorporateActionEntity> later = actionsAfter(row, date);
+            later.stream().filter(action -> isReshape(action.getType())).findFirst().ifPresent(action ->
+                    unavailable.put(date, action.getType() + " on " + action.getExDate() + " reshaped the lot (W-601b)"));
+            if (unavailable.containsKey(date)) {
+                continue;
+            }
             List<InstrumentValuation> handRows = entry.getValue().stream()
                     .filter(obs -> obs.exchange().isEmpty()).toList();
             List<InstrumentValuation> selected = handRows.isEmpty() ? entry.getValue() : handRows;
@@ -69,16 +108,8 @@ public final class SaleValuationBasis {
                     notListed.add(date);
                     continue;
                 }
-                List<CorporateActionEntity> later = row.getAppliedCorporateActions() == null ? List.of()
-                        : row.getAppliedCorporateActions().stream()
-                                .filter(action -> action.getExDate() != null && action.getExDate().isAfter(date))
-                                .sorted(Comparator.comparing(CorporateActionEntity::getExDate)).toList();
-                later.stream().filter(action -> isReshape(action.getType())).findFirst().ifPresent(action ->
-                        unavailable.put(date, action.getType() + " on " + action.getExDate() + " reshaped the lot (W-601b)"));
-                if (!unavailable.containsKey(date)) {
-                    ObservationKey key = new ObservationKey(date, observation.exchange(), observation.quotedOn());
-                    values.merge(key, valueOf(row, observation.valuePerUnitRupees(), later), BigDecimal::add);
-                }
+                ObservationKey key = new ObservationKey(date, observation.exchange(), observation.quotedOn());
+                values.merge(key, valueOf(row, observation.valuePerUnitRupees(), later), BigDecimal::add);
             }
         }
     }

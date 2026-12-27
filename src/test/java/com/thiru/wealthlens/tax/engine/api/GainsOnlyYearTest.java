@@ -50,6 +50,26 @@ class GainsOnlyYearTest {
                 List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
+    @ParameterizedTest
+    @CsvSource({"2023, 2023-08-10", "2024, 2024-07-22", "2024, 2024-07-23"})
+    void gains_whenAnIpoOfferPrecedesListing_usesTheHistoricShareValue(int year, LocalDate sold) {
+        // Given
+        CapitalGainsInput.Bucket share = sale("EQUITY", LocalDate.of(2015, 6, 10), sold, "OFF_EXCHANGE", Map.of(), Optional.empty());
+        CapitalGainsInput.OfferForSale offer = new CapitalGainsInput.OfferForSale(sold, sold.plusDays(1), "BSE", Money.of("1400"));
+        CapitalGainsInput.InstrumentValues evidence = new CapitalGainsInput.InstrumentValues(List.of("SHARE"), List.of(), Map.of(),
+                List.of(), List.of(LocalDate.of(2018, 1, 31)), Optional.of(offer), Optional.empty());
+        CapitalGainsInput input = new CapitalGainsInput(List.of(share), Instant.EPOCH, "offer", Map.of(0, evidence));
+
+        // When
+        List<ComputedTax.Bucket> gains = CALCULATOR.gains(inputs(year, input));
+
+        // Then — 1,500 less 1,000 × 272 / 254.
+        assertThat(gains).singleElement().satisfies(gain -> {
+            assertThat(gain.term()).contains("LONG_TERM");
+            assertThat(gain.gain()).isEqualTo(Money.of("429.13"));
+        });
+    }
+
     private static Map<String, Long> fundWithEquity(long basisPoints) {
         return Map.of("capitalgains.fund.equity.listed", basisPoints, "capitalgains.fund.debt", 10000 - basisPoints,
                 "capitalgains.fund.etf.units", 0L, "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L);

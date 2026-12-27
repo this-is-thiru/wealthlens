@@ -62,6 +62,8 @@ public class TradeOutcomeContext {
     private String sourceSellTransactionId;
     private String sourceBuyLotId;
 
+    private String sourceBuyEntryId;
+
     // CA tracking
     private Boolean corporateActionDerived;
     private List<CorporateActionEntity> appliedCorporateActions;

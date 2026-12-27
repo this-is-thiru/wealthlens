@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.holding.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
@@ -44,6 +45,10 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Table(schema = "portfolio", name = "security_movements")
 @EntityListeners(AuditingEntityListener.class)
 public class SecurityMovementEntity {
+
+    @JsonIgnore
+    @Column(name = "share_evidence_json")
+    private String shareEvidenceJson;
 
     @Id
     private String id;

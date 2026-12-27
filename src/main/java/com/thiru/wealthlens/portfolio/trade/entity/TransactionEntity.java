@@ -42,6 +42,10 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 public class TransactionEntity {
 
 	@JsonIgnore
+	@Column(name = "share_evidence_json")
+	private String shareEvidenceJson;
+
+	@JsonIgnore
 	@Id
 	private String id;
 
