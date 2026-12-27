@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.101` (PR #227, merge fa0adb96f), at Flyway v86.
+hosted. Dev, staging and prod run `m1.102` (PR #228, merge 44526246f), at Flyway v86.
 
 | § | What | When |
 |---|---|---|
@@ -179,7 +179,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-757 to W-759, W-830, W-831 | B, `m1.75` | none | Nothing |
+| None yet | | | |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -915,3 +915,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-27 | staging | start `m1.101` (fa0adb96f; PRs #225 to #227: W-752 to W-756, W-801 to W-807; V86) with §1.97's check, `deploy-m1.101.sh` | session B, on the owner's word | dump `staging-pre-m1.101.dump` 931278 B; v85 → v86, 0 failed; §1.97: no such column before, three empty text columns after; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before; sales to enter by code 31 — OK |
 | 2026-12-27 | prod | start `m1.101` (fa0adb96f; PRs #225 to #227: W-752 to W-756, W-801 to W-807; V86) with §1.97's check, `deploy-m1.101.sh` | session B, on the owner's word | dump `prod-pre-m1.101.dump` 936739 B; v85 → v86, 0 failed; §1.97: no such column before, three empty text columns after; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before; sales to enter by code 46 — OK |
 | 2026-12-27 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.101` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-27 | dev | start `m1.102` (44526246f; PR #228: W-757 to W-759, W-830, W-831; no migration), `deploy-m1.102.sh` | session B, on the owner's word | dump `dev-pre-m1.102.dump` 1621497 B; v86 → v86, 0 failed; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; company events on shares held: none held by the account that signs in; a rate card's preview named the card it would close and wrote nothing; rebuild differences 0, as before — OK |
+| 2026-12-27 | staging | start `m1.102` (44526246f; PR #228: W-757 to W-759, W-830, W-831; no migration), `deploy-m1.102.sh` | session B, on the owner's word | dump `staging-pre-m1.102.dump` 937188 B; v86 → v86, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; company events on shares held: 12, each naming a person; a rate card's preview named the card it would close and wrote nothing; rebuild differences 251, as before — OK |
+| 2026-12-27 | prod | start `m1.102` (44526246f; PR #228: W-757 to W-759, W-830, W-831; no migration), `deploy-m1.102.sh` | session B, on the owner's word | dump `prod-pre-m1.102.dump` 942504 B; v86 → v86, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; company events on shares held: 13, each naming a person; a rate card's preview named the card it would close and wrote nothing; rebuild differences 272, as before — OK |
+| 2026-12-27 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.102` | session B | `static data: 0 differences between dev, staging, prod` — OK |
