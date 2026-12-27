@@ -78,21 +78,20 @@ class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
     @Test
     void undoOfV85_whenRun_returnsTheTablesAsV84LeftThem() throws SQLException, IOException {
         // Given
-        JdbcTemplate original = MigrationDatabase.atVersion("undo_v85", "84").jdbc();
-        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        String undo = Files.readString(UNDO_V85);
+        MigrationDatabase database = MigrationDatabase.atVersion("undo_v85", "84");
+        JdbcTemplate jdbc = database.jdbc();
+        var originalColumns = columns(jdbc);
+        var originalIndexes = indexes(jdbc);
+        database.migrateTo("85");
 
         // When
-        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            status.setRollbackOnly();
-            jdbc.execute(undo);
+        jdbc.execute(Files.readString(UNDO_V85));
 
-            // Then
-            assertThat(columns(jdbc)).isEqualTo(columns(original));
-            assertThat(indexes(jdbc)).isEqualTo(indexes(original));
-            assertThat(jdbc.queryForList("SELECT version FROM wealthlens.flyway_schema_history WHERE version IN ('84','85')", String.class))
-                    .containsExactly("84");
-        });
+        // Then
+        assertThat(columns(jdbc)).isEqualTo(originalColumns);
+        assertThat(indexes(jdbc)).isEqualTo(originalIndexes);
+        assertThat(jdbc.queryForList("SELECT version FROM wealthlens.flyway_schema_history WHERE version IN ('84','85')", String.class))
+                .containsExactly("84");
     }
 
     private static List<Map<String, Object>> columns(JdbcTemplate jdbc) {

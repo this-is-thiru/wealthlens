@@ -49,7 +49,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "instrument maturities", "instruments", "pending credits and buybacks",
                 "staged exchange code", "instrument facts", "instrument links",
                 "charge schedule instrument kind", "schemas of three modules", "voided when and why", "pending sale shortfall",
-                "instrument kind required", "drop unused tables and trade status");
+                "instrument kind required", "drop unused tables and trade status", "share evidence");
     }
 
     @Test

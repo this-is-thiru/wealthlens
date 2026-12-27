@@ -218,10 +218,23 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
         assertTable("portfolio.transactions",
                 "idempotency_key,trade_fingerprint,submitted_at,source_temp_transaction_id,source_lot_id,order_execution_time");
         assertTable("portfolio.assets", "buy_transaction_ids_json,sell_transaction_ids_json");
-        assertTable("portfolio.trade_outcomes", "source_buy_lot_id,source_sell_transaction_id");
+        assertThat(outcomes(FILE_USER)).as("portfolio.trade_outcomes with source buys").containsExactlyInAnyOrderElementsOf(outcomes(ROW_USER));
         assertTable("portfolio.profit_and_loss", "");
         assertTable("portfolio.holding_corrections", "recorded_at");
         assertThat(chargeRows(FILE_USER)).as("user charges with lines and amounts by code").containsExactlyInAnyOrderElementsOf(chargeRows(ROW_USER));
+    }
+
+    private List<JsonNode> outcomes(String email) {
+        // Each account generates its own entry ids. Compare the linked buy and leave dangling ids visible.
+        return new JdbcTemplate(postgresDataSource).queryForList("""
+                SELECT ((to_jsonb(o) - string_to_array(?, ',')) || jsonb_build_object('source_buy_entry_id',
+                        CASE WHEN b.id IS NULL THEN to_jsonb(o.source_buy_entry_id)
+                             ELSE jsonb_build_array(b.stock_code, b.transaction_date, b.order_id, b.price, b.quantity, b.transaction_type) END))::text
+                FROM portfolio.trade_outcomes o
+                LEFT JOIN portfolio.transactions b ON b.id = o.source_buy_entry_id AND b.email = o.email
+                WHERE o.email = ?
+                """, String.class, AUDIT + ",source_buy_lot_id,source_sell_transaction_id", email).stream()
+                .map(BrokerImportPerKeyEquivalenceIntegrationTest::normalize).toList();
     }
 
     private void assertTable(String table, String metadata) {
