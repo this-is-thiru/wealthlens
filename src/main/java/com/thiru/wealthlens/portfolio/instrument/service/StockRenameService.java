@@ -13,6 +13,8 @@ import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentFundShares
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentLinks;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentValuationRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
@@ -131,7 +133,7 @@ public class StockRenameService {
         if (!renames.isEmpty()) {
             String steps = renames.stream().map(rename -> rename.getToStockCode() + " (ex-date " + rename.getExDate() + ")")
                     .collect(Collectors.joining(", then "));
-            throw new IllegalArgumentException(stockCode + " was renamed " + steps + "; enter the trade under "
+            throw TradeRefusal.of(TradeRefusalReason.STOCK_RENAMED, stockCode + " was renamed " + steps + "; enter the trade under "
                     + renames.getLast().getToStockCode());
         }
     }

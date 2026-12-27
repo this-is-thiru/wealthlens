@@ -20,6 +20,7 @@ import com.thiru.wealthlens.portfolio.profitloss.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.profitloss.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.CorporateActionsDue;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.trade.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.trade.dto.context.TransactionRecord;
@@ -28,6 +29,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
@@ -292,11 +294,11 @@ public class PortfolioService {
         double sold = day.stream().filter(row -> row.getTransactionType() == TransactionType.SELL)
                 .mapToDouble(TransactionEntity::getQuantity).sum();
         if (bought == 0) {
-            throw new IllegalArgumentException("An intraday sell of " + assetRequest.getStockCode()
+            throw TradeRefusal.of(TradeRefusalReason.SAME_DAY_SALE_WITHOUT_BUY, "An intraday sell of " + assetRequest.getStockCode()
                     + " has no same-day intraday buy of the same key to square off; only squared-off pairs are recorded");
         }
         if (sold > bought) {
-            throw new IllegalArgumentException("An intraday sell of " + assetRequest.getQuantity() + " " + assetRequest.getStockCode()
+            throw TradeRefusal.of(TradeRefusalReason.SAME_DAY_SALE_WITHOUT_BUY, "An intraday sell of " + assetRequest.getQuantity() + " " + assetRequest.getStockCode()
                     + " exceeds the day's intraday buys (" + bought + " bought, " + (sold - assetRequest.getQuantity())
                     + " already sold); only squared-off pairs"
                     + " are recorded");

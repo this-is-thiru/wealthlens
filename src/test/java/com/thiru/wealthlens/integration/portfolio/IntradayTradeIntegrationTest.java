@@ -60,7 +60,7 @@ class IntradayTradeIntegrationTest extends AbstractIntegrationTest {
         // When / Then — the intraday sale is refused by name
         ResponseEntity<String> sold = trade("SELL", 10, 110, "2024-05-02");
         assertThat(sold.getStatusCode().value()).isEqualTo(400);
-        assertThat(sold.getBody()).contains("no same-day intraday buy");
+        assertThat(sold.getBody()).contains("no same-day intraday buy", "SAME_DAY_SALE_WITHOUT_BUY");
         assertThat(lots()).isEmpty();
     }
 
@@ -74,7 +74,7 @@ class IntradayTradeIntegrationTest extends AbstractIntegrationTest {
 
         // Then — refused by name, and nothing sold
         assertThat(sold.getStatusCode().value()).isEqualTo(400);
-        assertThat(sold.getBody()).contains("exceeds the day's intraday buys");
+        assertThat(sold.getBody()).contains("exceeds the day's intraday buys", "SAME_DAY_SALE_WITHOUT_BUY");
         assertThat(lots()).isEmpty();
     }
 

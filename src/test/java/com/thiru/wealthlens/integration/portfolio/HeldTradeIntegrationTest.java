@@ -378,6 +378,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         assertThat(answer.<List<String>>read("$.actions[?(@.stockCode == 'ACME')].outcome")).containsExactly("SKIPPED");
         assertThat(answer.<List<String>>read("$.actions[?(@.stockCode == 'ACME')].reason")).singleElement().asString()
                 .contains("ACME with ZERODHA has trades held");
+        assertThat(answer.<List<String>>read("$.actions[?(@.stockCode == 'ACME')].skipReason")).containsExactly("TRADES_WAITING");
         assertThat(answer.<List<String>>read("$.actions[?(@.stockCode == 'BETA')].outcome")).containsExactly("PERFORMED");
         assertThat(lotsOf(USER)).extracting(AssetEntity::getStockCode, AssetEntity::getQuantity)
                 .containsExactlyInAnyOrder(tuple("ACME", 10.0), tuple("BETA", 6.0));

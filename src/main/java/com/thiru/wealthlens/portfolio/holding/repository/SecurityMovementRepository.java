@@ -21,6 +21,8 @@ public interface SecurityMovementRepository extends JpaRepository<SecurityMoveme
     /** The user's live movements, the ones a replay reads; a voided one is left out. */
     List<SecurityMovementEntity> findByEmailAndVoidedFalse(String email);
 
+    List<SecurityMovementEntity> findByEmailAndVoidedTrue(String email);
+
     /** One holder's live credits of one stock and reason, whoever entered them (W-540l2). */
     List<SecurityMovementEntity> findByEmailAndAccountHolderIdAndStockCodeAndReasonCodeAndVoidedFalse(
             String email, String accountHolderId, String stockCode, MovementReasonCode reasonCode);

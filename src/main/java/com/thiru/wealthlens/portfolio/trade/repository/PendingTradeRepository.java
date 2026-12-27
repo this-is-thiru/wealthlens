@@ -63,14 +63,14 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
     List<PendingTradeEntity> findLockedByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
             String email, String stockCode, BrokerName brokerName, String accountHolderId, PendingTradeStatus status);
 
-    Page<PendingTradeEntity> findByEmailAndStatusAndReasonCodeIn(
-            String email, PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes, Pageable pageable);
+    Page<PendingTradeEntity> findByEmailAndStatusInAndReasonCodeIn(
+            String email, Collection<PendingTradeStatus> statuses, Collection<PendingReasonCode> reasonCodes, Pageable pageable);
 
     /** What the held rows of every user call the instruments not on file, each once (W-650d). */
     @Query("SELECT DISTINCT p.stockCode FROM PendingTradeEntity p WHERE p.status = :status AND p.instrumentKind = :kind ORDER BY p.stockCode")
     List<String> findUnknownInstruments(@Param("status") PendingTradeStatus status, @Param("kind") InstrumentAliasKind kind);
 
-    Page<PendingTradeEntity> findByEmailAndStatus(String email, PendingTradeStatus status, Pageable pageable);
+    Page<PendingTradeEntity> findByEmailAndStatusIn(String email, Collection<PendingTradeStatus> statuses, Pageable pageable);
 
     List<PendingTradeEntity> findByEmailAndGroupIdOrderByExecutedAtAscFileRowAsc(String email, String groupId);
 

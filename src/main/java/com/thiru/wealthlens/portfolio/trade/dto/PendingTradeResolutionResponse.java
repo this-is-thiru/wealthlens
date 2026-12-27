@@ -9,6 +9,7 @@ import java.util.List;
  *
  * @param released the other trades this answer let through, as they are now (W-733)
  * @param stillWaiting those that waited behind it and still do, each with its reason now
+ * @param failures those of them that were tried and refused, each with its reason as a code (W-836)
  */
 public record PendingTradeResolutionResponse(
         String id,
@@ -19,5 +20,6 @@ public record PendingTradeResolutionResponse(
         int releasedCount,
         String message,
         List<PendingTradeResponse> released,
-        List<PendingTradeResponse> stillWaiting) {
+        List<PendingTradeResponse> stillWaiting,
+        List<PendingTradeFailure> failures) {
 }

@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.Per
 import com.thiru.wealthlens.portfolio.event.dto.SplitRatio;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutcome;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionSkipReason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
@@ -300,7 +301,12 @@ public class CorporateActionService {
                                                    CorporateActionPerformOutcome outcome, String reason,
                                                    List<HoldingOutcome> holdings) {
         return new PerformedAction(corporateAction.getId(), corporateAction.getType(), corporateAction.getStockCode(),
-                corporateAction.getRecordDate(), brokerName, outcome, reason, holdings);
+                corporateAction.getRecordDate(), brokerName, outcome, reason, holdings, null);
+    }
+
+    private static PerformedAction skipped(CorporateActionEntity action, BrokerName broker, CorporateActionSkipReason why, String reason) {
+        return new PerformedAction(action.getId(), action.getType(), action.getStockCode(), action.getRecordDate(), broker,
+                CorporateActionPerformOutcome.SKIPPED, reason, List.of(), why);
     }
 
     /** The month a quarter starts in, by its name; anything else is refused naming the four (W-315). */
@@ -332,13 +338,12 @@ public class CorporateActionService {
 
         Optional<String> waiting = heldTradeService.whyActionsWaitFor(email, corporateAction.getStockCode(), brokerName);
         if (waiting.isPresent()) {
-            return performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.SKIPPED, waiting.get(), List.of());
+            return skipped(corporateAction, brokerName, CorporateActionSkipReason.TRADES_WAITING, waiting.get());
         }
         CorporateActionType corporateActionType = corporateAction.getType();
         if (CorporateActionType.FILTERABLE_CORPORATE_ACTIONS.contains(corporateActionType)) {
             if (corporateAction.getExDate() != null && corporateAction.getExDate().isAfter(LocalDate.now(clock))) {
-                return performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.SKIPPED,
-                        "action ex-date has not arrived", List.of());
+                return skipped(corporateAction, brokerName, CorporateActionSkipReason.NOT_YET_DUE, "action ex-date has not arrived");
             }
             return applyFromHistory(email, corporateAction, brokerName);
         }
@@ -348,8 +353,8 @@ public class CorporateActionService {
     private PerformedAction applyFromHistory(String email, CorporateActionEntity action, BrokerName broker) {
         requireAllotmentDate(action);
         if (action.getExDate() == null) {
-            return performedAction(action, broker, CorporateActionPerformOutcome.SKIPPED,
-                    action.getType() + " on " + action.getStockCode() + " has no ex-date", List.of());
+            return skipped(action, broker, CorporateActionSkipReason.EX_DATE_MISSING,
+                    action.getType() + " on " + action.getStockCode() + " has no ex-date");
         }
         if (action.getType() == CorporateActionType.STOCK_SPLIT) {
             SplitRatio.parse(action.getRatio());
@@ -361,7 +366,7 @@ public class CorporateActionService {
         try {
             prepared = prepareHoldings(email, action, broker, recorded);
         } catch (EntitlementRefused refusal) {
-            return performedAction(action, broker, CorporateActionPerformOutcome.SKIPPED, refusal.getMessage(), List.of());
+            return skipped(action, broker, CorporateActionSkipReason.HOLDING_NOT_RECONCILED, refusal.getMessage());
         }
         if (prepared.isEmpty()) {
             if (!recorded.isEmpty()) {

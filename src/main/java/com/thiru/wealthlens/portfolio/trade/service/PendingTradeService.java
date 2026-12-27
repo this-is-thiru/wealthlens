@@ -36,17 +36,21 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PendingTradeService {
 
+    private static final Sort IN_TRADE_ORDER = Sort.by("transactionDate", "executedAt", "fileRow");
+    /** A row still waiting among the answered has no answer, so it comes last (W-835). */
+    private static final Sort LATEST_ANSWER_FIRST = Sort.by(Sort.Order.desc("resolvedAt").nullsLast(), Sort.Order.asc("id"));
+
     private final PendingTradeRepository pendingTradeRepository;
     private final AccountHolders accountHolders;
 
     @Transactional(readOnly = true)
-    public Page<PendingTradeResponse> list(UserMail userMail, PendingTradeStatus status, List<PendingReasonCode> reasons, Pageable pageable) {
-        PendingTradeStatus filter = status != null ? status : PendingTradeStatus.PENDING;
+    public Page<PendingTradeResponse> list(UserMail userMail, List<PendingTradeStatus> statuses, List<PendingReasonCode> reasons, Pageable pageable) {
+        List<PendingTradeStatus> wanted = statuses.isEmpty() ? List.of(PendingTradeStatus.PENDING) : statuses;
         Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                Sort.by("transactionDate", "executedAt", "fileRow"));
+                wanted.stream().allMatch(status -> status == PendingTradeStatus.PENDING) ? IN_TRADE_ORDER : LATEST_ANSWER_FIRST);
         Page<PendingTradeEntity> page = reasons.isEmpty()
-                ? pendingTradeRepository.findByEmailAndStatus(userMail.getEmail(), filter, ordered)
-                : pendingTradeRepository.findByEmailAndStatusAndReasonCodeIn(userMail.getEmail(), filter, reasons, ordered);
+                ? pendingTradeRepository.findByEmailAndStatusIn(userMail.getEmail(), wanted, ordered)
+                : pendingTradeRepository.findByEmailAndStatusInAndReasonCodeIn(userMail.getEmail(), wanted, reasons, ordered);
         Map<String, String> names = accountHolders.names(page.map(PendingTradeEntity::getAccountHolderId).getContent());
         return page.map(row -> PendingTradeResponse.from(row, names));
     }

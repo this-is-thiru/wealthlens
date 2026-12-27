@@ -22,12 +22,16 @@ import java.util.stream.Stream;
  * @param firstDate the earliest entry's day, absent when there is none
  * @param brokers every broker an entry names
  * @param quarters by three months from January, April, July and October, oldest first; one with no such trade is left out
+ * @param days the same by day, for the money put in as it grew; a day with no such trade is left out (W-833)
  */
 public record HoldingEntryTotals(int entries, LocalDate firstDate, LocalDate lastDate, List<BrokerName> brokers, double boughtRupees,
-        double soldRupees, double chargesRupees, List<QuarterTotals> quarters) {
+        double soldRupees, double chargesRupees, List<QuarterTotals> quarters, List<DayTotals> days) {
 
     /** @param from the quarter's first day, {@code to} its last */
     public record QuarterTotals(LocalDate from, LocalDate to, double boughtRupees, double soldRupees, double chargesRupees) {
+    }
+
+    public record DayTotals(LocalDate date, double boughtRupees, double soldRupees, double chargesRupees) {
     }
 
     public static HoldingEntryTotals of(List<HoldingEntry> entries) {
@@ -41,7 +45,13 @@ public record HoldingEntryTotals(int entries, LocalDate firstDate, LocalDate las
                 value(trades, TransactionType.BUY), value(trades, TransactionType.SELL), sum(trades, HoldingEntry.Trade::charges),
                 byQuarter.entrySet().stream().map(quarter -> new QuarterTotals(quarter.getKey(), quarter.getKey().plusMonths(3).minusDays(1),
                         value(quarter.getValue(), TransactionType.BUY), value(quarter.getValue(), TransactionType.SELL),
-                        sum(quarter.getValue(), HoldingEntry.Trade::charges))).toList());
+                        sum(quarter.getValue(), HoldingEntry.Trade::charges))).toList(), daysOf(trades));
+    }
+
+    private static List<DayTotals> daysOf(List<HoldingEntry.Trade> trades) {
+        return trades.stream().collect(Collectors.groupingBy(HoldingEntry.Trade::date, TreeMap::new, Collectors.toList())).entrySet().stream()
+                .map(day -> new DayTotals(day.getKey(), value(day.getValue(), TransactionType.BUY), value(day.getValue(), TransactionType.SELL),
+                        sum(day.getValue(), HoldingEntry.Trade::charges))).toList();
     }
 
     private static LocalDate quarterOf(LocalDate date) {

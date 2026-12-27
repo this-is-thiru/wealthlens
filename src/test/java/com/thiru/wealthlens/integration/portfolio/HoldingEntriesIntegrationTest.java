@@ -135,6 +135,57 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void entries_whenSearchedAndNarrowedToASide_answerTheSameOnScreenInTheTotalsAndInTheWorkbook() throws IOException {
+        // Given: an allotment, and 10 bought in January that a bonus doubled in March before 4 were sold
+        credit(MovementReasonCode.IPO_CREDIT);
+        trade("BOUGHT", "BUY", 10, 100, "2025-01-10");
+        perform(CorporateActionType.BONUS, "BOUGHT", "1:1", BrokerName.ZERODHA);
+        trade("BOUGHT", "SELL", 4, 110, "2025-03-10");
+
+        // When / Then
+        assertNarrowedTo("search=ugh", List.of("BOUGHT", "BOUGHT", "BOUGHT"));
+        assertNarrowedTo("search=ipo%20cred", List.of("IPO_CREDIT"));
+        assertNarrowedTo("side=SELL", List.of("BOUGHT"));
+        assertNarrowedTo("side=BUY&fromCorporateAction=false", List.of("BOUGHT"));
+        assertNarrowedTo("fromCorporateAction=true", List.of("BOUGHT"));
+        assertThat(get(PORTFOLIO + "/holding-entries?fromCorporateAction=true").at("/content/0/corporateActionType").asString())
+                .isEqualTo("BONUS");
+        JsonNode days = get(PORTFOLIO + "/holding-entries/totals?search=bought").get("days");
+        assertThat(days.valueStream().map(day -> day.get("date").asString())).containsExactly("2025-01-10", "2025-03-10");
+        assertMoney(1000.0, days.get(0).get("boughtRupees").asDouble());
+        assertMoney(440.0, days.get(1).get("soldRupees").asDouble());
+    }
+
+    @Test
+    void removed_whenATradeAMovementAndATransferWereRemoved_listsTheLatestFirstWithItsReason() {
+        // Given: a buy of 10 kept, and removed in turn a buy of 5 with a reason, an allotment with one, and a move without
+        trade("BOUGHT", "BUY", 10, 100, "2025-01-10");
+        String kept = get(PORTFOLIO + "/holding-entries").at("/content/0/id").asString();
+        trade("BOUGHT", "BUY", 5, 100, "2025-01-11");
+        String trade = get(PORTFOLIO + "/holding-entries").at("/content/0/id").asString();
+        String allotted = credit(MovementReasonCode.IPO_CREDIT);
+        String moved = post(PORTFOLIO + "/custody-transfers", Map.of("fromBroker", "ZERODHA", "toBroker", "UPSTOX",
+                "assetType", "EQUITY", "stockCode", "BOUGHT", "stockName", "Bought Ltd", "isin", isinFor("BOUGHT"),
+                "quantity", 2.0, "transferDate", "2025-02-01")).get("id").asString();
+        post(PORTFOLIO + "/custody-transfers/" + moved + "/void", Map.of());
+        post(PORTFOLIO + "/transactions/" + trade + "/amendments", Map.of("kind", "VOID", "reason", "entered twice"));
+        post(PORTFOLIO + "/movements/" + allotted + "/void", Map.of("reason", "not allotted"));
+
+        // When
+        JsonNode removed = get(PORTFOLIO + "/holding-entries/removed").get("content");
+
+        // Then
+        assertThat(removed.valueStream().map(row -> row.at("/entry/id").asString())).containsExactly(allotted, trade, moved).doesNotContain(kept);
+        assertThat(removed.get(0).get("reason").asString()).isEqualTo("not allotted");
+        assertThat(removed.get(1).get("reason").asString()).isEqualTo("entered twice");
+        assertThat(removed.get(2).path("reason").isString()).isFalse();
+        assertThat(removed.get(1).get("removedAt").asString()).endsWith("Z");
+        assertThat(get(PORTFOLIO + "/holding-entries/removed?kind=TRADE").get("content").size()).isOne();
+        assertThat(json(call("someone-else@example.com", HttpMethod.GET, PORTFOLIO + "/holding-entries/removed", null, String.class))
+                .get("content").size()).isZero();
+    }
+
+    @Test
     void allocation_whenEquitiesDifferByKind_splitsThemAndKeepsTheTypeTotal() {
         // Given — 300 in shares, 100 in an ETF and 100 in an InvIT, all bought before the register was updated
         buyEquities();

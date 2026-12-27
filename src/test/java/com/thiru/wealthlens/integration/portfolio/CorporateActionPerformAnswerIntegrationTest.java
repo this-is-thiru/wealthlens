@@ -138,6 +138,7 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
         assertThat(answered.getStatusCode().value()).as(answered.getBody()).isEqualTo(200);
         JsonNode action = JSON.readTree(answered.getBody());
         assertThat(action.get("corporateActionId").asString()).isEqualTo(chosen);
+        assertThat(action.path("skipReason").isString()).isFalse();
         assertThat(action.get("outcome").asString()).isEqualTo("PERFORMED");
         assertThat(action.get("holdings").size()).isEqualTo(1);
         assertThat(portfolioRepository.findByEmail(EMAIL)).extracting(AssetEntity::getStockCode, AssetEntity::getQuantity)
@@ -159,6 +160,7 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
         // Then
         assertThat(action.get("outcome").asString()).isEqualTo("SKIPPED");
         assertThat(action.get("reason").asString()).isEqualTo("action ex-date has not arrived");
+        assertThat(action.get("skipReason").asString()).isEqualTo("NOT_YET_DUE");
         assertThat(portfolioRepository.findByEmail(EMAIL)).extracting(AssetEntity::getQuantity).containsExactly(10.0);
     }
 

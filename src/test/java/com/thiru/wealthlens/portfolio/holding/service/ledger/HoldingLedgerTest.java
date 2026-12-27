@@ -45,7 +45,7 @@ import org.springframework.data.domain.PageRequest;
 @ExtendWith(MockitoExtension.class)
 class HoldingLedgerTest {
 
-    private static final HoldingEntryFilter ALL_ENTRIES = new HoldingEntryFilter(null, null, null, null, null, null, null);
+    private static final HoldingEntryFilter ALL_ENTRIES = new HoldingEntryFilter(null, null, null, null, null, null, null, null, null, null);
 
     private static final String USER = "ledger@example.com";
     private static final LocalDate JAN_1 = LocalDate.of(2025, 1, 1);

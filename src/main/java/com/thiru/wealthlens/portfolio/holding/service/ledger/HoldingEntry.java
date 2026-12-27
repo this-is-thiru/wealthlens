@@ -27,6 +27,8 @@ public sealed interface HoldingEntry {
 
     String stockCode();
 
+    String stockName();
+
     String accountHolderId();
 
     /** What the entry adds to {@code key}'s quantity, negative when it takes away, zero when it does not touch the key. */
@@ -71,6 +73,11 @@ public sealed interface HoldingEntry {
         @Override
         public String stockCode() {
             return row.getStockCode();
+        }
+
+        @Override
+        public String stockName() {
+            return row.getStockName();
         }
 
         @Override
@@ -132,6 +139,11 @@ public sealed interface HoldingEntry {
         }
 
         @Override
+        public String stockName() {
+            return row.getStockName();
+        }
+
+        @Override
         public String accountHolderId() {
             return row.getAccountHolderId();
         }
@@ -177,6 +189,11 @@ public sealed interface HoldingEntry {
         @Override
         public String stockCode() {
             return row.getStockCode();
+        }
+
+        @Override
+        public String stockName() {
+            return row.getStockName();
         }
 
         @Override

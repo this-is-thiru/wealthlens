@@ -1,0 +1,57 @@
+package com.thiru.wealthlens.portfolio.event.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.mockito.Mockito.when;
+
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.PerformedAction;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutcome;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionSkipReason;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
+import com.thiru.wealthlens.portfolio.trade.dto.CorporateActionsDue;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class DueCorporateActionsTest {
+
+    private static final String USER = "due@example.com";
+
+    @Mock
+    private CorporateActionRepository corporateActionRepository;
+    @Mock
+    private CorporateActionService corporateActionService;
+
+    @InjectMocks
+    private DueCorporateActions dueCorporateActions;
+
+    @Test
+    void apply_whenADueActionIsSkipped_refusesTheTradeWithItsReasonAndACode() {
+        // Given
+        CorporateActionEntity split = new CorporateActionEntity();
+        when(corporateActionRepository.findById("split")).thenReturn(Optional.of(split));
+        when(corporateActionService.performPendingCorporateAction(USER, split, BrokerName.ZERODHA)).thenReturn(new PerformedAction("split",
+                CorporateActionType.STOCK_SPLIT, "ACME", LocalDate.of(2025, 4, 1), BrokerName.ZERODHA, CorporateActionPerformOutcome.SKIPPED,
+                "the history does not fit", List.of(), CorporateActionSkipReason.HOLDING_NOT_RECONCILED));
+
+        // When
+        IllegalArgumentException refused = catchThrowableOfType(IllegalArgumentException.class,
+                () -> dueCorporateActions.apply(new CorporateActionsDue(USER, BrokerName.ZERODHA, List.of("split"))));
+
+        // Then
+        assertThat(refused).hasMessage("the history does not fit");
+        assertThat(TradeRefusal.reasonOf(refused)).isEqualTo(TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED);
+        assertThat(TradeRefusal.reasonOf(new IllegalArgumentException("another"))).isEqualTo(TradeRefusalReason.OTHER);
+    }
+}

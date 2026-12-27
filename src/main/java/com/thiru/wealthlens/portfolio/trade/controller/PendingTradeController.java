@@ -35,11 +35,15 @@ public class PendingTradeController {
     private final PendingTradeService pendingTradeService;
     private final PendingTradeRelease pendingTradeRelease;
 
-    /** @param reasonCode the reasons to keep, every one when none is named (W-712) */
+    /**
+     * The waiting trades in trade order, or with other statuses named the answered ones, the latest answer first (W-835).
+     *
+     * @param reasonCode the reasons to keep, every one when none is named (W-712)
+     */
     @GetMapping
     public PagedModel<PendingTradeResponse> list(
             @CallerEmail String email,
-            @RequestParam(required = false) PendingTradeStatus status,
+            @RequestParam(defaultValue = "") List<PendingTradeStatus> status,
             @RequestParam(defaultValue = "") List<PendingReasonCode> reasonCode,
             Pageable pageable) {
         return new PagedModel<>(pendingTradeService.list(UserMail.from(email), status, reasonCode, pageable));
