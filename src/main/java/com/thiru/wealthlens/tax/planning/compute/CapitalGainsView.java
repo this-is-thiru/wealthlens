@@ -30,9 +30,10 @@ public record CapitalGainsView(List<RealisedSale> realised, List<SaleWithoutFact
      * @param termRow the row that decided it
      * @param monthsRead that row's holding period
      * @param refusal why the rows give no term, as a sentence
+     * @param refusalReason the refusal as a code (W-816); null where there is a term
      * @param estimatedFromYear as {@link HeldAssetsView.Lot#estimatedFromYear()}
      */
     public record HeldLot(String stockCode, double quantity, LocalDate acquiredOn, String term, String termRow, Integer monthsRead,
-            String refusal, String estimatedFromYear) {
+            String refusal, HeldLotNoteReason refusalReason, String estimatedFromYear) {
     }
 }

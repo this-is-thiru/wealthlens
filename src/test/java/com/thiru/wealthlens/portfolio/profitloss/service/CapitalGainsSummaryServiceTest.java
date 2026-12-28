@@ -37,6 +37,7 @@ import com.thiru.wealthlens.portfolio.profitloss.dto.SoldStock;
 import com.thiru.wealthlens.portfolio.profitloss.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeVenue;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.MissingSaleFact;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
@@ -596,6 +597,8 @@ class CapitalGainsSummaryServiceTest {
             assertThat(sale.stockCode()).isEqualTo("STOCK-F");
             assertThat(sale.missing()).contains("The bond STOCK-F was sold but its facts are not registered")
                     .contains("POST /api/v1/admin/portfolio/instruments/confirmations");
+            assertThat(sale.reason()).isEqualTo(MissingSaleFact.BOND_FACTS_NOT_REGISTERED);
+            assertThat(sale.saleTransactionId()).as("a row that names no sale").isEmpty();
         });
     }
 
@@ -616,6 +619,7 @@ class CapitalGainsSummaryServiceTest {
             assertThat(sale.quantity()).isEqualTo(10.0);
             assertThat(sale.missing())
                     .contains("The fund STOCK-D was sold in 2025-2026 but its holdings shares for that year are not registered");
+            assertThat(sale.reason()).isEqualTo(MissingSaleFact.FUND_SHARES_NOT_REGISTERED);
         });
     }
 
@@ -644,6 +648,8 @@ class CapitalGainsSummaryServiceTest {
             assertThat(sale.quantity()).isEqualTo(15.0);
             assertThat(sale.missing()).contains("₹32.5 on its purchase and ₹0.0 on its sale")
                     .contains("/api/v1/me/portfolio/transactions/SALE-E/charges-by-code");
+            assertThat(sale.reason()).isEqualTo(MissingSaleFact.CHARGES_WITHOUT_BREAKDOWN);
+            assertThat(sale.saleTransactionId()).contains("SALE-E");
         });
     }
 
@@ -806,6 +812,8 @@ class CapitalGainsSummaryServiceTest {
             assertThat(sale.soldOn()).isEqualTo(LocalDate.of(2021, 6, 10));
             assertThat(sale.missing()).isEqualTo("The sale of 150 INFY on 2021-06-10 rests on an opening of unknown cost;"
                     + " state its cost to compute this year");
+            assertThat(sale.reason()).isEqualTo(MissingSaleFact.COST_NOT_KNOWN);
+            assertThat(sale.saleTransactionId()).contains("sale-1");
         });
     }
 

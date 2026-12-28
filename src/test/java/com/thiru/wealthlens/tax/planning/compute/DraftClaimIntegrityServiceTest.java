@@ -99,6 +99,7 @@ class DraftClaimIntegrityServiceTest {
         // receipts, rent 2,40,000, so 2,40,000 − 1,32,000 = 1,08,000; the gap 1,20,000. Four months are not receipted
         assertThat(rows).singleElement().satisfies(row -> {
             assertThat(row.rule()).isEqualTo("SAL-HOUSE-RENT-ALLOWANCE");
+            assertThat(row.plainName()).isEqualTo("House rent allowance");
             assertThat(row.allowed()).isEqualTo(Money.of("228000"));
             assertThat(row.evidenced()).isEqualTo(Money.of("108000"));
             assertThat(row.gap()).isEqualTo(Money.of("120000"));

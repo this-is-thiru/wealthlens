@@ -25,11 +25,11 @@ class HeldAssetsWorkbookTest {
         // Given
         HeldAssetsView view = new HeldAssetsView(LocalDate.of(2026, 11, 6), List.of(
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 10, LocalDate.of(2025, 6, 1), "LONG_TERM", "CG-TERM-LISTED-SECURITY",
-                        12, LocalDate.of(2026, 6, 2), null, "2025-2026", new HeldAssetsView.SaleRoutes(
-                                new HeldAssetsView.RouteTerm("LONG_TERM", "CG-TERM-GOLD-BOND-LISTED", 12, LocalDate.of(2026, 6, 2), null),
-                                new HeldAssetsView.RouteTerm("SHORT_TERM", "CG-TERM-GOLD-BOND-OTHER", 24, LocalDate.of(2027, 6, 2), null))),
+                        12, LocalDate.of(2026, 6, 2), null, null, "2025-2026", new HeldAssetsView.SaleRoutes(
+                                new HeldAssetsView.RouteTerm("LONG_TERM", "CG-TERM-GOLD-BOND-LISTED", 12, LocalDate.of(2026, 6, 2), null, null),
+                                new HeldAssetsView.RouteTerm("SHORT_TERM", "CG-TERM-GOLD-BOND-OTHER", 24, LocalDate.of(2027, 6, 2), null, null))),
                 new HeldAssetsView.Lot("HELD", null, null, 2, LocalDate.of(2025, 1, 1), null, null, null, null, "No row covers this lot",
-                        null, null)),
+                        HeldLotNoteReason.OTHER, null, null)),
                 List.of(new HeldAssetsView.StockTotal("HELD", 10, 0, 2)));
 
         // When

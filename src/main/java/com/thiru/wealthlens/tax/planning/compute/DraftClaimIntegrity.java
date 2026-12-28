@@ -27,13 +27,14 @@ public record DraftClaimIntegrity(LocalDate asOf, String regime, int revision, L
      * One claim.
      *
      * @param rule the rule whose lines move with what is evidenced
+     * @param plainName what a page calls that rule (W-813)
      * @param allowed what its lines hold as the draft stands
      * @param evidenced what they hold with every evidenced figure cut to what is held
      * @param gap {@code allowed} less {@code evidenced}; below nil where another claim takes over when evidence is cut
      * @param limitedBy what bound the evidenced figure, as the engine names it
      * @param says what the row means and what would close it, in the year's words
      */
-    public record Row(String rule, Money allowed, Money evidenced, Money gap, Optional<String> limitedBy,
+    public record Row(String rule, String plainName, Money allowed, Money evidenced, Money gap, Optional<String> limitedBy,
             List<String> says) {
 
         public Row {

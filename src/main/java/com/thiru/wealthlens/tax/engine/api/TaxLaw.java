@@ -2,11 +2,13 @@ package com.thiru.wealthlens.tax.engine.api;
 
 import com.thiru.wealthlens.tax.engine.election.RegimeOffers;
 import com.thiru.wealthlens.tax.engine.input.Declaration;
+import com.thiru.wealthlens.tax.engine.input.EmployerFund;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.pipeline.AskedDeclarations;
 import com.thiru.wealthlens.tax.engine.rules.cap.Fixed;
 import com.thiru.wealthlens.tax.engine.rules.cap.LeastOf;
 import com.thiru.wealthlens.tax.engine.rules.cap.PercentOfBase;
+import com.thiru.wealthlens.tax.engine.rules.component.ComponentKind;
 import com.thiru.wealthlens.tax.engine.rules.condition.HeadCode;
 import com.thiru.wealthlens.tax.engine.rules.definition.DeferredTaxPeriod;
 import com.thiru.wealthlens.tax.engine.rules.definition.EvidencedClaim;
@@ -18,6 +20,7 @@ import com.thiru.wealthlens.tax.engine.rules.definition.ReturnDueDates;
 import com.thiru.wealthlens.tax.engine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.tax.engine.rules.id.CertificateCode;
 import com.thiru.wealthlens.tax.engine.rules.id.DeclarationCode;
+import com.thiru.wealthlens.tax.engine.rules.id.EmployerFundCode;
 import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.id.ReturnKind;
 import com.thiru.wealthlens.tax.engine.rules.id.RuleId;
@@ -35,11 +38,13 @@ import com.thiru.wealthlens.tax.engine.rules.rounding.RuleRounding;
 import com.thiru.wealthlens.tax.engine.rules.temporal.Provision;
 import com.thiru.wealthlens.tax.engine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.tax.engine.rules.temporal.TemporalContext;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -101,13 +106,19 @@ public class TaxLaw {
     }
 
     /**
-     * What a page calls a rule of the year where its id would be shown (W-765).
+     * What a page calls a rule of the year where its id would be shown (W-765), or each of several joined by {@code " + "}, as a
+     * {@link DeductionRoom} that fills two rows joins them (W-813).
      *
      * @throws IllegalArgumentException where no pack ships for the year
      * @throws IllegalStateException where the year's content names no such rule
      */
     public String ruleName(TaxYearId year, String rule) {
-        Explanation explained = pack(year).explanations().byRule().get(new RuleId(rule));
+        Map<RuleId, Explanation> byRule = pack(year).explanations().byRule();
+        return Arrays.stream(rule.split(" \\+ ")).map(id -> nameOf(byRule, year, id)).collect(Collectors.joining(" and "));
+    }
+
+    private static String nameOf(Map<RuleId, Explanation> byRule, TaxYearId year, String rule) {
+        Explanation explained = byRule.get(new RuleId(rule));
         if (explained == null) {
             throw new IllegalStateException("The content of TY " + year.label() + " has no name for " + rule);
         }
@@ -153,6 +164,27 @@ public class TaxLaw {
                 .filter(component -> component.head().filter(HeadCode.SALARIES::equals).isPresent() && component.lifecycle().isLiveIn(year))
                 .map(component -> new PayLineComponent(component.code().value(), component.displayName()))
                 .sorted(Comparator.comparing(PayLineComponent::displayName)).toList();
+    }
+
+    /**
+     * What the pay change may be asked to move in the year, each list by name (W-814).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public PayChoices payChoices(TaxYearId year) {
+        RulePack pack = pack(year);
+        return new PayChoices(componentsOf(pack, year, ComponentKind.SALARY),
+                Arrays.stream(EmployerFund.values()).filter(AllocationSpace::canMove)
+                        .map(fund -> pack.funds().get(new EmployerFundCode(fund.name()))).filter(Objects::nonNull)
+                        .map(fund -> new PayChoices.Choice(fund.code().value(), fund.displayName()))
+                        .sorted(Comparator.comparing(PayChoices.Choice::displayName)).toList(),
+                componentsOf(pack, year, ComponentKind.EMPLOYEE_CONTRIBUTION));
+    }
+
+    private static List<PayChoices.Choice> componentsOf(RulePack pack, TaxYearId year, ComponentKind kind) {
+        return pack.components().values().stream().filter(component -> component.kind() == kind && component.lifecycle().isLiveIn(year))
+                .map(component -> new PayChoices.Choice(component.code().value(), component.displayName()))
+                .sorted(Comparator.comparing(PayChoices.Choice::displayName)).toList();
     }
 
     /**

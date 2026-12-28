@@ -91,7 +91,7 @@ public class DraftClaimIntegrityService {
             Money allowed = amount(asItStands, rule);
             Money supportedAmount = amount(evidenced, rule);
             Money gap = allowed.minus(supportedAmount);
-            rows.add(new DraftClaimIntegrity.Row(rule, allowed, supportedAmount, gap, limitedBy(supported, rule),
+            rows.add(new DraftClaimIntegrity.Row(rule, taxLaw.ruleName(inputs.taxYear(), rule), allowed, supportedAmount, gap, limitedBy(supported, rule),
                     says(gap, kinds, facts, asked.contains(rule) ? Optional.of(landlordsSay) : Optional.empty(),
                             sentences)));
         });

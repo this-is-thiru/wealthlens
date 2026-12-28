@@ -45,8 +45,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class HeldAssetsViewService {
 
     /** The refusal for a profile that takes none of the account's trades (W-485). */
-    static final String TAKES_NO_TRADES = "This profile names no account holder; name one of GET /api/v1/me/portfolio/account-holders";
-
     /** The venues a gold bond's two routes are read at: the rows read a sale on NSE and on BSE alike (CG-TERM-GOLD-BOND-LISTED). */
     private static final String AN_EXCHANGE = "NSE";
     private static final String OFF_EXCHANGE = "OFF_EXCHANGE";
@@ -70,7 +68,7 @@ public class HeldAssetsViewService {
      */
     public HeldAssetsView view(String email, String profileId, Optional<LocalDate> asOf, Optional<CapitalGainsInput.Term> term) {
         TaxpayerProfile profile = taxProfileService.owned(email, profileId);
-        TradeHolder holder = profile.tradeHolder().orElseThrow(() -> new BadRequestException(TAKES_NO_TRADES));
+        TradeHolder holder = profile.tradeHolder().orElseThrow(TradesTakenRefusal::noHolder);
         heldTradeService.requireNoneOpen(UserMail.from(email), "reading the held lots' terms");
         LocalDate readOn = asOf.orElseGet(() -> LocalDate.now(clock));
         List<HeldAssetsView.Lot> all = lots(email, profile, holder, readOn);
@@ -109,8 +107,10 @@ public class HeldAssetsViewService {
     private Reading read(WhatIf sale) {
         try {
             return turningOf(sale, termIfSold(sale));
+        } catch (FactsNotRegistered e) {
+            return new Reading(null, null, new Note(e.reason, e.getMessage()), null);
         } catch (IllegalArgumentException e) {
-            return new Reading(null, null, e.getMessage(), null);
+            return new Reading(null, null, new Note(HeldLotNoteReason.OTHER, e.getMessage()), null);
         }
     }
 
@@ -118,7 +118,8 @@ public class HeldAssetsViewService {
     private Reading turningOf(WhatIf sale, TermRead read) {
         TaxCalculator.HeldTerm term = read.term();
         if (term.longTermFrom().isEmpty()) {
-            return new Reading(term, null, "Short-term however long it is held: " + term.row() + " deems it so", read.estimatedFromYear());
+            return new Reading(term, null, new Note(HeldLotNoteReason.ALWAYS_SHORT_TERM,
+                    "Short-term however long it is held: " + term.row() + " deems it so"), read.estimatedFromYear());
         }
         LocalDate longTermFrom = term.longTermFrom().get();
         return longTermFrom.isAfter(sale.year().endsOn()) ? decidedLater(sale, read, longTermFrom)
@@ -132,14 +133,14 @@ public class HeldAssetsViewService {
     private Reading decidedLater(WhatIf sale, TermRead read, LocalDate candidate) {
         TaxYearId later = TaxYearId.containing(candidate);
         if (taxLaw.packVersions(later).isEmpty()) {
-            return new Reading(read.term(), null,
-                    "TY " + later.label() + " decides when this lot turns long-term and no rule pack ships for it", read.estimatedFromYear());
+            return new Reading(read.term(), null, new Note(HeldLotNoteReason.LATER_YEAR_HAS_NO_RULES,
+                    "TY " + later.label() + " decides when this lot turns long-term and no rule pack ships for it"), read.estimatedFromYear());
         }
         TermRead laterRead = termIfSold(sale.soldIn(candidate, later, taxLaw.defaultRegime(later)));
         String estimatedFromYear = read.estimatedFromYear() == null ? laterRead.estimatedFromYear() : read.estimatedFromYear();
         return laterRead.term().longTermFrom().map(date -> new Reading(read.term(), date, null, estimatedFromYear))
-                .orElseGet(() -> new Reading(read.term(), null, "TY " + later.label() + " deems this lot short-term however long it is held ("
-                        + laterRead.term().row() + ")", estimatedFromYear));
+                .orElseGet(() -> new Reading(read.term(), null, new Note(HeldLotNoteReason.ALWAYS_SHORT_TERM, "TY " + later.label()
+                        + " deems this lot short-term however long it is held (" + laterRead.term().row() + ")"), estimatedFromYear));
     }
 
     private TermRead termIfSold(WhatIf sale) {
@@ -163,7 +164,7 @@ public class HeldAssetsViewService {
         OpenLot lot = sale.lot();
         if (lot.assetType() == AssetType.BOND) {
             return new Counts(instrumentService.bondFactsOf(lot.stockCode()).map(CapitalGainsAdapter::countsOf)
-                    .orElseThrow(() -> new IllegalArgumentException("The bond " + lot.stockCode() + "'s facts are not"
+                    .orElseThrow(() -> new FactsNotRegistered(HeldLotNoteReason.BOND_FACTS_NOT_REGISTERED, "The bond " + lot.stockCode() + "'s facts are not"
                             + " registered, so whether it is listed or a market-linked debenture is unknown")), null);
         }
         boolean fund = lot.assetType() == AssetType.MUTUAL_FUND || kind.equals(Optional.of(InstrumentKind.EXCHANGE_TRADED_FUND));
@@ -184,7 +185,7 @@ public class HeldAssetsViewService {
         FinancialYear before = new FinancialYear(year.startYear() - 1);
         return Optional.ofNullable(registered.get(before))
                 .map(shares -> new Counts(CapitalGainsAdapter.countsOf(shares), before.label()))
-                .orElseThrow(() -> new IllegalArgumentException("The fund " + fund + "'s holdings shares for " + year.label()
+                .orElseThrow(() -> new FactsNotRegistered(HeldLotNoteReason.FUND_SHARES_NOT_REGISTERED, "The fund " + fund + "'s holdings shares for " + year.label()
                         + " are not registered, nor are " + before.label() + "'s to estimate from, so whether its units are"
                         + " equity-oriented or a Specified Mutual Fund's is unknown"));
     }
@@ -193,14 +194,16 @@ public class HeldAssetsViewService {
         String broker = lot.brokerName().map(Enum::name).orElse(null);
         HeldAssetsView.RouteTerm read = routeTerm(reading);
         return new HeldAssetsView.Lot(lot.stockCode(), broker, lot.holderName().orElse(null), lot.quantity(), lot.acquiredOn(),
-                read.term(), read.termRow(), read.monthsRead(), read.longTermFrom(), read.note(), reading.estimatedFromYear(), routes);
+                read.term(), read.termRow(), read.monthsRead(), read.longTermFrom(), read.note(), read.noteReason(),
+                reading.estimatedFromYear(), routes);
     }
 
     private static HeldAssetsView.RouteTerm routeTerm(Reading reading) {
         Optional<TaxCalculator.HeldTerm> term = Optional.ofNullable(reading.term());
         return new HeldAssetsView.RouteTerm(term.map(TaxCalculator.HeldTerm::term).orElse(null),
                 term.map(TaxCalculator.HeldTerm::row).orElse(null), term.flatMap(TaxCalculator.HeldTerm::months).orElse(null),
-                reading.longTermFrom(), reading.note());
+                reading.longTermFrom(), reading.note() == null ? null : reading.note().says(),
+                reading.note() == null ? null : reading.note().reason());
     }
 
     private static HeldAssetsView.StockTotal total(String stock, List<HeldAssetsView.Lot> all) {
@@ -239,6 +242,20 @@ public class HeldAssetsViewService {
     }
 
     /** The term, when the lot turns long-term, and why either is not given. */
-    private record Reading(TaxCalculator.HeldTerm term, LocalDate longTermFrom, String note, String estimatedFromYear) {
+    private record Reading(TaxCalculator.HeldTerm term, LocalDate longTermFrom, Note note, String estimatedFromYear) {
+    }
+
+    private record Note(HeldLotNoteReason reason, String says) {
+    }
+
+    /** A lot whose term turns on a fact nobody has registered. */
+    private static final class FactsNotRegistered extends IllegalArgumentException {
+
+        private final HeldLotNoteReason reason;
+
+        private FactsNotRegistered(HeldLotNoteReason reason, String message) {
+            super(message);
+            this.reason = reason;
+        }
     }
 }

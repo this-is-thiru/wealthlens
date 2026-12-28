@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.tax.engine.api.TaxCalculator;
 import com.thiru.wealthlens.tax.engine.api.TaxLaw;
@@ -149,13 +150,15 @@ class HeldAssetsViewServiceTest {
         assertThat(view.asOf()).isEqualTo(READ_ON);
         assertThat(view.lots()).containsExactly(
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 10, LocalDate.of(2025, 6, 1), "LONG_TERM", ROW, 12,
-                        LocalDate.of(2026, 6, 2), null, null, null),
+                        LocalDate.of(2026, 6, 2), null, null, null, null),
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 5, LocalDate.of(2026, 3, 1), "SHORT_TERM", ROW, 12,
-                        LocalDate.of(2027, 3, 2), null, null, null),
-                new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 3, LocalDate.of(2026, 5, 1), "SHORT_TERM", ROW, 12, null, laterYear, null, null),
+                        LocalDate.of(2027, 3, 2), null, null, null, null),
+                new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 3, LocalDate.of(2026, 5, 1), "SHORT_TERM", ROW, 12, null, laterYear,
+                        HeldLotNoteReason.LATER_YEAR_HAS_NO_RULES, null, null),
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 2, LocalDate.of(2025, 1, 1), null, null, null, null,
-                        "No row covers this lot", null, null),
-                new HeldAssetsView.Lot("OTHR", "ZERODHA", "Asha", 7, LocalDate.of(2026, 10, 1), "SHORT_TERM", ROW, 12, null, laterYear, null, null));
+                        "No row covers this lot", HeldLotNoteReason.OTHER, null, null),
+                new HeldAssetsView.Lot("OTHR", "ZERODHA", "Asha", 7, LocalDate.of(2026, 10, 1), "SHORT_TERM", ROW, 12, null, laterYear,
+                        HeldLotNoteReason.LATER_YEAR_HAS_NO_RULES, null, null));
         // HELD: long 10; short 5 + 3 = 8; no term 2
         assertThat(view.totals()).containsExactly(new HeldAssetsView.StockTotal("HELD", 10, 8, 2),
                 new HeldAssetsView.StockTotal("OTHR", 0, 7, 0));
@@ -203,7 +206,9 @@ class HeldAssetsViewServiceTest {
 
         // When / Then
         assertThatThrownBy(() -> service.view(EMAIL, "p1", Optional.empty(), Optional.empty()))
-                .isInstanceOf(BadRequestException.class).hasMessage("This profile names no account holder; name one of GET /api/v1/me/portfolio/account-holders");
+                .isInstanceOfSatisfying(ExplainedRefusalException.class, refused -> assertThat(refused.getFacts())
+                        .isEqualTo(new TradesTakenRefusal(TradesTakenRefusal.Reason.TAKES_NO_TRADES)))
+                .hasMessage("This profile names no account holder; name one of GET /api/v1/me/portfolio/account-holders");
     }
 
     /** W-650h: a lot stored as a share is read as what its instrument is, a fund's unit by the fund's shares. */
@@ -239,6 +244,7 @@ class HeldAssetsViewServiceTest {
         // Then
         assertThat(lot.term()).isNull();
         assertThat(lot.note()).contains("The fund FUND's holdings shares for 2026-2027 are not registered, nor are 2025-2026's");
+        assertThat(lot.noteReason()).isEqualTo(HeldLotNoteReason.FUND_SHARES_NOT_REGISTERED);
         assertThat(lot.estimatedFromYear()).isNull();
     }
 
@@ -309,6 +315,7 @@ class HeldAssetsViewServiceTest {
         // Then
         assertThat(lot.term()).isNull();
         assertThat(lot.note()).contains("The bond NCD's facts are not registered");
+        assertThat(lot.noteReason()).isEqualTo(HeldLotNoteReason.BOND_FACTS_NOT_REGISTERED);
     }
 
     @Test
@@ -349,5 +356,6 @@ class HeldAssetsViewServiceTest {
         assertThat(lot.monthsRead()).isNull();
         assertThat(lot.longTermFrom()).isNull();
         assertThat(lot.note()).isEqualTo("Short-term however long it is held: CG-TERM-UNIT-SPECIFIED deems it so");
+        assertThat(lot.noteReason()).isEqualTo(HeldLotNoteReason.ALWAYS_SHORT_TERM);
     }
 }

@@ -188,6 +188,7 @@ class FundSaleDraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(view.get("salesWithoutFacts")).hasSize(1);
         assertThat(view.at("/salesWithoutFacts/0/stockCode").asString()).isEqualTo(FUND);
         assertThat(view.at("/salesWithoutFacts/0/soldOn").asString()).isEqualTo("2026-09-01");
+        assertThat(view.at("/salesWithoutFacts/0/reason").asString()).isEqualTo("FUND_SHARES_NOT_REGISTERED");
     }
 
     private void shareSale() {
