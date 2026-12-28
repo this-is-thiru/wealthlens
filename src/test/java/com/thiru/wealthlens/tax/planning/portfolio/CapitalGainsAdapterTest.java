@@ -34,6 +34,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.MissingSaleFact;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.Charge;
@@ -41,6 +42,7 @@ import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.ChargeSide;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.workspace.ComputationRefusal;
 import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -138,7 +140,7 @@ class CapitalGainsAdapterTest {
     void inputFor_whenASaleLacksAFact_refusesWhatGainsForShows() {
         // Given
         SaleWithoutFacts sale = new SaleWithoutFacts(AssetType.MUTUAL_FUND, "FUND", TRANSFERRED_ON, 4, "FUND's shares are not registered",
-                MissingSaleFact.FUND_SHARES_NOT_REGISTERED, Optional.empty());
+                MissingSaleFact.FUND_SHARES_NOT_REGISTERED, Optional.of("sale-1"));
         when(capitalGainsSummaryService.summaryFor(anyString(), anyString(), any())).thenReturn(new CapitalGainsSummary(EMAIL,
                 "2025-2026", List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 100)), AS_OF, "trade_outcomes:ref",
                 Map.of(), List.of(), List.of(sale)));
@@ -150,7 +152,10 @@ class CapitalGainsAdapterTest {
         assertThat(gains.input().buckets()).hasSize(1);
         assertThat(gains.salesWithoutFacts()).containsExactly(sale);
         assertThatThrownBy(() -> adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("FUND's shares are not registered");
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("FUND's shares are not registered")
+                .extracting(refused -> ((ExplainedRefusalException) refused).getFacts()).isEqualTo(new ComputationRefusal(
+                        ComputationRefusal.Reason.FUND_SHARES_NOT_REGISTERED, Optional.of("FUND"), Optional.of(TRANSFERRED_ON),
+                        Optional.of("sale-1")));
     }
 
     /** W-762: a sale of nothing at no cost joins no bucket, so its name must not be read as the next one's. */

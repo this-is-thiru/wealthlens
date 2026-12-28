@@ -9,14 +9,17 @@ import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.service.IntradayTradesService;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.Charge;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.ChargeSide;
 import com.thiru.wealthlens.tax.engine.input.IntradayTrade;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.workspace.ComputationRefusal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -64,6 +67,8 @@ class IntradayTradesAdapterTest {
         // When / Then
         assertThatThrownBy(() -> adapter.tradesFor(EMAIL, HOLDER, TaxYearId.of(2026)))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("INFY on 2026-06-10 at ZERODHA are not squared off: 100.0 bought, 60.0 sold");
+                .hasMessageContaining("INFY on 2026-06-10 at ZERODHA are not squared off: 100.0 bought, 60.0 sold")
+                .extracting(refused -> ((ExplainedRefusalException) refused).getFacts()).isEqualTo(new ComputationRefusal(
+                        ComputationRefusal.Reason.SAME_DAY_TRADES_NOT_MATCHED, Optional.of("INFY"), Optional.of(DAY), Optional.empty()));
     }
 }

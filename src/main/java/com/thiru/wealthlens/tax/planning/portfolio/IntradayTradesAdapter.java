@@ -9,6 +9,7 @@ import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.Charge;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.ChargeSide;
 import com.thiru.wealthlens.tax.engine.input.IntradayTrade;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
+import com.thiru.wealthlens.tax.planning.workspace.ComputationRefusal;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -38,9 +39,7 @@ public class IntradayTradesAdapter {
 
     private static IntradayTrade engineTrade(IntradayTradeDay day) {
         if (!DoubleUtil.equal(day.quantityBought(), day.quantitySold())) {
-            throw new IllegalArgumentException("The intraday trades of " + day.stockCode() + " on " + day.tradedOn() + " at "
-                    + day.brokerName() + " are not squared off: " + day.quantityBought() + " bought, " + day.quantitySold()
-                    + " sold. Correct them, or record what was delivered as a delivery trade, so the year's tax can be computed");
+            throw ComputationRefusal.notMatched(day);
         }
         List<Charge> charges = new ArrayList<>(CapitalGainsAdapter.chargesOf(ChargeSide.ACQUISITION, day.acquisition()));
         charges.addAll(CapitalGainsAdapter.chargesOf(ChargeSide.TRANSFER, day.transfer()));

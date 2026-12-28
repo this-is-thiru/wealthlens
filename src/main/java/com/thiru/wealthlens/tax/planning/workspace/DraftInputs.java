@@ -168,7 +168,7 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
         /** @throws IllegalArgumentException if no due date is stated */
         public FilingFacts toFilingFacts() {
             if (dueDate == null) {
-                throw new IllegalArgumentException("A computation needs the draft's /filing/dueDate");
+                throw ComputationRefusal.noLastDayToFile();
             }
             return new FilingFacts(dueDate, Optional.ofNullable(furnishedOn), advanceTaxPaid,
                     taxAtSource == null ? Money.ZERO : taxAtSource, selfAssessmentPaid, declarations,

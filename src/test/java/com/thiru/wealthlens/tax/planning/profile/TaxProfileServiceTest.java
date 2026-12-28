@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AccountHolderRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.tax.engine.rules.condition.ResidentialStatus;
 import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
 import java.sql.SQLException;
@@ -57,7 +58,9 @@ class TaxProfileServiceTest {
         // When / Then
         assertThatThrownBy(() -> service.create(EMAIL, request("h1")))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessage("Another profile of this account already names this account holder");
+                .hasMessage("Another profile of this account already names this account holder")
+                .extracting(refused -> ((ExplainedRefusalException) refused).getFacts())
+                .isEqualTo(new ProfileRefusal(ProfileRefusal.Reason.HOLDER_TAKEN));
     }
 
     @Test
@@ -69,7 +72,9 @@ class TaxProfileServiceTest {
         // When / Then: ABCDE1234F masked is its first three letters, five X, then from the ninth character
         assertThatThrownBy(() -> service.create(EMAIL, request(null)))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessage("A profile already holds the PAN ABCXXXXX4F");
+                .hasMessage("A profile already holds the PAN ABCXXXXX4F")
+                .extracting(refused -> ((ExplainedRefusalException) refused).getFacts())
+                .isEqualTo(new ProfileRefusal(ProfileRefusal.Reason.PAN_ON_FILE));
     }
 
     @Test

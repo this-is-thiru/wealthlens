@@ -250,7 +250,7 @@ public class DraftService {
     public DraftView importInto(String email, String draftId, int expectedRevision, JsonNode patch, WorkbookImport imported) {
         owned(email, draftId);
         revisionRepository.findFirstByDraftIdAndImportedFromWorkbookSha256(draftId, imported.getWorkbookSha256()).ifPresent(earlier -> {
-            throw new BadRequestException("This workbook was already imported into the draft at revision " + earlier.getRevisionNumber());
+            throw DraftRefusal.alreadyImported(earlier.getRevisionNumber());
         });
         return save(email, draftId, expectedRevision, patch, Optional.of(imported));
     }
@@ -261,8 +261,8 @@ public class DraftService {
         revisionRepository.boundLockWaits(RACE_WAIT);
         FilingDraft draft = owned(email, draftId);
         if (!draft.getStatus().isEditable()) {
-            throw new DraftConflictException("A draft that is " + draft.getStatus() + " cannot be edited", view(draft),
-                    List.of());
+            throw new DraftConflictException(DraftConflictException.Reason.NOT_EDITABLE,
+                    "A draft that is " + draft.getStatus() + " cannot be edited", view(draft), List.of());
         }
         if (draft.getCurrentRevision() != expectedRevision) {
             throw stale(draft, expectedRevision, patch);
@@ -431,7 +431,7 @@ public class DraftService {
             throw new BadRequestException("A regime is elected only when acting on a draft");
         }
         if (!draft.getStatus().canBecome(request.status())) {
-            throw new BadRequestException("A draft that is " + draft.getStatus() + " cannot become " + request.status());
+            throw DraftRefusal.cannotFollow(draft.getStatus(), request.status());
         }
         if (request.regimeCode() != null) {
             requireOffered(draft, request.regimeCode());
@@ -485,7 +485,7 @@ public class DraftService {
      */
     @Transactional(readOnly = true)
     public DraftConflictException conflictAfterRace(String email, String draftId) {
-        return new DraftConflictException("Another save of this draft had not finished; read the draft and send again",
+        return new DraftConflictException(DraftConflictException.Reason.SAVE_NOT_FINISHED, "Another save of this draft had not finished; read the draft and send again",
                 view(owned(email, draftId)), List.of());
     }
 
@@ -497,8 +497,8 @@ public class DraftService {
         List<String> conflicting = pathsIn(patch).stream()
                 .filter(path -> changed.stream().anyMatch(other -> overlap(path, other)))
                 .toList();
-        return new DraftConflictException("This draft has moved on to revision " + current.getCurrentRevision(),
-                view(current), conflicting);
+        return new DraftConflictException(DraftConflictException.Reason.MOVED_ON,
+                "This draft has moved on to revision " + current.getCurrentRevision(), view(current), conflicting);
     }
 
     private static List<String> pathsIn(JsonNode patch) {

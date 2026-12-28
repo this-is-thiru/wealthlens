@@ -38,7 +38,7 @@ public class DraftReferences {
     public void requireNoneNamesFamilyMember(String profileId, String memberId) {
         requireNone(profileId, "family member", draft -> FamilyLinks.name(DraftInputsMapper.tree(draft.getInputsJson()), memberId));
         drafts.findByProfileId(profileId).stream().filter(this::namesFamilyByPosition).findFirst().ifPresent(draft -> {
-            throw new BadRequestException("The draft " + described(draft) + " or one of its earlier versions names family members by their"
+            throw ReferenceRefusal.of(ReferenceRefusal.Reason.NAMED_BY_PLACE, draft, "The draft " + described(draft) + " or one of its earlier versions names family members by their"
                     + " place in the list, so deleting one would make it name another; the family member is kept");
         });
     }
@@ -51,7 +51,7 @@ public class DraftReferences {
 
     private void requireNone(String profileId, String kind, Predicate<FilingDraft> names) {
         drafts.findByProfileId(profileId).stream().filter(names).findFirst().ifPresent(draft -> {
-            throw new BadRequestException("The draft " + described(draft) + " names this " + kind + ", so the " + kind + " is kept");
+            throw ReferenceRefusal.of(ReferenceRefusal.Reason.NAMED_BY_A_RETURN, draft, "The draft " + described(draft) + " names this " + kind + ", so the " + kind + " is kept");
         });
     }
 

@@ -108,6 +108,8 @@ class IntradayDraftIntegrationTest extends AbstractChargeAuditIntegrationTest {
         // Then
         assertThat(computed.getStatusCode()).as(computed.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(json(computed).get("detail").asString()).contains("INFY on " + DAY + " at ZERODHA are not squared off");
+        assertThat(json(computed).at("/refusal/reason").asString()).isEqualTo("SAME_DAY_TRADES_NOT_MATCHED");
+        assertThat(json(computed).at("/refusal/tradedOn").asString()).isEqualTo(DAY.toString());
         ResponseEntity<String> gains = get("/api/v1/me/tax/profiles/" + profileId() + "/capital-gains/2026");
         assertThat(gains.getStatusCode()).as(gains.getBody()).isEqualTo(HttpStatus.OK);
     }

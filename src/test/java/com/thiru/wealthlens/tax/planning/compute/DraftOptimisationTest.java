@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.tax.engine.api.Optimisation;
 import com.thiru.wealthlens.tax.engine.api.Optimisation.Change;
@@ -26,6 +27,10 @@ class DraftOptimisationTest {
             "NOTIFIED_PENSION_SCHEME", HrSupportLikelihood.EMPLOYER_DISCRETION,
             "RECOGNISED_PROVIDENT_FUND", HrSupportLikelihood.LOW));
 
+    private static final Map<String, String> NAMES = Map.of("HRA", "House rent allowance", "CONVEYANCE_ALLOWANCE", "Conveyance",
+            "NOTIFIED_PENSION_SCHEME", "NPS by the employer", "RECOGNISED_PROVIDENT_FUND", "Provident fund by the employer",
+            "BASIC", "Basic salary", "EMPLOYEE_NPS", "Your own NPS", "BONUS", "Bonus");
+
     private static Change change(String component) {
         return new Change(component, new ComponentFacts("SALARY", "CASH", List.of(), NONE), Money.ZERO, Money.TEN,
                 Optional.empty(), Money.ZERO);
@@ -46,7 +51,7 @@ class DraftOptimisationTest {
                 new Optimisation.Search(List.of("HRA"), 1, Optional.empty(), Optional.empty()));
 
         // When
-        DraftOptimisation view = DraftOptimisation.of(optimisation, TABLE);
+        DraftOptimisation view = DraftOptimisation.of(optimisation, TABLE, NAMES);
 
         // Then
         assertThat(view.optimisation()).isSameAs(optimisation);
@@ -54,5 +59,21 @@ class DraftOptimisationTest {
                 new HrSupport("HRA", HrSupportLikelihood.HIGH),
                 new HrSupport("CONVEYANCE_ALLOWANCE", HrSupportLikelihood.MEDIUM),
                 new HrSupport("NOTIFIED_PENSION_SCHEME", HrSupportLikelihood.EMPLOYER_DISCRETION));
+        // W-818: every amount it changes and the one it follows, and no other
+        assertThat(view.names()).containsOnlyKeys("HRA", "CONVEYANCE_ALLOWANCE", "NOTIFIED_PENSION_SCHEME", "RECOGNISED_PROVIDENT_FUND",
+                "BASIC", "EMPLOYEE_NPS").containsEntry("HRA", "House rent allowance").containsEntry("BASIC", "Basic salary");
+    }
+
+    @Test
+    void of_whenTheYearHasNoNameForAnAmount_failsNamingIt() {
+        // Given
+        Optimisation optimisation = new Optimisation(new Optimisation.Bill("NEW_TAX_REGIME", Money.TEN),
+                new Optimisation.Bill("NEW_TAX_REGIME", Money.ZERO),
+                new Optimisation.Changes(List.of(change("HRA")), List.of(), List.of(), List.of()), Money.ZERO,
+                new Optimisation.Search(List.of(), 1, Optional.empty(), Optional.empty()));
+
+        // When / Then
+        assertThatThrownBy(() -> DraftOptimisation.of(optimisation, TABLE, Map.of())).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("HRA");
     }
 }

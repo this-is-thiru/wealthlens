@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.tax.planning.jobs;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.tax.planning.workspace.DraftRefusal;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.FilingDraft;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +22,7 @@ public class DraftDeletion {
     public void delete(String email, String draftId) {
         FilingDraft draft = draftService.ownedDraft(email, draftId).draft();
         if (draft.getActedOnAt() != null) {
-            throw new BadRequestException("This draft was marked as filed, so it is kept: later years read from it. It can be archived");
+            throw DraftRefusal.filedIsKept();
         }
         draftRemoval.remove(draft);
     }
