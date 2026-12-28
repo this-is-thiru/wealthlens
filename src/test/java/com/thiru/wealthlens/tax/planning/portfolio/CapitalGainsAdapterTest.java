@@ -30,6 +30,7 @@ import com.thiru.wealthlens.portfolio.profitloss.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.profitloss.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeVenue;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.MissingSaleFact;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -136,7 +137,8 @@ class CapitalGainsAdapterTest {
     @Test
     void inputFor_whenASaleLacksAFact_refusesWhatGainsForShows() {
         // Given
-        SaleWithoutFacts sale = new SaleWithoutFacts(AssetType.MUTUAL_FUND, "FUND", TRANSFERRED_ON, 4, "FUND's shares are not registered");
+        SaleWithoutFacts sale = new SaleWithoutFacts(AssetType.MUTUAL_FUND, "FUND", TRANSFERRED_ON, 4, "FUND's shares are not registered",
+                MissingSaleFact.FUND_SHARES_NOT_REGISTERED, Optional.empty());
         when(capitalGainsSummaryService.summaryFor(anyString(), anyString(), any())).thenReturn(new CapitalGainsSummary(EMAIL,
                 "2025-2026", List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 100)), AS_OF, "trade_outcomes:ref",
                 Map.of(), List.of(), List.of(sale)));

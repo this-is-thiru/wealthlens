@@ -40,7 +40,7 @@ public class CapitalGainsViewService {
     /** @throws BadRequestException unless this profile is the account's and takes trades of its portfolio (W-485) */
     public CapitalGainsView view(String email, String profileId, int taxYearStart, Optional<LocalDate> heldAsOf) {
         TaxpayerProfile profile = taxProfileService.owned(email, profileId);
-        TradeHolder holder = profile.tradeHolder().orElseThrow(() -> new BadRequestException(HeldAssetsViewService.TAKES_NO_TRADES));
+        TradeHolder holder = profile.tradeHolder().orElseThrow(TradesTakenRefusal::noHolder);
         TaxYearId year = TaxYearId.of(taxYearStart);
         RegimeCode regime = taxLaw.defaultRegime(year);
         // The realised gains are the year's: nothing this view returns depends on today, so it reads on the year's last day (W-396c)
@@ -61,6 +61,7 @@ public class CapitalGainsViewService {
     /** A held lot as this view has always shown it; the note is the refusal only where the rows gave no term. */
     private static CapitalGainsView.HeldLot heldLot(HeldAssetsView.Lot lot) {
         return new CapitalGainsView.HeldLot(lot.stockCode(), lot.quantity(), lot.acquiredOn(), lot.term(), lot.termRow(),
-                lot.monthsRead(), lot.term() == null ? lot.note() : null, lot.estimatedFromYear());
+                lot.monthsRead(), lot.term() == null ? lot.note() : null, lot.term() == null ? lot.noteReason() : null,
+                lot.estimatedFromYear());
     }
 }

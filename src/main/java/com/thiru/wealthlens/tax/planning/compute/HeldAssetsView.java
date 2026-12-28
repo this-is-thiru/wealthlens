@@ -32,12 +32,14 @@ public record HeldAssetsView(LocalDate asOf, List<Lot> lots, List<StockTotal> to
      * @param monthsRead that row's holding period
      * @param longTermFrom the first day a sale is long-term; null where no term is given, or the year deciding it is not known
      * @param note why there is no term or no date, as a sentence; null where both are given
+     * @param noteReason the note as a code (W-816); null where there is no note
      * @param estimatedFromYear the earlier year, such as {@code 2025-2026}, whose fund shares were read since the year's own are not
      *     registered (W-650a): the term may change once they are; null where nothing was estimated
      * @param saleRoutes a gold bond's term each way it can leave the holder; null for any other asset
      */
     public record Lot(String stockCode, String broker, String accountHolder, double quantity, LocalDate acquiredOn, String term,
-            String termRow, Integer monthsRead, LocalDate longTermFrom, String note, String estimatedFromYear, SaleRoutes saleRoutes) {
+            String termRow, Integer monthsRead, LocalDate longTermFrom, String note, HeldLotNoteReason noteReason,
+            String estimatedFromYear, SaleRoutes saleRoutes) {
     }
 
     /**
@@ -47,7 +49,8 @@ public record HeldAssetsView(LocalDate asOf, List<Lot> lots, List<StockTotal> to
     }
 
     /** What the rows give one route; each part as {@link Lot} gives it. */
-    public record RouteTerm(String term, String termRow, Integer monthsRead, LocalDate longTermFrom, String note) {
+    public record RouteTerm(String term, String termRow, Integer monthsRead, LocalDate longTermFrom, String note,
+            HeldLotNoteReason noteReason) {
     }
 
     /**

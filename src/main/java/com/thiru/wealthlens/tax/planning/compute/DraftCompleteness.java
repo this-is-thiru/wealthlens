@@ -32,6 +32,7 @@ public record DraftCompleteness(LocalDate asOf, String regime, int revision, Lis
      * One thing the draft does not yet reflect.
      *
      * @param rule the row it counts under, or the rows a filling run raised, joined by " + "
+     * @param plainName what a page calls that rule, or each of those rules (W-813)
      * @param direction whether entering it lowers the tax or raises it
      * @param counted what the row allows as the draft stands
      * @param room what entering it could add under the row
@@ -39,7 +40,7 @@ public record DraftCompleteness(LocalDate asOf, String regime, int revision, Lis
      * @param location for HRA with no home entered, the location the figure assumes; empty otherwise
      * @param worth the change in tax entering it would make, measured by a second run
      */
-    public record Item(String rule, Direction direction, Money counted, Money room, Optional<Money> rentNeeded,
+    public record Item(String rule, String plainName, Direction direction, Money counted, Money room, Optional<Money> rentNeeded,
             Optional<String> location, Money worth) {
     }
 

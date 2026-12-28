@@ -28,16 +28,16 @@ class DraftOnboardingServiceTest {
     private static final DraftOnboardingService SERVICE = new DraftOnboardingService(null, null,
             new DraftCompletenessService(null, null, LAW, OPTIMISER, null, null), null, null);
 
-    private static final DraftCompleteness.Item RENT = new DraftCompleteness.Item("SAL-HOUSE-RENT-ALLOWANCE",
+    private static final DraftCompleteness.Item RENT = new DraftCompleteness.Item("SAL-HOUSE-RENT-ALLOWANCE", "House rent allowance",
             DraftCompleteness.Direction.REDUCES, Money.ZERO, Money.of("400000"), Optional.of(Money.of("500000")),
             Optional.of("ANY_OTHER_PLACE"), Money.of("119600"));
 
     private static final List<DraftCompleteness.Item> ROOMS = List.of(
-            new DraftCompleteness.Item("DED-SCHEDULE-XV", DraftCompleteness.Direction.REDUCES, Money.ZERO,
+            new DraftCompleteness.Item("DED-SCHEDULE-XV", "Savings and payments under Schedule XV", DraftCompleteness.Direction.REDUCES, Money.ZERO,
                     Money.of("150000"), Optional.empty(), Optional.empty(), Money.of("46800")),
-            new DraftCompleteness.Item("DED-NPS-OWN", DraftCompleteness.Direction.REDUCES, Money.ZERO,
+            new DraftCompleteness.Item("DED-NPS-OWN", "Your own pension contribution", DraftCompleteness.Direction.REDUCES, Money.ZERO,
                     Money.of("50000"), Optional.empty(), Optional.empty(), Money.of("15600")),
-            new DraftCompleteness.Item("DED-HEALTH-FAMILY", DraftCompleteness.Direction.REDUCES, Money.ZERO,
+            new DraftCompleteness.Item("DED-HEALTH-FAMILY", "Health insurance and care for you and your family", DraftCompleteness.Direction.REDUCES, Money.ZERO,
                     Money.of("25000"), Optional.empty(), Optional.empty(), Money.of("7800")));
 
     @Test
@@ -74,7 +74,7 @@ class DraftOnboardingServiceTest {
                 DraftCompletenessServiceTest.inputs("FIRST_SCHEDULE_RATES"), ais);
 
         // Then
-        assertThat(steps.get(4).items()).containsExactly(new DraftCompleteness.Item("OS-DIVIDEND",
+        assertThat(steps.get(4).items()).containsExactly(new DraftCompleteness.Item("OS-DIVIDEND", "Dividends",
                 DraftCompleteness.Direction.RAISES, Money.ZERO, Money.of("10000"), Optional.empty(), Optional.empty(),
                 Money.of("3120")));
         assertThat(steps.get(4).notMeasured()).isEmpty();

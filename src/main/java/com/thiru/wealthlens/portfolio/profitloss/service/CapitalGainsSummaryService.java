@@ -37,6 +37,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.portfolio.trade.dto.ShareEvidence;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeVenue;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.MissingSaleFact;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
@@ -283,18 +284,20 @@ public class CapitalGainsSummaryService {
         if (facts.isFund(row) && facts.fundSharesOf(row).isEmpty()) {
             return Optional.of(saleWithoutFacts(row, "The fund " + row.getStockCode() + " was sold in " + year.label() + " but its"
                     + " holdings shares for that year are not registered, so whether its units are equity-oriented or a"
-                    + " Specified Mutual Fund's is unknown; register them at POST /api/v1/admin/portfolio/instrument-fund-shares"));
+                    + " Specified Mutual Fund's is unknown; register them at POST /api/v1/admin/portfolio/instrument-fund-shares",
+                    MissingSaleFact.FUND_SHARES_NOT_REGISTERED));
         }
         if (row.getAssetType() == AssetType.BOND && facts.bondFactsOf(row).isEmpty()) {
             return Optional.of(saleWithoutFacts(row, "The bond " + row.getStockCode() + " was sold but its facts are not registered, so"
                     + " whether it is listed or a market-linked debenture is unknown; confirm the instrument with them at "
-                    + InstrumentAliasService.CONFIRMATION_ROUTE));
+                    + InstrumentAliasService.CONFIRMATION_ROUTE, MissingSaleFact.BOND_FACTS_NOT_REGISTERED));
         }
         return Optional.empty();
     }
 
-    private static SaleWithoutFacts saleWithoutFacts(TradeOutcomeEntity row, String missing) {
-        return new SaleWithoutFacts(row.getAssetType(), row.getStockCode(), BucketKey.transferredOnOf(row), row.getSellQuantity(), missing);
+    private static SaleWithoutFacts saleWithoutFacts(TradeOutcomeEntity row, String missing, MissingSaleFact reason) {
+        return new SaleWithoutFacts(row.getAssetType(), row.getStockCode(), BucketKey.transferredOnOf(row), row.getSellQuantity(), missing,
+                reason, Optional.ofNullable(row.getSourceSellTransactionId()));
     }
 
     /** What is on file of the instruments sold in one year, by stock code; a kind only of those traded as a share. */
@@ -333,7 +336,8 @@ public class CapitalGainsSummaryService {
             double quantity = sale.stream().mapToDouble(TradeOutcomeEntity::getSellQuantity).sum();
             return new SaleWithoutFacts(first.getAssetType(), first.getStockCode(), BucketKey.transferredOnOf(first), quantity,
                     "The sale of " + SaleShortfall.wholeOrDecimal(quantity) + " " + first.getStockCode() + " on " + first.getSellDate()
-                            + " rests on an opening of unknown cost; state its cost to compute this year");
+                            + " rests on an opening of unknown cost; state its cost to compute this year",
+                    MissingSaleFact.COST_NOT_KNOWN, Optional.ofNullable(first.getSourceSellTransactionId()));
         }).toList();
     }
 
@@ -364,7 +368,8 @@ public class CapitalGainsSummaryService {
         return new SaleWithoutFacts(first.getAssetType(), first.getStockCode(), BucketKey.transferredOnOf(first),
                 sale.stream().mapToDouble(TradeOutcomeEntity::getSellQuantity).sum(), "The sale of " + first.getStockCode() + " on "
                 + first.getSellDate() + " bore charges recorded without a breakdown, ₹" + bought + " on its purchase and ₹" + sold
-                + " on its sale, so which of them reduce the gain is unknown" + where);
+                + " on its sale, so which of them reduce the gain is unknown" + where,
+                MissingSaleFact.CHARGES_WITHOUT_BREAKDOWN, Optional.ofNullable(first.getSourceSellTransactionId()));
     }
 
     private static boolean withoutBreakup(TradeOutcomeEntity row) {

@@ -82,14 +82,14 @@ public class DraftCompletenessService {
     /** The Chapter VIII rooms worth something, ranked as {@link #items} ranks; onboarding's step 4 (W-122a C3a). */
     List<DraftCompleteness.Item> deductionRooms(EngineInputs inputs) {
         return ranked(taxOptimiser.priceDeductionRoom(inputs).stream().map(room -> new DraftCompleteness.Item(room.rule(),
-                DraftCompleteness.Direction.REDUCES, room.counted(), room.room(), Optional.empty(), Optional.empty(),
+                nameOf(inputs, room.rule()), DraftCompleteness.Direction.REDUCES, room.counted(), room.room(), Optional.empty(), Optional.empty(),
                 room.taxSaved())));
     }
 
     /** The rent room, where it is worth something; onboarding's step 2 (W-122a C3a). */
     List<DraftCompleteness.Item> rentRoom(EngineInputs inputs) {
         return ranked(taxOptimiser.priceRentRoom(inputs).stream().map(rent -> new DraftCompleteness.Item(rent.rule(),
-                DraftCompleteness.Direction.REDUCES, rent.counted(), rent.room(), Optional.of(rent.rentNeeded()),
+                nameOf(inputs, rent.rule()), DraftCompleteness.Direction.REDUCES, rent.counted(), rent.room(), Optional.of(rent.rentNeeded()),
                 rent.location(), rent.taxSaved())));
     }
 
@@ -130,11 +130,15 @@ public class DraftCompletenessService {
             if (entry.getValue().isGreaterThan(enteredTotal)) {
                 Money omitted = entry.getValue().minus(enteredTotal);
                 Money worth = taxOptimiser.priceOmittedIncome(inputs, kind, omitted);
-                raises.add(new DraftCompleteness.Item(rulesByKind.get(kind), DraftCompleteness.Direction.RAISES, enteredTotal,
-                        omitted, Optional.empty(), Optional.empty(), worth));
+                raises.add(new DraftCompleteness.Item(rulesByKind.get(kind), nameOf(inputs, rulesByKind.get(kind)),
+                        DraftCompleteness.Direction.RAISES, enteredTotal, omitted, Optional.empty(), Optional.empty(), worth));
             }
         }
         return ranked(raises.stream());
+    }
+
+    private String nameOf(EngineInputs inputs, String rule) {
+        return taxLaw.ruleName(inputs.taxYear(), rule);
     }
 
     private static List<DraftCompleteness.Item> ranked(Stream<DraftCompleteness.Item> items) {

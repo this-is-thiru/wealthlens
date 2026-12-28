@@ -57,7 +57,7 @@ public record AllocationSpace(EngineInputs base, Moves moves, ComponentCode resi
             throw new IllegalArgumentException("An allocation space needs the inputs, the moves, the residual component"
                     + " and a cash floor");
         }
-        if (moves.movableFunds().contains(EmployerFund.RECOGNISED_PROVIDENT_FUND)) {
+        if (!moves.movableFunds().stream().allMatch(AllocationSpace::canMove)) {
             throw new IllegalArgumentException("The employer's provident fund contribution follows basic pay (A2.2 C8):"
                     + " name BASIC movable, and the contribution follows it");
         }
@@ -73,6 +73,11 @@ public record AllocationSpace(EngineInputs base, Moves moves, ComponentCode resi
                     + verificationBreadth);
         }
         requireTerms(providentFundTerms);
+    }
+
+    /** Whether a fund may be named movable; the provident fund may not, since its contribution follows basic pay (A2.2 C8). */
+    public static boolean canMove(EmployerFund fund) {
+        return fund != EmployerFund.RECOGNISED_PROVIDENT_FUND;
     }
 
     private static void requireTerms(ProvidentFundTerms providentFundTerms) {

@@ -57,14 +57,14 @@ class DraftCompletenessServiceTest {
 
         // Then
         assertThat(items).containsExactly(
-                new DraftCompleteness.Item("SAL-HOUSE-RENT-ALLOWANCE", DraftCompleteness.Direction.REDUCES, Money.ZERO,
+                new DraftCompleteness.Item("SAL-HOUSE-RENT-ALLOWANCE", "House rent allowance", DraftCompleteness.Direction.REDUCES, Money.ZERO,
                         Money.of("400000"), Optional.of(Money.of("500000")), Optional.of("ANY_OTHER_PLACE"),
                         Money.of("119600")),
-                new DraftCompleteness.Item("DED-SCHEDULE-XV", DraftCompleteness.Direction.REDUCES, Money.ZERO,
+                new DraftCompleteness.Item("DED-SCHEDULE-XV", "Savings and payments under Schedule XV", DraftCompleteness.Direction.REDUCES, Money.ZERO,
                         Money.of("150000"), Optional.empty(), Optional.empty(), Money.of("46800")),
-                new DraftCompleteness.Item("DED-NPS-OWN", DraftCompleteness.Direction.REDUCES, Money.ZERO,
+                new DraftCompleteness.Item("DED-NPS-OWN", "Your own pension contribution", DraftCompleteness.Direction.REDUCES, Money.ZERO,
                         Money.of("50000"), Optional.empty(), Optional.empty(), Money.of("15600")),
-                new DraftCompleteness.Item("DED-HEALTH-FAMILY", DraftCompleteness.Direction.REDUCES, Money.ZERO,
+                new DraftCompleteness.Item("DED-HEALTH-FAMILY", "Health insurance and care for you and your family", DraftCompleteness.Direction.REDUCES, Money.ZERO,
                         Money.of("25000"), Optional.empty(), Optional.empty(), Money.of("7800")));
     }
 
@@ -91,9 +91,9 @@ class DraftCompletenessServiceTest {
 
         // Then — dividend 10,000 → 3,120; savings interest 20,000 less 10,000 s.153 → 10,000 taxable → 3,120
         assertThat(omitted).containsExactly(
-                new DraftCompleteness.Item("OS-DIVIDEND", DraftCompleteness.Direction.RAISES, Money.ZERO, Money.of("10000"),
+                new DraftCompleteness.Item("OS-DIVIDEND", "Dividends", DraftCompleteness.Direction.RAISES, Money.ZERO, Money.of("10000"),
                         Optional.empty(), Optional.empty(), Money.of("3120")),
-                new DraftCompleteness.Item("OS-INTEREST", DraftCompleteness.Direction.RAISES, Money.ZERO, Money.of("20000"),
+                new DraftCompleteness.Item("OS-INTEREST", "Interest income", DraftCompleteness.Direction.RAISES, Money.ZERO, Money.of("20000"),
                         Optional.empty(), Optional.empty(), Money.of("3120")));
     }
 
@@ -115,7 +115,7 @@ class DraftCompletenessServiceTest {
 
         // Then
         assertThat(omitted).containsExactly(
-                new DraftCompleteness.Item("OS-DIVIDEND", DraftCompleteness.Direction.RAISES, Money.of("4000"), Money.of("6000"),
+                new DraftCompleteness.Item("OS-DIVIDEND", "Dividends", DraftCompleteness.Direction.RAISES, Money.of("4000"), Money.of("6000"),
                         Optional.empty(), Optional.empty(), Money.of("1872")));
     }
 
