@@ -357,7 +357,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(refused.getBody()).contains("/filing/dueDate");
+        assertThat(refused.getBody()).contains("/filing/dueDate").contains("\"reason\":\"LAST_DAY_TO_FILE_NOT_ENTERED\"");
     }
 
     @Test
@@ -846,6 +846,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         assertThat(view.get("search").get("verified").toString()).isEqualTo("[\"HRA\"]");
         // W-238f: the owner's table gives HRA HIGH (D-495)
         assertThat(body.get("hrSupport").toString()).isEqualTo("[{\"name\":\"HRA\",\"likelihood\":\"HIGH\"}]");
+        assertThat(body.get("names").toString()).isEqualTo("{\"HRA\":\"House rent allowance\"}");
         assertThat(filingDraftRepository.findAll().getFirst().getCurrentRevision()).isEqualTo(1);
         assertThat(draftComputationRepository.findAll()).isEmpty();
     }

@@ -204,7 +204,8 @@ class SalaryImportIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(again.getBody()).contains("This workbook was already imported into the draft at revision " + importedAt);
+        assertThat(again.getBody()).contains("This workbook was already imported into the draft at revision " + importedAt)
+                .contains("\"reason\":\"WORKBOOK_ALREADY_IMPORTED\"", "\"revision\":" + importedAt);
     }
 
     @Test

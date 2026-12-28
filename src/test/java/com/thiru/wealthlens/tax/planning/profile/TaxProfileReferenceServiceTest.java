@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.tax.planning.enums.EmployerType;
 import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
 import java.sql.SQLException;
@@ -53,7 +54,9 @@ class TaxProfileReferenceServiceTest {
         assertThatThrownBy(() -> service.createEmployer("user@example.com", "p1",
                 new EmployerRequest("Acme", "BLRA12345B", null, EmployerType.PRIVATE, null, null)))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessage("This profile already holds an employer with that TAN");
+                .hasMessage("This profile already holds an employer with that TAN")
+                .extracting(refused -> ((ExplainedRefusalException) refused).getFacts())
+                .isEqualTo(new ProfileRefusal(ProfileRefusal.Reason.EMPLOYER_ON_FILE));
     }
 
     @Test

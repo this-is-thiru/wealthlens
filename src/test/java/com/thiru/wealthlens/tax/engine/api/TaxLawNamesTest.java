@@ -8,8 +8,10 @@ import com.thiru.wealthlens.tax.engine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.tax.engine.rules.timeline.ShippedRulePacks;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -39,6 +41,19 @@ class TaxLawNamesTest {
     void ruleName_whenTwoRulesAreJoined_namesBoth() {
         assertThat(LAW.ruleName(TaxYearId.of(2026), "DED-HEALTH-FAMILY + DED-HEALTH-PARENTS"))
                 .isEqualTo("Health insurance and care for you and your family and Health insurance and care for your parents");
+    }
+
+    /** W-818: an answer of the pay change names whatever may move, and the provident fund that follows basic pay. */
+    @Test
+    void payNames_whenAYearShips_nameEveryAmountThatMayMove() {
+        assertThat(YEARS).isNotEmpty().allSatisfy(year -> {
+            PayChoices choices = LAW.payChoices(year);
+            assertThat(LAW.payNames(year).keySet()).containsAll(Stream.of(choices.pay(), choices.funds(), choices.contributions())
+                    .flatMap(List::stream).map(PayChoices.Choice::code).toList()).contains("RECOGNISED_PROVIDENT_FUND");
+        });
+        // exec/components/BASIC.json and exec/funds/RECOGNISED_PROVIDENT_FUND.json
+        assertThat(LAW.payNames(TaxYearId.of(2026))).containsEntry("BASIC", "Basic salary")
+                .containsEntry("RECOGNISED_PROVIDENT_FUND", "The employer's contribution to a recognised provident fund");
     }
 
     @Test

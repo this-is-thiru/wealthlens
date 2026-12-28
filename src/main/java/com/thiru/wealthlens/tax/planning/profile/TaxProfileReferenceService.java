@@ -166,7 +166,7 @@ public class TaxProfileReferenceService {
             return repository.saveAndFlush(record);
         } catch (DataIntegrityViolationException e) {
             if (record instanceof Employer && String.valueOf(e.getMostSpecificCause().getMessage()).contains(EMPLOYER_TAN_INDEX)) {
-                throw new BadRequestException("This profile already holds an employer with that TAN");
+                throw ProfileRefusal.of(ProfileRefusal.Reason.EMPLOYER_ON_FILE, "This profile already holds an employer with that TAN");
             }
             throw e;
         }

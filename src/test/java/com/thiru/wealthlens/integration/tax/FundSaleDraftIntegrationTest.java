@@ -165,6 +165,10 @@ class FundSaleDraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(computed.getStatusCode()).as(computed.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(JSON.readTree(computed.getBody()).get("detail").asString())
                 .contains("The fund " + FUND + " was sold in 2026-2027").contains("not registered");
+        JsonNode refusal = JSON.readTree(computed.getBody()).get("refusal");
+        assertThat(refusal.get("reason").asString()).isEqualTo("FUND_SHARES_NOT_REGISTERED");
+        assertThat(refusal.get("stockCode").asString()).isEqualTo(FUND);
+        assertThat(refusal.get("tradedOn").asString()).isEqualTo("2026-09-01");
     }
 
     /** W-650a: one fund without its shares no longer hides the year's other sales; the draft above still refuses. */

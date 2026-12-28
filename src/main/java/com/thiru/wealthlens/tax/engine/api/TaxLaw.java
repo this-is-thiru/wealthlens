@@ -181,6 +181,18 @@ public class TaxLaw {
                 componentsOf(pack, year, ComponentKind.EMPLOYEE_CONTRIBUTION));
     }
 
+    /**
+     * What a page calls each part of pay, own contribution and employer's fund of the year, by its code (W-818).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Map<String, String> payNames(TaxYearId year) {
+        RulePack pack = pack(year);
+        return Stream.concat(pack.components().values().stream().map(part -> new PayChoices.Choice(part.code().value(), part.displayName())),
+                        pack.funds().values().stream().map(fund -> new PayChoices.Choice(fund.code().value(), fund.displayName())))
+                .collect(Collectors.toUnmodifiableMap(PayChoices.Choice::code, PayChoices.Choice::displayName));
+    }
+
     private static List<PayChoices.Choice> componentsOf(RulePack pack, TaxYearId year, ComponentKind kind) {
         return pack.components().values().stream().filter(component -> component.kind() == kind && component.lifecycle().isLiveIn(year))
                 .map(component -> new PayChoices.Choice(component.code().value(), component.displayName()))

@@ -30,6 +30,7 @@ import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.Valuation;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.workspace.ComputationRefusal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -92,7 +93,7 @@ public class CapitalGainsAdapter {
     public CapitalGainsInput inputFor(String email, TradeHolder holder, TaxYearId year) {
         PortfolioGains gains = gainsFor(email, holder, year);
         if (!gains.salesWithoutFacts().isEmpty()) {
-            throw new IllegalArgumentException(gains.salesWithoutFacts().getFirst().missing());
+            throw ComputationRefusal.of(gains.salesWithoutFacts().getFirst());
         }
         return gains.input();
     }

@@ -59,7 +59,7 @@ class DraftSaveRetryTest {
     @Test
     void patch_whenEveryAttemptCollides_answersThatTheOtherSaveHadNotFinished() {
         // Given — the first attempt and the policy's five re-runs all collide
-        DraftConflictException unfinished = new DraftConflictException("had not finished", null, List.of());
+        DraftConflictException unfinished = new DraftConflictException(DraftConflictException.Reason.SAVE_NOT_FINISHED, "had not finished", null, List.of());
         when(draftService.patch(EMAIL, DRAFT, 0, PATCH)).thenThrow(new DataIntegrityViolationException("write conflict"));
         when(draftService.conflictAfterRace(EMAIL, DRAFT)).thenReturn(unfinished);
 
@@ -75,7 +75,7 @@ class DraftSaveRetryTest {
     @Test
     void patch_whenEveryAttemptTimesOutWaitingOnTheOtherSave_answersThatItHadNotFinished() {
         // Given — W-337f: under PostgreSQL the loser waits on the winner's row until its lock timeout
-        DraftConflictException unfinished = new DraftConflictException("had not finished", null, List.of());
+        DraftConflictException unfinished = new DraftConflictException(DraftConflictException.Reason.SAVE_NOT_FINISHED, "had not finished", null, List.of());
         when(draftService.patch(EMAIL, DRAFT, 0, PATCH)).thenThrow(new CannotAcquireLockException("lock timeout"));
         when(draftService.conflictAfterRace(EMAIL, DRAFT)).thenReturn(unfinished);
 
@@ -91,7 +91,7 @@ class DraftSaveRetryTest {
     @Test
     void patch_whenTheDraftHasMovedOn_answersAtOnceWithoutSavingAgain() {
         // Given
-        DraftConflictException stale = new DraftConflictException("moved on", null, List.of("/entered/employments/-"));
+        DraftConflictException stale = new DraftConflictException(DraftConflictException.Reason.MOVED_ON, "moved on", null, List.of("/entered/employments/-"));
         when(draftService.patch(EMAIL, DRAFT, 0, PATCH)).thenThrow(stale);
 
         // When

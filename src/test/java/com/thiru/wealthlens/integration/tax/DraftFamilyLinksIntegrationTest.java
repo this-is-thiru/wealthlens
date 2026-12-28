@@ -134,7 +134,7 @@ class DraftFamilyLinksIntegrationTest extends AbstractIntegrationTest {
 
         // Then — the draft still names Bala, now the only member
         assertThat(named.getStatusCode().value()).isEqualTo(400);
-        assertThat(named.getBody()).contains("Mine").contains("names this family member");
+        assertThat(named.getBody()).contains("Mine").contains("names this family member").contains("\"reason\":\"NAMED_BY_A_RETURN\"");
         assertThat(unnamed.getStatusCode().value()).as(unnamed.getBody()).isEqualTo(200);
         assertThat(coveredBy(draftId).get(0).asString()).isEqualTo(memberId("Bala"));
         assertThat(familyMemberRepository.findAll()).hasSize(1);
@@ -159,7 +159,7 @@ class DraftFamilyLinksIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(refused.getStatusCode().value()).isEqualTo(400);
-        assertThat(refused.getBody()).contains("Mine").contains("by their place in the list");
+        assertThat(refused.getBody()).contains("Mine").contains("by their place in the list").contains("\"reason\":\"NAMED_BY_PLACE\"");
         assertThat(familyMemberRepository.findAll()).hasSize(2);
     }
 

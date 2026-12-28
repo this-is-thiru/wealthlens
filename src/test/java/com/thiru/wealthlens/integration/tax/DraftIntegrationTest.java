@@ -438,6 +438,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
 
         // Then — T11-6
         assertThat(frozen.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(frozen.getBody()).contains("\"reason\":\"NOT_EDITABLE\"");
         assertThat(revisions.findAll()).hasSize(1);
     }
 
@@ -454,8 +455,12 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void changeStatus_whenTheMoveIsNotInTheLifeCycle_expected400() {
-        // When / Then — straight from DRAFT to filed
-        assertThat(status("{\"status\": \"ACTED_ON\"}").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        // When — straight from DRAFT to filed
+        ResponseEntity<String> refused = status("{\"status\": \"ACTED_ON\"}");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("\"reason\":\"STATUS_CANNOT_FOLLOW\"");
     }
 
     @Test
@@ -536,7 +541,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(whileFiled.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(whileFiled.getBody()).contains("This draft was marked as filed, so it is kept");
+        assertThat(whileFiled.getBody()).contains("This draft was marked as filed, so it is kept").contains("\"reason\":\"FILED_IS_KEPT\"");
         assertThat(onceArchived.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(drafts.findAll()).hasSize(1);
         assertThat(revisions.findAll()).hasSize(1);
@@ -592,7 +597,8 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(refused.getBody()).contains("As per Form 16").contains("2026-27").contains("names this " + kind);
+        assertThat(refused.getBody()).contains("As per Form 16").contains("2026-27").contains("names this " + kind)
+                .contains("\"reason\":\"NAMED_BY_A_RETURN\"", "\"draftId\":\"" + draftId + "\"", "\"label\":\"As per Form 16\"", "\"taxYearStart\":2026");
         assertThat(deleted.getStatusCode()).as(deleted.getBody()).isEqualTo(HttpStatus.OK);
         assertThat(call(HttpMethod.GET, OWNER, path, null, null).getBody()).isEqualTo("[]");
     }
@@ -751,7 +757,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(answer.getBody()).contains("moved on to revision 1", "\"conflictingPaths\":[\"/entered/employments/-\"]");
+        assertThat(answer.getBody()).contains("moved on to revision 1", "\"reason\":\"MOVED_ON\"", "\"conflictingPaths\":[\"/entered/employments/-\"]");
         assertThat(revisions.findAll()).hasSize(2);
     }
 
@@ -772,7 +778,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(answer.getBody()).contains("Another save of this draft had not finished; read the draft and send again")
+        assertThat(answer.getBody()).contains("Another save of this draft had not finished; read the draft and send again", "\"reason\":\"SAVE_NOT_FINISHED\"")
                 .doesNotContain("moved on to revision");
         assertThat(revisions.findAll()).hasSize(2);
     }

@@ -231,7 +231,7 @@ public class DraftComputationService {
                 assembler.assemble(email, owned, regime, LocalDate.now(clock)).inputs(), request.moves(),
                 request.residualCode(), request.cashFloorRupees(), breadth,
                 request.providentFundTerms()));
-        return DraftOptimisation.of(optimisation, hrSupportTable);
+        return DraftOptimisation.of(optimisation, hrSupportTable, taxLaw.payNames(TaxYearId.of(year)));
     }
 
     /**

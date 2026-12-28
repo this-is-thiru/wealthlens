@@ -132,10 +132,11 @@ public class TaxProfileService {
         } catch (DataIntegrityViolationException e) {
             String refusal = String.valueOf(e.getMostSpecificCause().getMessage());
             if (refusal.contains(HOLDER_INDEX)) {
-                throw new BadRequestException(HOLDER_TAKEN);
+                throw ProfileRefusal.of(ProfileRefusal.Reason.HOLDER_TAKEN, HOLDER_TAKEN);
             }
             if (refusal.contains(PAN_INDEX)) {
-                throw new BadRequestException("A profile already holds the PAN " + new Pan(profile.getPan()).masked());
+                throw ProfileRefusal.of(ProfileRefusal.Reason.PAN_ON_FILE,
+                        "A profile already holds the PAN " + new Pan(profile.getPan()).masked());
             }
             throw e;
         }
