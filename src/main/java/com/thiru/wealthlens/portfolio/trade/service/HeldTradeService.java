@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.StockTradesWaitingRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.WaitingTradesRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.HeldTradeSource;
@@ -25,7 +26,6 @@ import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
@@ -519,8 +519,13 @@ public class HeldTradeService {
     @Transactional(readOnly = true)
     public void requireNoneOpenFor(UserMail userMail, String stockCode, BrokerName brokerName, String accountHolderId) {
         if (hasOpenFor(userMail, stockCode, brokerName, accountHolderId)) {
-            throw new BadRequestException(stockCode + " with " + brokerName + " for this account holder has trades held for"
-                    + " your answer (" + PENDING_TRADES_ROUTE + "); answer them before recording another");
+            List<String> waiting = pendingTradeRepository
+                    .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeInOrderByExecutedAtAscFileRowAsc(
+                            userMail.getEmail(), stockCode, brokerName, accountHolderId, PendingTradeStatus.PENDING, HELD_REASONS)
+                    .stream().map(PendingTradeEntity::getId).toList();
+            throw new ExplainedRefusalException(stockCode + " with " + brokerName + " for this account holder has trades held for"
+                    + " your answer (" + PENDING_TRADES_ROUTE + "); answer them before recording another",
+                    new StockTradesWaitingRefusal(WaitingTradesReason.TRADES_WAITING, stockCode, brokerName, accountHolderId, waiting));
         }
     }
 

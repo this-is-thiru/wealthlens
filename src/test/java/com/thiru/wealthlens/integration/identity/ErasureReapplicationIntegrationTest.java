@@ -280,7 +280,8 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         reapply("{}", "SUPER_USER").expectStatus().isEqualTo(400);
-        reapplySince("2028-06-12T09:00:01").expectStatus().isEqualTo(400);
+        reapplySince("2028-06-12T09:00:01").expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("SNAPSHOT_TIME_IN_FUTURE");
     }
 
     @Test

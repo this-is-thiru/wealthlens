@@ -62,9 +62,10 @@ public class GrievanceService {
 
     public GrievanceReceipt answer(String grievanceId, GrievanceStatement statement) {
         Grievance grievance = repository.findById(grievanceId)
-                .orElseThrow(() -> new BadRequestException("No grievance " + grievanceId));
+                .orElseThrow(() -> PrivacyRefusal.of(PrivacyRefusal.Reason.NO_SUCH_GRIEVANCE, "No grievance " + grievanceId));
         if (grievance.getAnsweredAt() != null) {
-            throw new BadRequestException("Grievance " + grievanceId + " was answered at " + grievance.getAnsweredAt());
+            throw PrivacyRefusal.at(PrivacyRefusal.Reason.GRIEVANCE_ALREADY_ANSWERED, grievance.getAnsweredAt(),
+                    "Grievance " + grievanceId + " was answered at " + grievance.getAnsweredAt());
         }
         grievance.setAnswer(required(statement, "an answer"));
         grievance.setAnsweredAt(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));

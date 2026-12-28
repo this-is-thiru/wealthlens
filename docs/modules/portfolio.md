@@ -37,7 +37,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
-| `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text | `trade/controller/PortfolioController.java:38` – `:41`; V2 (§5) |
+| `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text; while trades of its stock, broker and holder wait for an answer, 400 with `refusal`: `TRADES_WAITING`, the stock and `pendingTradeIds` (W-829) | `trade/controller/PortfolioController.java:38` – `:41`; V2 (§5) |
 | `POST /api/v1/me/portfolio/transactions/uploads?quarter=` | me | an Excel `file` → text: recorded, repeated | `PortfolioController.java:47` – `:51`; `trade/service/PortfolioService.java:276` – `:305` |
 | `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, an Upstox statement or a Fyers CSV), `brokerName`, `accountHolderId` (absent: the own holder), `exchangeName` (Fyers only), repeatable `ipoCreditDate` (`SYMBOL:yyyy-MM-dd`, each Zerodha IPO row's depository credit date) → text: recorded, already recorded, held (a row of any kind whose stock is not on file, W-650d); IPO credits counted apart | `importing/controller/BrokerImportController.java`; `importing/service/BrokerTradebookImport.java`, `importing/service/BrokerCreditImport.java`, `importing/service/parser/ZerodhaTradebook.java` (W-440c1, W-540l2) |
 | `POST /api/v1/me/portfolio/tradebook-checks` | me | `file`, `brokerName`, `accountHolderId`, `exchangeName` as an import takes them → `TradebookCheck`: each trade, and whether it is already recorded; records nothing (W-725) | `BrokerImportController.java`; `BrokerTradebookImport.check` |
