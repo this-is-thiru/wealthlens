@@ -17,6 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -92,6 +93,39 @@ class IntradayTradeIntegrationTest extends AbstractIntegrationTest {
             assertMoney(10.0, lot.getQuantity());
             assertThat(lot.getTransactionDate()).isEqualTo(LocalDate.of(2024, 5, 1));
         });
+    }
+
+    /** The profit of same-day trades is beside the delivery sales', and a day left open is in neither (W-838). */
+    @Test
+    void tradeActivity_whenSomeDaysAreSquaredOff_addsTheirProfitAndNamesTheStockOfTheOther() {
+        // Given — +100 on 2 May, −50 on 3 May, 5 bought and not sold on 6 May, and +10 the next month; its name is on file
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Infosys' WHERE stock_code = 'INFY'");
+        intradayPair(110, "2024-05-02");
+        intradayPair(95, "2024-05-03");
+        assertThat(trade("BUY", 5, 100, "2024-05-06").getStatusCode().value()).isEqualTo(200);
+        intradayPair(101, "2024-06-03");
+
+        // When
+        JsonNode may = JSON.readTree(call(HttpMethod.GET, "/api/v1/me/portfolio/analytics/trade-activity?from=2024-05-01&to=2024-05-31", null)
+                .getBody());
+
+        // Then — sold 1,100 + 950
+        assertThat(may.get("intradayProfitByStock").size()).isEqualTo(1);
+        JsonNode infy = may.get("intradayProfitByStock").get(0);
+        assertThat(infy.get("stockCode").asString()).isEqualTo("INFY");
+        assertThat(infy.get("stockName").asString()).isEqualTo("Infosys");
+        assertThat(infy.get("days").asInt()).isEqualTo(2);
+        assertMoney(2050, infy.get("soldRupees").asDouble());
+        assertMoney(50, infy.get("profitRupees").asDouble());
+        assertThat(may.get("stocksNotSquaredOff").get(0).asString()).isEqualTo("INFY");
+        assertThat(may.get("stockNames").get("INFY").asString()).isEqualTo("Infosys");
+        assertThat(may.get("profitByStock").size()).isZero();
+    }
+
+    /** Ten bought at 100 and sold at {@code soldAt} on one day. */
+    private void intradayPair(double soldAt, String date) {
+        assertThat(trade("BUY", 10, 100, date).getStatusCode().value()).isEqualTo(200);
+        assertThat(trade("SELL", 10, soldAt, date).getStatusCode().value()).isEqualTo(200);
     }
 
     private ResponseEntity<String> trade(String side, double quantity, double price, String date) {

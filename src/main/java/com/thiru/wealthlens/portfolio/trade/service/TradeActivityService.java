@@ -9,6 +9,8 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.StockRealisedProfit;
+import com.thiru.wealthlens.portfolio.trade.dto.IntradayDayProfit;
+import com.thiru.wealthlens.portfolio.trade.dto.analytics.IntradayStockProfit;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityGroup;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradesByKind;
@@ -17,6 +19,7 @@ import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Comparator;
@@ -26,6 +29,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +50,7 @@ public class TradeActivityService {
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final AccountHolders accountHolders;
     private final InstrumentService instrumentService;
+    private final IntradayTradesService intradayTradesService;
 
     /** Both dates included; both or neither. Every holder of the login, or the one named (W-708). */
     public TradeActivityResponse activity(UserMail userMail, Optional<String> holderId, LocalDate from, LocalDate to) {
@@ -62,6 +67,14 @@ public class TradeActivityService {
                 .filter(sale -> isIn(period, sale.getSellDate()))
                 .collect(Collectors.groupingBy(TradeOutcomeEntity::getStockCode));
 
+        List<String> withoutProfit = salesByStock.entrySet().stream().filter(stock -> hasUnknownCost(stock.getValue())).map(Map.Entry::getKey)
+                .sorted().toList();
+        List<IntradayDayProfit> intradayDays = intradayTradesService.daysOf(userMail.getEmail(),
+                trades.stream().map(HoldingEntry.Trade::row).toList());
+        List<String> notSquaredOff = intradayDays.stream().filter(day -> day.profitRupees().isEmpty()).map(IntradayDayProfit::stockCode)
+                .distinct().sorted().toList();
+        Map<String, String> names = instrumentService.namesOf(Stream.of(withoutProfit, intradayDays.stream()
+                .map(IntradayDayProfit::stockCode).toList()).flatMap(List::stream).collect(Collectors.toSet()));
         TradeActivityGroup all = group(null, trades);
         return new TradeActivityResponse(all.buys(), all.sells(), all.boughtRupees(), all.soldRupees(),
                 trades.stream().mapToDouble(HoldingEntry.Trade::charges).sum(),
@@ -73,7 +86,18 @@ public class TradeActivityService {
                 salesByStock.values().stream().filter(sales -> !hasUnknownCost(sales)).map(TradeActivityService::profitOf)
                         .sorted(Comparator.comparingDouble(StockRealisedProfit::profitRupees).reversed()
                                 .thenComparing(StockRealisedProfit::stockCode)).toList(),
-                salesByStock.entrySet().stream().filter(stock -> hasUnknownCost(stock.getValue())).map(Map.Entry::getKey).sorted().toList());
+                withoutProfit, intradayProfits(intradayDays, names), notSquaredOff,
+                Stream.of(withoutProfit, notSquaredOff).flatMap(List::stream).distinct().filter(names::containsKey)
+                        .collect(Collectors.toMap(Function.identity(), names::get)));
+    }
+
+    private static List<IntradayStockProfit> intradayProfits(List<IntradayDayProfit> days, Map<String, String> names) {
+        return days.stream().filter(day -> day.profitRupees().isPresent()).collect(Collectors.groupingBy(IntradayDayProfit::stockCode))
+                .entrySet().stream().map(stock -> new IntradayStockProfit(stock.getKey(), names.get(stock.getKey()), stock.getValue().size(),
+                        TMoney.sum(stock.getValue().stream().map(IntradayDayProfit::soldRupees).toList()),
+                        TMoney.sum(stock.getValue().stream().map(day -> day.profitRupees().orElseThrow()).toList())))
+                .sorted(Comparator.comparingDouble(IntradayStockProfit::profitRupees).reversed().thenComparing(IntradayStockProfit::stockCode))
+                .toList();
     }
 
     private List<TradesByKind> byKind(List<HoldingEntry.Trade> trades) {
@@ -128,7 +152,7 @@ public class TradeActivityService {
     private static StockRealisedProfit profitOf(List<TradeOutcomeEntity> sales) {
         TradeOutcomeEntity latest = sales.getLast();
         // One sale makes a row for each lot it took
-        long count = sales.stream().map(sale -> Objects.requireNonNullElse(sale.getSourceSellTransactionId(), sale.getId())).distinct().count();
+        long count = sales.stream().map(TradeOutcomeEntity::saleId).distinct().count();
         return new StockRealisedProfit(latest.getStockCode(), latest.getStockName(), latest.getAssetType(), count,
                 sales.stream().mapToDouble(TradeOutcomeEntity::getTotalSellValue).sum(),
                 sales.stream().mapToDouble(TradeOutcomeEntity::getNetProfit).sum());

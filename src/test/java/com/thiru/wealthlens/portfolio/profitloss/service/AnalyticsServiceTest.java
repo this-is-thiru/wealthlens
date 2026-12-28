@@ -56,6 +56,8 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -260,6 +262,7 @@ class AnalyticsServiceTest {
         // Given — one win of ₹100, and a sale stored with a profit of zero because its cost is not known
         TradeOutcomeEntity unknown = namedSale("INFY", "Infosys", LocalDate.of(2025, 6, 2), 0.0);
         unknown.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        when(instrumentService.namesOf(List.of("INFY"))).thenReturn(Map.of("INFY", "Infosys"));
         when(tradeOutcomeRepository.findByEmail("test@example.com"))
                 .thenReturn(List.of(namedSale("TCS", "TCS", LocalDate.of(2025, 6, 2), 100.0), unknown));
 
@@ -271,6 +274,7 @@ class AnalyticsServiceTest {
         assertEquals(0L, result.getBreakevenCount());
         assertEquals("TCS", result.getWorstPerformingStock().getStockCode());
         assertThat(result.getStocksWithoutProfit()).containsExactly("INFY");
+        assertThat(result.getStockNames()).containsExactly(Map.entry("INFY", "Infosys"));
     }
 
     private static ProfitAndLossEntity rowOf(String holderId, double profit) {
@@ -392,28 +396,28 @@ class AnalyticsServiceTest {
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
 
-        TradeOutcomeEntity win = new TradeOutcomeEntity();
+        TradeOutcomeEntity win = saleRow();
         win.setNetProfit(500.0);
         win.setHoldingPeriodDays(30L);
         win.setTotalBuyValue(1000.0);
         win.setTotalSellValue(1500.0);
         win.setStockCode("RELIANCE");
 
-        TradeOutcomeEntity loss = new TradeOutcomeEntity();
+        TradeOutcomeEntity loss = saleRow();
         loss.setNetProfit(-300.0);
         loss.setHoldingPeriodDays(60L);
         loss.setTotalBuyValue(2000.0);
         loss.setTotalSellValue(1700.0);
         loss.setStockCode("HDFC");
 
-        TradeOutcomeEntity breakeven = new TradeOutcomeEntity();
+        TradeOutcomeEntity breakeven = saleRow();
         breakeven.setNetProfit(0.0);
         breakeven.setHoldingPeriodDays(45L);
         breakeven.setTotalBuyValue(500.0);
         breakeven.setTotalSellValue(500.0);
         breakeven.setStockCode("TCS");
 
-        TradeOutcomeEntity anotherWin = new TradeOutcomeEntity();
+        TradeOutcomeEntity anotherWin = saleRow();
         anotherWin.setNetProfit(200.0);
         anotherWin.setHoldingPeriodDays(90L);
         anotherWin.setTotalBuyValue(800.0);
@@ -442,21 +446,21 @@ class AnalyticsServiceTest {
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
 
-        TradeOutcomeEntity relianceWin = new TradeOutcomeEntity();
+        TradeOutcomeEntity relianceWin = saleRow();
         relianceWin.setStockCode("RELIANCE");
         relianceWin.setNetProfit(1000.0);
         relianceWin.setTotalBuyValue(5000.0);
         relianceWin.setTotalSellValue(6000.0);
         relianceWin.setHoldingPeriodDays(30L);
 
-        TradeOutcomeEntity hdfcLoss = new TradeOutcomeEntity();
+        TradeOutcomeEntity hdfcLoss = saleRow();
         hdfcLoss.setStockCode("HDFC");
         hdfcLoss.setNetProfit(-500.0);
         hdfcLoss.setTotalBuyValue(3000.0);
         hdfcLoss.setTotalSellValue(2500.0);
         hdfcLoss.setHoldingPeriodDays(60L);
 
-        TradeOutcomeEntity tcsSmallWin = new TradeOutcomeEntity();
+        TradeOutcomeEntity tcsSmallWin = saleRow();
         tcsSmallWin.setStockCode("TCS");
         tcsSmallWin.setNetProfit(100.0);
         tcsSmallWin.setTotalBuyValue(1000.0);
@@ -505,14 +509,14 @@ class AnalyticsServiceTest {
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
 
-        TradeOutcomeEntity withProfit = new TradeOutcomeEntity();
+        TradeOutcomeEntity withProfit = saleRow();
         withProfit.setNetProfit(500.0);
         withProfit.setHoldingPeriodDays(30L);
         withProfit.setTotalBuyValue(1000.0);
         withProfit.setTotalSellValue(1500.0);
         withProfit.setStockCode("RELIANCE");
 
-        TradeOutcomeEntity migratedRecord = new TradeOutcomeEntity();
+        TradeOutcomeEntity migratedRecord = saleRow();
         migratedRecord.setNetProfit(-200.0); // negative = loss
         migratedRecord.setHoldingPeriodDays(60L);
         migratedRecord.setTotalBuyValue(2000.0);
@@ -645,14 +649,14 @@ class AnalyticsServiceTest {
     void getPerformanceMetrics_whenAPropertySaleIsStored_countsOnlyTheMarketTrade() {
         // Given — a stock sold at a profit of 1,000 and a plot sold at a profit of 50,00,000 (W-227)
         UserMail userMail = UserMail.from("test@example.com");
-        TradeOutcomeEntity stock = new TradeOutcomeEntity();
+        TradeOutcomeEntity stock = saleRow();
         stock.setStockCode("RELIANCE");
         stock.setAssetType(AssetType.EQUITY);
         stock.setNetProfit(1000.0);
         stock.setTotalBuyValue(5000.0);
         stock.setTotalSellValue(6000.0);
         stock.setHoldingPeriodDays(30L);
-        TradeOutcomeEntity plot = new TradeOutcomeEntity();
+        TradeOutcomeEntity plot = saleRow();
         plot.setStockCode("Plot 7");
         plot.setAssetType(AssetType.LAND_OR_BUILDING);
         plot.setNetProfit(5000000.0);
@@ -688,8 +692,45 @@ class AnalyticsServiceTest {
         assertThat(result.getWorstPerformingStock().getStockName()).isNull();
     }
 
+    /** A stored row always has an id; one that names no sale counts as a sale by itself. */
+    private static TradeOutcomeEntity saleRow() {
+        TradeOutcomeEntity row = new TradeOutcomeEntity();
+        row.setId(UUID.randomUUID().toString());
+        return row;
+    }
+
+    /** One sale is won or lost once, whatever the lots it took (W-839). */
+    @Test
+    void getPerformanceMetrics_whenASaleTookSeveralLots_countsItOnceOnWhatItsRowsAddUpTo() {
+        // Given — S1 from two lots, 500 − 100 = 400; S2 from two, 50 − 250 = −200; S3 from three, 0.1 + 0.2 − 0.3 = 0
+        List<TradeOutcomeEntity> rows = List.of(rowOfSale("S1", 500.0, 10L), rowOfSale("S1", -100.0, 20L), rowOfSale("S2", 50.0, 30L),
+                rowOfSale("S2", -250.0, 40L), rowOfSale("S3", 0.1, 50L), rowOfSale("S3", 0.2, 60L), rowOfSale("S3", -0.3, 70L));
+        when(tradeOutcomeRepository.findByEmail("test@example.com")).thenReturn(rows);
+
+        // When
+        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(UserMail.from("test@example.com"), Optional.empty());
+
+        // Then — three sales, one of each; the days are by lot, 280 / 7 = 40; the stock made 400 − 200 = 200
+        assertEquals(3L, result.getTotalTrades());
+        assertEquals(1L, result.getWinCount());
+        assertEquals(1L, result.getLossCount());
+        assertEquals(1L, result.getBreakevenCount());
+        assertMoney(400.0, result.getAverageProfitPerWin());
+        assertMoney(200.0, result.getAverageLossPerLoss());
+        assertThat(result.getWinLossRatio()).isCloseTo(1.0, within(0.0001));
+        assertThat(result.getAverageHoldingPeriodDays()).isCloseTo(40.0, within(0.0001));
+        assertMoney(200.0, result.getBestPerformingStock().getAbsoluteReturn());
+    }
+
+    private static TradeOutcomeEntity rowOfSale(String saleId, double profit, long daysHeld) {
+        TradeOutcomeEntity row = namedSale("INFY", "Infosys", LocalDate.of(2025, 6, 2), profit);
+        row.setSourceSellTransactionId(saleId);
+        row.setHoldingPeriodDays(daysHeld);
+        return row;
+    }
+
     private static TradeOutcomeEntity namedSale(String stockCode, String stockName, LocalDate soldOn, double profit) {
-        TradeOutcomeEntity sale = new TradeOutcomeEntity();
+        TradeOutcomeEntity sale = saleRow();
         sale.setStockCode(stockCode);
         sale.setStockName(stockName);
         sale.setAssetType(AssetType.EQUITY);
@@ -851,11 +892,14 @@ class AnalyticsServiceTest {
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(unpriced, unpriced, unknown));
         when(securityMovementRepository.findByEmailAndVoidedFalse(email))
                 .thenReturn(List.of(credit("ESOPCO", MovementReasonCode.ESOP_CREDIT)));
+        // No name is on file for OTHER
+        when(instrumentService.namesOf(Set.of("INFY", "OTHER", "ESOPCO"))).thenReturn(Map.of("INFY", "Infosys", "ESOPCO", "Esop Co"));
 
         // When
         XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), new XirrRequest());
 
         // Then
+        assertThat(result.getCoverage().stockNames()).containsOnly(Map.entry("INFY", "Infosys"), Map.entry("ESOPCO", "Esop Co"));
         assertThat(result.getCoverage().includedStocks()).isOne();
         assertThat(result.getCoverage().excludedStocks()).isEqualTo(3);
         assertThat(result.getCoverage().missingPrice()).containsExactly("INFY");
@@ -898,7 +942,7 @@ class AnalyticsServiceTest {
         TransactionEntity sellX = trade("S1", TransactionType.SELL, 110.0, LocalDate.of(2026, 1, 1), 0.0, 0.0);
         TransactionEntity sellTcs = trade("S2", TransactionType.SELL, 1800.0, LocalDate.of(2025, 6, 1), 0.0, 0.0);
         sellTcs.setStockCode("TCS");
-        TradeOutcomeEntity statedRow = new TradeOutcomeEntity();
+        TradeOutcomeEntity statedRow = saleRow();
         statedRow.setStockCode("TCS");
         statedRow.setCostEvidence(CostEvidence.STATED_OPENING);
         when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buyX, sellX, sellTcs));

@@ -13,12 +13,15 @@ import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyPreviousOwner;
+import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleResponse;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PropertySaleRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.Clock;
 import java.time.Instant;
@@ -167,47 +170,49 @@ class PropertyReceivedSaleServiceTest {
         assertThatThrownBy(() -> propertySaleService.recordSale(USER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("The amount taxed as your income when you received the property must be above nil; leave it"
-                        + " out where none was taxed");
+                        + " out where none was taxed")
+                .extracting(refused -> ((ExplainedRefusalException) refused).getFacts())
+                .isEqualTo(new PropertySaleRefusal(PropertySaleRefusalReason.TAXED_ON_RECEIPT_NOT_ABOVE_NIL));
         verify(tradeOutcomeRepository, never()).existsById(anyString());
         verify(tradeOutcomeRepository, never()).save(any());
     }
 
     static Stream<Arguments> mismatchedReceipts() {
         return Stream.of(
-                refused(r -> r.setPreviousOwner(null), "A property received by INHERITANCE needs its previous owner: the"
+                refused(PropertySaleRefusalReason.PREVIOUS_OWNER_MISSING, r -> r.setPreviousOwner(null), "A property received by INHERITANCE needs its previous owner: the"
                         + " date they acquired it and what it cost them"),
-                refused(r -> r.setCostRupees(100000), "A property received by INHERITANCE has no cost or acquisition"
+                refused(PropertySaleRefusalReason.OWN_COST_NOT_EXPECTED, r -> r.setCostRupees(100000), "A property received by INHERITANCE has no cost or acquisition"
                         + " expense of your own: enter the previous owner's under previousOwner"),
-                refused(r -> r.setAcquisitionExpenses(Map.of("LEGAL_FEE", 5000.0)), "A property received by INHERITANCE"
+                refused(PropertySaleRefusalReason.OWN_COST_NOT_EXPECTED, r -> r.setAcquisitionExpenses(Map.of("LEGAL_FEE", 5000.0)), "A property received by INHERITANCE"
                         + " has no cost or acquisition expense of your own: enter the previous owner's under previousOwner"),
-                refused(r -> {
+                refused(PropertySaleRefusalReason.PREVIOUS_OWNER_NOT_EXPECTED, r -> {
                     r.setAcquisitionMode(AcquisitionMode.PURCHASE);
                     r.setCostRupees(4000000);
                 }, "A property bought has no previous owner to enter; one is entered only for a property received by"
                         + " gift, will or inheritance"),
-                refused(r -> r.setAcquisitionMode(AcquisitionMode.CORPORATE_ACTION),
+                refused(PropertySaleRefusalReason.ACQUISITION_MODE_NOT_TAKEN, r -> r.setAcquisitionMode(AcquisitionMode.CORPORATE_ACTION),
                         "A property is acquired by PURCHASE, GIFT, WILL, INHERITANCE, PARTITION, LIQUIDATION or DISSOLUTION, not"
                                 + " CORPORATE_ACTION"),
-                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2019, 8, 2), 4000000.0, List.of())),
+                refused(PropertySaleRefusalReason.PREVIOUS_OWNER_AFTER_RECEIPT, r -> r.setPreviousOwner(owner(LocalDate.of(2019, 8, 2), 4000000.0, List.of())),
                         "The previous owner acquired the property before you received it on 2019-08-01, but their date is"
                                 + " 2019-08-02"),
-                refused(r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000.0, 3500000.0,
+                refused(PropertySaleRefusalReason.PREVIOUS_OWNER_COST_OR_VALUE, r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000.0, 3500000.0,
                         Map.of(), List.of())), "A previous owner needs either what the property cost them or, where that"
                         + " cannot be ascertained, its fair market value on the day they acquired it; give one, not both"),
-                refused(r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), null, null, Map.of(),
+                refused(PropertySaleRefusalReason.PREVIOUS_OWNER_COST_OR_VALUE, r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), null, null, Map.of(),
                         List.of())), "A previous owner needs either what the property cost them or, where that cannot be"
                         + " ascertained, its fair market value on the day they acquired it; give one, not both"),
-                refused(r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), null, 0.0, Map.of(),
+                refused(PropertySaleRefusalReason.PREVIOUS_OWNER_INCOMPLETE, r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), null, 0.0, Map.of(),
                         List.of())), "A previous owner needs the date they acquired the property, a cost or value above"
                         + " nil"),
-                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2003, 7, 1), 0.0, List.of())), "A previous owner needs"
+                refused(PropertySaleRefusalReason.PREVIOUS_OWNER_INCOMPLETE, r -> r.setPreviousOwner(owner(LocalDate.of(2003, 7, 1), 0.0, List.of())), "A previous owner needs"
                         + " the date they acquired the property, a cost or value above nil and their improvements; leave"
                         + " the improvements empty if there were none"),
-                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2003, 7, 1), 4000000.0,
+                refused(PropertySaleRefusalReason.IMPROVEMENT_OUTSIDE_OWNERSHIP, r -> r.setPreviousOwner(owner(LocalDate.of(2003, 7, 1), 4000000.0,
                         List.of(new PropertyImprovement(LocalDate.of(2019, 8, 2), 100000)))),
                         "An improvement is made while the property is owned, between 2003-07-01 and 2019-08-01, but one is"
                                 + " dated 2019-08-02"),
-                refused(r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000.0, null,
+                refused(PropertySaleRefusalReason.EXPENSE_NOT_KNOWN, r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000.0, null,
                         Map.of("PAINTING", 100.0), List.of())), "The expense PAINTING is not one of"));
     }
 
@@ -215,14 +220,15 @@ class PropertyReceivedSaleServiceTest {
         return new PropertyPreviousOwner(acquiredOn, cost, null, Map.of(), improvements);
     }
 
-    private static Arguments refused(Consumer<PropertySaleRequest> change, String message) {
-        return Arguments.of(change, message);
+    private static Arguments refused(PropertySaleRefusalReason reason, Consumer<PropertySaleRequest> change, String message) {
+        return Arguments.of(reason, change, message);
     }
 
     @ParameterizedTest
     @MethodSource("mismatchedReceipts")
     void recordSale_whenTheModeAndThePreviousOwnerDoNotGoTogether_refusesBeforeAnyRead(
-            Consumer<PropertySaleRequest> change, String message) {
+            PropertySaleRefusalReason reason, Consumer<PropertySaleRequest> change,
+            String message) {
         // Given
         PropertySaleRequest request = inherited();
         change.accept(request);
@@ -230,7 +236,8 @@ class PropertyReceivedSaleServiceTest {
         // When / Then
         assertThatThrownBy(() -> propertySaleService.recordSale(USER, request))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageStartingWith(message);
+                .hasMessageStartingWith(message)
+                .extracting(refused -> ((ExplainedRefusalException) refused).getFacts()).isEqualTo(new PropertySaleRefusal(reason));
         verify(tradeOutcomeRepository, never()).existsById(anyString());
         verify(tradeOutcomeRepository, never()).save(any());
     }

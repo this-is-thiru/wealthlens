@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.profitloss.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.trade.dto.IntradayDayProfit;
 import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -19,6 +20,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -76,12 +78,29 @@ public class IntradayTradesService {
                 days.values().stream().flatMap(List::stream).map(TransactionEntity::getId).toList());
         Map<String, Double> profits = new HashMap<>();
         for (TransactionEntity trade : intraday) {
-            List<TransactionEntity> day = days.getOrDefault(DayKey.of(trade), List.of());
-            if (isSquaredOff(day)) {
-                profits.put(trade.getId(), TMoney.sum(day.stream().map(row -> netOf(row, charges.get(row.getId()))).toList()));
-            }
+            profitOf(days.getOrDefault(DayKey.of(trade), List.of()), charges).ifPresent(profit -> profits.put(trade.getId(), profit));
         }
         return profits;
+    }
+
+    /** Each day of the intraday trades among {@code trades}, which hold every live trade of the days they touch (W-838). */
+    public List<IntradayDayProfit> daysOf(String email, List<TransactionEntity> trades) {
+        List<TransactionEntity> intraday = trades.stream().filter(trade -> trade.getTradeNature() == TradeNature.INTRADAY).toList();
+        if (intraday.isEmpty()) {
+            return List.of();
+        }
+        Map<String, UserChargeEntity> charges = userChargeService.findForTransactions(email,
+                intraday.stream().map(TransactionEntity::getId).toList());
+        return intraday.stream().collect(Collectors.groupingBy(DayKey::of)).entrySet().stream()
+                .map(day -> new IntradayDayProfit(day.getKey().stockCode(), valueOf(day.getValue().stream()
+                        .filter(trade -> trade.getTransactionType() == TransactionType.SELL).toList()), profitOf(day.getValue(), charges)))
+                .toList();
+    }
+
+    /** Sales less purchases less charges; empty for a day that is not squared off. */
+    private static Optional<Double> profitOf(List<TransactionEntity> day, Map<String, UserChargeEntity> charges) {
+        return isSquaredOff(day) ? Optional.of(TMoney.sum(day.stream().map(row -> netOf(row, charges.get(row.getId()))).toList()))
+                : Optional.empty();
     }
 
     /** Every live intraday trade of the holders of {@code trades} over the days they span: one query a holder, whatever the page. */

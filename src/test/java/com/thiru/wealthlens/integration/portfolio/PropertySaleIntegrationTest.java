@@ -491,6 +491,44 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         return JsonMapper.builder().build().readTree(response.body());
     }
 
+    /** The totals are the search's, not the page's (W-837). */
+    @Test
+    void totals_whenSearched_expectedEveryMatchAddedAndNobodyElses() throws IOException, InterruptedException {
+        // Given — Plot 7 for ₹1,00,00,000, Plot 8 for ₹90,00,000, a farm for ₹80,00,000, and another user's Plot 9
+        post(SALE).expectStatus().isEqualTo(200);
+        post(SALE.replace("Plot 7", "Plot 8").replace("10000000", "9000000")).expectStatus().isEqualTo(200);
+        post(SALE.replace("Plot 7", "Farm House").replace("10000000", "8000000")).expectStatus().isEqualTo(200);
+        post(OTHER, SALE.replace("Plot 7", "Plot 9")).expectStatus().isEqualTo(200);
+
+        // When / Then — each cost ₹40,00,000 with ₹3,60,000 of expenses, and ₹1,20,000 of expenses on its sale
+        assertTotals("?search=plot", 2, 8_000_000, 720_000, 19_000_000, 240_000);
+        assertTotals("", 3, 12_000_000, 1_080_000, 27_000_000, 360_000);
+        assertTotals("?acquisitionMode=GIFT", 0, 0, 0, 0, 0);
+    }
+
+    private void assertTotals(String query, int sales, double cost, double acquisitionExpenses, double consideration, double transferExpenses)
+            throws IOException, InterruptedException {
+        HttpResponse<String> response = send(EMAIL, "GET", "/properties/sales/totals" + query);
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode totals = JsonMapper.builder().build().readTree(response.body());
+        assertEquals(sales, totals.get("sales").asInt());
+        MoneyAssert.assertMoney(cost, totals.get("costRupees").asDouble());
+        MoneyAssert.assertMoney(acquisitionExpenses, totals.get("acquisitionExpensesRupees").asDouble());
+        MoneyAssert.assertMoney(consideration, totals.get("considerationRupees").asDouble());
+        MoneyAssert.assertMoney(transferExpenses, totals.get("transferExpensesRupees").asDouble());
+    }
+
+    /** A front end says a refusal in its own words from the code (W-841). */
+    @Test
+    void recordSale_whenRefused_expectedTheReasonBesideTheSentence() {
+        // Given
+        post(SALE).expectStatus().isEqualTo(200);
+
+        // When / Then
+        post(SALE).expectStatus().isEqualTo(400).expectBody().jsonPath("$.refusal.reason").isEqualTo("ALREADY_RECORDED")
+                .jsonPath("$.detail").isEqualTo("The sale of Plot 7 bought on 2015-06-01 and sold on 2025-09-01 is already recorded");
+    }
+
     @Test
     void sales_whenAnotherUserHasOne_expectedOnlyYourOwn() throws IOException, InterruptedException {
         // Given
@@ -535,6 +573,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertEquals(400, refused.statusCode(), refused.body());
         assertTrue(refused.body().contains("No property sale " + id + " of yours"), refused.body());
+        assertEquals("NOT_ON_FILE", JsonMapper.builder().build().readTree(refused.body()).get("refusal").get("reason").asString());
         assertEquals(1, rows().size());
     }
 }

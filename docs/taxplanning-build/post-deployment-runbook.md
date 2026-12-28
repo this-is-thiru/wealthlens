@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.102` (PR #228, merge 44526246f), at Flyway v86.
+hosted. Dev, staging and prod run `m1.103` (PR #229, merge 271fa57fd), at Flyway v86.
 
 | § | What | When |
 |---|---|---|
@@ -174,12 +174,12 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `fa0adb96f`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `271fa57fd`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-832 to W-836 | B, `m1.75` | none | Nothing |
+| W-837 to W-841 | B, `m1.75` | none | Nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -919,3 +919,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-27 | staging | start `m1.102` (44526246f; PR #228: W-757 to W-759, W-830, W-831; no migration), `deploy-m1.102.sh` | session B, on the owner's word | dump `staging-pre-m1.102.dump` 937188 B; v86 → v86, 0 failed; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; company events on shares held: 12, each naming a person; a rate card's preview named the card it would close and wrote nothing; rebuild differences 251, as before — OK |
 | 2026-12-27 | prod | start `m1.102` (44526246f; PR #228: W-757 to W-759, W-830, W-831; no migration), `deploy-m1.102.sh` | session B, on the owner's word | dump `prod-pre-m1.102.dump` 942504 B; v86 → v86, 0 failed; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; company events on shares held: 13, each naming a person; a rate card's preview named the card it would close and wrote nothing; rebuild differences 272, as before — OK |
 | 2026-12-27 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.102` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-27 | dev | start `m1.103` (271fa57fd; PR #229: W-832 to W-836; no migration), `deploy-m1.103.sh` | session B, on the owner's word | dump `dev-pre-m1.103.dump` 1625901 B; v86 → v86; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; entries: the signed-in account has no entries, so 0 of each; rebuild differences 0, as before — OK |
+| 2026-12-27 | staging | start `m1.103` (271fa57fd; PR #229: W-832 to W-836; no migration), `deploy-m1.103.sh` | session B, on the owner's word | dump `staging-pre-m1.103.dump` 942971 B; v86 → v86; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; entries: 272 with "e", 43 sold, 6 made by an event, 0 removed, as counted in the database; 186 days add up to the totals; rebuild differences 251, as before — OK |
+| 2026-12-27 | prod | start `m1.103` (271fa57fd; PR #229: W-832 to W-836; no migration), `deploy-m1.103.sh` | session B, on the owner's word | dump `prod-pre-m1.103.dump` 948196 B; v86 → v86; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; entries: 393 with "e", 66 sold, 6 made by an event, 0 removed, as counted in the database; 227 days add up to the totals; rebuild differences 272, as before — OK |
+| 2026-12-27 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.103` | session B | `static data: 0 differences between dev, staging, prod` — OK |

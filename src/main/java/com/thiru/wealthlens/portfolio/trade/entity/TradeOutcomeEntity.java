@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.*;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -326,6 +327,11 @@ public class TradeOutcomeEntity {
             "stock_name", SearchableField.text("stockName"),
             "acquisition_mode", SearchableField.constant("acquisitionMode", AcquisitionMode.class),
             "property_kind", SearchableField.constant("propertyKind", PropertyKind.class));
+
+    /** The sale this row is part of, since one sale makes a row for each lot it took; a row that names no sale is one by itself. */
+    public String saleId() {
+        return Objects.requireNonNullElse(sourceSellTransactionId, id);
+    }
 
     @PrePersist
     void assignIdIfAbsent() {
