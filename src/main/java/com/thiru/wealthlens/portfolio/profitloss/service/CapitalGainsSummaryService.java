@@ -343,7 +343,7 @@ public class CapitalGainsSummaryService {
 
     /** The rows gathered by the sale they are part of; a row naming no sale is its own. */
     private static Stream<List<TradeOutcomeEntity>> bySale(Stream<TradeOutcomeEntity> rows) {
-        return rows.collect(Collectors.groupingBy(row -> Objects.requireNonNullElse(row.getSourceSellTransactionId(), row.getId()),
+        return rows.collect(Collectors.groupingBy(row -> row.saleId(),
                 LinkedHashMap::new, Collectors.toList())).values().stream();
     }
 

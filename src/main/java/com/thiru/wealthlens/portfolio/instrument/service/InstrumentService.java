@@ -157,6 +157,13 @@ public class InstrumentService {
                 .collect(Collectors.toMap(InstrumentEntity::getStockCode, instrument -> instrument.underlying().orElseThrow()));
     }
 
+    /** The name on file of each, by stock code; one with none is left out (W-840). */
+    @Transactional(readOnly = true)
+    public Map<String, String> namesOf(Collection<String> stockCodes) {
+        return instrumentRepository.findAllById(stockCodes).stream().filter(instrument -> instrument.getName() != null)
+                .collect(Collectors.toMap(InstrumentEntity::getStockCode, InstrumentEntity::getName));
+    }
+
     /** Read the name and kind for a page of charges together (W-769, W-777). */
     @Transactional(readOnly = true)
     public Map<String, InstrumentLabel> labelsOf(Collection<String> stockCodes) {

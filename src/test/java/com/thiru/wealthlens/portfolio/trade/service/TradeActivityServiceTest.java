@@ -14,6 +14,8 @@ import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.StockRealisedProfit;
+import com.thiru.wealthlens.portfolio.trade.dto.IntradayDayProfit;
+import com.thiru.wealthlens.portfolio.trade.dto.analytics.IntradayStockProfit;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityGroup;
 import com.thiru.wealthlens.portfolio.trade.dto.analytics.TradeActivityResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -25,7 +27,9 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -51,6 +55,9 @@ class TradeActivityServiceTest {
 
     @Mock
     private AccountHolders accountHolders;
+
+    @Mock
+    private IntradayTradesService intradayTradesService;
 
     @InjectMocks
     private TradeActivityService service;
@@ -107,6 +114,7 @@ class TradeActivityServiceTest {
         TradeOutcomeEntity withoutSaleId = sale("TCS", null, 400, -50, MAY);
         withoutSaleId.setId("row-1");
         when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of());
+        when(instrumentService.namesOf(Set.of("WIPRO"))).thenReturn(Map.of("WIPRO", "Wipro"));
         when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of(withoutSaleId, sale("INFY", "sale-1", 700, 100, MAY),
                 sale("INFY", "sale-1", 800, 65, MAY), unknownCost, land));
 
@@ -118,8 +126,33 @@ class TradeActivityServiceTest {
                 new StockRealisedProfit("INFY", "Name of INFY", AssetType.EQUITY, 1, 1500, 165),
                 new StockRealisedProfit("TCS", "Name of TCS", AssetType.EQUITY, 1, 400, -50));
         assertThat(activity.stocksWithoutProfit()).containsExactly("WIPRO");
+        assertThat(activity.stockNames()).containsExactly(Map.entry("WIPRO", "Wipro"));
         assertThat(activity.firstTradeOn()).isNull();
         assertMoney(0, activity.boughtRupees());
+    }
+
+    /** Same-day trades never reach a holding, so their profit is apart from the delivery sales' (W-838). */
+    @Test
+    void activity_whenDaysWereSquaredOff_givesTheirProfitByStockApartAndNamesADayThatWasNot() {
+        // Given — INFY 100 − 30 over two days; TCS 90.5; one more INFY day, and WIPRO's only one, not squared off
+        TransactionEntity april = trade(TransactionType.BUY, APRIL, 100, 0, 0);
+        when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of(entry(trade(TransactionType.BUY, DECEMBER, 100, 0, 0)), entry(april)));
+        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of());
+        when(intradayTradesService.daysOf(EMAIL, List.of(april))).thenReturn(List.of(
+                new IntradayDayProfit("INFY", 1100, Optional.of(100.0)), new IntradayDayProfit("INFY", 970, Optional.of(-30.0)),
+                new IntradayDayProfit("TCS", 500, Optional.of(90.5)), new IntradayDayProfit("INFY", 40, Optional.empty()),
+                new IntradayDayProfit("WIPRO", 0, Optional.empty())));
+        when(instrumentService.namesOf(Set.of("INFY", "TCS", "WIPRO"))).thenReturn(Map.of("INFY", "Infosys", "WIPRO", "Wipro"));
+
+        // When
+        TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), Optional.empty(), APRIL, MAY);
+
+        // Then
+        assertThat(activity.intradayProfitByStock()).containsExactly(new IntradayStockProfit("TCS", null, 1, 500, 90.5),
+                new IntradayStockProfit("INFY", "Infosys", 2, 2070, 70));
+        assertThat(activity.stocksNotSquaredOff()).containsExactly("INFY", "WIPRO");
+        assertThat(activity.stockNames()).containsOnly(Map.entry("INFY", "Infosys"), Map.entry("WIPRO", "Wipro"));
+        assertThat(activity.profitByStock()).isEmpty();
     }
 
     @Test

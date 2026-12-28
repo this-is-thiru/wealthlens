@@ -10,10 +10,13 @@ import com.thiru.wealthlens.portfolio.trade.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyPayment;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyPreviousOwner;
+import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleResponse;
+import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleTotals;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PropertyExpense;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PropertySaleRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -78,7 +81,7 @@ public class PropertySaleService {
         AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), Optional.ofNullable(request.getAccountHolderId()));
         TradeOutcomeEntity row = rowOf(userMail.getEmail(), request, holder);
         if (tradeOutcomeRepository.existsById(row.getId())) {
-            throw new BadRequestException("The sale of " + row.getStockCode() + " bought on " + row.getBuyDate()
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.ALREADY_RECORDED, "The sale of " + row.getStockCode() + " bought on " + row.getBuyDate()
                     + " and sold on " + row.getSellDate() + " is already recorded");
         }
         tradeOutcomeRepository.save(row);
@@ -95,6 +98,12 @@ public class PropertySaleService {
                 .map(PropertySaleResponse::from);
     }
 
+    /** What the sales {@link #sales} would list for the same search add up to, over every page (W-837). */
+    @Transactional(readOnly = true)
+    public PropertySaleTotals totals(UserMail userMail, Optional<String> search, Optional<AcquisitionMode> acquisitionMode) {
+        return PropertySaleTotals.of(tradeOutcomeRepository.findAll(new PropertySaleSearch(userMail, search, acquisitionMode).matching()));
+    }
+
     /**
      * Removes one of the user's property sales — its one row; nothing else was written for it.
      *
@@ -104,7 +113,7 @@ public class PropertySaleService {
     public String removeSale(UserMail userMail, String id) {
         TradeOutcomeEntity row = tradeOutcomeRepository
                 .findByIdAndEmailAndAssetType(id, userMail.getEmail(), AssetType.LAND_OR_BUILDING)
-                .orElseThrow(() -> new BadRequestException("No property sale " + id + " of yours"));
+                .orElseThrow(() -> PropertySaleRefusal.of(PropertySaleRefusalReason.NOT_ON_FILE, "No property sale " + id + " of yours"));
         tradeOutcomeRepository.delete(row);
         log.info("Removed a property sale for {} sold on {}", userMail.getEmail(), row.getSellDate());
         return "Property sale removed: " + row.getStockCode();
@@ -112,20 +121,20 @@ public class PropertySaleService {
 
     private static void requireWellFormed(PropertySaleRequest request) {
         if (request.getPropertyName() == null || request.getPropertyName().isBlank()) {
-            throw new BadRequestException("A property sale needs the property's name");
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.NAME_MISSING, "A property sale needs the property's name");
         }
         if (request.getAcquiredOn() == null || request.getTransferredOn() == null) {
-            throw new BadRequestException("A property sale needs both the date it was bought and the date it was sold");
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.DATES_MISSING, "A property sale needs both the date it was bought and the date it was sold");
         }
         if (!request.getTransferredOn().isAfter(request.getAcquiredOn())) {
-            throw new BadRequestException("A property is sold after it is bought, but it was bought on "
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.SOLD_BY_THE_PURCHASE_DAY, "A property is sold after it is bought, but it was bought on "
                     + request.getAcquiredOn() + " and sold on " + request.getTransferredOn());
         }
         if (request.getConsiderationRupees() <= 0) {
-            throw new BadRequestException("A property sale needs a sale price above nil");
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.SALE_PRICE_MISSING, "A property sale needs a sale price above nil");
         }
         if (request.getStampDutyValueRupees() == null || request.getStampDutyValueRupees() <= 0) {
-            throw new BadRequestException("A property sale needs its stamp duty value above nil: the value the stamp"
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.STAMP_DUTY_VALUE_MISSING, "A property sale needs its stamp duty value above nil: the value the stamp"
                     + " authority adopted or assessed for the sale");
         }
         requireExpenses(request.getAcquisitionExpenses());
@@ -135,7 +144,7 @@ public class PropertySaleService {
         requireValuation(request.getValuation());
         requireAgreement(request);
         if (request.getTaxedOnReceiptRupees() != null && request.getTaxedOnReceiptRupees() <= 0) {
-            throw new BadRequestException("The amount taxed as your income when you received the property must be above"
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.TAXED_ON_RECEIPT_NOT_ABOVE_NIL, "The amount taxed as your income when you received the property must be above"
                     + " nil; leave it out where none was taxed");
         }
     }
@@ -147,11 +156,11 @@ public class PropertySaleService {
             return;
         }
         if (agreement.agreedOn() == null || agreement.stampDutyValueRupees() <= 0 || agreement.payments() == null) {
-            throw new BadRequestException("An agreement needs its date, the stamp duty value on that date above nil and its"
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.AGREEMENT_INCOMPLETE, "An agreement needs its date, the stamp duty value on that date above nil and its"
                     + " payments; leave the payments empty if there were none");
         }
         if (agreement.agreedOn().isAfter(request.getTransferredOn())) {
-            throw new BadRequestException("An agreement fixing the price comes on or before the sale, but it is dated "
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.AGREEMENT_AFTER_SALE, "An agreement fixing the price comes on or before the sale, but it is dated "
                     + agreement.agreedOn() + " and the sale " + request.getTransferredOn());
         }
         requirePayments(agreement.payments(), request);
@@ -161,16 +170,16 @@ public class PropertySaleService {
     private static void requirePayments(List<PropertyPayment> payments, PropertySaleRequest request) {
         for (PropertyPayment payment : payments) {
             if (payment == null || payment.paidOn() == null || payment.rupees() <= 0 || payment.mode() == null) {
-                throw new BadRequestException("A payment needs the date it was made, an amount above nil and its mode");
+                throw PropertySaleRefusal.of(PropertySaleRefusalReason.PAYMENT_INCOMPLETE, "A payment needs the date it was made, an amount above nil and its mode");
             }
             if (payment.paidOn().isAfter(request.getTransferredOn())) {
-                throw new BadRequestException("A payment towards the price is made by the sale on "
+                throw PropertySaleRefusal.of(PropertySaleRefusalReason.PAYMENT_AFTER_SALE, "A payment towards the price is made by the sale on "
                         + request.getTransferredOn() + ", but one is dated " + payment.paidOn());
             }
         }
         double paid = payments.stream().mapToDouble(PropertyPayment::rupees).sum();
         if (paid > request.getConsiderationRupees()) {
-            throw new BadRequestException("The payments towards the price add up to more than the sale price");
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.PAYMENTS_ABOVE_PRICE, "The payments towards the price add up to more than the sale price");
         }
     }
 
@@ -178,7 +187,7 @@ public class PropertySaleService {
     private static void requireValuation(PropertyValuation valuation) {
         if (valuation != null && (valuation.valuedOn() == null || valuation.fairMarketValueRupees() <= 0
                 || valuation.stampDutyValueRupees() != null && valuation.stampDutyValueRupees() <= 0)) {
-            throw new BadRequestException("A valuation needs the date it is for, a fair market value above nil and, where"
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.VALUATION_INCOMPLETE, "A valuation needs the date it is for, a fair market value above nil and, where"
                     + " one is given, a stamp-duty value above nil");
         }
     }
@@ -192,19 +201,19 @@ public class PropertySaleService {
         PropertyPreviousOwner previousOwner = request.getPreviousOwner();
         if (mode == AcquisitionMode.PURCHASE) {
             if (request.getCostRupees() <= 0) {
-                throw new BadRequestException("A property bought needs its cost above nil");
+                throw PropertySaleRefusal.of(PropertySaleRefusalReason.COST_MISSING, "A property bought needs its cost above nil");
             }
             if (previousOwner != null) {
-                throw new BadRequestException("A property bought has no previous owner to enter; one is entered only for"
+                throw PropertySaleRefusal.of(PropertySaleRefusalReason.PREVIOUS_OWNER_NOT_EXPECTED, "A property bought has no previous owner to enter; one is entered only for"
                         + " a property received by gift, will or inheritance");
             }
             return;
         }
         if (!RECEIVED.contains(mode)) {
-            throw new BadRequestException("A property is acquired by PURCHASE, GIFT, WILL, INHERITANCE, PARTITION, LIQUIDATION or DISSOLUTION, not " + mode);
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.ACQUISITION_MODE_NOT_TAKEN, "A property is acquired by PURCHASE, GIFT, WILL, INHERITANCE, PARTITION, LIQUIDATION or DISSOLUTION, not " + mode);
         }
         if (request.getCostRupees() != 0 || !request.getAcquisitionExpenses().isEmpty()) {
-            throw new BadRequestException("A property received by " + mode + " has no cost or acquisition expense of"
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.OWN_COST_NOT_EXPECTED, "A property received by " + mode + " has no cost or acquisition expense of"
                     + " your own: enter the previous owner's under previousOwner");
         }
         requirePreviousOwner(previousOwner, request);
@@ -216,22 +225,22 @@ public class PropertySaleService {
      */
     private static void requirePreviousOwner(PropertyPreviousOwner previousOwner, PropertySaleRequest request) {
         if (previousOwner == null) {
-            throw new BadRequestException("A property received by " + modeOf(request) + " needs its previous owner: the"
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.PREVIOUS_OWNER_MISSING, "A property received by " + modeOf(request) + " needs its previous owner: the"
                     + " date they acquired it and what it cost them");
         }
         Double cost = previousOwner.costRupees();
         Double value = previousOwner.fairMarketValueRupees();
         if (previousOwner.acquiredOn() == null || previousOwner.improvements() == null || cost != null && cost <= 0
                 || value != null && value <= 0) {
-            throw new BadRequestException("A previous owner needs the date they acquired the property, a cost or value"
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.PREVIOUS_OWNER_INCOMPLETE, "A previous owner needs the date they acquired the property, a cost or value"
                     + " above nil and their improvements; leave the improvements empty if there were none");
         }
         if ((cost == null) == (value == null)) {
-            throw new BadRequestException("A previous owner needs either what the property cost them or, where that cannot"
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.PREVIOUS_OWNER_COST_OR_VALUE, "A previous owner needs either what the property cost them or, where that cannot"
                     + " be ascertained, its fair market value on the day they acquired it; give one, not both");
         }
         if (previousOwner.acquiredOn().isAfter(request.getAcquiredOn())) {
-            throw new BadRequestException("The previous owner acquired the property before you received it on "
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.PREVIOUS_OWNER_AFTER_RECEIPT, "The previous owner acquired the property before you received it on "
                     + request.getAcquiredOn() + ", but their date is " + previousOwner.acquiredOn());
         }
         requireExpenses(previousOwner.acquisitionExpenses());
@@ -245,7 +254,7 @@ public class PropertySaleService {
     /** Each improvement dated within the ownership and above nil; whether it counts is the tax side's (W-088g7). */
     private static void requireImprovements(PropertySaleRequest request) {
         if (request.getImprovements() == null) {
-            throw new BadRequestException("A property sale's improvements are a list of date and cost; leave it out or"
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.IMPROVEMENTS_MISSING, "A property sale's improvements are a list of date and cost; leave it out or"
                     + " empty if there were none");
         }
         requireImprovementsBetween(request.getImprovements(), request.getAcquiredOn(), request.getTransferredOn());
@@ -255,10 +264,10 @@ public class PropertySaleService {
     private static void requireImprovementsBetween(List<PropertyImprovement> improvements, LocalDate from, LocalDate to) {
         for (PropertyImprovement improvement : improvements) {
             if (improvement == null || improvement.improvedOn() == null || improvement.costRupees() <= 0) {
-                throw new BadRequestException("An improvement needs the date it was made and a cost above nil");
+                throw PropertySaleRefusal.of(PropertySaleRefusalReason.IMPROVEMENT_INCOMPLETE, "An improvement needs the date it was made and a cost above nil");
             }
             if (improvement.improvedOn().isBefore(from) || improvement.improvedOn().isAfter(to)) {
-                throw new BadRequestException("An improvement is made while the property is owned, between " + from
+                throw PropertySaleRefusal.of(PropertySaleRefusalReason.IMPROVEMENT_OUTSIDE_OWNERSHIP, "An improvement is made while the property is owned, between " + from
                         + " and " + to + ", but one is dated " + improvement.improvedOn());
             }
         }
@@ -266,15 +275,15 @@ public class PropertySaleService {
 
     private static void requireExpenses(Map<String, Double> expenses) {
         if (expenses == null) {
-            throw new BadRequestException("A property sale's expenses are a map of code to rupees; leave it out or"
+            throw PropertySaleRefusal.of(PropertySaleRefusalReason.EXPENSES_MISSING, "A property sale's expenses are a map of code to rupees; leave it out or"
                     + " empty if there were none");
         }
         expenses.forEach((code, rupees) -> {
             if (!EXPENSE_CODES.contains(code)) {
-                throw new BadRequestException("The expense " + code + " is not one of " + EXPENSE_CODES);
+                throw PropertySaleRefusal.of(PropertySaleRefusalReason.EXPENSE_NOT_KNOWN, "The expense " + code + " is not one of " + EXPENSE_CODES);
             }
             if (rupees == null || rupees < 0) {
-                throw new BadRequestException("The expense " + code + " needs an amount of nil or more");
+                throw PropertySaleRefusal.of(PropertySaleRefusalReason.EXPENSE_AMOUNT_MISSING, "The expense " + code + " needs an amount of nil or more");
             }
         });
     }
