@@ -16,13 +16,14 @@
 
 - `OPEN` module, `allowedDependencies = {}` (`package-info.java`): a library that uses no module (W-691, D-1656).
 - **Every module depends on it.**
-- URL segment `settings` for `shared.settings` (`web/ApiZones.java`, `MODULE_PATHS`).
+- URL segments `settings` for `shared.settings` and `overview` for `shared.overview` (`web/ApiZones.java`, `MODULE_PATHS`).
 
 ## 3. Routes
 
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
 | `GET /api/v1/public/settings/time-zone` | public | → `TimeZoneResponse` (`{"zone": "Asia/Kolkata"}`, `app.time.zone`; W-403) | `settings/controller/TimeZoneController.java:18` – `:21` |
+| `GET /api/v1/admin/overview` | admin | → `AdminOverview`: `waiting`, seven names with their counts; each module counts its own by `WaitingForAdmin` (W-808) | `overview/controller/AdminOverviewController.java` |
 
 ## 4. Behaviour
 

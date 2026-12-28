@@ -163,6 +163,31 @@ class BreachNoticeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void posted_whenSeveralWere_listsTheLatestFirstWithACountAndNoAddress() throws IOException, InterruptedException {
+        // Given
+        String everyone = postedToEveryone();
+        clock.set("2027-06-11T09:00:00Z");
+        superUser("", "{\"text\": " + TEXT + ", \"becameAwareAt\": \"2027-06-11T08:00:00\", \"scope\": \"LISTED\","
+                + " \"emails\": [\"" + BALA + "\"]}").expectStatus().isEqualTo(201);
+        superUser("/" + everyone + "/board-intimated", "").expectStatus().isEqualTo(200);
+
+        // When
+        HttpResponse<String> listed = read("", OWNER, "SUPER_USER");
+
+        // Then
+        assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
+        JsonNode rows = json(listed).get("content");
+        assertThat(rows.size()).isEqualTo(2);
+        assertThat(rows.get(0).get("scope").asString()).isEqualTo("LISTED");
+        assertThat(rows.get(0).get("affectedCount").asInt()).isEqualTo(1);
+        assertThat(rows.get(1).get("id").asString()).isEqualTo(everyone);
+        assertThat(rows.get(1).get("affectedCount").asInt()).isEqualTo(3);
+        assertThat(rows.get(1).get("board").get("firstIntimatedAt").asString()).isEqualTo("2027-06-11T09:00:00Z");
+        assertThat(listed.body()).doesNotContain(ANU, BALA, CHITRA);
+        assertThat(read("", ANU, "USER").statusCode()).isEqualTo(403);
+    }
+
+    @Test
     void report_whenAUserAsks_isRefused() throws IOException, InterruptedException {
         // Given — since W-358c1 a user reads only their own notices (/me, D-855 C4a); the owner's report is an admin route
         String id = postedToEveryone();

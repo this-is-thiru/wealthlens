@@ -17,6 +17,8 @@ public interface StagedCorporateActionRepository extends JpaRepository<StagedCor
 
     Page<StagedCorporateActionEntity> findByStatus(StagedCorporateActionStatus status, Pageable pageable);
 
+    long countByStatus(StagedCorporateActionStatus status);
+
     /** Reads the row with a write lock so two decisions on it run one after the other (W-579). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM StagedCorporateActionEntity s WHERE s.id = :id")

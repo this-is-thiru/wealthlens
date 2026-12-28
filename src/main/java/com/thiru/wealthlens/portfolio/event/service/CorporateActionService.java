@@ -5,6 +5,8 @@ import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.HoldingOutcome;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.PerformedAction;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionUseResponse;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionUseResponse.IsinPutOnFile;
 import com.thiru.wealthlens.portfolio.event.dto.SplitRatio;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutcome;
@@ -153,17 +155,24 @@ public class CorporateActionService {
     }
 
     private void refuseClash(CorporateActionEntity corporateActionEntity) {
-        List<CorporateActionEntity> actions = corporateActionRepository.findByStockCodeAndRecordDateAndOrderByPriorityAsc(
-                        corporateActionEntity.getStockCode(), corporateActionEntity.getRecordDate()).stream()
-                .filter(action -> !action.getId().equals(corporateActionEntity.getId())).toList();
-        CorporateActionEntity actionWithSamePriority = TCollectionUtil.findFirst(actions, action -> action.getPriority() == corporateActionEntity.getPriority());
+        List<CorporateActionEntity> actions = othersOfItsDay(corporateActionEntity);
         CorporateActionEntity actionForSameStock = TCollectionUtil.findFirst(actions, action -> action.getType() == corporateActionEntity.getType());
 
         if (actionForSameStock != null) {
             throw new IllegalArgumentException("Corporate actions is already present id: " + actionForSameStock.getId());
         }
 
-        if (actionWithSamePriority != null) {
+        refuseTakenPriority(actions, corporateActionEntity.getPriority());
+    }
+
+    /** The other actions on the action's stock with its record date. */
+    private List<CorporateActionEntity> othersOfItsDay(CorporateActionEntity action) {
+        return corporateActionRepository.findByStockCodeAndRecordDateAndOrderByPriorityAsc(action.getStockCode(), action.getRecordDate())
+                .stream().filter(other -> !other.getId().equals(action.getId())).toList();
+    }
+
+    private static void refuseTakenPriority(List<CorporateActionEntity> actions, int priority) {
+        if (actions.stream().anyMatch(action -> action.getPriority() == priority)) {
             List<String> actionIds = TCollectionUtil.map(actions, CorporateActionEntity::getId);
             throw new IllegalArgumentException("Update the priorities for the corporate actions with Ids: " + actionIds);
         }
@@ -198,6 +207,10 @@ public class CorporateActionService {
         return corporateAction.get();
     }
 
+    /**
+     * Moves an action among those of its stock and day. Refused once used, since a rebuild replays actions in this order and would change
+     * holdings already computed (W-812), and where another action of the day has the number.
+     */
     @Transactional
     public String updateCorporateActionPriority(String id, int priority) {
 
@@ -210,6 +223,11 @@ public class CorporateActionService {
         if (existingPriority == priority) {
             throw new IllegalArgumentException("Existing priority and new priority is same.");
         }
+        if (corporateActionUse.isUsed(entity)) {
+            throw new BadRequestException("The " + entity.getType() + " on " + entity.getStockCode()
+                    + " has been performed or is on a recorded trade, so its priority cannot be changed");
+        }
+        refuseTakenPriority(othersOfItsDay(entity), priority);
         entity.setPriority(priority);
         corporateActionRepository.save(entity);
         return "Priority has been updated for the action: " + id + " stock: " + entity.getStockCode() + " from: " + existingPriority + " to: " + priority;
@@ -220,6 +238,14 @@ public class CorporateActionService {
         Specification<CorporateActionEntity> matching = filter.matching();
         return corporateActionRepository.findAll(
                 ids.map(named -> matching.and((action, _, _) -> action.get("id").in(named))).orElse(matching), latestRecordFirst(pageable));
+    }
+
+    /** What rests on a recorded action, so an admin knows before a delete or a correction is refused (W-811). */
+    @Transactional(readOnly = true)
+    public CorporateActionUseResponse useOf(String id) {
+        CorporateActionEntity action = getCorporateActionDetails(id);
+        return new CorporateActionUseResponse(corporateActionUse.isUsed(action), IssuedIsin.of(action).stream()
+                .map(issued -> new IsinPutOnFile(issued.stockCode(), issued.isin(), issued.from())).toList());
     }
 
     /** Removes an action recorded by mistake; refused once holdings, trades or the ISINs on file rest on it (W-656). */

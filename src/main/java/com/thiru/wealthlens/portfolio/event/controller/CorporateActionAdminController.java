@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.event.controller;
 
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPriority;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionUseResponse;
 import com.thiru.wealthlens.portfolio.event.service.CorporateActionService;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import jakarta.validation.Valid;
@@ -9,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,6 +32,13 @@ public class CorporateActionAdminController {
 
         String message = corporateActionService.addCorporateAction(corporateActionRequest);
         return ResponseEntity.ok(message);
+    }
+
+    /** Whether anything rests on the action; an admin's alone, since it says that somebody holds the stock (W-811). */
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @GetMapping("/{id}/use")
+    public CorporateActionUseResponse use(@PathVariable String id) {
+        return corporateActionService.useOf(id);
     }
 
     @PreAuthorize("hasRole('SUPER_USER')")

@@ -12,6 +12,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -114,6 +118,13 @@ public class BreachNoticeService {
         return report(found(noticeId));
     }
 
+    /** Every breach posted, newest first, the id breaking a tie (W-810). Only the page's number and size are read. */
+    @Transactional(readOnly = true)
+    public Page<BreachNoticeSummary> posted(Pageable pageable) {
+        return notices.findAll(PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "postedAt").and(Sort.by("id")))).map(BreachNoticeService::summary);
+    }
+
     /** The user's notices, newest first; the first read of each is recorded. */
     public List<UserBreachNotice> noticesFor(String email) {
         LocalDateTime now = now();
@@ -180,12 +191,20 @@ public class BreachNoticeService {
                 notice.getSafetyMeasures());
     }
 
+    private static BreachNoticeSummary summary(BreachNotice notice) {
+        return new BreachNoticeSummary(notice.getId(), notice.getDescription(), notice.getBecameAwareAt(), notice.getScope(),
+                notice.getAffected().size(), notice.getPostedAt(), boardSteps(notice));
+    }
+
     private static BreachCase breachCase(BreachNotice notice) {
-        BoardSteps board = new BoardSteps(notice.getBoardReportDueAt(),
+        return new BreachCase(notice.getId(), text(notice), notice.getBecameAwareAt(), notice.getScope(),
+                notice.getAffected(), notice.getPostedAt(), boardSteps(notice));
+    }
+
+    private static BoardSteps boardSteps(BreachNotice notice) {
+        return new BoardSteps(notice.getBoardReportDueAt(),
                 Optional.ofNullable(notice.getBoardExtensionReference()),
                 Optional.ofNullable(notice.getBoardFirstIntimatedAt()), Optional.ofNullable(notice.getBoardReportSentAt()));
-        return new BreachCase(notice.getId(), text(notice), notice.getBecameAwareAt(), notice.getScope(),
-                notice.getAffected(), notice.getPostedAt(), board);
     }
 
     private LocalDateTime now() {

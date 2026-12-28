@@ -15,6 +15,8 @@ public interface GrievanceRepository extends JpaRepository<Grievance, String> {
 
     List<Grievance> findByAnsweredAtIsNullOrderByRespondByAsc();
 
+    long countByAnsweredAtIsNull();
+
     Page<Grievance> findByAnsweredAtIsNotNullOrderByAnsweredAtDescIdAsc(Pageable pageable);
 
     void deleteByEmail(String email);

@@ -41,6 +41,7 @@ breach notices, whole-account erasure, the processing log and its retention.
 | `GET /api/v1/admin/privacy/grievances/answered` | admin | → a page of answered grievances, the latest answer first, until log retention deletes them (W-831) | `GrievanceQueueController.java` |
 | `POST /api/v1/admin/privacy/grievances/{grievanceId}/answer` | admin | `GrievanceStatement` → `GrievanceReceipt` | `GrievanceQueueController.java:33` – `:37` |
 | `POST /api/v1/admin/privacy/breach-notices` | admin | `BreachNoticeRequest` → 201 `BreachCase` | `privacy/controller/BreachNoticeController.java:34` – `:39` |
+| `GET /api/v1/admin/privacy/breach-notices` | admin | → a page of `BreachNoticeSummary`, newest first: what happened, how many were affected and the Board's steps; no address (W-810) | `BreachNoticeController.java` |
 | `POST …/breach-notices/{noticeId}/board-intimated`, `…/board-report-sent` | admin | → `BreachCase`, the step's time recorded once | `BreachNoticeController.java:41` – `:51` |
 | `POST …/breach-notices/{noticeId}/board-extension` | admin | `BoardExtension` (`reportDueAt`, `reference`) → `BreachCase` | `BreachNoticeController.java:53` – `:57` |
 | `POST …/breach-notices/{noticeId}/emailed` | admin | `BreachEmails` → `BreachReport` | `BreachNoticeController.java:59` – `:63` |

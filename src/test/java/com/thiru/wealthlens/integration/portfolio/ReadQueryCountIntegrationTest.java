@@ -101,6 +101,16 @@ class ReadQueryCountIntegrationTest extends AbstractChargeAuditIntegrationTest {
         assertThat(statements).allSatisfy((read, queries) -> assertThat(queries).as(read).isLessThan(DRIFT_QUERIES));
     }
 
+    /** The overview reads both drift reports and five counts, never a query for each card (W-808). */
+    @Test
+    void overview_whenEveryShippedFileIsOnFile_readsThemAtOnce() {
+        // When
+        Map<String, Long> statements = statementsOf(List.of("/api/v1/admin/overview"));
+
+        // Then
+        assertThat(statements).allSatisfy((read, queries) -> assertThat(queries).as(read).isLessThan(2 * DRIFT_QUERIES));
+    }
+
     /** Six trades of two stocks on six days: the rate cards, the stocks' events and each group's year are read once, not once a trade. */
     @Test
     void brokerImport_whenEveryTradeHasADayOfItsOwn_readsCardsEventsAndTheYearOnce() {

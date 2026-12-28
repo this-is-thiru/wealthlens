@@ -257,6 +257,73 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
         assertThat(corporateActionLegRepository.count()).isZero();
     }
 
+    @Test
+    void updateCorporateActionPriority_whenPerformed_refusesAndKeepsTheOrder() {
+        // Given
+        String id = performedSplit();
+
+        // When / Then
+        assertRefused(send("PATCH", ROUTE + "/" + id, Map.of("priority", 7)), "its priority cannot be changed");
+        assertThat(corporateActionRepository.findById(id).orElseThrow().getPriority()).isZero();
+    }
+
+    @Test
+    void updateCorporateActionPriority_whenAnotherActionOfTheDayHasIt_refusesUntilItIsFree() {
+        // Given — a bonus and a split of one day, and a bonus of another day with the number asked for
+        String bonus = recorded(bonus("ACME", "1:1", "2024-06-03"));
+        Map<String, Object> second = split("ACME");
+        second.put("priority", 1);
+        String split = recorded(second);
+        Map<String, Object> otherDay = bonus("ACME", "1:2", "2024-09-02");
+        otherDay.put("priority", 2);
+        recorded(otherDay);
+
+        // When / Then
+        assertRefused(send("PATCH", ROUTE + "/" + bonus, Map.of("priority", 1)), split);
+        assertThat(corporateActionRepository.findById(bonus).orElseThrow().getPriority()).isZero();
+        assertThat(send("PATCH", ROUTE + "/" + split, Map.of("priority", 2)).statusCode()).isEqualTo(200);
+        assertThat(send("PATCH", ROUTE + "/" + bonus, Map.of("priority", 1)).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void use_whenPerformedOrNot_saysWhetherAnythingRestsOnIt() {
+        // Given
+        String performed = performedSplit();
+        String untouched = recorded(bonus("ACME", "1:1", "2024-09-02"));
+
+        // When / Then
+        assertThat(useOf(performed).get("used").asBoolean()).isTrue();
+        assertThat(useOf(untouched).get("used").asBoolean()).isFalse();
+        assertThat(useOf(untouched).get("isinsPutOnFile").size()).isZero();
+        assertRefused(send("GET", ROUTE + "/not-there/use", null), "No corporate action found");
+        assertThat(send("GET", ROUTE + "/" + performed + "/use", null, generateToken(USER)).statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void use_whenItPutAnIsinOnFile_namesTheIsinItsStockAndDay() {
+        // Given
+        registerIsin("ACME", "INE000A01011");
+        Map<String, Object> split = split("ACME");
+        split.put("toIsin", "INE000A01029");
+
+        // When
+        ObjectNode use = useOf(recorded(split));
+
+        // Then
+        assertThat(use.get("used").asBoolean()).isFalse();
+        assertThat(use.get("isinsPutOnFile")).singleElement().satisfies(isin -> {
+            assertThat(isin.get("stockCode").asString()).isEqualTo("ACME");
+            assertThat(isin.get("isin").asString()).isEqualTo("INE000A01029");
+            assertThat(isin.get("from").asString()).isEqualTo("2024-06-03");
+        });
+    }
+
+    private ObjectNode useOf(String id) {
+        HttpResponse<String> answer = send("GET", ROUTE + "/" + id + "/use", null);
+        assertThat(answer.statusCode()).as(answer.body()).isEqualTo(200);
+        return (ObjectNode) JSON.readTree(answer.body());
+    }
+
     private String performedSplit() {
         registerIsins("ACME");
         buy("ACME");
