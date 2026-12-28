@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolderResetResponse;
+import com.thiru.wealthlens.portfolio.holding.dto.BrokerResetRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReset;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferEntity;
@@ -23,7 +24,6 @@ import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -69,7 +69,7 @@ public class BrokerHolderResetService {
     public BrokerHolderResetResponse reset(String email, String holderId, BrokerName broker, String confirmHolderName) {
         AccountHolderEntity holder = accountHolders.resolve(email, Optional.of(holderId));
         if (!holder.getName().equals(confirmHolderName)) {
-            throw new BadRequestException("Confirmation name does not match the account holder's name");
+            throw BrokerResetRefusal.nameDoesNotMatch("Confirmation name does not match the account holder's name");
         }
         refuseIfCustodyTransferTouchesBroker(email, holder.getId(), broker);
 
@@ -118,7 +118,8 @@ public class BrokerHolderResetService {
         List<CustodyTransferEntity> transfers = custodyTransferRepository.findLiveTouchingBroker(email, holderId, broker);
         if (!transfers.isEmpty()) {
             CustodyTransferEntity first = transfers.getFirst();
-            throw new BadRequestException("Cannot reset " + broker + " for this account holder while custody transfer "
+            throw BrokerResetRefusal.inTheWay(new BrokerResetRefusal.Transfer(first.getId(), first.getTransferDate(),
+                    first.getFromBroker(), first.getToBroker()), "Cannot reset " + broker + " for this account holder while custody transfer "
                     + first.getId() + " (" + first.getTransferDate() + ", " + first.getFromBroker() + " -> "
                     + first.getToBroker() + ") references it");
         }

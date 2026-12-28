@@ -20,6 +20,7 @@ import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuildDryRun;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
@@ -29,6 +30,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -277,7 +279,9 @@ class HoldingsReconciliationServiceTest {
         assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, Optional.of(HOLDER_ID),
                 fyers(holding("ACME", "1.00", "10.00", "10.00", "INE000A01011"),
                         holding("ACMENEW", "1.00", "10.00", "10.00", "INE000A01029"))))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("Rows 5 and 6").hasMessageContaining("both name ACME");
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Rows 5 and 6").hasMessageContaining("both name ACME")
+                .extracting(refused -> ((ExplainedRefusalException) refused).getFacts()).isEqualTo(new FileRefusal(
+                        FileRefusal.Reason.HOLDING_LISTED_TWICE, Optional.empty(), Optional.of(6), Optional.empty()));
     }
 
     @Test

@@ -2,8 +2,10 @@ package com.thiru.wealthlens.portfolio.importing.service.parser;
 
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingStatement;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -59,7 +61,7 @@ public final class FyersHoldings {
     public static HoldingStatement read(InputStream file) {
         String[] lines = text(file).split("\n", -1);
         if (!CsvLine.fields(lines[0], 1).equals(TITLE)) {
-            throw new BadRequestException("Not a Fyers holdings statement: its first line does not read " + String.join(",", TITLE));
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "Not a Fyers holdings statement: its first line does not read " + String.join(",", TITLE));
         }
         LocalDate statementDate = null;
         int header = -1;
@@ -75,10 +77,10 @@ public final class FyersHoldings {
             }
         }
         if (header < 0) {
-            throw new BadRequestException("No Fyers holdings header found: a line reading " + String.join(", ", HEADER));
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "No Fyers holdings header found: a line reading " + String.join(", ", HEADER));
         }
         if (statementDate == null) {
-            throw new BadRequestException("The Fyers holdings statement names no Date above its header");
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The Fyers holdings statement names no Date above its header");
         }
         return new HoldingStatement(statementDate, QUANTITY_DECIMALS, false, holdings(lines, header));
     }
@@ -93,13 +95,13 @@ public final class FyersHoldings {
             BrokerHolding holding = holding(new Line(index + 1, CsvLine.fields(lines[index], index + 1)));
             Integer earlier = rowOfIsin.putIfAbsent(holding.isin(), holding.row());
             if (earlier != null) {
-                throw new BadRequestException("Rows " + earlier + " and " + holding.row() + " both hold ISIN " + holding.isin()
+                throw FileRefusal.atRow(Reason.HOLDING_LISTED_TWICE, holding.row(), "Rows " + earlier + " and " + holding.row() + " both hold ISIN " + holding.isin()
                         + "; the statement lists each holding once");
             }
             holdings.add(holding);
         }
         if (holdings.isEmpty()) {
-            throw new BadRequestException("The Fyers holdings statement holds no holding below its header");
+            throw FileRefusal.of(Reason.NOTHING_IN_FILE, "The Fyers holdings statement holds no holding below its header");
         }
         return holdings;
     }
@@ -108,7 +110,7 @@ public final class FyersHoldings {
         try {
             return LocalDate.parse(value, DATE);
         } catch (DateTimeParseException notADate) {
-            throw new BadRequestException("Row " + lineNumber + ", Date: \"" + value + "\" — the statement writes it as 02/12/2026");
+            throw FileRefusal.atCell(lineNumber, "Date", "Row " + lineNumber + ", Date: \"" + value + "\" — the statement writes it as 02/12/2026");
         }
     }
 
@@ -117,7 +119,7 @@ public final class FyersHoldings {
             return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(file.readAllBytes())).toString();
         } catch (CharacterCodingException notUtf8) {
-            throw new BadRequestException("The Fyers holdings statement is not UTF-8 text");
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The Fyers holdings statement is not UTF-8 text");
         } catch (IOException unreadable) {
             throw new UncheckedIOException("The uploaded file could not be read", unreadable);
         }
@@ -146,7 +148,7 @@ public final class FyersHoldings {
 
         Line {
             if (fields.size() != HEADER.size()) {
-                throw new BadRequestException("Row " + number + ": " + fields.size() + " fields; the statement writes " + HEADER.size());
+                throw FileRefusal.atRow(Reason.ROW_NOT_READ, number, "Row " + number + ": " + fields.size() + " fields; the statement writes " + HEADER.size());
             }
         }
 
@@ -154,8 +156,8 @@ public final class FyersHoldings {
             return fields.get(HEADER.indexOf(column));
         }
 
-        BadRequestException refused(String column, String value, String reason) {
-            return new BadRequestException("Row " + number + ", " + column + ": \"" + value + "\" — " + reason);
+        ExplainedRefusalException refused(String column, String value, String reason) {
+            return FileRefusal.atCell(number, column, "Row " + number + ", " + column + ": \"" + value + "\" — " + reason);
         }
 
         String matching(String column, Pattern pattern, String reason) {

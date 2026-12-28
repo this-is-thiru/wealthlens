@@ -11,13 +11,15 @@ import java.util.List;
  * @param ipoCredits the file's IPO allotments, counted the same way
  * @param openingsRecorded openings recorded from suggestions once the file's dates were covered
  * @param refusals one line for each stock whose rows were refused while others were recorded, starting with the stock's code
+ * @param refusedStocks the same stocks as facts, each with its row and a reason code (W-824)
  * @param summary the same in words, as {@code POST /transactions/broker-imports} answers it
  */
 public record TradebookImportAnswer(int recorded, int alreadyRecorded, int held, IpoCredits ipoCredits, int openingsRecorded,
-                                    List<String> refusals, String summary) {
+                                    List<String> refusals, List<RefusedStock> refusedStocks, String summary) {
 
     public TradebookImportAnswer {
         refusals = List.copyOf(refusals);
+        refusedStocks = List.copyOf(refusedStocks);
     }
 
     public record IpoCredits(int recorded, int alreadyRecorded, int held) {

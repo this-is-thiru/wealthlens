@@ -509,7 +509,8 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         // When / Then
         setStart(START).statusCode(200);
         setStart(START).statusCode(200);
-        setStart(START.plusDays(1)).statusCode(400).body("detail", containsString("2025-04-01"));
+        setStart(START.plusDays(1)).statusCode(400).body("detail", containsString("2025-04-01"))
+                .body("refusal.reason", containsString("IMPORT_START_ALREADY_SET")).body("refusal.day", containsString("2025-04-01"));
     }
 
     @Test
@@ -965,6 +966,8 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
 
         // When
         assertRefused(importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01"), storedId, IPO_A_SYMBOL);
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").expectStatus().isEqualTo(400).expectBody()
+                .jsonPath("$.refusal.reason").isEqualTo("IPO_CREDIT_NOT_IN_FILE").jsonPath("$.refusal.day").isEqualTo("2025-04-30");
 
         // Then — nothing from the file was recorded
         assertThat(securityMovementRepository.findByEmail(USER)).hasSize(1);
@@ -995,6 +998,8 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
 
         // When
         assertRefused(importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01"), storedId, IPO_A_SYMBOL);
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").expectStatus().isEqualTo(400).expectBody()
+                .jsonPath("$.refusal.reason").isEqualTo("IPO_ENTERED_BY_HAND").jsonPath("$.refusal.day").isEqualTo("2025-05-01");
 
         // Then — nothing from the file was recorded
         assertThat(securityMovementRepository.findByEmail(USER)).isEmpty();

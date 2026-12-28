@@ -63,7 +63,7 @@ server, configured here.
 | A password of fewer than 15 or more than 64 characters (Unicode code points), at registration or as `newPassword` | 400 "Field 'password' must be from 15 to 64 characters long" (or `newPassword`); NIST SP 800-63B Sec. 3.1.1.2 items 1, 2, 4 (W-380f). Sign-in and the current password are not checked | `dto/AcceptablePasswordValidator.java:20`; `dto/AcceptablePassword.java` |
 | A refresh token that is unknown, spent, ended or expired | 401 `The refresh token is not valid; sign in again`, the same for each | `service/RefreshTokens.java:58` – `:74`, `:99` – `:101` |
 | No refresh token | 400 `refresh_token is required` | `dto/RefreshRequest.java:8` – `:12` |
-| Change password: a field missing / a field the body does not have (such as `email`) / the new password equals the old / the old one is wrong | 400 "Field 'newPassword' must not be blank" / the unknown field / `Old password cannot be same as new password` / `Invalid old password` (W-380c) | `AuthService.java:68` – `:84` |
+| Change password: a field missing / a field the body does not have (such as `email`) / the new password equals the old / the old one is wrong | 400 "Field 'newPassword' must not be blank" / the unknown field / `Old password cannot be same as new password` / `Invalid old password` (W-380c); the last two with `refusal.reason` `SAME_PASSWORD` or `CURRENT_PASSWORD_WRONG` (W-827) | `AuthService.java:68` – `:84` |
 
 ## 4. Stored data
 

@@ -48,6 +48,18 @@ public record HoldingsOpeningResponse(
             String name,
             String isin,
             String stockCode,
-            String reason) {
+            String reason,
+            SkipReason reasonCode) {
+    }
+
+    /** Why a statement row opens no position, for a page to say in its own words (W-826). */
+    public enum SkipReason {
+        STOCK_NOT_ON_FILE,
+        /** A trade, movement or transfer of the holding is recorded by the statement's day. */
+        ALREADY_RECORDED,
+        /** The statement does not say whether it is a share or a fund. */
+        KIND_NOT_STATED,
+        /** The statement has no average price, and opening without a cost was not asked for. */
+        COST_NOT_STATED
     }
 }

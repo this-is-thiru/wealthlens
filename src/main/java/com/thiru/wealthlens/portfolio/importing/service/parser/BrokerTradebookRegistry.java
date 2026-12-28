@@ -1,8 +1,9 @@
 package com.thiru.wealthlens.portfolio.importing.service.parser;
 
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTradebook;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -53,7 +54,7 @@ public class BrokerTradebookRegistry {
     public BrokerTradebook read(BrokerName brokerName, Optional<String> exchangeName, InputStream in, boolean allowEmpty) {
         BrokerTradebookReader reader = readers.get(brokerName);
         if (!reader.requiresFileExchange() && exchangeName.isPresent()) {
-            throw new BadRequestException("exchangeName is for a Fyers file only; a " + brokerName
+            throw FileRefusal.of(Reason.EXCHANGE_NOT_TAKEN, "exchangeName is for a Fyers file only; a " + brokerName
                     + " file names each trade's exchange");
         }
         if (reader.requiresFileExchange()) {
@@ -64,10 +65,10 @@ public class BrokerTradebookRegistry {
 
     /** Fyers names no exchange (D-1060 C7b): the caller names one for the file, NSE or BSE as V2 accepts for equity (D-826). */
     private static void requireFileExchange(Optional<String> exchangeName) {
-        String exchange = exchangeName.orElseThrow(() -> new BadRequestException(
+        String exchange = exchangeName.orElseThrow(() -> FileRefusal.of(Reason.EXCHANGE_NEEDED,
                 "exchangeName is required for a Fyers file, which names no exchange: NSE or BSE"));
         if (!FILE_EXCHANGES.contains(exchange)) {
-            throw new BadRequestException("exchangeName \"" + exchange + "\" is not one of " + FILE_EXCHANGES);
+            throw FileRefusal.of(Reason.EXCHANGE_NEEDED, "exchangeName \"" + exchange + "\" is not one of " + FILE_EXCHANGES);
         }
     }
 }

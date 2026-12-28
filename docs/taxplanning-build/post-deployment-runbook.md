@@ -184,6 +184,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | W-813 to W-817: rules by name, the pay choices of a year, and reason codes on gains and held lots | A, `m1.118` | none | nothing |
 | W-818 to W-822: names in the pay change's answer, and reason codes on a return's refusals | A, `m1.119` | none | nothing |
 | W-842 to W-846 | B, `m1.75` | none | Nothing |
+| W-823 to W-827: reason codes on refused broker files, imports, holdings openings, clearing a broker and a password change | A, `m1.120` | none | nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

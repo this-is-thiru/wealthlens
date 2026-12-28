@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.importing.service.parser;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -32,11 +33,11 @@ final class TradebookSheet {
     static <T> List<T> read(InputStream file, String export, List<TradebookLayout<T>> layouts, boolean allowEmpty) {
         try (Workbook book = new XSSFWorkbook(file)) {
             if (book.getNumberOfSheets() != 1) {
-                throw new BadRequestException("A " + export + " has one sheet; this file has " + book.getNumberOfSheets());
+                throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "A " + export + " has one sheet; this file has " + book.getNumberOfSheets());
             }
             return read(book.getSheetAt(0), export, layouts, allowEmpty);
         } catch (IOException | POIXMLException | UnsupportedFileFormatException unreadable) {
-            throw new BadRequestException("The file is not an .xlsx workbook: " + unreadable.getMessage());
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The file is not an .xlsx workbook: " + unreadable.getMessage());
         }
     }
 
@@ -49,7 +50,7 @@ final class TradebookSheet {
                 }
             }
         }
-        throw new BadRequestException("No " + export + " header found: a row reading "
+        throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "No " + export + " header found: a row reading "
                 + String.join(" or ", layouts.stream().map(layout -> String.join(", ", layout.header())).toList()));
     }
 
@@ -64,7 +65,7 @@ final class TradebookSheet {
             }
         }
         if (trades.isEmpty() && !allowEmpty) {
-            throw new BadRequestException("The " + export + " holds no trade below its header");
+            throw FileRefusal.of(Reason.NOTHING_IN_FILE, "The " + export + " holds no trade below its header");
         }
         return trades;
     }
@@ -131,7 +132,8 @@ final class TradebookSheet {
             int column = cell.getColumnIndex();
             boolean outside = column < firstColumn || column >= firstColumn + columns;
             if (outside && cell.getCellType() != CellType.BLANK) {
-                throw new BadRequestException("Row " + (row.getRowNum() + 1) + ": a value outside the tradebook's " + columns + " columns");
+                throw FileRefusal.atRow(Reason.ROW_NOT_READ, row.getRowNum() + 1,
+                        "Row " + (row.getRowNum() + 1) + ": a value outside the tradebook's " + columns + " columns");
             }
         }
     }

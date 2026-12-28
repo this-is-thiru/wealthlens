@@ -68,7 +68,8 @@ class HoldingsOpeningIntegrationTest extends AbstractIntegrationTest {
                 .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.confirmed").isEqualTo(false)
                 .jsonPath("$.importStartsOn").isEqualTo(today.plusDays(1).toString()).jsonPath("$.openings.length()").isEqualTo(1)
                 .jsonPath("$.openings[0].stockCode").isEqualTo("INFY").jsonPath("$.openings[0].totalCost").isEqualTo(14505.0)
-                .jsonPath("$.openings[0].movementId").doesNotExist();
+                .jsonPath("$.openings[0].movementId").doesNotExist()
+                .jsonPath("$.skipped[0].reasonCode").isEqualTo("STOCK_NOT_ON_FILE");
         assertThat(securityMovementRepository.findByEmailAndStockCode(USER, "INFY")).isEmpty();
         assertThat(brokerImportStartRepository.findByEmailAndBrokerNameAndAccountHolderId(
                 USER, BrokerName.ZERODHA, holderId(USER, HOLDER))).isEmpty();
@@ -103,7 +104,8 @@ class HoldingsOpeningIntegrationTest extends AbstractIntegrationTest {
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(UploadForm.of("holdings.xlsx", workbook).with("brokerName", "ZERODHA").with("accountHolderId", holderId(USER, HOLDER)).with("acquiredOnOrBefore", yesterday.minusMonths(6).toString()).with("confirm", "false").parts())
                 .exchange().expectStatus().isEqualTo(400)
-                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(yesterday.toString()));
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(yesterday.toString()))
+                .jsonPath("$.refusal.reason").isEqualTo("STATEMENT_NOT_OF_TODAY").jsonPath("$.refusal.day").isEqualTo(yesterday.toString());
     }
 
     /** Zerodha Console's layout, as {@code ZerodhaHoldingsTest} builds it: three sheets, the title on row 11, the header on row 23. */

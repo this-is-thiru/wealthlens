@@ -7,13 +7,17 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingStatement;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.function.Consumer;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -116,5 +120,22 @@ class UpstoxHoldingsTest {
         assertThatThrownBy(() -> read(sameIsinTwice)).hasMessageContaining("Rows 13 and 14 both hold ISIN INF000A01AB1");
         assertThatThrownBy(() -> read("ISIN,Scrip Name".getBytes(StandardCharsets.UTF_8)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("not an .xlsx workbook");
+    }
+
+    @Test
+    void read_whenTheStatementIsRefused_saysWhyAndOnWhichRowAndColumn() {
+        // Given
+        byte[] otherBroker = statement(sheet -> sheet.getRow(0).getCell(0).setCellValue("ANOTHER BROKER"), FUND);
+        byte[] pledged = statement(sheet -> sheet.getRow(12).getCell(6).setCellValue(1.0), FUND);
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> read(otherBroker))).isEqualTo(new FileRefusal(Reason.NOT_THIS_BROKERS_FILE, Optional.empty(),
+                Optional.empty(), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> read(pledged))).isEqualTo(new FileRefusal(Reason.ROW_NOT_READ, Optional.empty(),
+                Optional.of(13), Optional.of("Pledge Qty")));
+        assertThat(RefusalFacts.of(() -> read(statement(sheet -> { })))).isEqualTo(new FileRefusal(Reason.NOTHING_IN_FILE, Optional.empty(),
+                Optional.empty(), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> read(statement(sheet -> { }, FUND, FUND)))).isEqualTo(new FileRefusal(Reason.HOLDING_LISTED_TWICE,
+                Optional.empty(), Optional.of(14), Optional.empty()));
     }
 }

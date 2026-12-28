@@ -2,8 +2,10 @@ package com.thiru.wealthlens.portfolio.importing.service.parser;
 
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingStatement;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDate;
@@ -63,13 +65,13 @@ public final class ZerodhaHoldings {
             List<String> names = new ArrayList<>();
             book.forEach(sheet -> names.add(sheet.getSheetName()));
             if (!names.equals(SHEETS)) {
-                throw new BadRequestException("A Zerodha holdings workbook has the sheets " + SHEETS + "; this file has " + names);
+                throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "A Zerodha holdings workbook has the sheets " + SHEETS + "; this file has " + names);
             }
             LocalDate statementDate = statementDate(book.getSheet("Equity"));
             for (String name : List.of("Mutual Funds", "Combined")) {
                 LocalDate other = statementDate(book.getSheet(name));
                 if (!other.equals(statementDate)) {
-                    throw new BadRequestException("Sheet " + name + " stands at " + other + ", sheet Equity at " + statementDate);
+                    throw FileRefusal.ofSheet(Reason.SHEETS_DISAGREE, name, "Sheet " + name + " stands at " + other + ", sheet Equity at " + statementDate);
                 }
             }
             List<BrokerHolding> holdings = new ArrayList<>(holdings(book.getSheet("Equity"), EQUITY_HEADER, AssetType.EQUITY));
@@ -78,7 +80,7 @@ public final class ZerodhaHoldings {
             requireEachIsinOnce(holdings);
             return new HoldingStatement(statementDate, QUANTITY_DECIMALS, false, holdings);
         } catch (IOException | POIXMLException | UnsupportedFileFormatException unreadable) {
-            throw new BadRequestException("The file is not an .xlsx workbook: " + unreadable.getMessage());
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The file is not an .xlsx workbook: " + unreadable.getMessage());
         }
     }
 
@@ -88,17 +90,18 @@ public final class ZerodhaHoldings {
                 Matcher title = cell.getCellType() == CellType.STRING ? TITLE.matcher(cell.getStringCellValue()) : null;
                 if (title != null && title.matches()) {
                     if (!title.group(1).equals(sheet.getSheetName())) {
-                        throw new BadRequestException("Sheet " + sheet.getSheetName() + " is titled " + title.group(1));
+                        throw FileRefusal.ofSheet(Reason.NOT_THIS_BROKERS_FILE, sheet.getSheetName(), "Sheet " + sheet.getSheetName() + " is titled " + title.group(1));
                     }
                     try {
                         return LocalDate.parse(title.group(2));
                     } catch (DateTimeParseException notADate) {
-                        throw new BadRequestException("Sheet " + sheet.getSheetName() + ": \"" + title.group(2) + "\" is not a date");
+                        throw FileRefusal.ofSheet(Reason.NOT_THIS_BROKERS_FILE, sheet.getSheetName(),
+                                "Sheet " + sheet.getSheetName() + ": \"" + title.group(2) + "\" is not a date");
                     }
                 }
             }
         }
-        throw new BadRequestException("Sheet " + sheet.getSheetName() + " has no row reading \"" + sheet.getSheetName()
+        throw FileRefusal.ofSheet(Reason.NOT_THIS_BROKERS_FILE, sheet.getSheetName(), "Sheet " + sheet.getSheetName() + " has no row reading \"" + sheet.getSheetName()
                 + " Holdings Statement as on yyyy-MM-dd\"");
     }
 
@@ -109,7 +112,8 @@ public final class ZerodhaHoldings {
     private static List<BrokerHolding> holdings(Sheet sheet, List<String> header, AssetType assetType) {
         Optional<Row> headerRow = headerRow(sheet, header);
         if (headerRow.isEmpty()) {
-            throw new BadRequestException("Sheet " + sheet.getSheetName() + " has no header reading " + String.join(", ", header));
+            throw FileRefusal.ofSheet(Reason.NOT_THIS_BROKERS_FILE, sheet.getSheetName(),
+                    "Sheet " + sheet.getSheetName() + " has no header reading " + String.join(", ", header));
         }
         int firstColumn = TradebookSheet.headerStart(headerRow.get(), header);
         List<BrokerHolding> holdings = new ArrayList<>();
@@ -118,14 +122,13 @@ public final class ZerodhaHoldings {
             if (row != null && !TradebookSheet.isBlank(row)) {
                 try {
                     holdings.add(holding(new TradebookRow(row, firstColumn, header), header.size(), assetType));
-                } catch (BadRequestException refused) {
-                    // The row's refusal is the whole message; only the sheet it sits on is added.
-                    throw new BadRequestException("Sheet " + sheet.getSheetName() + ", " + refused.getMessage());
+                } catch (ExplainedRefusalException refused) {
+                    throw FileRefusal.onSheet(sheet.getSheetName(), refused);
                 }
             }
         }
         if (holdings.isEmpty()) {
-            throw new BadRequestException("Sheet " + sheet.getSheetName() + " holds no holding below its header");
+            throw FileRefusal.ofSheet(Reason.NOTHING_IN_FILE, sheet.getSheetName(), "Sheet " + sheet.getSheetName() + " holds no holding below its header");
         }
         return holdings;
     }
@@ -143,7 +146,8 @@ public final class ZerodhaHoldings {
         for (Cell cell : row.row()) {
             boolean outside = cell.getColumnIndex() < row.firstColumn() || cell.getColumnIndex() >= row.firstColumn() + columns;
             if (outside && cell.getCellType() != CellType.BLANK) {
-                throw new BadRequestException("Row " + row.number() + ": a value outside the statement's " + columns + " columns");
+                throw FileRefusal.atRow(Reason.ROW_NOT_READ, row.number(),
+                        "Row " + row.number() + ": a value outside the statement's " + columns + " columns");
             }
         }
         String symbol = row.required("Symbol");
@@ -165,7 +169,7 @@ public final class ZerodhaHoldings {
         List<List<Object>> expected = holdings.stream().map(ZerodhaHoldings::content).toList();
         List<List<Object>> actual = combined.stream().map(ZerodhaHoldings::content).toList();
         if (!expected.equals(actual)) {
-            throw new BadRequestException("Sheet Combined is not the Equity rows then the Mutual Funds rows: " + expected.size()
+            throw FileRefusal.ofSheet(Reason.SHEETS_DISAGREE, "Combined", "Sheet Combined is not the Equity rows then the Mutual Funds rows: " + expected.size()
                     + " holdings in those, " + actual.size() + " in Combined, or a symbol, ISIN, quantity or average differs");
         }
     }
@@ -179,7 +183,7 @@ public final class ZerodhaHoldings {
         for (BrokerHolding holding : holdings) {
             Integer earlier = rowOfIsin.putIfAbsent(holding.isin(), holding.row());
             if (earlier != null) {
-                throw new BadRequestException("Rows " + earlier + " and " + holding.row() + " both hold ISIN " + holding.isin()
+                throw FileRefusal.atRow(Reason.HOLDING_LISTED_TWICE, holding.row(), "Rows " + earlier + " and " + holding.row() + " both hold ISIN " + holding.isin()
                         + "; the statement lists each holding once");
             }
         }

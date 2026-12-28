@@ -115,6 +115,7 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(JSON.readTree(response.getBody()).at("/refusal/reason").asString()).isEqualTo("NAME_DOES_NOT_MATCH");
         assertThat(fy2023Profit(USER, holderId)).isEqualTo(500.0);
         assertThat(transactionRepository.findByEmailAndAccountHolderIdAndBrokerName(USER, holderId, BrokerName.ZERODHA)).hasSize(2);
     }
@@ -141,6 +142,9 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode().value()).isEqualTo(400);
         assertThat(refused.getBody()).contains(transferId).contains("2023-05-15");
+        assertThat(JSON.readTree(refused.getBody()).get("refusal")).isEqualTo(JSON.readTree("""
+                {"reason": "TRANSFER_IN_THE_WAY", "transfer": {"id": "%s", "transferDate": "2023-05-15", "fromBroker": "ZERODHA",
+                 "toBroker": "UPSTOX"}}""".formatted(transferId)));
         assertThat(transactionRepository.findByEmailAndAccountHolderIdAndBrokerName(USER, holderId, BrokerName.ZERODHA)).hasSize(1);
     }
 
@@ -288,6 +292,7 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
         assertThat(preview.getStatusCode().value()).isEqualTo(400);
         assertThat(JSON.readTree(preview.getBody()).get("detail"))
                 .isEqualTo(JSON.readTree(reset(USER, holderId, "ZERODHA", "Self").getBody()).get("detail"));
+        assertThat(JSON.readTree(preview.getBody()).at("/refusal/reason").asString()).isEqualTo("TRANSFER_IN_THE_WAY");
     }
 
     @Test

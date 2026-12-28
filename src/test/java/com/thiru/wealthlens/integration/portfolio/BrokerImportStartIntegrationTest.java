@@ -103,7 +103,8 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
         // When
         importEarlier().expectStatus().isEqualTo(400)
                 .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(trade))
-                .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("2024-06-01"));
+                .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("2024-06-01"))
+                .jsonPath("$.refusal.reason").isEqualTo("HAND_ENTRY_BEFORE_START").jsonPath("$.refusal.day").isEqualTo("2024-06-01");
 
         // Then
         assertThat(jdbc().queryForList("SELECT id FROM portfolio.transactions WHERE email = ?", String.class, EMAIL))
@@ -122,7 +123,11 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
 
         // When
         send(upload(file, "tradebook.csv", BrokerName.FYERS).with("exchangeName", "NSE")).expectStatus().isEqualTo(400)
-                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("no same-day intraday buy"));
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("no same-day intraday buy"))
+                .jsonPath("$.refusal.reason").isEqualTo("EVERY_STOCK_REFUSED").jsonPath("$.refusal.refusedStocks.length()").isEqualTo(1)
+                .jsonPath("$.refusal.refusedStocks[0].stockCode").isEqualTo("INFY")
+                .jsonPath("$.refusal.refusedStocks[0].rowsNotRecorded").isEqualTo(1)
+                .jsonPath("$.refusal.refusedStocks[0].reason").isEqualTo("SAME_DAY_SALE_WITHOUT_BUY");
 
         // Then
         assertThat(startOf(BrokerName.FYERS)).isEqualTo(START);

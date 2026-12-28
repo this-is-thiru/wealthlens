@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.portfolio.importing.dto;
 
 import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimeline.Range;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -25,10 +24,10 @@ public record BrokerImportPeriod(
     /** A valid stated period makes a file with no rows meaningful. */
     public boolean isStated() {
         if ((coversFrom == null) != (coversTo == null)) {
-            throw new BadRequestException("Send coversFrom and coversTo together");
+            throw ImportRefusal.of(ImportRefusal.Reason.PERIOD_NOT_VALID, "Send coversFrom and coversTo together");
         }
         if (coversFrom != null && coversFrom.isAfter(coversTo)) {
-            throw new BadRequestException("coversFrom is after coversTo");
+            throw ImportRefusal.of(ImportRefusal.Reason.PERIOD_NOT_VALID, "coversFrom is after coversTo");
         }
         return coversFrom != null;
     }
@@ -40,7 +39,7 @@ public record BrokerImportPeriod(
         if (isStated()) {
             rows.filter(row -> row.date().isBefore(coversFrom) || row.date().isAfter(coversTo))
                     .min(Comparator.comparingInt(RowDate::number)).ifPresent(row -> {
-                        throw new BadRequestException("Row " + row.number() + ", Trade Date: " + row.date()
+                        throw ImportRefusal.outsidePeriod(row.number(), row.date(), "Row " + row.number() + ", Trade Date: " + row.date()
                                 + " is outside the stated period " + coversFrom + " to " + coversTo);
                     });
             return Optional.of(new Resolved(new Range(coversFrom, coversTo), Source.STATED));
