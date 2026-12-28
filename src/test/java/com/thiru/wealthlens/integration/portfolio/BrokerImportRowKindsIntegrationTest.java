@@ -128,7 +128,9 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         // When / Then — the header is row 15, so the buyback is row 17
         importFile("ZERODHA", file).expectStatus().isEqualTo(400)
                 .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("Row 17: a buyback of BUYCO on 2025-06-10"))
-                .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("record the company's buyback first"));
+                .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("record the company's buyback first"))
+                .jsonPath("$.refusal.reason").isEqualTo("BUYBACK_NOT_ON_FILE").jsonPath("$.refusal.row").isEqualTo(17)
+                .jsonPath("$.refusal.stock").isEqualTo("BUYCO").jsonPath("$.refusal.day").isEqualTo("2025-06-10");
         assertThat(trades()).isEmpty();
     }
 
@@ -296,6 +298,29 @@ class BrokerImportRowKindsIntegrationTest extends AbstractIntegrationTest {
         leg.setKind(CorporateActionLegKind.CASH_PER_UNIT);
         leg.setCashPerUnit(new BigDecimal("4000"));
         corporateActionLegRepository.save(leg);
+    }
+
+    /** Each refusal's facts, which a page words and links by (W-823, W-825). */
+    @Test
+    void importTrades_whenTheFileIsRefused_answersTheReasonWithItsRowStockAndDay() {
+        // Given
+        register("IPOCO", "ZERODHA", "BROKER_SYMBOL", "IPOCO");
+        byte[] ipo = tradebook(ipoRow("IPOCO", "2025-05-02", 12, 250.0));
+        String[] unpriced = regularRow("IPOCO", isinFor("IPOCO"), "2025-05-02", "buy", 10, 100);
+        unpriced[9] = "0";
+
+        // When / Then — the header is row 15, so the first trade is row 16
+        importFile("ZERODHA", tradebook(unpriced)).expectStatus().isEqualTo(400).expectBody()
+                .jsonPath("$.refusal.reason").isEqualTo("ROW_NOT_READ").jsonPath("$.refusal.row").isEqualTo(16)
+                .jsonPath("$.refusal.column").isEqualTo("Price");
+        importFile("ZERODHA", ipo).expectStatus().isEqualTo(400).expectBody()
+                .jsonPath("$.refusal.reason").isEqualTo("IMPORT_START_NOT_SET");
+        setStart("ZERODHA");
+        importFile("ZERODHA", ipo).expectStatus().isEqualTo(400).expectBody()
+                .jsonPath("$.refusal.reason").isEqualTo("IPO_CREDIT_DATE_MISSING").jsonPath("$.refusal.row").isEqualTo(16)
+                .jsonPath("$.refusal.stock").isEqualTo("IPOCO").jsonPath("$.refusal.day").isEqualTo("2025-05-02");
+        importFile("ZERODHA", ipo, "OTHER:2025-05-01").expectStatus().isEqualTo(400).expectBody()
+                .jsonPath("$.refusal.reason").isEqualTo("IPO_CREDIT_DATE_NOT_USED").jsonPath("$.refusal.stock").isEqualTo("OTHER");
     }
 
     private void register(String stockCode, String broker, String kind, String value) {

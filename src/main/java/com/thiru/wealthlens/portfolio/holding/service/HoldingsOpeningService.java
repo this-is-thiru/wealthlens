@@ -4,7 +4,9 @@ import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingStatement;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsOpeningResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsOpeningResponse.OpeningLine;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingsOpeningResponse.SkipReason;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsOpeningResponse.SkippedLine;
+import com.thiru.wealthlens.portfolio.holding.dto.OpeningRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
@@ -16,12 +18,12 @@ import com.thiru.wealthlens.portfolio.holding.dto.enums.OpeningSource;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartRequest;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -66,7 +68,7 @@ public class HoldingsOpeningService {
         LocalDate statementDate = statement.statementDate();
         requireToday(statementDate);
         if (acquiredOnOrBefore.isAfter(statementDate)) {
-            throw new BadRequestException("acquiredOnOrBefore " + acquiredOnOrBefore
+            throw OpeningRefusal.of(OpeningRefusal.Reason.ACQUIRED_AFTER_STATEMENT, statementDate, "acquiredOnOrBefore " + acquiredOnOrBefore
                     + " is after the statement date " + statementDate);
         }
         AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), accountHolderId);
@@ -93,7 +95,7 @@ public class HoldingsOpeningService {
     private void requireToday(LocalDate statementDate) {
         LocalDate today = LocalDate.now(clock);
         if (statementDate.isBefore(today)) {
-            throw new BadRequestException("Statement date " + statementDate
+            throw OpeningRefusal.of(OpeningRefusal.Reason.STATEMENT_NOT_OF_TODAY, statementDate, "Statement date " + statementDate
                     + " is before today (" + today + "): a holdings statement can open only today's position;"
                     + " enter earlier openings by hand");
         }
@@ -102,7 +104,7 @@ public class HoldingsOpeningService {
     private static LocalDate resolveImportStart(BrokerName brokerName, LocalDate statementDate,
                                                 Optional<LocalDate> existingStart) {
         if (existingStart.isPresent() && !existingStart.get().isAfter(statementDate)) {
-            throw new BadRequestException("Imports from " + brokerName + " for this account holder start on "
+            throw OpeningRefusal.of(OpeningRefusal.Reason.IMPORT_START_ALREADY_SET, existingStart.get(), "Imports from " + brokerName + " for this account holder start on "
                     + existingStart.get() + ", which is on or before the statement date " + statementDate
                     + "; later tradebooks must not record trades the statement already holds");
         }
@@ -114,29 +116,32 @@ public class HoldingsOpeningService {
         Optional<String> resolved = instrumentAliasService.stockCodeOf(InstrumentAliasKind.ISIN, null, holding.isin());
         if (resolved.isEmpty()) {
             skipped.add(new SkippedLine(holding.row(), holding.name(), holding.isin(), null,
-                    "ISIN " + holding.isin() + " is not on file; confirm its instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE));
+                    "ISIN " + holding.isin() + " is not on file; confirm its instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE,
+                    SkipReason.STOCK_NOT_ON_FILE));
             return;
         }
         String stockCode = resolved.get();
         BrokerHolding earlier = seen.putIfAbsent(stockCode, holding);
         if (earlier != null) {
-            throw new BadRequestException("Rows " + earlier.row() + " and " + holding.row() + " (ISINs " + earlier.isin()
+            throw FileRefusal.atRow(FileRefusal.Reason.HOLDING_LISTED_TWICE, holding.row(), "Rows " + earlier.row() + " and " + holding.row() + " (ISINs " + earlier.isin()
                     + " and " + holding.isin() + ") both name " + stockCode + " in the registry; the statement holds each once");
         }
         HoldingKey key = new HoldingKey(ctx.userMail().getEmail(), stockCode, ctx.brokerName(), ctx.holder().getId());
         Optional<String> conflict = securityMovementService.earlierEntryConflict(key, ctx.statementDate(), false);
         if (conflict.isPresent()) {
-            skipped.add(new SkippedLine(holding.row(), holding.name(), holding.isin(), stockCode, conflict.get()));
+            skipped.add(new SkippedLine(holding.row(), holding.name(), holding.isin(), stockCode, conflict.get(),
+                    SkipReason.ALREADY_RECORDED));
             return;
         }
         if (holding.assetType().isEmpty()) {
             skipped.add(new SkippedLine(holding.row(), holding.name(), holding.isin(), stockCode,
-                    "The statement does not say whether this is a share or a fund unit; enter its opening by hand"));
+                    "The statement does not say whether this is a share or a fund unit; enter its opening by hand", SkipReason.KIND_NOT_STATED));
             return;
         }
         if (holding.averagePrice().isEmpty() && !ctx.allowUnknownCost()) {
             skipped.add(new SkippedLine(holding.row(), holding.name(), holding.isin(), stockCode,
-                    "Statement has no average price; pass allowUnknownCost=true to open with unknown cost, or enter by hand"));
+                    "Statement has no average price; pass allowUnknownCost=true to open with unknown cost, or enter by hand",
+                    SkipReason.COST_NOT_STATED));
             return;
         }
         openings.add(openHolding(ctx, holding, stockCode));

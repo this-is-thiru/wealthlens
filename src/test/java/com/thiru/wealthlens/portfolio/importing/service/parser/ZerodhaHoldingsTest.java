@@ -7,7 +7,10 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingStatement;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -16,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -140,5 +144,31 @@ class ZerodhaHoldingsTest {
         assertThatThrownBy(() -> read(otherDate)).hasMessageContaining("Sheet Combined stands at 2026-12-02");
         assertThatThrownBy(() -> read(noHeader)).hasMessageContaining("Sheet Equity has no header");
         assertThatThrownBy(() -> read(notAWorkbook)).isInstanceOf(BadRequestException.class).hasMessageContaining("not an .xlsx workbook");
+    }
+
+    @Test
+    void read_whenTheWorkbookIsRefused_saysWhyAndOnWhichSheetRowAndColumn() {
+        // Given
+        byte[] pledged = workbook(book -> book.getSheet("Equity").getRow(23).getCell(7).setCellValue(1.0));
+        byte[] beyond = workbook(book -> book.getSheet("Equity").getRow(23).createCell(20).setCellValue("x"));
+        byte[] extraSheet = workbook(book -> book.createSheet("Notes"));
+        byte[] otherDate = workbook(book -> book.getSheet("Combined").getRow(10).getCell(1)
+                .setCellValue("Combined Holdings Statement as on 2026-12-02"));
+        byte[] otherUnits = workbook(book -> book.getSheet("Combined").getRow(24).getCell(5).setCellValue(148.166));
+        byte[] noFund = workbook(book -> book.getSheet("Mutual Funds").removeRow(book.getSheet("Mutual Funds").getRow(23)));
+
+        // When / Then — the pledged share is on row 24 of its sheet
+        assertThat(RefusalFacts.of(() -> read(pledged))).isEqualTo(new FileRefusal(Reason.ROW_NOT_READ, Optional.of("Equity"),
+                Optional.of(24), Optional.of("Quantity Pledged (Margin)")));
+        assertThat(RefusalFacts.of(() -> read(beyond))).isEqualTo(new FileRefusal(Reason.ROW_NOT_READ, Optional.of("Equity"),
+                Optional.of(24), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> read(extraSheet))).isEqualTo(new FileRefusal(Reason.NOT_THIS_BROKERS_FILE, Optional.empty(),
+                Optional.empty(), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> read(otherDate))).isEqualTo(new FileRefusal(Reason.SHEETS_DISAGREE, Optional.of("Combined"),
+                Optional.empty(), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> read(otherUnits))).isEqualTo(new FileRefusal(Reason.SHEETS_DISAGREE, Optional.of("Combined"),
+                Optional.empty(), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> read(noFund))).isEqualTo(new FileRefusal(Reason.NOTHING_IN_FILE, Optional.of("Mutual Funds"),
+                Optional.empty(), Optional.empty()));
     }
 }

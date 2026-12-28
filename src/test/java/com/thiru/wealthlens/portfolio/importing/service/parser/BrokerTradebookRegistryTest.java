@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTradebook;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -144,5 +147,20 @@ class BrokerTradebookRegistryTest {
             exchangeSeen = exchangeName;
             return result;
         }
+    }
+
+    @Test
+    void read_whenTheExchangeDoesNotFitTheBroker_saysWhetherOneIsNeededOrNotTaken() {
+        // Given
+        BrokerTradebookRegistry registry = realRegistry();
+        InputStream file = InputStream.nullInputStream();
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> registry.read(BrokerName.FYERS, Optional.empty(), file, false)))
+                .extracting(facts -> ((FileRefusal) facts).reason()).isEqualTo(Reason.EXCHANGE_NEEDED);
+        assertThat(RefusalFacts.of(() -> registry.read(BrokerName.FYERS, Optional.of("BMF"), file, false)))
+                .extracting(facts -> ((FileRefusal) facts).reason()).isEqualTo(Reason.EXCHANGE_NEEDED);
+        assertThat(RefusalFacts.of(() -> registry.read(BrokerName.ZERODHA, Optional.of("NSE"), file, false)))
+                .extracting(facts -> ((FileRefusal) facts).reason()).isEqualTo(Reason.EXCHANGE_NOT_TAKEN);
     }
 }

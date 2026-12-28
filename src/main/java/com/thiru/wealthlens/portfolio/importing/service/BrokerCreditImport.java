@@ -10,6 +10,7 @@ import com.thiru.wealthlens.portfolio.holding.service.SecurityMovementService;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerCredit;
+import com.thiru.wealthlens.portfolio.importing.dto.ImportRefusal;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.instrument.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
@@ -28,6 +29,7 @@ import com.thiru.wealthlens.portfolio.trade.service.PortfolioService.HeldTradeAt
 import com.thiru.wealthlens.portfolio.trade.service.TradeFingerprint;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -93,8 +95,9 @@ public class BrokerCreditImport {
     List<CreditRow> rows(BrokerName brokerName, AccountHolderEntity holder, List<BrokerCredit> credits, Map<String, LocalDate> creditDates) {
         if (credits.isEmpty()) {
             if (!creditDates.isEmpty()) {
-                throw new BadRequestException("ipoCreditDate names \"" + creditDates.keySet().iterator().next()
-                        + "\", but the file has no IPO row");
+                String symbol = creditDates.keySet().iterator().next();
+                throw ImportRefusal.ofStock(ImportRefusal.Reason.IPO_CREDIT_DATE_NOT_USED, symbol,
+                        "ipoCreditDate names \"" + symbol + "\", but the file has no IPO row");
             }
             return List.of();
         }
@@ -104,14 +107,16 @@ public class BrokerCreditImport {
         }
         for (String symbol : creditDates.keySet()) {
             if (!creditSymbols.contains(symbol)) {
-                throw new BadRequestException("ipoCreditDate names \"" + symbol + "\", which no IPO row in the file has");
+                throw ImportRefusal.ofStock(ImportRefusal.Reason.IPO_CREDIT_DATE_NOT_USED, symbol,
+                        "ipoCreditDate names \"" + symbol + "\", which no IPO row in the file has");
             }
         }
         List<CreditRow> rows = new ArrayList<>();
         for (BrokerCredit credit : credits) {
             LocalDate creditDate = creditDates.get(credit.instrument());
             if (creditDate == null) {
-                throw new BadRequestException("Row " + credit.row() + ", \"" + credit.instrument()
+                throw ImportRefusal.atRow(ImportRefusal.Reason.IPO_CREDIT_DATE_MISSING, credit.row(), credit.instrument(),
+                        credit.statementDate(), "Row " + credit.row() + ", \"" + credit.instrument()
                         + "\": no IPO credit date for the file's date " + credit.statementDate()
                         + "; send ipoCreditDate=" + credit.instrument() + ":yyyy-MM-dd");
             }
@@ -130,7 +135,9 @@ public class BrokerCreditImport {
         try {
             stockRenameService.requireCurrentCode(stockCode);
         } catch (IllegalArgumentException retired) {
-            throw new BadRequestException("Row " + row + ": " + retired.getMessage());
+            String message = "Row " + row + ": " + retired.getMessage();
+            throw TradeRefusal.reasonOf(retired) == TradeRefusalReason.STOCK_RENAMED
+                    ? ImportRefusal.atRow(ImportRefusal.Reason.STOCK_RENAMED, row, stockCode, message) : new BadRequestException(message);
         }
     }
 
@@ -138,7 +145,7 @@ public class BrokerCreditImport {
         try {
             instrumentAliasService.tradedIsin(stockCode, creditDate, Optional.empty());
         } catch (BadRequestException refused) {
-            throw new BadRequestException("Row " + row + ": " + refused.getMessage());
+            throw ImportRefusal.atRow(ImportRefusal.Reason.ISIN_NOT_ON_FILE, row, stockCode, creditDate, "Row " + row + ": " + refused.getMessage());
         }
     }
 
@@ -184,7 +191,7 @@ public class BrokerCreditImport {
             securityMovementService.record(userMail, movement(row.holderId(), row.brokerName(), row.stockCode().orElseThrow(), row.creditDate(),
                     credit.reasonCode(), asRequest(row)));
         } catch (BadRequestException refused) {
-            throw new BadRequestException("Row " + credit.row() + ": " + refused.getMessage());
+            throw ExplainedRefusalException.reworded(refused, "Row " + credit.row() + ": " + refused.getMessage());
         }
     }
 
@@ -247,12 +254,13 @@ public class BrokerCreditImport {
         List<CreditRow> fileRows = credits.stream().filter(row -> row.stockCode().equals(credit.stockCode())).toList();
         for (SecurityMovementEntity movement : stored) {
             if (fileRows.stream().noneMatch(row -> isSameCredit(movement, row))) {
-                throw new BadRequestException("Row " + credit.credit().row() + ": the holder already has an IPO credit of "
-                        + stockCode + " with id " + movement.getId() + " that no row of this file matches");
+                throw ImportRefusal.atRow(ImportRefusal.Reason.IPO_CREDIT_NOT_IN_FILE, credit.credit().row(), stockCode, movement.getMovementDate(),
+                        "Row " + credit.credit().row() + ": the holder already has an IPO credit of " + stockCode + " with id " + movement.getId() + " that no row of this file matches");
             }
         }
         handEnteredBuy(email, credit.key(email), credit.credit().quantity(), credit.credit().unitPrice()).ifPresent(buy -> {
-            throw new BadRequestException("Row " + credit.credit().row() + ": " + handEnteredBuyRefusal(stockCode, buy));
+            throw ImportRefusal.atRow(ImportRefusal.Reason.IPO_ENTERED_BY_HAND, credit.credit().row(), stockCode, buy.getTransactionDate(),
+                    "Row " + credit.credit().row() + ": " + handEnteredBuyRefusal(stockCode, buy));
         });
     }
 

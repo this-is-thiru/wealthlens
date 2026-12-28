@@ -13,8 +13,10 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class BrokerImportPeriodTest {
@@ -117,5 +119,22 @@ class BrokerImportPeriodTest {
     private static BrokerCredit credit(int row, String date) {
         return new BrokerCredit(row, "ACME", InstrumentAliasKind.BROKER_SYMBOL, "ACME",
                 LocalDate.parse(date), 1, 100, MovementReasonCode.IPO_CREDIT, AssetType.EQUITY);
+    }
+
+    @Test
+    void resolve_whenThePeriodIsRefused_saysWhyWithTheRowAndItsDay() {
+        // Given
+        LocalDate first = LocalDate.parse("2024-05-01");
+        LocalDate last = LocalDate.parse("2024-05-31");
+        BrokerTradebook book = new BrokerTradebook(List.of(trade(17, "2024-06-01")), List.of());
+
+        // When and then
+        assertThat(RefusalFacts.of(() -> new BrokerImportPeriod(first, last).resolve(book))).isEqualTo(
+                new ImportRefusal(ImportRefusal.Reason.TRADE_OUTSIDE_PERIOD, Optional.of(17), Optional.empty(),
+                        Optional.of(LocalDate.parse("2024-06-01")), List.of()));
+        assertThat(RefusalFacts.of(() -> new BrokerImportPeriod(first, null).resolve(book)))
+                .extracting(facts -> ((ImportRefusal) facts).reason()).isEqualTo(ImportRefusal.Reason.PERIOD_NOT_VALID);
+        assertThat(RefusalFacts.of(() -> new BrokerImportPeriod(last, first).resolve(book)))
+                .extracting(facts -> ((ImportRefusal) facts).reason()).isEqualTo(ImportRefusal.Reason.PERIOD_NOT_VALID);
     }
 }

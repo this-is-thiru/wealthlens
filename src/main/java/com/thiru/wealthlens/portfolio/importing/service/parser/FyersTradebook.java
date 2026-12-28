@@ -1,12 +1,14 @@
 package com.thiru.wealthlens.portfolio.importing.service.parser;
 
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTrade;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -76,7 +78,7 @@ public final class FyersTradebook {
             }
         }
         if (header < 0) {
-            throw new BadRequestException("No Fyers tradebook header found: a line reading " + String.join(", ", HEADER));
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "No Fyers tradebook header found: a line reading " + String.join(", ", HEADER));
         }
         List<BrokerTrade> trades = new ArrayList<>();
         for (int index = header + 1; index < lines.length; index++) {
@@ -85,7 +87,7 @@ public final class FyersTradebook {
             }
         }
         if (trades.isEmpty() && !allowEmpty) {
-            throw new BadRequestException("The Fyers tradebook holds no trade below its header");
+            throw FileRefusal.of(Reason.NOTHING_IN_FILE, "The Fyers tradebook holds no trade below its header");
         }
         return trades;
     }
@@ -95,7 +97,7 @@ public final class FyersTradebook {
             return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(file.readAllBytes())).toString();
         } catch (CharacterCodingException notUtf8) {
-            throw new BadRequestException("The Fyers tradebook is not UTF-8 text");
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The Fyers tradebook is not UTF-8 text");
         } catch (IOException unreadable) {
             throw new UncheckedIOException("The uploaded file could not be read", unreadable);
         }
@@ -134,7 +136,7 @@ public final class FyersTradebook {
 
         Line {
             if (fields.size() != HEADER.size()) {
-                throw new BadRequestException("Row " + number + ": " + fields.size() + " fields; the tradebook writes " + HEADER.size());
+                throw FileRefusal.atRow(Reason.ROW_NOT_READ, number, "Row " + number + ": " + fields.size() + " fields; the tradebook writes " + HEADER.size());
             }
         }
 
@@ -142,8 +144,8 @@ public final class FyersTradebook {
             return fields.get(HEADER.indexOf(column));
         }
 
-        BadRequestException refused(String column, String value, String reason) {
-            return new BadRequestException("Row " + number + ", " + column + ": \"" + value + "\" — " + reason);
+        ExplainedRefusalException refused(String column, String value, String reason) {
+            return FileRefusal.atCell(number, column, "Row " + number + ", " + column + ": \"" + value + "\" — " + reason);
         }
 
         String required(String column) {

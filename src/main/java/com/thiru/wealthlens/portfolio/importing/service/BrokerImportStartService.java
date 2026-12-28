@@ -4,12 +4,12 @@ import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartRequest;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartResponse;
+import com.thiru.wealthlens.portfolio.importing.dto.ImportRefusal;
 import com.thiru.wealthlens.portfolio.importing.entity.BrokerImportStartEntity;
 import com.thiru.wealthlens.portfolio.importing.repository.BrokerImportStartRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -37,8 +37,8 @@ public class BrokerImportStartService {
         if (onFile.isPresent()) {
             LocalDate startsOn = onFile.get().getStartsOn();
             if (!startsOn.equals(request.startsOn())) {
-                throw new BadRequestException("Imports from " + request.brokerName() + " for this account holder already start on "
-                        + startsOn + "; a different date is a correction, not a change made here");
+                throw ImportRefusal.onDay(ImportRefusal.Reason.IMPORT_START_ALREADY_SET, startsOn, "Imports from " + request.brokerName()
+                        + " for this account holder already start on " + startsOn + "; a different date is a correction, not a change made here");
             }
             return "Imports from " + request.brokerName() + " for " + holder.getName() + " start on " + startsOn;
         }
@@ -66,7 +66,7 @@ public class BrokerImportStartService {
 
     public LocalDate requireStart(UserMail user, BrokerName broker, String holder) {
         return startOf(user, broker, holder).orElseThrow(() ->
-                new BadRequestException("No import start is set for " + broker + " and this account holder"
+                ImportRefusal.of(ImportRefusal.Reason.IMPORT_START_NOT_SET, "No import start is set for " + broker + " and this account holder"
                         + ": set it at PUT /api/v1/me/portfolio/broker-import-starts first"));
     }
 
@@ -74,7 +74,7 @@ public class BrokerImportStartService {
     void requireNoHandEntry(UserMail user, BrokerName broker, String holder, LocalDate start) {
         brokerImportStartRepository.earliestHandEntry(user.getEmail(), broker.name(), holder, start, HeldTradeService.IMPORT_KEY_PREFIX)
                 .ifPresent(entry -> {
-                    throw new BadRequestException("Import start " + start + " cannot move earlier: "
+                    throw ImportRefusal.onDay(ImportRefusal.Reason.HAND_ENTRY_BEFORE_START, entry.getEntryDate(), "Import start " + start + " cannot move earlier: "
                             + entry.getKind() + " " + entry.getId() + " on " + entry.getEntryDate() + " was entered by hand");
                 });
     }

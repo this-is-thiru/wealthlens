@@ -2,8 +2,9 @@ package com.thiru.wealthlens.portfolio.importing.service.parser;
 
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingStatement;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -57,16 +58,16 @@ public final class UpstoxHoldings {
     public static HoldingStatement read(InputStream file) {
         try (Workbook book = new XSSFWorkbook(file)) {
             if (book.getNumberOfSheets() != 1 || !book.getSheetAt(0).getSheetName().equals("HOLDING")) {
-                throw new BadRequestException("An Upstox holdings statement has one sheet, HOLDING");
+                throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "An Upstox holdings statement has one sheet, HOLDING");
             }
             Sheet sheet = book.getSheetAt(0);
             Cell first = sheet.getRow(0) == null ? null : sheet.getRow(0).getCell(0);
             if (first == null || first.getCellType() != CellType.STRING || !first.getStringCellValue().equals(BROKER)) {
-                throw new BadRequestException("Not an Upstox holdings statement: A1 does not read " + BROKER);
+                throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "Not an Upstox holdings statement: A1 does not read " + BROKER);
             }
             return new HoldingStatement(statementDate(sheet), QUANTITY_DECIMALS, true, holdings(sheet));
         } catch (IOException | POIXMLException | UnsupportedFileFormatException unreadable) {
-            throw new BadRequestException("The file is not an .xlsx workbook: " + unreadable.getMessage());
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The file is not an .xlsx workbook: " + unreadable.getMessage());
         }
     }
 
@@ -79,18 +80,18 @@ public final class UpstoxHoldings {
                 try {
                     return LocalDate.parse(text, DATE);
                 } catch (DateTimeParseException notADate) {
-                    throw new BadRequestException("Row " + (row.getRowNum() + 1) + ", " + DATE_LABEL + ": \"" + text
+                    throw FileRefusal.atCell(row.getRowNum() + 1, DATE_LABEL, "Row " + (row.getRowNum() + 1) + ", " + DATE_LABEL + ": \"" + text
                             + "\" — the statement writes it as text, 02-12-2026");
                 }
             }
         }
-        throw new BadRequestException("The Upstox holdings statement has no " + DATE_LABEL + " row");
+        throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The Upstox holdings statement has no " + DATE_LABEL + " row");
     }
 
     private static List<BrokerHolding> holdings(Sheet sheet) {
         Optional<Row> header = headerRow(sheet);
         if (header.isEmpty()) {
-            throw new BadRequestException("No Upstox holdings header found: a row reading " + String.join(", ", HEADER));
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "No Upstox holdings header found: a row reading " + String.join(", ", HEADER));
         }
         int firstColumn = TradebookSheet.headerStart(header.get(), HEADER);
         List<BrokerHolding> holdings = new ArrayList<>();
@@ -103,13 +104,13 @@ public final class UpstoxHoldings {
             BrokerHolding holding = holding(new TradebookRow(row, firstColumn, HEADER));
             Integer earlier = rowOfIsin.putIfAbsent(holding.isin(), holding.row());
             if (earlier != null) {
-                throw new BadRequestException("Rows " + earlier + " and " + holding.row() + " both hold ISIN " + holding.isin()
+                throw FileRefusal.atRow(Reason.HOLDING_LISTED_TWICE, holding.row(), "Rows " + earlier + " and " + holding.row() + " both hold ISIN " + holding.isin()
                         + "; the statement lists each holding once");
             }
             holdings.add(holding);
         }
         if (holdings.isEmpty()) {
-            throw new BadRequestException("The Upstox holdings statement holds no holding below its header");
+            throw FileRefusal.of(Reason.NOTHING_IN_FILE, "The Upstox holdings statement holds no holding below its header");
         }
         return holdings;
     }

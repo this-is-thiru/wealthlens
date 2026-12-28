@@ -4,12 +4,12 @@ import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerCredit;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTradebook;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -79,7 +79,7 @@ public final class UpstoxTradebook {
         for (int index = 1; index < newestFirst.size(); index++) {
             Row row = newestFirst.get(index);
             if (row.date().isAfter(newestFirst.get(index - 1).date())) {
-                throw new BadRequestException("Row " + row.number() + ", Date: " + row.date() + " is after the row above it;"
+                throw FileRefusal.atCell(row.number(), "Date", "Row " + row.number() + ", Date: " + row.date() + " is after the row above it;"
                         + " an Upstox statement lists the newest trade first");
             }
         }

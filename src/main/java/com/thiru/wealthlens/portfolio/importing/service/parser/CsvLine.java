@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.importing.service.parser;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,7 +25,7 @@ public final class CsvLine {
             } else {
                 while (index < line.length() && line.charAt(index) != ',') {
                     if (line.charAt(index) == '"') {
-                        throw new BadRequestException("Row " + lineNumber + ": a quote inside an unquoted field");
+                        throw FileRefusal.atRow(Reason.ROW_NOT_READ, lineNumber, "Row " + lineNumber + ": a quote inside an unquoted field");
                     }
                     field.append(line.charAt(index++));
                 }
@@ -35,7 +36,7 @@ public final class CsvLine {
                 return fields;
             }
             if (line.charAt(index) != ',') {
-                throw new BadRequestException("Row " + lineNumber + ": text after a quoted field's closing quote");
+                throw FileRefusal.atRow(Reason.ROW_NOT_READ, lineNumber, "Row " + lineNumber + ": text after a quoted field's closing quote");
             }
             index++;
         }
@@ -56,6 +57,6 @@ public final class CsvLine {
                 return index + 1;
             }
         }
-        throw new BadRequestException("Row " + lineNumber + ": a quoted field is not closed");
+        throw FileRefusal.atRow(Reason.ROW_NOT_READ, lineNumber, "Row " + lineNumber + ": a quoted field is not closed");
     }
 }

@@ -7,12 +7,16 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingStatement;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -99,5 +103,22 @@ class FyersHoldingsTest {
         assertThatThrownBy(() -> read(noHolding)).hasMessageContaining("holds no holding");
         assertThatThrownBy(() -> read(shortLine)).hasMessageContaining("Row 14: 2 fields");
         assertThatThrownBy(() -> read(sameIsinTwice)).hasMessageContaining("Rows 14 and 15 both hold ISIN INE000A01011");
+    }
+
+    @Test
+    void read_whenTheStatementIsRefused_saysWhyAndOnWhichLineAndColumn() {
+        // When / Then — the first holding is line 14
+        assertThat(RefusalFacts.of(() -> read(ACME))).isEqualTo(new FileRefusal(Reason.NOT_THIS_BROKERS_FILE, Optional.empty(),
+                Optional.empty(), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> read(PREAMBLE + ACME.replace("10.00,752.89", "10.50,752.89") + "\n"))).isEqualTo(
+                new FileRefusal(Reason.ROW_NOT_READ, Optional.empty(), Optional.of(14), Optional.of("Qty")));
+        assertThat(RefusalFacts.of(() -> read(PREAMBLE + "NSE:ACME-EQ,10.00\n"))).isEqualTo(
+                new FileRefusal(Reason.ROW_NOT_READ, Optional.empty(), Optional.of(14), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> read(PREAMBLE + "\"NSE:ACME-EQ\n"))).isEqualTo(
+                new FileRefusal(Reason.ROW_NOT_READ, Optional.empty(), Optional.of(14), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> read(PREAMBLE))).isEqualTo(new FileRefusal(Reason.NOTHING_IN_FILE, Optional.empty(),
+                Optional.empty(), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> read(PREAMBLE + ACME + "\n" + ACME + "\n"))).isEqualTo(
+                new FileRefusal(Reason.HOLDING_LISTED_TWICE, Optional.empty(), Optional.of(15), Optional.empty()));
     }
 }

@@ -33,6 +33,7 @@ import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Resolved;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Source;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTradebook;
+import com.thiru.wealthlens.portfolio.importing.dto.RefusedStock;
 import com.thiru.wealthlens.portfolio.importing.dto.TradebookImportAnswer;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerCreditImport;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
@@ -48,6 +49,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeReleaseResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionResponse;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
@@ -55,6 +57,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
@@ -62,7 +65,6 @@ import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.intake.SameDaySetOff;
 import com.thiru.wealthlens.portfolio.trade.service.intake.TenderPairOrder;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -262,7 +264,7 @@ class UnknownInstrumentHoldTest {
         when(aliasService.stockCodeOf(InstrumentAliasKind.BROKER_SYMBOL, BrokerName.FYERS, "BETA")).thenReturn(Optional.of("BETA"));
         when(portfolioService.addImportedTradeV2(eq(USER), any(), any(), any())).thenAnswer(call -> {
             if ("BETA".equals(call.<AssetRequest>getArgument(1).getStockCode())) {
-                throw new BadRequestException("the reason");
+                throw TradeRefusal.of(TradeRefusalReason.SAME_DAY_SALE_WITHOUT_BUY, "the reason");
             }
             return "Recorded";
         });
@@ -274,6 +276,7 @@ class UnknownInstrumentHoldTest {
         // Then
         assertThat(answer.recorded()).isEqualTo(1);
         assertThat(answer.refusals()).singleElement().asString().startsWith("BETA: row 10: the reason");
+        assertThat(answer.refusedStocks()).containsExactly(new RefusedStock("BETA", 10, 1, TradeRefusalReason.SAME_DAY_SALE_WITHOUT_BUY));
     }
 
     @Test

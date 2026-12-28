@@ -14,6 +14,8 @@ import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Resolved;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTradebook;
+import com.thiru.wealthlens.portfolio.importing.dto.ImportRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.RefusedStock;
 import com.thiru.wealthlens.portfolio.importing.dto.TradebookCheck;
 import com.thiru.wealthlens.portfolio.importing.dto.TradebookImportAnswer;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerCreditImport.CreditOutcome;
@@ -36,6 +38,7 @@ import com.thiru.wealthlens.portfolio.trade.service.intake.SameDaySetOff;
 import com.thiru.wealthlens.portfolio.trade.service.intake.TenderPairOrder;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -128,7 +131,7 @@ public class BrokerTradebookImport {
         return new TradebookImportAnswer(rows.getOrDefault(RowOutcome.RECORDED, 0), rows.getOrDefault(RowOutcome.REPEATED, 0),
                 rows.getOrDefault(RowOutcome.HELD, 0),
                 new TradebookImportAnswer.IpoCredits(credits.recorded(), credits.repeated(), credits.held()),
-                recorded, imported.rows().refusals(), summary);
+                recorded, imported.rows().refusals(), imported.rows().refusedStocks(), summary);
     }
 
     private ImportedFile importFile(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
@@ -247,7 +250,8 @@ public class BrokerTradebookImport {
         boolean stored = importFileReads.actions(code, CorporateActionType.TENDER_ACTIONS).stream()
                 .anyMatch(action -> InsideTenderWindow.windowCovers(action, trade.tradeDate()));
         if (!stored) {
-            throw new BadRequestException("Row " + trade.row() + ": a buyback of " + code + " on " + trade.tradeDate()
+            throw ImportRefusal.atRow(ImportRefusal.Reason.BUYBACK_NOT_ON_FILE, trade.row(), code, trade.tradeDate(),
+                    "Row " + trade.row() + ": a buyback of " + code + " on " + trade.tradeDate()
                     + ", but no stored buyback's window covers that date; record the company's buyback first, then send the file again");
         }
     }
@@ -308,6 +312,7 @@ public class BrokerTradebookImport {
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         Set<String> heldKeys = new HashSet<>();
         List<String> refusals = new ArrayList<>();
+        List<RefusedStock> refusedStocks = new ArrayList<>();
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, unresolvedKinds, setOff.parts());
         boolean coverageCommitted = false;
@@ -325,11 +330,12 @@ public class BrokerTradebookImport {
                 coverageCommitted |= committed.hasNewRows();
             } catch (BadRequestException refused) {
                 refusals.add(refused.getMessage());
+                refusedStocks.add(refusedStock(refused, group.getValue()));
             }
         }
         if (!refusals.isEmpty() && outcomes.getOrDefault(RowOutcome.RECORDED, 0) == 0
                 && outcomes.getOrDefault(RowOutcome.HELD, 0) == 0 && !creditOutcome.wroteRows()) {
-            throw new BadRequestException(String.join("\n", refusals));
+            throw ImportRefusal.everyStock(refusedStocks, String.join("\n", refusals));
         }
         if (!coverageCommitted) {
             Optional<String> move = tradeCollisionRetry.attempt(() -> template.execute(status -> {
@@ -345,7 +351,16 @@ public class BrokerTradebookImport {
                 .forEach(trade -> lines.add("Row " + trade.row() + ": the file names no exchange for this buyback; "
                         + trade.exchange() + " is recorded"));
         lines.addAll(refusals);
-        return new RecordSummary(String.join("\n", lines), heldKeys, outcomes, refusals);
+        return new RecordSummary(String.join("\n", lines), heldKeys, outcomes, refusals, refusedStocks);
+    }
+
+    /** The stock and row the refusal names, or the group's first row where the group as a whole was refused. */
+    private static RefusedStock refusedStock(BadRequestException refused, List<ImportedRow> rows) {
+        if (refused instanceof ExplainedRefusalException explained && explained.getFacts() instanceof RefusedStock stock) {
+            return stock;
+        }
+        ImportedRow first = rows.getFirst();
+        return RefusedStock.of(first.request().getStockCode(), first.trade().row(), rows.size(), refused);
     }
 
     private static Set<Integer> neverNetted(List<BrokerTrade> trades) {
@@ -353,7 +368,8 @@ public class BrokerTradebookImport {
                 .boxed().collect(Collectors.toSet());
     }
 
-    private record RecordSummary(String summary, Set<String> heldKeys, Map<RowOutcome, Integer> outcomes, List<String> refusals) {
+    private record RecordSummary(String summary, Set<String> heldKeys, Map<RowOutcome, Integer> outcomes, List<String> refusals,
+                                 List<RefusedStock> refusedStocks) {
     }
 
     private WriteAttempt<RecordedGroup> writeGroup(UserMail userMail, Map.Entry<List<HoldingKey>, List<ImportedRow>> group,
@@ -500,9 +516,10 @@ public class BrokerTradebookImport {
                 }
                 outcomes.merge(outcome, 1, Integer::sum);
             } catch (IllegalArgumentException refused) {
-                throw new BadRequestException(row.request().getStockCode() + ": row " + row.trade().row() + ": " + refused.getMessage()
+                throw new ExplainedRefusalException(row.request().getStockCode() + ": row " + row.trade().row() + ": " + refused.getMessage()
                         + "; its " + rows.size() + " rows in this file were not recorded — fix the row and send the file again,"
-                        + " rows already recorded are not recorded twice");
+                        + " rows already recorded are not recorded twice",
+                        RefusedStock.of(row.request().getStockCode(), row.trade().row(), rows.size(), refused));
             }
         }
         portfolioService.rebuildLateKeys(userMail, lateRebuilds, true);

@@ -10,6 +10,12 @@ public class ExplainedRefusalException extends BadRequestException {
         this.facts = facts;
     }
 
+    /** The same refusal in other words: the facts it carries, if any, are kept, so a caller that names its row loses no code (W-824). */
+    public static BadRequestException reworded(IllegalArgumentException refused, String message) {
+        return refused instanceof ExplainedRefusalException explained
+                ? new ExplainedRefusalException(message, explained.getFacts()) : new BadRequestException(message);
+    }
+
     public Object getFacts() {
         return facts;
     }

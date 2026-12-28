@@ -19,6 +19,7 @@ import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuildDryRun;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuildDryRun.FamilyReplay;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
 import com.thiru.wealthlens.portfolio.importing.service.parser.FyersHoldings;
 import com.thiru.wealthlens.portfolio.importing.service.parser.UpstoxHoldings;
 import com.thiru.wealthlens.portfolio.importing.service.parser.ZerodhaHoldings;
@@ -31,7 +32,6 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -106,7 +106,7 @@ public class HoldingsReconciliationService {
             }
             BrokerHolding earlier = registered.putIfAbsent(stockCode.get(), holding);
             if (earlier != null) {
-                throw new BadRequestException("Rows " + earlier.row() + " and " + holding.row() + " (ISINs " + earlier.isin() + " and "
+                throw FileRefusal.atRow(FileRefusal.Reason.HOLDING_LISTED_TWICE, holding.row(), "Rows " + earlier.row() + " and " + holding.row() + " (ISINs " + earlier.isin() + " and "
                         + holding.isin() + ") both name " + stockCode.get() + " in the registry; the statement holds each once");
             }
             Optional<String> isinNotice = isinNotice(stockCode.get(), holding.isin(), statement.statementDate());

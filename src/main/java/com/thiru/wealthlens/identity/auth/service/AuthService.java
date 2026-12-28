@@ -3,6 +3,7 @@ package com.thiru.wealthlens.identity.auth.service;
 import com.thiru.wealthlens.identity.auth.dto.AuthHelper;
 import com.thiru.wealthlens.identity.auth.dto.LoginResponse;
 import com.thiru.wealthlens.identity.auth.dto.PasswordChangeRequest;
+import com.thiru.wealthlens.identity.auth.dto.PasswordRefusal;
 import com.thiru.wealthlens.identity.auth.dto.RefreshResponse;
 import com.thiru.wealthlens.identity.auth.dto.RegistrationRequest;
 import com.thiru.wealthlens.identity.auth.entity.RefreshToken;
@@ -67,7 +68,7 @@ public class AuthService {
     public void changePassword(String email, PasswordChangeRequest request) {
 
         if (Objects.equals(request.password(), request.newPassword())) {
-            throw new IllegalArgumentException("Old password cannot be same as new password");
+            throw PasswordRefusal.of(PasswordRefusal.Reason.SAME_PASSWORD, "Old password cannot be same as new password");
         }
 
         Optional<UserDetail> optionalUserDetails = userDetailsRepo.findByEmail(email);
@@ -77,7 +78,7 @@ public class AuthService {
 
         UserDetail userEntity = optionalUserDetails.get();
         if (!passwordEncoder.matches(request.password(), userEntity.getPassword())) {
-            throw new IllegalArgumentException("Invalid old password");
+            throw PasswordRefusal.of(PasswordRefusal.Reason.CURRENT_PASSWORD_WRONG, "Invalid old password");
         }
         signIns.storePassword(email, passwordEncoder.encode(request.newPassword()));
         // Whoever held a refresh token signs in again with the new password (W-358b).

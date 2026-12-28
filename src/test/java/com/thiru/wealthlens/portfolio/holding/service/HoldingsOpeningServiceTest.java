@@ -12,7 +12,8 @@ import static org.mockito.Mockito.when;
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingStatement;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsOpeningResponse;
-import com.thiru.wealthlens.portfolio.holding.dto.HoldingsOpeningResponse.SkippedLine;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingsOpeningResponse.SkipReason;
+import com.thiru.wealthlens.portfolio.holding.dto.OpeningRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
@@ -24,6 +25,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.enums.OpeningSource;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportStartRequest;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
@@ -31,6 +33,7 @@ import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -150,8 +153,10 @@ class HoldingsOpeningServiceTest {
 
         // Then
         assertThat(response.openings()).isEmpty();
-        assertThat(response.skipped()).singleElement().extracting(SkippedLine::reason)
-                .isEqualTo("The statement does not say whether this is a share or a fund unit; enter its opening by hand");
+        assertThat(response.skipped()).singleElement().satisfies(skip -> {
+            assertThat(skip.reason()).isEqualTo("The statement does not say whether this is a share or a fund unit; enter its opening by hand");
+            assertThat(skip.reasonCode()).isEqualTo(SkipReason.KIND_NOT_STATED);
+        });
         verify(movementService, never()).record(any(), any());
     }
 
@@ -186,6 +191,7 @@ class HoldingsOpeningServiceTest {
         assertThat(response.skipped()).singleElement().satisfies(skip -> {
             assertThat(skip.isin()).isEqualTo("INE999Z01019");
             assertThat(skip.reason()).contains("INE999Z01019 is not on file");
+            assertThat(skip.reasonCode()).isEqualTo(SkipReason.STOCK_NOT_ON_FILE);
         });
     }
 
@@ -208,6 +214,7 @@ class HoldingsOpeningServiceTest {
         assertThat(response.skipped()).singleElement().satisfies(skip -> {
             assertThat(skip.stockCode()).isEqualTo("INFY");
             assertThat(skip.reason()).contains("already recorded");
+            assertThat(skip.reasonCode()).isEqualTo(SkipReason.ALREADY_RECORDED);
         });
     }
 
@@ -227,6 +234,7 @@ class HoldingsOpeningServiceTest {
         assertThat(response.skipped()).singleElement().satisfies(skip -> {
             assertThat(skip.stockCode()).isEqualTo("INFY");
             assertThat(skip.reason()).contains("average price");
+            assertThat(skip.reasonCode()).isEqualTo(SkipReason.COST_NOT_STATED);
         });
     }
 
@@ -267,6 +275,39 @@ class HoldingsOpeningServiceTest {
                 USER, BrokerName.ZERODHA, Optional.empty(), BOUND_DATE, false, false, statement))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining(TODAY.toString());
+    }
+
+    @Test
+    void openStatement_whenTheStatementIsRefused_saysWhyWithTheDay() {
+        // Given
+        BrokerHolding infy = new BrokerHolding(2, "INFY", "INE009A01021", 10.0, Optional.of(1450.50), Optional.of(AssetType.EQUITY));
+        LocalDate yesterday = TODAY.minusDays(1);
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> open(yesterday, BOUND_DATE, infy)))
+                .isEqualTo(new OpeningRefusal(OpeningRefusal.Reason.STATEMENT_NOT_OF_TODAY, yesterday));
+        assertThat(RefusalFacts.of(() -> open(TODAY, TODAY.plusDays(1), infy)))
+                .isEqualTo(new OpeningRefusal(OpeningRefusal.Reason.ACQUIRED_AFTER_STATEMENT, TODAY));
+        when(importStartService.startOf(USER, BrokerName.ZERODHA, "h-1")).thenReturn(Optional.of(yesterday));
+        assertThat(RefusalFacts.of(() -> open(TODAY, BOUND_DATE, infy)))
+                .isEqualTo(new OpeningRefusal(OpeningRefusal.Reason.IMPORT_START_ALREADY_SET, yesterday));
+    }
+
+    @Test
+    void openStatement_whenTwoRowsNameOneStock_saysItIsListedTwiceAndWhere() {
+        // Given
+        when(aliasService.stockCodeOf(InstrumentAliasKind.ISIN, null, "INE009A01021")).thenReturn(Optional.of("INFY"));
+        BrokerHolding first = new BrokerHolding(2, "INFY", "INE009A01021", 10.0, Optional.of(1450.50), Optional.of(AssetType.EQUITY));
+        BrokerHolding second = new BrokerHolding(3, "INFY", "INE009A01021", 5.0, Optional.of(1450.50), Optional.of(AssetType.EQUITY));
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> open(TODAY, BOUND_DATE, first, second))).isEqualTo(new FileRefusal(
+                FileRefusal.Reason.HOLDING_LISTED_TWICE, Optional.empty(), Optional.of(3), Optional.empty()));
+    }
+
+    private void open(LocalDate statementDate, LocalDate acquiredOnOrBefore, BrokerHolding... holdings) {
+        service.openStatement(USER, BrokerName.ZERODHA, Optional.empty(), acquiredOnOrBefore, false, false,
+                statementOf(statementDate, holdings));
     }
 
     private static HoldingStatement statementOf(LocalDate date, BrokerHolding... holdings) {

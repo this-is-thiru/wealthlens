@@ -4,12 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTrade;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal.Reason;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -111,5 +115,20 @@ class FyersTradebookTest {
                                 String exchangeOrder, String omsOrder) {
         return new String[] {"JIOFIN", "JIOFIN", dateTime, "BUY", product, quantity, price, total, "Equity",
                 exchangeOrder, omsOrder};
+    }
+
+    @Test
+    void read_whenTheTradebookIsRefused_saysWhyAndOnWhichLineAndColumn() {
+        // Given
+        byte[] notText = {(byte) 0xff, (byte) 0xfe};
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> read(row("16 Jan 2024, 12:00:00 AM", "Margin", "2.00", "252.00", "504.00",
+                "=\"NDIR286\"", "=\"NDIR286\"")))).isEqualTo(
+                new FileRefusal(Reason.ROW_NOT_READ, Optional.empty(), Optional.of(2), Optional.of("Product type")));
+        assertThat(RefusalFacts.of(() -> FyersTradebook.read(new ByteArrayInputStream(notText), "NSE", false))).isEqualTo(
+                new FileRefusal(Reason.NOT_THIS_BROKERS_FILE, Optional.empty(), Optional.empty(), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> FyersTradebook.read(new ByteArrayInputStream(HEADER.getBytes(StandardCharsets.UTF_8)), "NSE", false)))
+                .isEqualTo(new FileRefusal(Reason.NOTHING_IN_FILE, Optional.empty(), Optional.empty(), Optional.empty()));
     }
 }

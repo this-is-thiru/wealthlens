@@ -346,6 +346,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
         assertEquals(400, response.getStatusCode().value());
         assertEquals(true, response.getBody().contains("Old password cannot be same as new password"));
+        assertEquals(true, response.getBody().contains("\"refusal\":{\"reason\":\"SAME_PASSWORD\"}"));
     }
 
     @Test
@@ -372,6 +373,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
         assertEquals(400, response.getStatusCode().value());
         assertEquals(true, response.getBody().contains("Invalid old password"));
+        assertEquals(true, response.getBody().contains("\"refusal\":{\"reason\":\"CURRENT_PASSWORD_WRONG\"}"));
     }
 
     @Test

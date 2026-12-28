@@ -1,7 +1,8 @@
 package com.thiru.wealthlens.portfolio.importing.service.parser;
 
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import java.util.List;
 import java.util.Set;
 import org.apache.poi.ss.usermodel.Cell;
@@ -22,8 +23,8 @@ record TradebookRow(Row row, int firstColumn, List<String> header) {
         return row.getCell(firstColumn + header.indexOf(column));
     }
 
-    BadRequestException refused(String column, Object value, String reason) {
-        return new BadRequestException("Row " + number() + ", " + column + ": \"" + value + "\" — " + reason);
+    ExplainedRefusalException refused(String column, Object value, String reason) {
+        return FileRefusal.atCell(number(), column, "Row " + number() + ", " + column + ": \"" + value + "\" — " + reason);
     }
 
     String text(String column) {
