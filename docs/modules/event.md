@@ -27,7 +27,8 @@ performed rebuilds its holding to take it, or is refused naming it (`portfolio`)
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
 | `POST /api/v1/admin/corporate-actions` | admin | `CorporateActionDto` → text "Corporate action: … added successfully …" | `controller/CorporateActionAdminController.java:27` – `:33`; `service/CorporateActionService.java:57` – `:79` |
-| `PATCH /api/v1/admin/corporate-actions/{id}` | admin | `CorporateActionPriority` (`priority`) → text | `CorporateActionAdminController.java:35` – `:41`; `CorporateActionService.java:89` – `:103` |
+| `PATCH /api/v1/admin/corporate-actions/{id}` | admin | `CorporateActionPriority` (`priority`) → text; refused once the action is used, or while another of its stock and record date has the number (W-812) | `CorporateActionAdminController.java:35` – `:41`; `CorporateActionService.java:89` – `:103` |
+| `GET /api/v1/admin/corporate-actions/{id}/use` | admin | → `CorporateActionUseResponse`: `used`, and the ISINs it put on file, what a delete is refused for (W-811) | `CorporateActionAdminController.java`; `CorporateActionService.useOf` |
 | `DELETE /api/v1/admin/corporate-actions/{id}` | admin | — | `CorporateActionAdminController.java:43` – `:47` |
 | `PUT /api/v1/admin/corporate-actions/{id}/perform` | admin | — → text; applies a recorded `NAME_OR_SYMBOL_CHANGE` for every user (W-356a) | `CorporateActionAdminController.java:50`; `CorporateActionService.java:245` |
 | `GET /api/v1/me/corporate-actions/{id}` | me | → `CorporateActionResponse` | `controller/CorporateActionController.java:24` – `:27` |

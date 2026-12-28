@@ -49,6 +49,24 @@ class GazetteWatchEndpointIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void cursor_whenAsked_isNothingUntilTheOwnerSetsIt() throws IOException, InterruptedException {
+        // Given
+        String route = "/api/v1/admin/tax/gazette-cursor";
+        HttpResponse<String> before = send(get(route, "SUPER_USER"));
+        send(put(route, "{\"year\":2026,\"lastNumber\":271439}"));
+
+        // When
+        HttpResponse<String> after = send(get(route, "SUPER_USER"));
+
+        // Then
+        assertThat(before.statusCode()).isEqualTo(204);
+        assertThat(before.body()).isEmpty();
+        assertThat(after.statusCode()).isEqualTo(200);
+        assertThat(after.body()).contains("\"year\":2026", "\"lastNumber\":271439", "\"updatedBy\":\"admin@example.com\"");
+        assertThat(send(get(route, "USER")).statusCode()).isEqualTo(403);
+    }
+
+    @Test
     void seedCursor_whenTheBodyIsEmpty_isRefusedNamingTheYear() throws IOException, InterruptedException {
         // When — W-398b: a record's missing number is refused as the body is read, naming the field
         HttpResponse<String> response = send(put("/api/v1/admin/tax/gazette-cursor", "{}"));

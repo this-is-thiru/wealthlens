@@ -25,11 +25,12 @@ public class ApiZones implements WebMvcConfigurer {
     /**
      * The module's name in a URL: short, and the word a caller knows (`plans/W-358c.md` (tag docs-history-m3)). A key of two
      * segments names a sub-package whose routes are not its module's word: `identity`'s are `/auth` and `/privacy`
-     * (W-679), and `shared`'s settings are `/settings` (W-403).
+     * (W-679), and `shared`'s settings are `/settings` (W-403)
+     * and its overview `/overview` (W-808).
      */
     static final Map<String, String> MODULE_PATHS = Map.of("identity.auth", "auth", "portfolio.charges", "charges", "portfolio.event", "corporate-actions",
             "portfolio", "portfolio", "portfolio.calculator", "finances", "portfolio.template", "templates", "identity.privacy", "privacy", "shared.settings", "settings",
-            "tax.planning", "tax");
+            "shared.overview", "overview", "tax.planning", "tax");
 
     private static final Map<Class<? extends Annotation>, String> ZONES = Map.of(PublicApi.class, "public", MeApi.class, "me",
             AdminApi.class, "admin");

@@ -2,6 +2,7 @@ package com.thiru.wealthlens.tax.planning.gazette;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
@@ -29,6 +30,11 @@ public class GazetteWatchService {
     public Page<GazetteLead> leads(Pageable pageable) {
         return leads.findAll(PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Direction.DESC, "foundAt").and(Sort.by("id"))));
+    }
+
+    /** Where the watch reads next; absent until somebody has said where it starts (W-809). */
+    public Optional<GazetteCursor> cursor() {
+        return cursors.findById(GazetteCursor.ID);
     }
 
     /**

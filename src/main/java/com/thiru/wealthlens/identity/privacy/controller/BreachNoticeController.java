@@ -5,10 +5,13 @@ import com.thiru.wealthlens.identity.privacy.BreachCase;
 import com.thiru.wealthlens.identity.privacy.BreachEmails;
 import com.thiru.wealthlens.identity.privacy.BreachNoticeRequest;
 import com.thiru.wealthlens.identity.privacy.BreachNoticeService;
+import com.thiru.wealthlens.identity.privacy.BreachNoticeSummary;
 import com.thiru.wealthlens.identity.privacy.BreachReport;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +39,13 @@ public class BreachNoticeController {
     @ResponseStatus(HttpStatus.CREATED)
     public BreachCase post(@Valid @RequestBody BreachNoticeRequest request) {
         return service.post(request);
+    }
+
+    /** The breaches posted so far, so none is lost with its number (W-810). */
+    @GetMapping
+    @PreAuthorize("hasRole('SUPER_USER')")
+    public PagedModel<BreachNoticeSummary> posted(Pageable pageable) {
+        return new PagedModel<>(service.posted(pageable));
     }
 
     @PostMapping("/{noticeId}/board-intimated")

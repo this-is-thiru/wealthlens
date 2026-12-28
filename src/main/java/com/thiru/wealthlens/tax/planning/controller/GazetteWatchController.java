@@ -32,6 +32,14 @@ public class GazetteWatchController {
         return ResponseEntity.ok(new PagedModel<>(gazetteWatch.leads(pageable).map(GazetteLeadResponse::from)));
     }
 
+    /** Where the watch reads next, or no content until somebody has said where it starts (W-809). */
+    @GetMapping("/gazette-cursor")
+    @PreAuthorize("hasRole('SUPER_USER')")
+    public ResponseEntity<GazetteCursorResponse> cursor() {
+        return gazetteWatch.cursor().map(GazetteCursorResponse::from).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     /** Where the watch starts: it reads the numbers after {@code lastNumber} in {@code year}'s folder. */
     @PutMapping("/gazette-cursor")
     @PreAuthorize("hasRole('SUPER_USER')")
