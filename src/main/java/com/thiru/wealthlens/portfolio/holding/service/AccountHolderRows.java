@@ -3,6 +3,8 @@ package com.thiru.wealthlens.portfolio.holding.service;
 import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMoved;
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.AccountHolderRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.HoldingCorrectionRepository;
@@ -17,7 +19,6 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.util.ArrayList;
 import java.util.List;
@@ -96,7 +97,7 @@ public class AccountHolderRows {
         Set<BrokerName> merged = brokers(moved.email(), moved.fromId());
         Set<BrokerName> shared = brokers(moved.email(), moved.toId()).stream().filter(merged::contains).collect(Collectors.toSet());
         if (!shared.isEmpty()) {
-            throw new BadRequestException("Both holders have an import start for " + shared.stream().sorted().toList()
+            throw AccountHolderRefusal.of(AccountHolderRefusalReason.BOTH_HAVE_IMPORT_START, "Both holders have an import start for " + shared.stream().sorted().toList()
                     + "; the merge would leave two starts for one holder");
         }
     }

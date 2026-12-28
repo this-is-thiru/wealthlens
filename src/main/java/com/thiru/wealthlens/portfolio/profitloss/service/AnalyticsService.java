@@ -105,6 +105,7 @@ public class AnalyticsService {
                 .movementCredits(movementCredits)
                 .holdingCount(holdingCount)
                 .unknownCostStocks(unknownCostStocks)
+                .stockNames(instrumentService.namesOf(unknownCostStocks))
                 .lastUpdated(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)))
                 .build();
     }
@@ -136,13 +137,15 @@ public class AnalyticsService {
                 .collect(Collectors.groupingBy(lot -> new InstrumentGroup(lot.getAssetType(),
                         lot.getStockCode() == null ? null : kinds.get(lot.getStockCode()))));
         double total = lotsByType.values().stream().mapToDouble(AnalyticsService::knownCost).sum();
+        Map<String, String> names = instrumentService.namesOf(unknownCostStocks(lots));
 
         return lotsByType.entrySet().stream()
                 .map(e -> {
                     double invested = knownCost(e.getValue());
+                    List<String> unknownCostStocks = unknownCostStocks(e.getValue());
                     return new AssetAllocationResponse(e.getKey().assetType(), e.getKey().instrumentKind(), invested, null,
                             total > 0 ? (invested / total) * 100 : 0.0,
-                            unknownCostStocks(e.getValue()));
+                            unknownCostStocks, namesAmong(unknownCostStocks, names));
                 })
                 .collect(Collectors.toList());
     }
@@ -157,11 +160,17 @@ public class AnalyticsService {
         Map<Optional<Underlying>, List<AssetEntity>> held = lots.stream()
                 .collect(Collectors.groupingBy(lot -> Optional.ofNullable(underlyings.get(lot.getStockCode()))));
         double total = held.values().stream().mapToDouble(AnalyticsService::knownCost).sum();
+        Map<String, String> names = instrumentService.namesOf(unknownCostStocks(lots));
         return held.entrySet().stream().map(group -> {
             double invested = knownCost(group.getValue());
+            List<String> unknownCostStocks = unknownCostStocks(group.getValue());
             return new UnderlyingAllocation(group.getKey().orElse(null), invested, total > 0 ? invested / total * 100 : 0,
-                    unknownCostStocks(group.getValue()));
+                    unknownCostStocks, namesAmong(unknownCostStocks, names));
         }).sorted(Comparator.comparingDouble(UnderlyingAllocation::investedRupees).reversed()).toList();
+    }
+
+    private static Map<String, String> namesAmong(List<String> stockCodes, Map<String, String> names) {
+        return stockCodes.stream().filter(names::containsKey).collect(Collectors.toMap(code -> code, names::get));
     }
 
     private static double knownCost(List<AssetEntity> lots) {

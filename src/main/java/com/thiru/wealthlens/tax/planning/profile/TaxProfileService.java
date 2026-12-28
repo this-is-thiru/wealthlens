@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.tax.planning.profile;
 
 import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMoved;
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.AccountHolderRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.planning.protection.ReadSubject;
@@ -103,7 +105,7 @@ public class TaxProfileService {
         boolean intoNamed = taxpayerProfileRepository.findByEmailAndAccountHolderId(moved.email(), moved.toId()).stream()
                 .anyMatch(TaxProfileService::isActive);
         if (intoNamed && merged.stream().anyMatch(TaxProfileService::isActive)) {
-            throw new BadRequestException("Both holders are named by a tax profile; change one profile's holder before merging");
+            throw AccountHolderRefusal.of(AccountHolderRefusalReason.BOTH_HAVE_TAX_PROFILE, "Both holders are named by a tax profile; change one profile's holder before merging");
         }
         merged.forEach(profile -> profile.setAccountHolderId(moved.toId()));
         taxpayerProfileRepository.saveAll(merged);

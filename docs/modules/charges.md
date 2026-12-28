@@ -33,7 +33,7 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 |---|---|---|---|
 | `POST /api/v1/me/charges/simulate` | me | `ChargeSimulationRequest` → `ChargeBreakdownResponse`; writes nothing | `controller/ChargeSimulationController.java:37` – `:40`; `service/ChargeSimulationService.java:60` – `:75` |
 | `POST /api/v1/me/charges/simulate/rate-cards` | me | `ChargeSimulationRequest` → `ApplicableRateCards` with the broker and statutory cards for that event and date. Either card can be absent independently (W-780). | `ChargeSimulationService.rateCards` |
-| `POST /api/v1/me/charges/simulate/brokers` | me | `BrokerComparisonRequest` → a `BrokerComparison` for each broker asked: its charges and, for a buy, the price that covers buying and selling after repricing the sale (W-771, W-778); writes nothing | `ChargeSimulationController.compareBrokers`; `ChargeSimulationService.compareBrokers` |
+| `POST /api/v1/me/charges/simulate/brokers` | me | `BrokerComparisonRequest` → a `BrokerComparison` for each broker asked: its charges and the price that covers buying and selling after repricing the sale, for a buy, and for a sale that gives its lots (W-771, W-778, W-846); writes nothing | `ChargeSimulationController.compareBrokers`; `ChargeSimulationService.compareBrokers` |
 | `GET /api/v1/me/charges/charge-schedules/{scheduleCode}` | me | → `ChargeScheduleResponse` | `controller/ChargeScheduleController.java:34` – `:37` |
 | `GET /api/v1/me/charges/charge-schedules?broker=` | me | → every card of that broker, newest start first | `ChargeScheduleController.java:39` – `:42`; `repository/ChargeScheduleRepository.java:52` |
 | `GET /api/v1/me/charges/charge-schedules/unverified` | me | → cards never checked, or checked more than 90 days ago | `ChargeScheduleController.java:51` – `:54`; `service/ChargeScheduleService.java:54`, `:114` – `:117` |
@@ -194,6 +194,8 @@ For `breakEvenPrice`, divide the purchase outlay plus the estimated sale fee by 
 Reprice the sale at that price, preserving the lot's original cost. Repeat until proceeds cover the outlay and the new sale fee.
 Return no estimate after 12 unsuccessful quotes, when either side is unresolved or when a stated basis cannot be inferred from price.
 The result covers both legs. A discontinuous card can have a lower covering price.
+On a sale that gives its lots (W-846), the outlay is each lot at its own price plus `buyingCharges`: each lot's purchase priced at this broker on
+its own day's rates, for no named holder, since the purchase is on file and a once-a-day charge would read as taken. A lot of price 0 had no purchase.
 
 **Maintenance estimate (W-779).** The account list estimates one cycle from the day after the last covered day, or from opening.
 The period ends a day before the next quarterly or annual anniversary of that start. The admin chooses the actual billing day.

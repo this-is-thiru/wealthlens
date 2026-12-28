@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.holding.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
@@ -18,8 +19,10 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.holding.dto.CustodyTransferRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.CustodyTransferResponse;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
@@ -52,9 +55,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
@@ -748,5 +756,68 @@ class CustodyTransferServiceTest {
         link.setAcquisitionMode(AcquisitionMode.PURCHASE);
         link.setCorporateActions(new ArrayList<>(List.of(action("ca-1"))));
         return link;
+    }
+
+    static Stream<Arguments> refusedRequests() {
+        return Stream.of(
+                arguments(EntryRefusalReason.TWO_BROKERS_NEEDED, moved(BrokerName.ZERODHA, AssetType.EQUITY, "ACME", 4.0, FEB_1, 15.0)),
+                arguments(EntryRefusalReason.QUANTITY_NOT_ABOVE_NIL, moved(BrokerName.UPSTOX, AssetType.EQUITY, "ACME", 0.0, FEB_1, 15.0)),
+                arguments(EntryRefusalReason.DATE_MISSING, moved(BrokerName.UPSTOX, AssetType.EQUITY, "ACME", 4.0, null, 15.0)),
+                arguments(EntryRefusalReason.CHARGES_BELOW_NIL, moved(BrokerName.UPSTOX, AssetType.EQUITY, "ACME", 4.0, FEB_1, -1.0)),
+                arguments(EntryRefusalReason.STOCK_MISSING, moved(BrokerName.UPSTOX, AssetType.EQUITY, " ", 4.0, FEB_1, 15.0)),
+                arguments(EntryRefusalReason.KIND_NOT_MOVED, moved(BrokerName.UPSTOX, null, "ACME", 4.0, FEB_1, 15.0)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("refusedRequests")
+    void record_whenTheRequestIsRefused_givesTheReasonAsACode(EntryRefusalReason expected, CustodyTransferRequest request) {
+        // When / Then
+        assertRefused(expected, () -> service.record(USER, request));
+        verify(custodyTransferRepository, never()).save(any());
+    }
+
+    @Test
+    void record_whenAChosenLotCannotBeMoved_givesTheReasonAsACode() {
+        // Given — one lot on hand, bought after the day of the move
+        givenHolder();
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+                .thenReturn(List.of(lot("lot-1", BrokerName.ZERODHA, 10.0, MAR_1)));
+
+        // When / Then
+        assertRefused(EntryRefusalReason.BOUGHT_AFTER_LEAVING, () -> service.record(USER, request(4.0, null)));
+        assertRefused(EntryRefusalReason.LOT_NAMED_TWICE, () -> service.record(USER, request(4.0, List.of("lot-1", "lot-1"))));
+        assertRefused(EntryRefusalReason.LOT_NOT_HELD, () -> service.record(USER, request(4.0, List.of("lot-9"))));
+    }
+
+    @Test
+    void record_whenACompanyEventIsNotPerformed_givesTheReasonAsACode() {
+        // Given
+        givenHolder();
+        CorporateActionEntity bonus = action("ca-1");
+        bonus.setRecordDate(FEB_1);
+        bonus.setExDate(FEB_1);
+        when(tradeCorporateActions.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA)).thenReturn(List.of(bonus));
+
+        // When / Then
+        assertRefused(EntryRefusalReason.CORPORATE_ACTION_DUE, () -> service.record(USER, request(4.0, null)));
+    }
+
+    @Test
+    void voidTransfer_whenItIsNotOnFile_givesTheReasonAsACode() {
+        // Given
+        when(custodyTransferRepository.findById("none")).thenReturn(Optional.empty());
+
+        // When / Then
+        assertRefused(EntryRefusalReason.NOT_ON_FILE, () -> service.voidTransfer(USER, "none", Optional.empty()));
+    }
+
+    private static void assertRefused(EntryRefusalReason expected, ThrowingCallable entry) {
+        assertThatThrownBy(entry).extracting("facts").isEqualTo(new EntryRefusal(expected, List.of()));
+    }
+
+    private static CustodyTransferRequest moved(BrokerName toBroker, AssetType assetType, String stockCode, double quantity,
+                                                LocalDate day, double dpCharge) {
+        return new CustodyTransferRequest(null, BrokerName.ZERODHA, toBroker, assetType, stockCode, "Acme Ltd", "INE000A01011",
+                quantity, day, dpCharge, "move", null);
     }
 }

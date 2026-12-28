@@ -36,7 +36,6 @@ import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease;
 import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.Clock;
@@ -131,7 +130,7 @@ public class SecurityMovementService {
 
     private void refuseEarlierEntries(HoldingKey key, LocalDate date) {
         earlierEntryConflict(key, date, true).ifPresent(conflict -> {
-            throw new BadRequestException("Opening position refused: " + conflict);
+            throw EntryRefusal.of(EntryRefusalReason.EARLIER_ENTRY_RECORDED, "Opening position refused: " + conflict);
         });
     }
 
@@ -186,7 +185,7 @@ public class SecurityMovementService {
         String email = userMail.getEmail();
         SecurityMovementEntity movement = securityMovementRepository.findById(id)
                 .filter(row -> email.equals(row.getEmail()))
-                .orElseThrow(() -> new BadRequestException("No security movement found with id: " + id));
+                .orElseThrow(() -> EntryRefusal.of(EntryRefusalReason.NOT_ON_FILE, "No security movement found with id: " + id));
         if (movement.isVoided()) {
             return SecurityMovementResponse.from(movement);
         }
@@ -221,7 +220,7 @@ public class SecurityMovementService {
             }
         }
         if (credits.isEmpty()) {
-            throw new BadRequestException("A gift between account holders cannot be voided without its credits");
+            throw EntryRefusal.of(EntryRefusalReason.GIFT_HALF_MISSING, "A gift between account holders cannot be voided without its credits");
         }
         HoldingKey giverKey = new HoldingKey(email, debit.getStockCode(), debit.getBrokerName(), debit.getAccountHolderId());
         List<HoldingKey> receiverKeys = credits.stream().map(HoldingKey::of).distinct().toList();
@@ -269,14 +268,12 @@ public class SecurityMovementService {
         if (credit.getCounterpartyMovementId() != null) {
             return securityMovementRepository.findById(credit.getCounterpartyMovementId())
                     .filter(row -> email.equals(row.getEmail()) && row.getDirection() == MovementDirection.DEBIT)
-                    .orElseThrow(() -> new BadRequestException(
-                            "No security movement found with id: " + credit.getCounterpartyMovementId()));
+                    .orElseThrow(() -> EntryRefusal.of(EntryRefusalReason.GIFT_HALF_MISSING, "No security movement found with id: " + credit.getCounterpartyMovementId()));
         }
         return securityMovementRepository.findByEmail(email).stream()
                 .filter(row -> row.getDirection() == MovementDirection.DEBIT)
                 .filter(row -> sameGift(row, credit))
-                .findFirst().orElseThrow(() -> new BadRequestException(
-                        "A gift between account holders cannot be voided without its debit"));
+                .findFirst().orElseThrow(() -> EntryRefusal.of(EntryRefusalReason.GIFT_HALF_MISSING, "A gift between account holders cannot be voided without its debit"));
     }
 
     private static boolean sameGift(SecurityMovementEntity debit, SecurityMovementEntity credit) {
@@ -300,16 +297,16 @@ public class SecurityMovementService {
         String email = userMail.getEmail();
         SecurityMovementEntity opening = securityMovementRepository.findById(id)
                 .filter(row -> email.equals(row.getEmail()))
-                .orElseThrow(() -> new BadRequestException("No security movement found with id: " + id));
+                .orElseThrow(() -> EntryRefusal.of(EntryRefusalReason.NOT_ON_FILE, "No security movement found with id: " + id));
         if (opening.isVoided() || opening.getReasonCode() != MovementReasonCode.OPENING_POSITION) {
-            throw new BadRequestException("Only an opening position that is not voided takes a cost afterwards");
+            throw EntryRefusal.of(EntryRefusalReason.NOT_AN_OPENING, "Only an opening position that is not voided takes a cost afterwards");
         }
         if ((cost.unitCost() == null) == (cost.totalCost() == null)) {
-            throw new BadRequestException("Send unitCost or totalCost, one of them");
+            throw EntryRefusal.of(EntryRefusalReason.UNIT_OR_TOTAL_COST, "Send unitCost or totalCost, one of them");
         }
         boolean allowZero = opening.getAcquisitionMode() == AcquisitionMode.CORPORATE_ACTION;
         if (invalidCost(cost.unitCost(), allowZero) || invalidCost(cost.totalCost(), allowZero)) {
-            throw new BadRequestException("An opening position's cost must be above zero");
+            throw EntryRefusal.of(EntryRefusalReason.COST_NOT_ABOVE_NIL, "An opening position's cost must be above zero");
         }
         HoldingKey key = HoldingKey.of(opening);
         holdingKeyLock.holdFor(key);
@@ -359,7 +356,7 @@ public class SecurityMovementService {
             giver = accountHolders.resolve(email, Optional.of(request.counterpartyHolderId()));
         } else {
             if (!present(request.counterpartyHolderId())) {
-                throw new BadRequestException("A DEBIT gift needs counterpartyHolderId naming the receiving holder");
+                throw EntryRefusal.of(EntryRefusalReason.RECEIVER_MISSING, "A DEBIT gift needs counterpartyHolderId naming the receiving holder");
             }
             giver = accountHolders.resolve(email, Optional.ofNullable(request.accountHolderId()));
             receiver = accountHolders.resolve(email, Optional.of(request.counterpartyHolderId()));
@@ -373,13 +370,13 @@ public class SecurityMovementService {
         requireCreditIdentity(request);
         requirePositiveCosts(request);
         if (request.unitCost() == null && request.totalCost() == null) {
-            throw new BadRequestException("A " + reason + " gift credit needs the previous owner's unit cost or total cost");
+            throw EntryRefusal.of(EntryRefusalReason.COST_MISSING, "A " + reason + " gift credit needs the previous owner's unit cost or total cost");
         }
         if (request.previousOwnerAcquisitionDate() == null) {
-            throw new BadRequestException("A " + reason + " gift needs the previous owner's acquisition date");
+            throw EntryRefusal.of(EntryRefusalReason.PREVIOUS_OWNER_DATE_MISSING, "A " + reason + " gift needs the previous owner's acquisition date");
         }
         if (request.previousOwnerAcquisitionDate().isAfter(request.movementDate())) {
-            throw new BadRequestException("The previous owner's acquisition date " + request.previousOwnerAcquisitionDate()
+            throw EntryRefusal.of(EntryRefusalReason.PREVIOUS_OWNER_AFTER_RECEIPT, "The previous owner's acquisition date " + request.previousOwnerAcquisitionDate()
                     + " is after the movement date " + request.movementDate());
         }
         String email = userMail.getEmail();
@@ -403,13 +400,13 @@ public class SecurityMovementService {
                                                        MovementReasonCode reason, AccountHolderEntity giver,
                                                        AccountHolderEntity receiver) {
         if (giver.getId().equals(receiver.getId())) {
-            throw new BadRequestException("A gift to the same holder is an own-account move; use "
+            throw EntryRefusal.of(EntryRefusalReason.SAME_HOLDER, "A gift to the same holder is an own-account move; use "
                     + OWN_ACCOUNT_TRANSFER_ROUTE);
         }
         requireCreditIdentity(request);
         requirePositiveCosts(request);
         if (request.brokerName() == null) {
-            throw new BadRequestException("A gift between account holders needs its broker");
+            throw EntryRefusal.of(EntryRefusalReason.BROKER_MISSING, "A gift between account holders needs its broker");
         }
         String email = userMail.getEmail();
         HoldingKey giverKey = new HoldingKey(email, request.stockCode(), request.brokerName(), giver.getId());
@@ -515,7 +512,7 @@ public class SecurityMovementService {
                 break;
             }
             if (lot.getTransactionDate() != null && lot.getTransactionDate().isAfter(request.movementDate())) {
-                throw new BadRequestException("The gift date " + request.movementDate() + " is before the lot's acquisition date "
+                throw EntryRefusal.of(EntryRefusalReason.BOUGHT_AFTER_LEAVING, "The gift date " + request.movementDate() + " is before the lot's acquisition date "
                         + lot.getTransactionDate());
             }
             selected.add(lot);
@@ -581,7 +578,7 @@ public class SecurityMovementService {
                 .filter(row -> DoubleUtil.equal(row.getCharges(), charges))
                 .findFirst()
                 .ifPresent(row -> {
-                    throw new BadRequestException("This movement is already recorded with id: " + row.getId());
+                    throw EntryRefusal.of(EntryRefusalReason.ALREADY_RECORDED, "This movement is already recorded with id: " + row.getId());
                 });
     }
 
@@ -616,7 +613,7 @@ public class SecurityMovementService {
                 && (isGift(reason)
                         || (reason == MovementReasonCode.OPENING_POSITION && isPreviousOwnerMode(request.acquisitionMode())));
         if (!allowed) {
-            throw new BadRequestException("previousOwnerAcquisition is accepted only on a GIFT or FAMILY_TRANSFER credit,"
+            throw EntryRefusal.of(EntryRefusalReason.PREVIOUS_OWNER_NOT_EXPECTED, "previousOwnerAcquisition is accepted only on a GIFT or FAMILY_TRANSFER credit,"
                     + " or an OPENING_POSITION credit with acquisitionMode GIFT, WILL, INHERITANCE or PARTITION");
         }
     }
@@ -629,11 +626,11 @@ public class SecurityMovementService {
     /** The reason a movement carries, refusing a reason not recorded or an outward movement that is not a gift. */
     private static MovementReasonCode requireAcceptedReason(MovementDirection direction, MovementReasonCode reason) {
         if (reason == null || !reason.isAccepted()) {
-            throw new BadRequestException("The reason " + reason + " is not recorded as a security movement;"
+            throw EntryRefusal.of(EntryRefusalReason.REASON_NOT_TAKEN, "The reason " + reason + " is not recorded as a security movement;"
                     + " OWN_ACCOUNT_TRANSFER uses " + OWN_ACCOUNT_TRANSFER_ROUTE);
         }
         if (direction == MovementDirection.DEBIT && !isGift(reason)) {
-            throw new BadRequestException("An outward (DEBIT) security movement is recorded only as a GIFT or FAMILY_TRANSFER;"
+            throw EntryRefusal.of(EntryRefusalReason.REASON_NOT_TAKEN, "An outward (DEBIT) security movement is recorded only as a GIFT or FAMILY_TRANSFER;"
                     + " move between your own brokers at " + OWN_ACCOUNT_TRANSFER_ROUTE);
         }
         return reason;
@@ -652,14 +649,14 @@ public class SecurityMovementService {
     /** A credit's quantity, credit date and, for a security, the ISIN the lot it makes needs (W-524). */
     private static void requireCreditIdentity(SecurityMovementRequest request) {
         if (request.quantity() == null || request.quantity() <= 0) {
-            throw new BadRequestException("A movement's quantity must be above zero");
+            throw EntryRefusal.of(EntryRefusalReason.QUANTITY_NOT_ABOVE_NIL, "A movement's quantity must be above zero");
         }
         if (request.movementDate() == null) {
-            throw new BadRequestException("A movement must carry the date the depository credited it");
+            throw EntryRefusal.of(EntryRefusalReason.DATE_MISSING, "A movement must carry the date the depository credited it");
         }
         AssetType assetType = assetTypeOf(request);
         if (assetType.hasIsin() && (request.isin() == null || request.isin().isBlank())) {
-            throw new BadRequestException("A " + assetType + " movement needs its ISIN, as the lot it makes does (W-524)");
+            throw EntryRefusal.of(EntryRefusalReason.ISIN_MISSING, "A " + assetType + " movement needs its ISIN, as the lot it makes does (W-524)");
         }
     }
 
@@ -668,13 +665,13 @@ public class SecurityMovementService {
         boolean allowZero = request.reasonCode() == MovementReasonCode.OPENING_POSITION
                 && request.acquisitionMode() == AcquisitionMode.CORPORATE_ACTION;
         if (invalidCost(request.unitCost(), allowZero)) {
-            throw new BadRequestException("A movement's unit cost must be above zero");
+            throw EntryRefusal.of(EntryRefusalReason.COST_NOT_ABOVE_NIL, "A movement's unit cost must be above zero");
         }
         if (invalidCost(request.totalCost(), allowZero)) {
-            throw new BadRequestException("A movement's total cost must be above zero");
+            throw EntryRefusal.of(EntryRefusalReason.COST_NOT_ABOVE_NIL, "A movement's total cost must be above zero");
         }
         if (request.charges() != null && request.charges() < 0) {
-            throw new BadRequestException("A movement's charges cannot be negative");
+            throw EntryRefusal.of(EntryRefusalReason.CHARGES_BELOW_NIL, "A movement's charges cannot be negative");
         }
     }
 
@@ -703,44 +700,44 @@ public class SecurityMovementService {
             fields.add("costUnknown");
         }
         if (!fields.isEmpty()) {
-            throw new BadRequestException("Only OPENING_POSITION accepts " + String.join(", ", fields));
+            throw EntryRefusal.of(EntryRefusalReason.OPENING_FACTS_NOT_EXPECTED, "Only OPENING_POSITION accepts " + String.join(", ", fields));
         }
     }
 
     private static void requireOpeningFacts(SecurityMovementRequest request) {
         boolean costUnknown = Boolean.TRUE.equals(request.costUnknown());
         if (costUnknown && (request.unitCost() != null || request.totalCost() != null)) {
-            throw new BadRequestException("An opening position with costUnknown cannot also state a unit cost or total cost");
+            throw EntryRefusal.of(EntryRefusalReason.COST_NOT_EXPECTED, "An opening position with costUnknown cannot also state a unit cost or total cost");
         }
         if (!costUnknown && request.unitCost() == null && request.totalCost() == null) {
-            throw new BadRequestException("An opening position needs its unit cost or its total cost");
+            throw EntryRefusal.of(EntryRefusalReason.COST_MISSING, "An opening position needs its unit cost or its total cost");
         }
         if (request.acquisitionDate() == null || request.acquisitionDateBound() == null || request.acquisitionMode() == null) {
-            throw new BadRequestException("An opening position needs acquisitionDate, acquisitionDateBound and acquisitionMode");
+            throw EntryRefusal.of(EntryRefusalReason.OPENING_FACTS_MISSING, "An opening position needs acquisitionDate, acquisitionDateBound and acquisitionMode");
         }
         if (request.acquisitionDate().isAfter(request.movementDate())) {
-            throw new BadRequestException("The acquisition date " + request.acquisitionDate()
+            throw EntryRefusal.of(EntryRefusalReason.ACQUIRED_AFTER_OPENING, "The acquisition date " + request.acquisitionDate()
                     + " is after the opening position date " + request.movementDate());
         }
         if (present(request.counterpartyHolderId())) {
-            throw new BadRequestException("An opening position states the receiving holding without a counterpartyHolderId");
+            throw EntryRefusal.of(EntryRefusalReason.OTHER_HOLDER_NOT_EXPECTED, "An opening position states the receiving holding without a counterpartyHolderId");
         }
     }
 
     /** The cost each credit reason states: an IPO its unit or total cost, an ESOP the fair market value on exercise. */
     private static void requireStatedCost(MovementReasonCode reason, SecurityMovementRequest request) {
         if (reason == MovementReasonCode.IPO_CREDIT && request.unitCost() == null && request.totalCost() == null) {
-            throw new BadRequestException("An IPO credit needs its unit cost or its total cost");
+            throw EntryRefusal.of(EntryRefusalReason.COST_MISSING, "An IPO credit needs its unit cost or its total cost");
         }
         if (reason == MovementReasonCode.ESOP_CREDIT && request.unitCost() == null) {
-            throw new BadRequestException("An ESOP credit needs the fair market value on exercise as its unit cost");
+            throw EntryRefusal.of(EntryRefusalReason.COST_MISSING, "An ESOP credit needs the fair market value on exercise as its unit cost");
         }
         if (reason == MovementReasonCode.ESOP_CREDIT && request.allotmentOrTransferDate() == null) {
-            throw new BadRequestException("An ESOP credit needs its allotment or transfer date");
+            throw EntryRefusal.of(EntryRefusalReason.ALLOTMENT_DATE_MISSING, "An ESOP credit needs its allotment or transfer date");
         }
         if (reason == MovementReasonCode.ESOP_CREDIT
                 && request.allotmentOrTransferDate().isAfter(request.movementDate())) {
-            throw new BadRequestException("The ESOP allotment or transfer date " + request.allotmentOrTransferDate()
+            throw EntryRefusal.of(EntryRefusalReason.ALLOTTED_AFTER_CREDIT, "The ESOP allotment or transfer date " + request.allotmentOrTransferDate()
                     + " is after the credit date " + request.movementDate());
         }
     }

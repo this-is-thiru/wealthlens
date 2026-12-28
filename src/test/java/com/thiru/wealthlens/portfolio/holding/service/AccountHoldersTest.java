@@ -12,6 +12,8 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMoved;
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.AccountHolderRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.AccountHolderRepository;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
@@ -105,7 +107,9 @@ class AccountHoldersTest {
         // When / Then
         assertThatThrownBy(() -> accountHolders.resolve(EMAIL, Optional.of("someone-elses-id")))
                 .isInstanceOf(BadRequestException.class).hasMessage(AccountHolders.UNKNOWN)
-                .hasMessageNotContaining("someone-elses-id");
+                .hasMessageNotContaining("someone-elses-id")
+                .extracting("facts")
+                .isEqualTo(new AccountHolderRefusal(AccountHolderRefusalReason.NOT_ON_FILE));
     }
 
     @Test
@@ -156,7 +160,8 @@ class AccountHoldersTest {
     void register_whenTheNameIsTakenInAnotherCaseOrSpacing_refuses() {
         // When / Then
         assertThatThrownBy(() -> accountHolders.register(EMAIL, " RAVI  kumar")).isInstanceOf(BadRequestException.class)
-                .hasMessage(AccountHolders.TAKEN);
+                .hasMessage(AccountHolders.TAKEN).extracting("facts")
+                .isEqualTo(new AccountHolderRefusal(AccountHolderRefusalReason.NAME_TAKEN));
         verify(repository, never()).save(any());
     }
 
@@ -197,7 +202,8 @@ class AccountHoldersTest {
     void rename_whenAnotherHolderHasTheName_refuses() {
         // When / Then
         assertThatThrownBy(() -> accountHolders.rename(EMAIL, "ravi-id", "self")).isInstanceOf(BadRequestException.class)
-                .hasMessage(AccountHolders.TAKEN);
+                .hasMessage(AccountHolders.TAKEN).extracting("facts")
+                .isEqualTo(new AccountHolderRefusal(AccountHolderRefusalReason.NAME_TAKEN));
         verify(events, never()).publishEvent(any());
     }
 
@@ -216,7 +222,8 @@ class AccountHoldersTest {
     void merge_whenTheLoginsOwnHolderIsMerged_refuses() {
         // When / Then
         assertThatThrownBy(() -> accountHolders.merge(EMAIL, "own-id", "ravi-id")).isInstanceOf(BadRequestException.class)
-                .hasMessage(AccountHolders.OWN_MERGED);
+                .hasMessage(AccountHolders.OWN_MERGED).extracting("facts")
+                .isEqualTo(new AccountHolderRefusal(AccountHolderRefusalReason.OWN_ENTRY));
         verify(repository, never()).delete(any());
     }
 
@@ -224,7 +231,8 @@ class AccountHoldersTest {
     void merge_whenAHolderIsMergedIntoItself_refuses() {
         // When / Then
         assertThatThrownBy(() -> accountHolders.merge(EMAIL, "ravi-id", "ravi-id")).isInstanceOf(BadRequestException.class)
-                .hasMessage(AccountHolders.SELF_MERGED);
+                .hasMessage(AccountHolders.SELF_MERGED).extracting("facts")
+                .isEqualTo(new AccountHolderRefusal(AccountHolderRefusalReason.SAME_PERSON));
         verify(events, never()).publishEvent(any());
     }
 }
