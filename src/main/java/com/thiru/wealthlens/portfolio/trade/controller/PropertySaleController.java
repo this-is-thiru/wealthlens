@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.trade.controller;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleResponse;
+import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleTotals;
 import com.thiru.wealthlens.portfolio.trade.service.PropertySaleService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
@@ -38,6 +39,13 @@ public class PropertySaleController {
     public PagedModel<PropertySaleResponse> sales(@CallerEmail String email, @RequestParam Optional<String> search,
             @RequestParam Optional<AcquisitionMode> acquisitionMode, Pageable pageable) {
         return new PagedModel<>(propertySaleService.sales(UserMail.from(email), search, acquisitionMode, pageable));
+    }
+
+    /** The same search's totals over every page (W-837). */
+    @GetMapping("/properties/sales/totals")
+    public PropertySaleTotals totals(@CallerEmail String email, @RequestParam Optional<String> search,
+            @RequestParam Optional<AcquisitionMode> acquisitionMode) {
+        return propertySaleService.totals(UserMail.from(email), search, acquisitionMode);
     }
 
     @DeleteMapping("/properties/sales/{id}")

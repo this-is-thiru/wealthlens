@@ -18,13 +18,16 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyPayment;
+import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PaymentMode;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.PropertySaleRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.Clock;
 import java.time.Instant;
@@ -285,65 +288,66 @@ class PropertySaleServiceTest {
 
     static Stream<Arguments> malformedSales() {
         return Stream.of(
-                malformed(r -> r.setPropertyName(null), "A property sale needs the property's name"),
-                malformed(r -> r.setPropertyName("  "), "A property sale needs the property's name"),
-                malformed(r -> r.setAcquiredOn(null),
+                malformed(PropertySaleRefusalReason.NAME_MISSING, r -> r.setPropertyName(null), "A property sale needs the property's name"),
+                malformed(PropertySaleRefusalReason.NAME_MISSING, r -> r.setPropertyName("  "), "A property sale needs the property's name"),
+                malformed(PropertySaleRefusalReason.DATES_MISSING, r -> r.setAcquiredOn(null),
                         "A property sale needs both the date it was bought and the date it was sold"),
-                malformed(r -> r.setTransferredOn(null),
+                malformed(PropertySaleRefusalReason.DATES_MISSING, r -> r.setTransferredOn(null),
                         "A property sale needs both the date it was bought and the date it was sold"),
-                malformed(r -> r.setTransferredOn(LocalDate.of(2015, 6, 1)),
+                malformed(PropertySaleRefusalReason.SOLD_BY_THE_PURCHASE_DAY, r -> r.setTransferredOn(LocalDate.of(2015, 6, 1)),
                         "A property is sold after it is bought, but it was bought on 2015-06-01 and sold on 2015-06-01"),
-                malformed(r -> r.setCostRupees(0), "A property bought needs its cost above nil"),
-                malformed(r -> r.setConsiderationRupees(-1), "A property sale needs a sale price above nil"),
-                malformed(r -> r.setStampDutyValueRupees(null), "A property sale needs its stamp duty value above nil: the"
+                malformed(PropertySaleRefusalReason.COST_MISSING, r -> r.setCostRupees(0), "A property bought needs its cost above nil"),
+                malformed(PropertySaleRefusalReason.SALE_PRICE_MISSING, r -> r.setConsiderationRupees(-1), "A property sale needs a sale price above nil"),
+                malformed(PropertySaleRefusalReason.STAMP_DUTY_VALUE_MISSING, r -> r.setStampDutyValueRupees(null), "A property sale needs its stamp duty value above nil: the"
                         + " value the stamp authority adopted or assessed for the sale"),
-                malformed(r -> r.setStampDutyValueRupees(0.0), "A property sale needs its stamp duty value above nil: the"
+                malformed(PropertySaleRefusalReason.STAMP_DUTY_VALUE_MISSING, r -> r.setStampDutyValueRupees(0.0), "A property sale needs its stamp duty value above nil: the"
                         + " value the stamp authority adopted or assessed for the sale"),
-                malformed(r -> r.setAcquisitionExpenses(null), "A property sale's expenses are a map of code to rupees;"
+                malformed(PropertySaleRefusalReason.EXPENSES_MISSING, r -> r.setAcquisitionExpenses(null), "A property sale's expenses are a map of code to rupees;"
                         + " leave it out or empty if there were none"),
-                malformed(r -> r.setTransferExpenses(Map.of("PAINTING", 100.0)),
+                malformed(PropertySaleRefusalReason.EXPENSE_NOT_KNOWN, r -> r.setTransferExpenses(Map.of("PAINTING", 100.0)),
                         "The expense PAINTING is not one of [STAMP_DUTY, REGISTRATION, BROKERAGE, LEGAL_FEE]"),
-                malformed(r -> r.setAcquisitionExpenses(Map.of("STAMP_DUTY", -1.0)),
+                malformed(PropertySaleRefusalReason.EXPENSE_AMOUNT_MISSING, r -> r.setAcquisitionExpenses(Map.of("STAMP_DUTY", -1.0)),
                         "The expense STAMP_DUTY needs an amount of nil or more"),
-                malformed(r -> r.setValuation(new PropertyValuation(null, 2500000, null)), VALUATION),
-                malformed(r -> r.setValuation(new PropertyValuation(LocalDate.of(2001, 4, 1), 0, null)), VALUATION),
-                malformed(r -> r.setValuation(new PropertyValuation(LocalDate.of(2001, 4, 1), 2500000, 0.0)), VALUATION),
-                malformed(r -> r.setAgreement(new PropertyAgreement(null, 9500000, List.of())), AGREEMENT),
-                malformed(r -> r.setAgreement(new PropertyAgreement(AGREED_ON, 0, List.of())), AGREEMENT),
-                malformed(r -> r.setAgreement(new PropertyAgreement(AGREED_ON, 9500000, null)), AGREEMENT),
-                malformed(r -> r.setAgreement(new PropertyAgreement(LocalDate.of(2025, 9, 2), 9500000, List.of())),
+                malformed(PropertySaleRefusalReason.VALUATION_INCOMPLETE, r -> r.setValuation(new PropertyValuation(null, 2500000, null)), VALUATION),
+                malformed(PropertySaleRefusalReason.VALUATION_INCOMPLETE, r -> r.setValuation(new PropertyValuation(LocalDate.of(2001, 4, 1), 0, null)), VALUATION),
+                malformed(PropertySaleRefusalReason.VALUATION_INCOMPLETE, r -> r.setValuation(new PropertyValuation(LocalDate.of(2001, 4, 1), 2500000, 0.0)), VALUATION),
+                malformed(PropertySaleRefusalReason.AGREEMENT_INCOMPLETE, r -> r.setAgreement(new PropertyAgreement(null, 9500000, List.of())), AGREEMENT),
+                malformed(PropertySaleRefusalReason.AGREEMENT_INCOMPLETE, r -> r.setAgreement(new PropertyAgreement(AGREED_ON, 0, List.of())), AGREEMENT),
+                malformed(PropertySaleRefusalReason.AGREEMENT_INCOMPLETE, r -> r.setAgreement(new PropertyAgreement(AGREED_ON, 9500000, null)), AGREEMENT),
+                malformed(PropertySaleRefusalReason.AGREEMENT_AFTER_SALE, r -> r.setAgreement(new PropertyAgreement(LocalDate.of(2025, 9, 2), 9500000, List.of())),
                         "An agreement fixing the price comes on or before the sale, but it is dated 2025-09-02 and the"
                                 + " sale 2025-09-01"),
-                malformed(r -> r.setAgreement(agreement(new PropertyPayment(AGREED_ON, 0, PaymentMode.UPI))), PAYMENT),
-                malformed(r -> r.setAgreement(agreement(new PropertyPayment(null, 500000, PaymentMode.UPI))), PAYMENT),
-                malformed(r -> r.setAgreement(agreement(new PropertyPayment(AGREED_ON, 500000, null))), PAYMENT),
-                malformed(r -> r.setAgreement(agreement(new PropertyPayment(LocalDate.of(2025, 9, 2), 500000,
+                malformed(PropertySaleRefusalReason.PAYMENT_INCOMPLETE, r -> r.setAgreement(agreement(new PropertyPayment(AGREED_ON, 0, PaymentMode.UPI))), PAYMENT),
+                malformed(PropertySaleRefusalReason.PAYMENT_INCOMPLETE, r -> r.setAgreement(agreement(new PropertyPayment(null, 500000, PaymentMode.UPI))), PAYMENT),
+                malformed(PropertySaleRefusalReason.PAYMENT_INCOMPLETE, r -> r.setAgreement(agreement(new PropertyPayment(AGREED_ON, 500000, null))), PAYMENT),
+                malformed(PropertySaleRefusalReason.PAYMENT_AFTER_SALE, r -> r.setAgreement(agreement(new PropertyPayment(LocalDate.of(2025, 9, 2), 500000,
                         PaymentMode.UPI))), "A payment towards the price is made by the sale on 2025-09-01, but one is"
                                 + " dated 2025-09-02"),
-                malformed(r -> r.setAgreement(agreement(new PropertyPayment(AGREED_ON, 6000000, PaymentMode.UPI),
+                malformed(PropertySaleRefusalReason.PAYMENTS_ABOVE_PRICE, r -> r.setAgreement(agreement(new PropertyPayment(AGREED_ON, 6000000, PaymentMode.UPI),
                         new PropertyPayment(AGREED_ON, 4000001, PaymentMode.NEFT))),
                         "The payments towards the price add up to more than the sale price"),
-                malformed(r -> r.setImprovements(null), "A property sale's improvements are a list of date and cost;"
+                malformed(PropertySaleRefusalReason.IMPROVEMENTS_MISSING, r -> r.setImprovements(null), "A property sale's improvements are a list of date and cost;"
                         + " leave it out or empty if there were none"),
-                malformed(r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2018, 9, 15), 0))),
+                malformed(PropertySaleRefusalReason.IMPROVEMENT_INCOMPLETE, r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2018, 9, 15), 0))),
                         "An improvement needs the date it was made and a cost above nil"),
-                malformed(r -> r.setImprovements(List.of(new PropertyImprovement(null, 100000))),
+                malformed(PropertySaleRefusalReason.IMPROVEMENT_INCOMPLETE, r -> r.setImprovements(List.of(new PropertyImprovement(null, 100000))),
                         "An improvement needs the date it was made and a cost above nil"),
-                malformed(r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2015, 5, 31), 100000))),
+                malformed(PropertySaleRefusalReason.IMPROVEMENT_OUTSIDE_OWNERSHIP, r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2015, 5, 31), 100000))),
                         "An improvement is made while the property is owned, between 2015-06-01 and 2025-09-01, but one"
                                 + " is dated 2015-05-31"),
-                malformed(r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2025, 9, 2), 100000))),
+                malformed(PropertySaleRefusalReason.IMPROVEMENT_OUTSIDE_OWNERSHIP, r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2025, 9, 2), 100000))),
                         "An improvement is made while the property is owned, between 2015-06-01 and 2025-09-01, but one"
                                 + " is dated 2025-09-02"));
     }
 
-    private static Arguments malformed(Consumer<PropertySaleRequest> change, String message) {
-        return Arguments.of(change, message);
+    private static Arguments malformed(PropertySaleRefusalReason reason, Consumer<PropertySaleRequest> change, String message) {
+        return Arguments.of(reason, change, message);
     }
 
     @ParameterizedTest
     @MethodSource("malformedSales")
-    void recordSale_whenMalformed_refusesBeforeAnyRead(Consumer<PropertySaleRequest> change, String message) {
+    void recordSale_whenMalformed_refusesBeforeAnyRead(PropertySaleRefusalReason reason, Consumer<PropertySaleRequest> change,
+            String message) {
         // Given
         PropertySaleRequest request = sale();
         change.accept(request);
@@ -351,7 +355,8 @@ class PropertySaleServiceTest {
         // When / Then
         assertThatThrownBy(() -> propertySaleService.recordSale(USER, request))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessage(message);
+                .hasMessage(message)
+                .extracting(refused -> ((ExplainedRefusalException) refused).getFacts()).isEqualTo(new PropertySaleRefusal(reason));
         verify(tradeOutcomeRepository, never()).existsById(anyString());
         verify(tradeOutcomeRepository, never()).save(any());
     }

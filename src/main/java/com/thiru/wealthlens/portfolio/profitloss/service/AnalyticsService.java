@@ -30,6 +30,7 @@ import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -44,6 +45,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -184,20 +186,24 @@ public class AnalyticsService {
         List<TradeOutcomeEntity> outcomes = sales.stream().filter(sale -> !withoutProfit.contains(sale.getStockCode())).toList();
         PerformanceMetricsResponse metrics = outcomes.isEmpty() ? emptyPerformanceMetrics() : metricsOf(outcomes);
         metrics.setStocksWithoutProfit(withoutProfit);
+        metrics.setStockNames(instrumentService.namesOf(withoutProfit));
         return metrics;
     }
 
     private static PerformanceMetricsResponse metricsOf(List<TradeOutcomeEntity> outcomes) {
-        // Separate outcomes by profit category (treat null netProfit as 0)
-        List<TradeOutcomeEntity> wins = outcomes.stream().filter(o -> o.getNetProfit() > 0).toList();
-        List<TradeOutcomeEntity> losses = outcomes.stream().filter(o -> o.getNetProfit() < 0).toList();
-        long breakevenCount = outcomes.stream().filter(o -> o.getNetProfit() == 0).count();
+        // A sale from several lots is won or lost once, on what its rows add up to (W-839)
+        List<Double> profitBySale = outcomes.stream().collect(Collectors.groupingBy(TradeOutcomeEntity::saleId,
+                Collectors.mapping(TradeOutcomeEntity::getNetProfit, Collectors.toList()))).values().stream().map(TMoney::sum).toList();
+        List<Double> wins = profitBySale.stream().filter(profit -> profit > 0).toList();
+        List<Double> losses = profitBySale.stream().filter(profit -> profit < 0).toList();
+        long breakevenCount = profitBySale.stream().filter(profit -> profit == 0).count();
 
-        double avgProfit = wins.stream().mapToDouble(TradeOutcomeEntity::getNetProfit).average().orElse(0.0);
-        double avgLoss = losses.stream().mapToDouble(o -> Math.abs(o.getNetProfit())).average().orElse(0.0);
+        double avgProfit = wins.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+        double avgLoss = losses.stream().mapToDouble(Math::abs).average().orElse(0.0);
 
         // With no losses there is no ratio; 0.0 would read as no wins (W-322)
         Double winLossRatio = !losses.isEmpty() ? (double) wins.size() / losses.size() : null;
+        // By lot: the lots of one sale can be bought on different days
         double avgHolding = outcomes.stream().mapToDouble(TradeOutcomeEntity::getHoldingPeriodDays).average().orElse(0.0);
 
         // Portfolio turnover = total sell value / total buy value
@@ -222,7 +228,7 @@ public class AnalyticsService {
                 .orElse(null);
 
         return PerformanceMetricsResponse.builder()
-                .totalTrades((long) outcomes.size())
+                .totalTrades((long) profitBySale.size())
                 .winCount((long) wins.size())
                 .lossCount((long) losses.size())
                 .breakevenCount(breakevenCount)
@@ -322,9 +328,11 @@ public class AnalyticsService {
         included.remove(null);
         noCashFlow.remove(null);
         noCashFlow.removeAll(included);
+        Set<String> excluded = Stream.of(leftOut, unpriced, noCashFlow).flatMap(Set::stream).filter(Objects::nonNull).collect(Collectors.toSet());
         XirrCoverage coverage = new XirrCoverage(included.size(), leftOut.size() + unpriced.size() + noCashFlow.size(),
                 unpriced.stream().sorted().toList(), incomplete.stream().sorted().toList(),
-                cashNotRecorded.stream().sorted().toList(), noCashFlow.stream().sorted().toList());
+                cashNotRecorded.stream().sorted().toList(), noCashFlow.stream().sorted().toList(),
+                instrumentService.namesOf(excluded));
         return xirrOf(cashFlows, includesOpenPositions, message, coverage);
     }
 
