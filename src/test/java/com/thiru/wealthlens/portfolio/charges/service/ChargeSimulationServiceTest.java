@@ -610,6 +610,75 @@ class ChargeSimulationServiceTest {
         assertThat(compared.getFirst().breakEvenPrice()).isEmpty();
     }
 
+    @Test
+    void compareBrokers_whenSellingLotsWhosePricesAreGiven_answersThePriceWithNoLoss() {
+        // Given -- 60 units bought at 900 and 40 at 950 cost 92,000; buying is charged 0.1%, 54 + 38 = 92; the sale 115.93 at any price:
+        // 92,207.93 over 100 units is 922.0793
+        when(chargeEngine.compute(any())).thenAnswer(call -> {
+            ChargeContext context = call.getArgument(0);
+            return computation(line("STT", context.event() == ChargeEvent.BUY ? context.amount(AmountBasis.TURNOVER) / 1000 : 115.93));
+        });
+        ChargeSimulationRequest sale = unplaced(ChargeEvent.SELL);
+        sale.setAccountHolderId("own-id");
+        List<LotSlice> lots = List.of(new LotSlice(60, LocalDate.of(2024, 6, 3), 900, null, null),
+                new LotSlice(40, LocalDate.of(2025, 1, 6), 950, null, null));
+        sale.setLots(lots);
+
+        // When
+        BrokerComparison quote = chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.ZERODHA), sale)).getFirst();
+
+        // Then
+        assertThat(quote.sellingCharges()).isEmpty();
+        assertMoney(92.00, quote.buyingCharges().orElseThrow());
+        assertThat(quote.breakEvenPrice().orElseThrow()).isCloseTo(922.0793, within(0.00001));
+        ArgumentCaptor<ChargeContext> priced = ArgumentCaptor.forClass(ChargeContext.class);
+        Mockito.verify(chargeEngine, Mockito.atLeast(4)).compute(priced.capture());
+        assertThat(priced.getAllValues()).filteredOn(context -> context.event() == ChargeEvent.BUY)
+                .extracting(ChargeContext::transactionDate, ChargeContext::quantity, ChargeContext::accountHolderId)
+                .containsExactly(tuple(LocalDate.of(2024, 6, 3), 60.0, null), tuple(LocalDate.of(2025, 1, 6), 40.0, null));
+        ChargeContext covering = priced.getAllValues().getLast();
+        assertThat(covering.price()).isCloseTo(922.0793, within(0.00001));
+        assertThat(covering.lots()).isEqualTo(lots);
+        assertThat(covering.accountHolderId()).isEqualTo("own-id");
+    }
+
+    @Test
+    void compareBrokers_whenTheLotSoldWasAllottedFree_chargesNoPurchase() {
+        // Given -- a bonus cost nothing, so only the sale's 115.93 is to be covered: 1.1593 for each of 100 units
+        when(chargeEngine.compute(any())).thenReturn(computation(line("STT", 115.93)));
+        ChargeSimulationRequest sale = unplaced(ChargeEvent.SELL);
+        sale.setLots(List.of(new LotSlice(100, LocalDate.of(2024, 6, 3), 0, null, null)));
+
+        // When
+        BrokerComparison quote = chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.ZERODHA), sale)).getFirst();
+
+        // Then
+        assertMoney(0.00, quote.buyingCharges().orElseThrow());
+        assertThat(quote.breakEvenPrice().orElseThrow()).isCloseTo(1.1593, within(0.00001));
+    }
+
+    @Test
+    void compareBrokers_whenALotsDayHasNoRates_answersNeitherFigure() {
+        // Given
+        when(chargeEngine.compute(any())).thenAnswer(call -> {
+            ChargeContext context = call.getArgument(0);
+            return context.event() == ChargeEvent.BUY ? ChargeComputation.empty(ChargeResolution.NO_SCHEDULE)
+                    : computation(line("STT", 115.93));
+        });
+        ChargeSimulationRequest sale = unplaced(ChargeEvent.SELL);
+        sale.setLots(List.of(new LotSlice(100, LocalDate.of(2001, 1, 1), 900, null, null)));
+
+        // When
+        BrokerComparison quote = chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.ZERODHA), sale)).getFirst();
+
+        // Then
+        assertThat(quote.buyingCharges()).isEmpty();
+        assertThat(quote.breakEvenPrice()).isEmpty();
+    }
+
     @ParameterizedTest
     @EnumSource(value = ChargeEvent.class, names = {"BUY", "SELL"})
     void compareBrokers_whenOneSideHasNoRateCard_hasNoBreakEvenPrice(ChargeEvent unpriced) {

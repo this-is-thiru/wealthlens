@@ -3,10 +3,11 @@ package com.thiru.wealthlens.portfolio.trade.service;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -76,7 +77,7 @@ public class TradeCorporateActions {
         String named = due.stream()
                 .map(action -> action.getType() + " " + action.getId() + " of " + boundaryOf(action))
                 .collect(Collectors.joining(", "));
-        throw new BadRequestException("A corporate action " + named + " due on or before " + date + " for " + stockCode
+        throw EntryRefusal.of(EntryRefusalReason.CORPORATE_ACTION_DUE, "A corporate action " + named + " due on or before " + date + " for " + stockCode
                 + " has not been performed at " + brokerName + "; perform it there before recording the " + operation);
     }
 }

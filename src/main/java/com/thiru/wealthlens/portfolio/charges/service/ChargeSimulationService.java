@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.DoubleFunction;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -113,29 +114,69 @@ public class ChargeSimulationService {
     private BrokerComparison compared(ChargeContext context) {
         ChargeComputation charges = chargeEngine.compute(context);
         Optional<Double> selling = context.event() != ChargeEvent.BUY || charges.resolution().isUnresolved() ? Optional.empty()
-                : Optional.of(chargeEngine.compute(context.soldAtOnce(context.price()))).filter(sale -> !sale.resolution().isUnresolved())
-                        .map(ChargeComputation::total);
-        return new BrokerComparison(context.brokerName(), ChargeBreakdownResponse.from(charges), selling,
-                selling.flatMap(sale -> breakEvenPrice(context, charges.total(), sale)));
+                : totalOf(chargeEngine.compute(context.soldAtOnce(context.price())));
+        Optional<Double> buying = context.event() != ChargeEvent.SELL || charges.resolution().isUnresolved() ? Optional.empty()
+                : buyingCharges(context);
+        Optional<Double> breakEven = context.event() == ChargeEvent.BUY
+                ? selling.flatMap(sale -> breakEvenPrice(context, costOfPurchase(context, charges.total()), sale, context::soldAtOnce))
+                : buying.flatMap(bought -> breakEvenPrice(context, costOfLots(context, bought), charges.total(), context::soldAt));
+        return new BrokerComparison(context.brokerName(), ChargeBreakdownResponse.from(charges), selling, buying, breakEven);
     }
 
-    /** A stated premium or settlement amount does not say how it changes with price. Never replace it with turnover. */
-    private Optional<Double> breakEvenPrice(ChargeContext bought, double buying, double selling) {
-        if (bought.baseAmounts().size() != 1
-                || Double.compare(bought.amount(AmountBasis.TURNOVER), bought.price() * bought.quantity() * bought.lotSize()) != 0
-                || !bought.baseAmounts().containsKey(AmountBasis.TURNOVER)) {
+    private static Optional<Double> totalOf(ChargeComputation computation) {
+        return Optional.of(computation).filter(priced -> !priced.resolution().isUnresolved()).map(ChargeComputation::total);
+    }
+
+    /** What buying the sale's lots was charged; empty where no lot is given or one's day has no rates. A lot allotted free had no purchase. */
+    private Optional<Double> buyingCharges(ChargeContext sale) {
+        if (sale.lots().isEmpty()) {
             return Optional.empty();
         }
-        BigDecimal units = BigDecimal.valueOf(bought.quantity()).multiply(BigDecimal.valueOf(bought.lotSize()));
-        BigDecimal cost = BigDecimal.valueOf(bought.price()).multiply(units).add(BigDecimal.valueOf(buying));
+        BigDecimal total = BigDecimal.ZERO;
+        for (LotSlice lot : sale.lots()) {
+            if (lot.price() > 0) {
+                Optional<Double> charged = totalOf(chargeEngine.compute(sale.purchaseOf(lot)));
+                if (charged.isEmpty()) {
+                    return Optional.empty();
+                }
+                total = total.add(BigDecimal.valueOf(charged.get()));
+            }
+        }
+        return Optional.of(total.doubleValue());
+    }
+
+    private static BigDecimal unitsOf(ChargeContext trade) {
+        return BigDecimal.valueOf(trade.quantity()).multiply(BigDecimal.valueOf(trade.lotSize()));
+    }
+
+    private static BigDecimal costOfPurchase(ChargeContext bought, double buying) {
+        return BigDecimal.valueOf(bought.price()).multiply(unitsOf(bought)).add(BigDecimal.valueOf(buying));
+    }
+
+    private static BigDecimal costOfLots(ChargeContext sale, double buying) {
+        return sale.lots().stream().map(lot -> BigDecimal.valueOf(lot.price()).multiply(BigDecimal.valueOf(lot.quantity()))
+                .multiply(BigDecimal.valueOf(sale.lotSize()))).reduce(BigDecimal.valueOf(buying), BigDecimal::add);
+    }
+
+    /**
+     * The lowest price found at which a sale brings back what the units cost and its own charges. A stated premium or settlement
+     * amount does not say how it changes with price. Never replace it with turnover.
+     */
+    private Optional<Double> breakEvenPrice(ChargeContext trade, BigDecimal cost, double selling, DoubleFunction<ChargeContext> soldAt) {
+        if (trade.baseAmounts().size() != 1
+                || Double.compare(trade.amount(AmountBasis.TURNOVER), trade.price() * trade.quantity() * trade.lotSize()) != 0
+                || !trade.baseAmounts().containsKey(AmountBasis.TURNOVER)) {
+            return Optional.empty();
+        }
+        BigDecimal units = unitsOf(trade);
         BigDecimal required = cost.add(BigDecimal.valueOf(selling));
         for (int attempt = 0; attempt < MAX_SALE_QUOTES; attempt++) {
             BigDecimal price = required.divide(units, PRICE_DECIMALS, RoundingMode.CEILING);
             double quote = price.doubleValue();
-            if (!Double.isFinite(quote) || !Double.isFinite(quote * bought.quantity() * bought.lotSize())) {
+            if (!Double.isFinite(quote) || !Double.isFinite(quote * trade.quantity() * trade.lotSize())) {
                 return Optional.empty();
             }
-            ChargeComputation sale = chargeEngine.compute(bought.soldAtOnce(quote));
+            ChargeComputation sale = chargeEngine.compute(soldAt.apply(quote));
             if (sale.resolution().isUnresolved()) {
                 return Optional.empty();
             }

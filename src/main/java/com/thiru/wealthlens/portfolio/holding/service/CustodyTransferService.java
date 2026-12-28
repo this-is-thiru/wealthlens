@@ -36,7 +36,6 @@ import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease;
 import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.portfolio.trade.service.TradeOutcomeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.Clock;
@@ -160,7 +159,7 @@ public class CustodyTransferService {
         String email = userMail.getEmail();
         CustodyTransferEntity transfer = custodyTransferRepository.findById(id)
                 .filter(row -> email.equals(row.getEmail()))
-                .orElseThrow(() -> new BadRequestException("No custody transfer found with id: " + id));
+                .orElseThrow(() -> EntryRefusal.of(EntryRefusalReason.NOT_ON_FILE, "No custody transfer found with id: " + id));
         if (transfer.isVoided()) {
             throw EntryRefusal.of(EntryRefusalReason.ALREADY_VOIDED, "Custody transfer " + id + " is already undone");
         }
@@ -197,27 +196,27 @@ public class CustodyTransferService {
 
     private static void requireValidRequest(CustodyTransferRequest request) {
         if (request.fromBroker() == null || request.toBroker() == null || request.fromBroker() == request.toBroker()) {
-            throw new BadRequestException("A custody transfer needs two different brokers; from " + request.fromBroker()
+            throw EntryRefusal.of(EntryRefusalReason.TWO_BROKERS_NEEDED, "A custody transfer needs two different brokers; from " + request.fromBroker()
                     + " to " + request.toBroker());
         }
         if (request.quantity() == null || request.quantity() <= 0) {
-            throw new BadRequestException("A custody transfer's quantity must be above zero");
+            throw EntryRefusal.of(EntryRefusalReason.QUANTITY_NOT_ABOVE_NIL, "A custody transfer's quantity must be above zero");
         }
         if (request.transferDate() == null) {
-            throw new BadRequestException("A custody transfer needs its transfer date");
+            throw EntryRefusal.of(EntryRefusalReason.DATE_MISSING, "A custody transfer needs its transfer date");
         }
         if (request.dpCharge() != null && request.dpCharge() < 0) {
-            throw new BadRequestException("A custody transfer's DP charge cannot be negative");
+            throw EntryRefusal.of(EntryRefusalReason.CHARGES_BELOW_NIL, "A custody transfer's DP charge cannot be negative");
         }
         if (request.stockCode() == null || request.stockCode().isBlank()) {
-            throw new BadRequestException("A custody transfer needs its stock code");
+            throw EntryRefusal.of(EntryRefusalReason.STOCK_MISSING, "A custody transfer needs its stock code");
         }
         requireSecurityType(request.assetType());
     }
 
     private static void requireSecurityType(AssetType assetType) {
         if (assetType == null || !SECURITY_TYPES.contains(assetType)) {
-            throw new BadRequestException("A custody transfer moves a security: equity, mutual fund, bond or gold bond, not "
+            throw EntryRefusal.of(EntryRefusalReason.KIND_NOT_MOVED, "A custody transfer moves a security: equity, mutual fund, bond or gold bond, not "
                     + assetType);
         }
     }
@@ -287,7 +286,7 @@ public class CustodyTransferService {
         List<AssetEntity> selected = pickForQuantity(ordered, request.quantity());
         for (AssetEntity lot : selected) {
             if (lot.getTransactionDate() != null && lot.getTransactionDate().isAfter(request.transferDate())) {
-                throw new BadRequestException("The selected lot " + lot.getId() + " was acquired on "
+                throw EntryRefusal.of(EntryRefusalReason.BOUGHT_AFTER_LEAVING, "The selected lot " + lot.getId() + " was acquired on "
                         + lot.getTransactionDate() + ", after the transfer date " + request.transferDate());
             }
         }
@@ -310,11 +309,11 @@ public class CustodyTransferService {
         List<AssetEntity> ordered = new ArrayList<>();
         for (String id : sourceLotIds) {
             if (!seen.add(id)) {
-                throw new BadRequestException("sourceLotIds names lot " + id + " more than once");
+                throw EntryRefusal.of(EntryRefusalReason.LOT_NAMED_TWICE, "sourceLotIds names lot " + id + " more than once");
             }
             AssetEntity lot = byId.get(id);
             if (lot == null) {
-                throw new BadRequestException("Lot " + id + " is not an open DELIVERY lot of " + request.stockCode()
+                throw EntryRefusal.of(EntryRefusalReason.LOT_NOT_HELD, "Lot " + id + " is not an open DELIVERY lot of " + request.stockCode()
                         + " at " + request.fromBroker() + " for this account holder");
             }
             ordered.add(lot);

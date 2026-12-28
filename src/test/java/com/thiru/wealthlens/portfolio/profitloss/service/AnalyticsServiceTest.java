@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.profitloss.service;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -30,11 +31,13 @@ import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementReposit
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.MarketPriceEntry;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.PerformanceMetricsResponse;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.PortfolioSummaryResponse;
+import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.UnderlyingAllocation;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrResponse;
 import com.thiru.wealthlens.portfolio.profitloss.entity.ProfitAndLossEntity;
@@ -242,6 +245,7 @@ class AnalyticsServiceTest {
         onlyUnknown.setCostEvidence(CostEvidence.UNKNOWN_COST);
         when(portfolioRepository.findByEmail("test@example.com"))
                 .thenReturn(List.of(lotOf("own-holder", 100.0, 5.0), unknown, bond, onlyUnknown));
+        when(instrumentService.namesOf(List.of("FUND", "INFY"))).thenReturn(Map.of("INFY", "Infosys"));
 
         // When
         Map<AssetType, AssetAllocationResponse> byType = analyticsService
@@ -255,6 +259,29 @@ class AnalyticsServiceTest {
         assertThat(byType.get(AssetType.GOLD_BOND).getUnknownCostStocks()).isEmpty();
         assertThat(byType.get(AssetType.MUTUAL_FUND).getUnknownCostStocks()).containsExactly("FUND");
         MoneyAssert.assertMoney(0.0, byType.get(AssetType.MUTUAL_FUND).getInvestedValue());
+        assertThat(byType.get(AssetType.EQUITY).getStockNames()).isEqualTo(Map.of("INFY", "Infosys"));
+        assertThat(byType.get(AssetType.MUTUAL_FUND).getStockNames()).isEmpty();
+    }
+
+    @Test
+    void allocationByUnderlying_whenALotHasNoKnownCost_namesItInItsOwnShareAlone() {
+        // Given — ₹500 of TCS in shares, and a gold fund whose cost is not known
+        AssetEntity goldFund = lotOf("own-holder", 0.0, 5.0);
+        goldFund.setStockCode("GOLDFUND");
+        goldFund.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        when(portfolioRepository.findByEmail("test@example.com")).thenReturn(List.of(lotOf("own-holder", 100.0, 5.0), goldFund));
+        when(instrumentService.underlyingsOf(Set.of("TCS", "GOLDFUND")))
+                .thenReturn(Map.of("TCS", Underlying.SHARES, "GOLDFUND", Underlying.GOLD));
+        when(instrumentService.namesOf(List.of("GOLDFUND"))).thenReturn(Map.of("GOLDFUND", "A Gold Fund"));
+
+        // When
+        List<UnderlyingAllocation> shares = analyticsService.allocationByUnderlying(UserMail.from("test@example.com"), Optional.empty());
+
+        // Then
+        assertThat(shares).extracting(UnderlyingAllocation::underlying, UnderlyingAllocation::unknownCostStocks,
+                        UnderlyingAllocation::stockNames)
+                .containsExactly(tuple(Underlying.SHARES, List.of(), Map.of()),
+                        tuple(Underlying.GOLD, List.of("GOLDFUND"), Map.of("GOLDFUND", "A Gold Fund")));
     }
 
     @Test
@@ -866,6 +893,7 @@ class AnalyticsServiceTest {
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(tcs, infy));
         when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of());
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
+        when(instrumentService.namesOf(List.of("INFY"))).thenReturn(Map.of("INFY", "Infosys"));
 
         // When
         PortfolioSummaryResponse summary = analyticsService.getPortfolioSummary(UserMail.from(email), Optional.empty());
@@ -873,6 +901,7 @@ class AnalyticsServiceTest {
         // Then
         assertMoney(10000.0, summary.getTotalInvested());
         assertThat(summary.getUnknownCostStocks()).containsExactly("INFY");
+        assertThat(summary.getStockNames()).isEqualTo(Map.of("INFY", "Infosys"));
     }
 
     @Test

@@ -4,12 +4,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMoved;
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.AccountHolderRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.rules.condition.ResidentialStatus;
 import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -76,5 +80,16 @@ class TaxProfileServiceTest {
 
         // When / Then
         assertThatThrownBy(() -> service.create(EMAIL, request(null))).isSameAs(refusal);
+    }
+
+    @Test
+    void moveHolder_whenBothPeopleHaveAProfile_refusesWithTheReasonAsACode() {
+        // Given
+        when(taxpayerProfileRepository.findByEmailAndAccountHolderId(EMAIL, "ravi-id")).thenReturn(List.of(new TaxpayerProfile()));
+        when(taxpayerProfileRepository.findByEmailAndAccountHolderId(EMAIL, "own-id")).thenReturn(List.of(new TaxpayerProfile()));
+
+        // When / Then
+        assertThatThrownBy(() -> service.moveHolder(new AccountHolderMoved(EMAIL, "ravi-id", "own-id"))).extracting("facts")
+                .isEqualTo(new AccountHolderRefusal(AccountHolderRefusalReason.BOTH_HAVE_TAX_PROFILE));
     }
 }

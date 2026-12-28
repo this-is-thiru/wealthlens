@@ -82,6 +82,23 @@ public record ChargeContext(
                 List.of(new LotSlice(quantity, transactionDate, price, null, null)), attributes);
     }
 
+    /** The same sale at another price (W-846). */
+    public ChargeContext soldAt(double salePrice) {
+        return new ChargeContext(email, transactionId, orderId, stockCode, accountHolderId, brokerName, assetType, segment, exchange,
+                planCode, event, transactionDate, corporateActionType, quantity, salePrice, lotSize,
+                Map.of(AmountBasis.TURNOVER, salePrice * quantity * lotSize), lots, attributes);
+    }
+
+    /**
+     * The purchase a lot came from, at this broker (W-846). It names no holder: it is on file already, and a charge taken once a day
+     * for each holder would be answered as taken.
+     */
+    public ChargeContext purchaseOf(LotSlice lot) {
+        return new ChargeContext(email, null, null, stockCode, null, brokerName, assetType, segment, exchange, planCode,
+                ChargeEvent.BUY, lot.acquisitionDate(), null, lot.quantity(), lot.price(), lotSize,
+                Map.of(AmountBasis.TURNOVER, lot.price() * lot.quantity() * lotSize), List.of(), attributes);
+    }
+
     /** The same event carrying {@code replacement} as its attributes. */
     public ChargeContext withAttributes(Map<String, Object> replacement) {
         return new ChargeContext(email, transactionId, orderId, stockCode, accountHolderId, brokerName, assetType, segment, exchange,

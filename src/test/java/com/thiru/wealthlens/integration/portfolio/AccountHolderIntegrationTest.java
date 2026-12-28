@@ -352,6 +352,7 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode().value()).isEqualTo(400);
         assertThat(refused.getBody()).contains("Both holders have an import start for [ZERODHA]");
+        assertThat(refused.getBody()).contains("\"refusal\":{\"reason\":\"BOTH_HAVE_IMPORT_START\"}");
         assertThat(brokerImportStartRepository.findByEmailAndAccountHolderId(OWNER, ravi))
                 .extracting(BrokerImportStartEntity::getAccountHolderId).containsExactly(ravi);
     }

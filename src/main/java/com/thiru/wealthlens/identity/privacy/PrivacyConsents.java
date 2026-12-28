@@ -26,7 +26,7 @@ public class PrivacyConsents {
      */
     public void requireCurrent(String noticeVersion) {
         if (!privacy.notice().version().equals(noticeVersion)) {
-            throw new IllegalArgumentException("Read the privacy notice at GET " + PrivacyNotice.PAGE + " (or GET /api/v1/public/privacy/rights)"
+            throw RegistrationRefusal.of(RegistrationRefusal.Reason.PRIVACY_NOTICE_CHANGED, "Read the privacy notice at GET " + PrivacyNotice.PAGE + " (or GET /api/v1/public/privacy/rights)"
                     + " and register with its version");
         }
     }
