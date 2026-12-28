@@ -172,6 +172,7 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         // Then — the same answer a free address gets, so the version check reveals nothing
         assertThat(answer.getStatus().value()).isEqualTo(400);
         assertThat(JsonPath.<String>read(answer.getResponseBody(), "$.detail")).contains("privacy notice").doesNotContain("cannot be registered");
+        assertThat(JsonPath.<String>read(answer.getResponseBody(), "$.refusal.reason")).isEqualTo("PRIVACY_NOTICE_CHANGED");
     }
 
     private Instant aFreshDay() {

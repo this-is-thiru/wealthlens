@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.profitloss.dto.analytics;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,5 +26,8 @@ public class PortfolioSummaryResponse {
     private Long holdingCount;
     @Builder.Default
     private List<String> unknownCostStocks = List.of();
+    /** The names on file of {@code unknownCostStocks}, by stock code; one with no name is absent (W-845). */
+    @Builder.Default
+    private Map<String, String> stockNames = Map.of();
     private LocalDateTime lastUpdated;
 }

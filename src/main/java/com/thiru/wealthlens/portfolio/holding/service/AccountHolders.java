@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.portfolio.holding.service;
 
 import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMoved;
+import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.AccountHolderRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.AccountHolderRepository;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
@@ -95,7 +97,7 @@ public class AccountHolders {
         }
         String id = named.get();
         return importFileReads.holder(email, id, () ->
-                accountHolderRepository.findByIdAndEmail(id, email).orElseThrow(() -> new BadRequestException(UNKNOWN)));
+                accountHolderRepository.findByIdAndEmail(id, email).orElseThrow(() -> AccountHolderRefusal.of(AccountHolderRefusalReason.NOT_ON_FILE, UNKNOWN)));
     }
 
     /** The one holder an answer is asked for, by id; empty when none is named, and the answer then covers every holder of the login (W-708). */
@@ -155,10 +157,10 @@ public class AccountHolders {
         AccountHolderEntity merged = resolve(email, Optional.of(holderId));
         AccountHolderEntity into = resolve(email, Optional.of(intoId));
         if (merged.isOwn()) {
-            throw new BadRequestException(OWN_MERGED);
+            throw AccountHolderRefusal.of(AccountHolderRefusalReason.OWN_ENTRY, OWN_MERGED);
         }
         if (merged.getId().equals(into.getId())) {
-            throw new BadRequestException(SELF_MERGED);
+            throw AccountHolderRefusal.of(AccountHolderRefusalReason.SAME_PERSON, SELF_MERGED);
         }
         events.publishEvent(new AccountHolderMoved(email, merged.getId(), into.getId()));
         accountHolderRepository.delete(merged);
@@ -176,7 +178,7 @@ public class AccountHolders {
                 .filter(holder -> renamed.filter(holder.getId()::equals).isEmpty())
                 .anyMatch(holder -> folded(holder.getName()).equals(wanted));
         if (taken) {
-            throw new BadRequestException(TAKEN);
+            throw AccountHolderRefusal.of(AccountHolderRefusalReason.NAME_TAKEN, TAKEN);
         }
     }
 }
