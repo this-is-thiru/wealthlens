@@ -644,6 +644,25 @@ class ChargeSimulationServiceTest {
     }
 
     @Test
+    void compareBrokers_whenTheSalePriceIsWellAboveTheCost_answersTheLowestPriceWithNoLoss() {
+        // Given -- 100 units bought at 900 with no charge; a sale is charged 0.1% of what it fetches. 90,000 / 0.999 / 100 = 900.9009009,
+        // so 900.9010. The charge at the 1,000 typed, 100, would give 901
+        when(chargeEngine.compute(any())).thenAnswer(call -> {
+            ChargeContext context = call.getArgument(0);
+            return computation(line("STT", context.event() == ChargeEvent.BUY ? 0 : context.amount(AmountBasis.TURNOVER) / 1000));
+        });
+        ChargeSimulationRequest sale = unplaced(ChargeEvent.SELL);
+        sale.setLots(List.of(new LotSlice(100, LocalDate.of(2024, 6, 3), 900, null, null)));
+
+        // When
+        BrokerComparison quote = chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.ZERODHA), sale)).getFirst();
+
+        // Then
+        assertThat(quote.breakEvenPrice().orElseThrow()).isCloseTo(900.9010, within(0.00001));
+    }
+
+    @Test
     void compareBrokers_whenTheLotSoldWasAllottedFree_chargesNoPurchase() {
         // Given -- a bonus cost nothing, so only the sale's 115.93 is to be covered: 1.1593 for each of 100 units
         when(chargeEngine.compute(any())).thenReturn(computation(line("STT", 115.93)));

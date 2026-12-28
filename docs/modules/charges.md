@@ -196,6 +196,7 @@ Return no estimate after 12 unsuccessful quotes, when either side is unresolved 
 The result covers both legs. A discontinuous card can have a lower covering price.
 On a sale that gives its lots (W-846), the outlay is each lot at its own price plus `buyingCharges`: each lot's purchase priced at this broker on
 its own day's rates, for no named holder, since the purchase is on file and a once-a-day charge would read as taken. A lot of price 0 had no purchase.
+Its search starts at the cost and goes up, so a high price typed for the sale does not raise the answer.
 
 **Maintenance estimate (W-779).** The account list estimates one cycle from the day after the last covered day, or from opening.
 The period ends a day before the next quarterly or annual anniversary of that start. The admin chooses the actual billing day.
