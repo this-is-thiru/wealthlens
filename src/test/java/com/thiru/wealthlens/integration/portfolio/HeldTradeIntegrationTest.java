@@ -214,7 +214,10 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         client.post().uri("/api/v1/me/portfolio/transaction/v2").header("Authorization", "Bearer " + generateToken(USER))
                 .contentType(MediaType.APPLICATION_JSON).body(trade("ACME", "BUY", 1, 90, "2025-05-03")).exchange()
                 .expectStatus().isEqualTo(400)
-                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("ACME with ZERODHA for this account holder"));
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("ACME with ZERODHA for this account holder"))
+                .jsonPath("$.refusal.reason").isEqualTo("TRADES_WAITING").jsonPath("$.refusal.stockCode").isEqualTo("ACME")
+                .jsonPath("$.refusal.brokerName").isEqualTo("ZERODHA")
+                .jsonPath("$.refusal.pendingTradeIds").isEqualTo(heldOf(USER).stream().map(PendingTradeEntity::getId).toList());
         enterByHand("BETA", "BUY", 1, 50, "2025-05-05");
     }
 

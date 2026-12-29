@@ -127,7 +127,23 @@ class BreachNoticeIntegrationTest extends AbstractIntegrationTest {
         // When / Then — the clock reads 09:00
         superUser("", "{\"text\": " + TEXT + ", \"becameAwareAt\": \"2027-06-10T09:00:01\","
                 + " \"scope\": \"EVERY_REGISTERED_USER\"}")
-                .expectStatus().isEqualTo(400);
+                .expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("BREACH_TIME_IN_FUTURE");
+    }
+
+    @Test
+    void post_whenNobodyIsNamed_isRefusedWithItsReason() {
+        // When / Then
+        superUser("", "{\"text\": " + TEXT + ", \"becameAwareAt\": \"2027-06-10T08:00:00\", \"scope\": \"LISTED\", \"emails\": []}")
+                .expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("NOBODY_AFFECTED");
+    }
+
+    @Test
+    void boardIntimated_whenTheBreachIsNotOnFile_isRefusedWithItsReason() {
+        // When / Then
+        superUser("/no-such-id/board-intimated", "").expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("NO_SUCH_BREACH");
     }
 
     @Test
@@ -207,7 +223,9 @@ class BreachNoticeIntegrationTest extends AbstractIntegrationTest {
         // When / Then
         superUser("/" + id + "/emailed", "{\"emails\": [\"" + BALA + "\"]}").expectStatus().isEqualTo(200)
                 .expectBody().jsonPath("$.intimations[*].emailedAt").isEqualTo(Arrays.asList(null, "2027-06-10T13:00:00Z", null));
-        superUser("/" + id + "/emailed", "{\"emails\": [\"nobody@example.com\"]}").expectStatus().isEqualTo(400);
+        superUser("/" + id + "/emailed", "{\"emails\": [\"nobody@example.com\"]}").expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("NOT_AFFECTED")
+                .jsonPath("$.refusal.emails").isEqualTo(List.of("nobody@example.com"));
     }
 
     @Test
@@ -219,15 +237,18 @@ class BreachNoticeIntegrationTest extends AbstractIntegrationTest {
         // When / Then
         superUser("/" + id + "/board-intimated", "").expectStatus().isEqualTo(200)
                 .expectBody().jsonPath("$.board.firstIntimatedAt").isEqualTo("2027-06-10T10:00:00Z");
-        superUser("/" + id + "/board-intimated", "").expectStatus().isEqualTo(400);
+        superUser("/" + id + "/board-intimated", "").expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("BOARD_STEP_ALREADY_RECORDED").jsonPath("$.refusal.at").isEqualTo("2027-06-10T10:00:00Z");
         superUser("/" + id + "/board-extension", "{\"reportDueAt\": \"2027-06-12T08:00:00\", \"reference\": \"DPB-1\"}")
-                .expectStatus().isEqualTo(400);
+                .expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("REPORT_TIME_NOT_LATER").jsonPath("$.refusal.at").isEqualTo("2027-06-13T08:00:00Z");
         superUser("/" + id + "/board-extension", "{\"reportDueAt\": \"2027-06-16T08:00:00\", \"reference\": \"DPB-1\"}")
                 .expectStatus().isEqualTo(200).expectBody().jsonPath("$.board.reportDueAt").isEqualTo("2027-06-16T08:00:00Z")
                 .jsonPath("$.board.extensionReference").isEqualTo("DPB-1");
         clock.set("2027-06-15T17:30:00Z");
         superUser("/" + id + "/board-report-sent", "").expectStatus().isEqualTo(200)
                 .expectBody().jsonPath("$.board.reportSentAt").isEqualTo("2027-06-15T17:30:00Z");
-        superUser("/" + id + "/board-report-sent", "").expectStatus().isEqualTo(400);
+        superUser("/" + id + "/board-report-sent", "").expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("BOARD_STEP_ALREADY_RECORDED").jsonPath("$.refusal.at").isEqualTo("2027-06-15T17:30:00Z");
     }
 }

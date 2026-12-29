@@ -40,7 +40,8 @@ public class BreachNoticeService {
         LocalDateTime now = now();
         BreachText text = required(request.text());
         if (request.becameAwareAt() == null || request.becameAwareAt().isAfter(now)) {
-            throw new BadRequestException("When the breach became known is required, and cannot be in the future");
+            throw PrivacyRefusal.of(PrivacyRefusal.Reason.BREACH_TIME_IN_FUTURE,
+                    "When the breach became known is required, and cannot be in the future");
         }
         List<String> affected = affected(request);
         BreachNotice notice = new BreachNotice();
@@ -63,8 +64,8 @@ public class BreachNoticeService {
     public BreachCase boardFirstIntimated(String noticeId) {
         BreachNotice notice = found(noticeId);
         if (notice.getBoardFirstIntimatedAt() != null) {
-            throw new BadRequestException("The Board was first told of breach " + noticeId + " at "
-                    + notice.getBoardFirstIntimatedAt());
+            throw PrivacyRefusal.at(PrivacyRefusal.Reason.BOARD_STEP_ALREADY_RECORDED, notice.getBoardFirstIntimatedAt(),
+                    "The Board was first told of breach " + noticeId + " at " + notice.getBoardFirstIntimatedAt());
         }
         notice.setBoardFirstIntimatedAt(now());
         return breachCase(notices.save(notice));
@@ -73,8 +74,8 @@ public class BreachNoticeService {
     public BreachCase boardReportSent(String noticeId) {
         BreachNotice notice = found(noticeId);
         if (notice.getBoardReportSentAt() != null) {
-            throw new BadRequestException("The Board's report on breach " + noticeId + " was sent at "
-                    + notice.getBoardReportSentAt());
+            throw PrivacyRefusal.at(PrivacyRefusal.Reason.BOARD_STEP_ALREADY_RECORDED, notice.getBoardReportSentAt(),
+                    "The Board's report on breach " + noticeId + " was sent at " + notice.getBoardReportSentAt());
         }
         notice.setBoardReportSentAt(now());
         return breachCase(notices.save(notice));
@@ -86,8 +87,8 @@ public class BreachNoticeService {
             throw new BadRequestException("A longer period needs the new due time and the Board's reference");
         }
         if (!extension.reportDueAt().isAfter(notice.getBoardReportDueAt())) {
-            throw new BadRequestException("The new due time " + extension.reportDueAt() + " is not later than "
-                    + notice.getBoardReportDueAt());
+            throw PrivacyRefusal.at(PrivacyRefusal.Reason.REPORT_TIME_NOT_LATER, notice.getBoardReportDueAt(),
+                    "The new due time " + extension.reportDueAt() + " is not later than " + notice.getBoardReportDueAt());
         }
         notice.setBoardReportDueAt(extension.reportDueAt());
         notice.setBoardExtensionReference(extension.reference());
@@ -104,7 +105,7 @@ public class BreachNoticeService {
         }
         List<String> unknown = emailed.emails().stream().filter(email -> !byEmail.containsKey(email)).toList();
         if (!unknown.isEmpty()) {
-            throw new BadRequestException("Not affected by breach " + noticeId + ": " + unknown);
+            throw PrivacyRefusal.notAffected(unknown, "Not affected by breach " + noticeId + ": " + unknown);
         }
         LocalDateTime now = now();
         List<BreachIntimation> first = emailed.emails().stream().map(byEmail::get)
@@ -148,7 +149,7 @@ public class BreachNoticeService {
                 ? registeredUsers.emails().stream() : request.emails().stream();
         List<String> affected = emails.filter(email -> !isBlank(email)).distinct().sorted().toList();
         if (affected.isEmpty()) {
-            throw new BadRequestException("A breach notice must reach at least one affected user");
+            throw PrivacyRefusal.of(PrivacyRefusal.Reason.NOBODY_AFFECTED, "A breach notice must reach at least one affected user");
         }
         return affected;
     }
@@ -175,7 +176,8 @@ public class BreachNoticeService {
     }
 
     private BreachNotice found(String noticeId) {
-        return notices.findById(noticeId).orElseThrow(() -> new BadRequestException("No breach notice " + noticeId));
+        return notices.findById(noticeId)
+                .orElseThrow(() -> PrivacyRefusal.of(PrivacyRefusal.Reason.NO_SUCH_BREACH, "No breach notice " + noticeId));
     }
 
     private BreachReport report(BreachNotice notice) {

@@ -59,7 +59,7 @@ public class AccountErasureService {
     /** The latest request for the account. */
     public AccountErasureReceipt receipt(String email) {
         return requests.findFirstByEmailOrderByRequestedAtDesc(email).map(this::receipt)
-                .orElseThrow(() -> new BadRequestException("No erasure was requested for " + email));
+                .orElseThrow(() -> PrivacyRefusal.of(PrivacyRefusal.Reason.NO_ERASURE_REQUESTED, "No erasure was requested for " + email));
     }
 
     /** Every account waiting to be erased, the longest waiting first (W-831). Only the page's number and size are read. */
@@ -111,7 +111,8 @@ public class AccountErasureService {
         LocalDateTime snapshotTakenAt = Optional.ofNullable(reapplication).map(ErasureReapplication::snapshotTakenAt)
                 .orElseThrow(() -> new BadRequestException("Give the restored snapshot's time, snapshotTakenAt"));
         if (snapshotTakenAt.isAfter(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)))) {
-            throw new BadRequestException("The snapshot's time " + snapshotTakenAt + " is in the future");
+            throw PrivacyRefusal.of(PrivacyRefusal.Reason.SNAPSHOT_TIME_IN_FUTURE,
+                    "The snapshot's time " + snapshotTakenAt + " is in the future");
         }
         List<String> erased = requests.findByErasedAtGreaterThanEqual(snapshotTakenAt).stream()
                 .map(AccountErasureRequest::getEmail).distinct().toList();

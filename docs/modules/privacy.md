@@ -97,6 +97,10 @@ missing, or a purpose lapse not longer than the erasure hold, is refused (`:34` 
 - Each is promised an answer `response-days` from receipt (30). The promise is stored, so a later change of period breaks none.
 - The owner's queue is unanswered grievances, soonest due first.
 
+**A refusal's code.** Beside the sentence, `refusal` gives a `PrivacyRefusal` (W-828): the `reason`, the time `at` that stands in the way
+(when the step was recorded, or when the Board's report is due now) and, for `NOT_AFFECTED`, the `emails`. A field left out of a request is
+still refused by its name, with no code.
+
 **A breach** (`BreachNoticeService.java:35` – `:190`):
 - **Posting** resolves the affected users, listed or every registered user, and gives each an intimation.
 - **The Board's report** is due `board-report-hours` (72) after awareness, or later if the Board allowed it.

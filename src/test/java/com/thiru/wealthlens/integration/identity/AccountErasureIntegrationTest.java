@@ -351,6 +351,16 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void receipt_whenNoErasureWasAsked_isRefusedWithItsReason() throws IOException, InterruptedException {
+        // When
+        HttpResponse<String> answer = receiptAsOwner();
+
+        // Then
+        assertThat(answer.statusCode()).isEqualTo(400);
+        assertThat(JsonMapper.builder().build().readTree(answer.body()).at("/refusal/reason").asString()).isEqualTo("NO_ERASURE_REQUESTED");
+    }
+
+    @Test
     void request_whenHeld_refusesTheTokenTheLoginAndARegistrationAtOnce() {
         // Given
         login().expectStatus().isEqualTo(200);

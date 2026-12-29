@@ -168,7 +168,10 @@ class GrievanceIntegrationTest extends AbstractIntegrationTest {
         assertThat(json(mine).get(0).get("answer").get("text").asString()).isEqualTo("Corrected on 20 June");
         assertThat(json(mine).get(0).get("respondBy").asString()).isEqualTo("2027-07-01T10:00:00Z");
         assertThat(json(mine).size()).isOne();
-        answer(id, "SUPER_USER", "Again").expectStatus().isEqualTo(400);
+        answer(id, "SUPER_USER", "Again").expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("GRIEVANCE_ALREADY_ANSWERED").jsonPath("$.refusal.at").isEqualTo("2027-06-20T09:30:00Z");
+        answer("no-such-id", "SUPER_USER", "Hello").expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("NO_SUCH_GRIEVANCE");
     }
 
     @Test
