@@ -281,8 +281,8 @@
                         </goals>
                     </execution>
                     <!--
-                      The pipeline runs the unit and integration tiers as two jobs, each writing its own data file (W-420,
-                      D-1005); its gate job merges them into the one file report and the checks below read. Bound to no
+                      The pipeline runs the unit and integration tiers in parts, each writing its own data file (W-420,
+                      D-1005; W-869); its gate job merges them into the one file report and the checks below read. Bound to no
                       phase: invoked only as jacoco:merge@merge-tiers, so a local build is unchanged.
                     -->
                     <execution>
