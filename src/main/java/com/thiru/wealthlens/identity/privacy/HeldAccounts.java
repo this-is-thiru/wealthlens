@@ -1,5 +1,8 @@
 package com.thiru.wealthlens.identity.privacy;
 
+import java.util.Collection;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Component;
@@ -18,5 +21,10 @@ public class HeldAccounts {
 
     public boolean contains(String email) {
         return requests.existsByEmailAndErasedAtIsNull(email);
+    }
+
+    /** Those of {@code emails} that are held, in one read (W-877). */
+    public Set<String> among(Collection<String> emails) {
+        return requests.findByEmailInAndErasedAtIsNull(emails).stream().map(AccountErasureRequest::getEmail).collect(Collectors.toSet());
     }
 }

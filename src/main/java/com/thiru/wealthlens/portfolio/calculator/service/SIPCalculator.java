@@ -4,6 +4,8 @@ import static java.math.BigDecimal.ONE;
 import static java.math.BigDecimal.ZERO;
 import static java.math.MathContext.DECIMAL128;
 
+import com.thiru.wealthlens.portfolio.calculator.dto.SIPRefusal;
+import com.thiru.wealthlens.portfolio.calculator.dto.SIPRefusal.Reason;
 import com.thiru.wealthlens.portfolio.calculator.dto.SIPRequest;
 import com.thiru.wealthlens.portfolio.calculator.dto.SIPResponse;
 import com.thiru.wealthlens.portfolio.calculator.dto.SIPResponse.Year;
@@ -24,7 +26,7 @@ public class SIPCalculator {
     public SIPResponse calculate(SIPRequest request) {
         BigDecimal raise = request.stepUpPercent() == null ? ZERO : request.stepUpPercent();
         if (raise.signum() > 0 && request.stepUpFrequency() == null) {
-            throw new IllegalArgumentException("Field 'stepUpFrequency' is required for a raise");
+            throw SIPRefusal.of(Reason.FIELD_MISSING, "stepUpFrequency", "Field 'stepUpFrequency' is required for a raise");
         }
         int interval = request.stepUpFrequency() == null ? MONTHS_IN_YEAR : request.stepUpFrequency().getValue();
         Contributions plan = new Contributions(request.months(), ONE.add(raise.movePointLeft(2)), interval);
@@ -50,7 +52,7 @@ public class SIPCalculator {
 
     private static BigDecimal required(BigDecimal value, String field) {
         if (value == null) {
-            throw new IllegalArgumentException("Field '" + field + "' is required");
+            throw SIPRefusal.of(Reason.FIELD_MISSING, field, "Field '" + field + "' is required");
         }
         return value;
     }
@@ -65,7 +67,7 @@ public class SIPCalculator {
     /** The monthly growth factor that turns the contributions into {@code target}; a larger factor always gives more. */
     private static BigDecimal factorReaching(BigDecimal target, Contributions plan, BigDecimal initial) {
         if (plan.futureValue(initial, HIGHEST_MONTHLY_FACTOR).compareTo(target) < 0) {
-            throw new IllegalArgumentException("Reaching targetAmount would need a return above 100% a month");
+            throw SIPRefusal.of(Reason.RETURN_TOO_HIGH, "targetAmount", "Reaching targetAmount would need a return above 100% a month");
         }
         BigDecimal low = ZERO;
         BigDecimal high = HIGHEST_MONTHLY_FACTOR;
@@ -81,7 +83,7 @@ public class SIPCalculator {
                 low = middle;
             }
         }
-        throw new IllegalArgumentException("The return that reaches targetAmount did not settle");
+        throw SIPRefusal.of(Reason.RETURN_NOT_FOUND, "targetAmount", "The return that reaches targetAmount did not settle");
     }
 
     private static BigDecimal paise(BigDecimal amount) {
@@ -107,7 +109,7 @@ public class SIPCalculator {
                 low = middle;
             }
         }
-        throw new IllegalArgumentException("The monthly factor for annualReturnPercent did not settle");
+        throw SIPRefusal.of(Reason.RETURN_NOT_FOUND, "annualReturnPercent", "The monthly factor for annualReturnPercent did not settle");
     }
 
     /** What is put in at the start of each month, raised every {@code interval} months. */

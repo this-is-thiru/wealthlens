@@ -419,6 +419,7 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(detail(response)).isEqualTo("BARBEQUE cannot become UFBL: both have a value for [2018-01-31], and one would be lost;"
                 + " remove one before renaming");
+        assertThat(response.getBody()).contains("\"reason\":\"BOTH_HAVE_VALUE\"").contains("\"days\":[\"2018-01-31\"]");
         assertThat(portfolioRepository.findByStockCode("BARBEQUE")).hasSize(1);
     }
 

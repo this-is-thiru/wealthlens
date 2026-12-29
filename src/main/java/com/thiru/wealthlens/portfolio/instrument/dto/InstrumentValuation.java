@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.instrument.dto;
 
+import com.thiru.wealthlens.portfolio.instrument.dto.StockFactRefusal.Reason;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -19,17 +20,26 @@ public record InstrumentValuation(@NotBlank String stockCode, @NotNull LocalDate
     public InstrumentValuation {
         exchange = exchange == null ? Optional.empty() : exchange;
         quotedOn = quotedOn == null ? Optional.empty() : quotedOn;
-        if (basis != null && (basis == Basis.NOT_LISTED) != (valuePerUnitRupees == null)) {
-            throw new IllegalArgumentException("Supply a value per unit for QUOTED_HIGH or NAV and omit it for NOT_LISTED");
+        if (basis != null) {
+            requireValueAsBasisSays(stockCode, valuedOn, valuePerUnitRupees, basis);
         }
         if (valuePerUnitRupees != null && valuePerUnitRupees.signum() <= 0) {
-            throw new IllegalArgumentException("An instrument valuation needs a value per unit above zero");
+            throw StockFactRefusal.ofDay(Reason.VALUE_NOT_ABOVE_ZERO, stockCode, valuedOn,
+                    "An instrument valuation needs a value per unit above zero");
         }
         if (exchange.isPresent() && exchange.get().isBlank()) {
-            throw new IllegalArgumentException("An instrument valuation's exchange cannot be blank");
+            throw StockFactRefusal.ofDay(Reason.EXCHANGE_NOT_ACCEPTED, stockCode, valuedOn,
+                    "An instrument valuation's exchange cannot be blank");
         }
         if (valuedOn != null && quotedOn.isPresent() && quotedOn.get().isAfter(valuedOn)) {
-            throw new IllegalArgumentException("quotedOn " + quotedOn.get() + " cannot be after valuedOn " + valuedOn);
+            throw StockFactRefusal.ofDay(Reason.QUOTED_TOO_LATE, stockCode, valuedOn, "quotedOn " + quotedOn.get() + " cannot be after valuedOn " + valuedOn);
+        }
+    }
+
+    private static void requireValueAsBasisSays(String stockCode, LocalDate valuedOn, BigDecimal valuePerUnitRupees, Basis basis) {
+        if ((basis == Basis.NOT_LISTED) != (valuePerUnitRupees == null)) {
+            throw StockFactRefusal.ofDay(basis == Basis.NOT_LISTED ? Reason.VALUE_NOT_EXPECTED : Reason.VALUE_NEEDED, stockCode, valuedOn,
+                    "Supply a value per unit for QUOTED_HIGH or NAV and omit it for NOT_LISTED");
         }
     }
 }

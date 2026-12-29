@@ -10,10 +10,13 @@ import static org.mockito.Mockito.when;
 import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
 import com.thiru.wealthlens.portfolio.instrument.dto.FundSharesRegistration;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentFundSharesRequest;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockFactRefusal;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockFactRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentFundSharesEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentFundSharesRepository;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -134,5 +137,26 @@ class InstrumentFundSharesServiceTest {
 
         // Then
         assertThat(shares).contains(new FundShares(6_800, 500, 0, 0, 0));
+    }
+
+    /** W-881. */
+    @Test
+    void register_whenRefused_givesTheReasonTheFundAndTheYear() {
+        // Given
+        when(instrumentFundSharesRepository.findByStockCodeAndTaxYear(FUND, YEAR)).thenReturn(Optional.of(onFile(6_800, 500)));
+
+        // When / Then
+        assertThat(facts(fund(6_400, 500))).isEqualTo(of(Reason.ANOTHER_ON_FILE, YEAR));
+        assertThat(facts(fund(6_800, 500), fund(6_800, 500))).isEqualTo(of(Reason.LISTED_TWICE, YEAR));
+        assertThat(facts(fund(10_001, 0))).isEqualTo(of(Reason.SHARE_OUT_OF_RANGE, YEAR));
+        assertThat(facts(new InstrumentFundSharesRequest(FUND, "2025-26", 6_800, 500, 0, 0, 0))).isEqualTo(of(Reason.TAX_YEAR_NOT_READ, "2025-26"));
+    }
+
+    private Object facts(InstrumentFundSharesRequest... funds) {
+        return RefusalFacts.of(() -> service.register(List.of(funds)));
+    }
+
+    private static StockFactRefusal of(Reason reason, String taxYear) {
+        return new StockFactRefusal(reason, Optional.of(FUND), Optional.of(taxYear), Optional.empty());
     }
 }

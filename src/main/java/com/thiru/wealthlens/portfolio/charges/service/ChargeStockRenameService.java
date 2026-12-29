@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.charges.engine.ChargeInstrumentResolver;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeInstrumentEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockMoveRefusal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -34,7 +35,8 @@ public class ChargeStockRenameService {
         Set<LocalDate> starts = startDates(stockCode);
         starts.retainAll(startDates(toStockCode));
         if (!starts.isEmpty()) {
-            throw new IllegalArgumentException(stockCode + " cannot become " + toStockCode + ": both have a charge profile starting "
+            throw StockMoveRefusal.ofDays(StockMoveRefusal.Reason.BOTH_HAVE_CHARGE_PROFILE, stockCode, toStockCode, starts,
+                    stockCode + " cannot become " + toStockCode + ": both have a charge profile starting "
                     + starts + ", and one would be lost; remove one before renaming");
         }
     }

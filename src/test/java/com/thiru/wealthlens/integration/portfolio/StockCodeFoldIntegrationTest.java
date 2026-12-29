@@ -246,6 +246,7 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(preview.getStatusCode().value()).isEqualTo(400);
         assertThat(detail(preview)).isEqualTo(detail(fold("FOLDB", "FOLDA", "SUPER_USER")));
+        assertThat(refusal(preview)).isEqualTo(refusal(fold("FOLDB", "FOLDA", "SUPER_USER")));
         assertThat(preview("FOLDB", "USER").getStatusCode().value()).isEqualTo(403);
     }
 
@@ -287,6 +288,7 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(detail(response)).isEqualTo("FOLDA cannot be folded into itself");
+        assertThat(refusal(response).get("reason").asString()).isEqualTo("SAME_STOCK");
     }
 
     @Test
@@ -301,6 +303,8 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(detail(response)).isEqualTo("FOLDB cannot be folded into FOLDA: both have an ISIN registered, and the kept code"
                 + " would hold two; remove one before folding");
+        assertThat(refusal(response).get("reason").asString()).isEqualTo("BOTH_HAVE_ISIN");
+        assertThat(refusal(response).get("toStockCode").asString()).isEqualTo("FOLDA");
         assertThat(portfolioRepository.findByStockCode("FOLDB")).hasSize(1);
     }
 
@@ -318,6 +322,8 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(detail(response)).startsWith("FOLDB cannot become FOLDA: both have fund shares for");
+        assertThat(refusal(response).get("reason").asString()).isEqualTo("BOTH_HAVE_FUND_SHARES");
+        assertThat(refusal(response).get("taxYears")).hasSize(1);
         assertThat(portfolioRepository.findByStockCode("FOLDB")).hasSize(1);
     }
 
@@ -336,6 +342,7 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(detail(response)).isEqualTo("FOLDB cannot become FOLDA: one is on file as REIT, the other as COMPANY_SHARE,"
                 + " and one would be lost; correct the wrong one first");
+        assertThat(refusal(response).get("reason").asString()).isEqualTo("FACTS_DIFFER");
         assertThat(portfolioRepository.findByStockCode("FOLDB")).hasSize(1);
     }
 
@@ -346,5 +353,9 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(response.getStatusCode().value()).isEqualTo(403);
+    }
+
+    private static JsonNode refusal(ResponseEntity<String> response) {
+        return JSON.readTree(response.getBody()).get("refusal");
     }
 }

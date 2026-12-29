@@ -1,9 +1,10 @@
 package com.thiru.wealthlens.portfolio.instrument.service.parser;
 
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentListRefusal;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentListRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -26,7 +27,7 @@ public final class InstrumentListReader {
     public static List<ListedInstrument> read(String fileName, String text) {
         List<String> lines = text.lines().toList();
         InstrumentList list = lines.stream().findFirst().flatMap(InstrumentList::ofHeader)
-                .orElseThrow(() -> new BadRequestException(fileName + " is not one of the lists known here: NSE's shares, REITs, InvITs or"
+                .orElseThrow(() -> InstrumentListRefusal.of(Reason.NOT_A_KNOWN_LIST, fileName, fileName + " is not one of the lists known here: NSE's shares, REITs, InvITs or"
                         + " exchange-traded funds, BSE's daily prices, or AMFI's daily NAVs; its first line is not theirs"));
         List<String> header = list.fields(lines.getFirst(), 1);
         List<Integer> positions = list.columns().stream().map(header::indexOf).toList();
@@ -43,7 +44,7 @@ public final class InstrumentListReader {
             if (fields.size() == header.size()) {
                 listed.addAll(rows(list, positions.stream().map(fields::get).toList(), category, fileName));
             } else if (fields.stream().anyMatch(field -> ISIN.matcher(field).matches())) {
-                throw new BadRequestException(fileName + ", row " + (index + 1) + ": " + fields.size() + " fields; the header has "
+                throw InstrumentListRefusal.atRow(fileName, index + 1, fileName + ", row " + (index + 1) + ": " + fields.size() + " fields; the header has "
                         + header.size());
             }
         }
@@ -67,7 +68,7 @@ public final class InstrumentListReader {
                     ListedUnderlying.ofNse(row.get(3), row.get(4)).orElse(null), InstrumentAliasKind.NSE_SYMBOL, row.get(0)));
             case BSE_DAILY -> {
                 if (!"BSE".equals(row.get(0))) {
-                    throw new BadRequestException(fileName + " holds the daily prices of " + row.get(0) + ", not of BSE");
+                    throw InstrumentListRefusal.of(Reason.ANOTHER_EXCHANGES_PRICES, fileName, fileName + " holds the daily prices of " + row.get(0) + ", not of BSE");
                 }
                 yield List.of(new ListedInstrument(list, row.get(2), row.get(3), null, null, null, InstrumentAliasKind.BSE_NUMBER, row.get(1)));
             }

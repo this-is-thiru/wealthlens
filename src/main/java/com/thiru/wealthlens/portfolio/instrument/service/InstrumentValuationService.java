@@ -1,11 +1,12 @@
 package com.thiru.wealthlens.portfolio.instrument.service;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentValuation;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockFactRefusal;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockFactRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentValuationEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentValuationRepository;
 import com.thiru.wealthlens.portfolio.trade.config.TradeExchangeProperties;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -44,12 +45,12 @@ public class InstrumentValuationService {
         List<InstrumentValuation> skipped = new ArrayList<>();
         for (InstrumentValuation valuation : valuations) {
             if (valuation.exchange().isPresent() && !equityExchanges.contains(valuation.exchange().get())) {
-                throw new BadRequestException("Exchange " + valuation.exchange().get()
+                throw StockFactRefusal.ofValue(Reason.EXCHANGE_NOT_ACCEPTED, valuation, "Exchange " + valuation.exchange().get()
                         + " is not an accepted equity exchange (" + String.join(", ", equityExchanges) + ")");
             }
             Key key = new Key(valuation.stockCode(), valuation.valuedOn(), valuation.exchange());
             if (!seen.add(key)) {
-                throw new BadRequestException("The valuation of " + describe(key) + " is listed twice");
+                throw StockFactRefusal.ofValue(Reason.LISTED_TWICE, valuation, "The valuation of " + describe(key) + " is listed twice");
             }
             Optional<InstrumentValuationEntity> stored =
                     repository.findObservation(key.stockCode(), key.date(), key.exchange().orElse(null));
@@ -58,7 +59,7 @@ public class InstrumentValuationService {
             } else if (sameValue(stored.get(), valuation)) {
                 skipped.add(valuation);
             } else {
-                throw new BadRequestException("A different valuation of " + describe(key) + " is on file");
+                throw StockFactRefusal.ofValue(Reason.ANOTHER_ON_FILE, valuation, "A different valuation of " + describe(key) + " is on file");
             }
         }
         instrumentService.requireOnFile(created.stream().map(InstrumentValuation::stockCode).collect(Collectors.toSet()));

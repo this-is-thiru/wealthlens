@@ -11,8 +11,11 @@ import static java.math.BigDecimal.valueOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.portfolio.calculator.dto.SIPRefusal;
+import com.thiru.wealthlens.portfolio.calculator.dto.SIPRefusal.Reason;
 import com.thiru.wealthlens.portfolio.calculator.dto.SIPRequest;
 import com.thiru.wealthlens.portfolio.calculator.dto.enums.StepUpFrequency;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import jakarta.validation.Validation;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
@@ -109,5 +112,21 @@ class SIPCalculatorTest {
                 .hasMessage("Field 'targetAmount' is required");
         assertThatThrownBy(() -> calculator.calculate(new SIPRequest(ANNUAL_RETURN, 12, null, null, valueOf(1000), null, null)))
                 .hasMessage("Field 'initialAmount' is required");
+    }
+
+    /** At the most, 100% a month, 1,000 a month for two months grows to (1,000 x 2 + 1,000) x 2 = 6,000. */
+    @Test
+    void calculate_whenRefused_saysWhyAndWhichField() {
+        // Given
+        var withinReach = new SIPRequest(ANNUAL_RETURN, 2, null, valueOf(1000), valueOf(6000), null, null);
+        var outOfReach = new SIPRequest(ANNUAL_RETURN, 2, null, valueOf(1000), valueOf(6001), null, null);
+        var noFrequency = new SIPRequest(FUTURE_VALUE, 12, ZERO, valueOf(1000), null, valueOf(10), null);
+        var noGoal = new SIPRequest(ANNUAL_RETURN, 12, null, valueOf(1000), null, null, null);
+
+        // When / Then
+        assertCanonical(6000, calculator.calculate(withinReach).futureValue().doubleValue());
+        assertThat(RefusalFacts.of(() -> calculator.calculate(outOfReach))).isEqualTo(new SIPRefusal(Reason.RETURN_TOO_HIGH, "targetAmount"));
+        assertThat(RefusalFacts.of(() -> calculator.calculate(noFrequency))).isEqualTo(new SIPRefusal(Reason.FIELD_MISSING, "stepUpFrequency"));
+        assertThat(RefusalFacts.of(() -> calculator.calculate(noGoal))).isEqualTo(new SIPRefusal(Reason.FIELD_MISSING, "targetAmount"));
     }
 }

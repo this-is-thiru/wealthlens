@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -93,5 +94,35 @@ class InstrumentValuationIntegrationTest extends AbstractIntegrationTest {
     private ResponseSpec post(String token, List<Map<String, Object>> valuations) {
         return client.post().uri(PATH).header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("valuations", valuations)).exchange();
+    }
+
+    /** W-881: the last four are refused while the body is read, before it reaches the service. */
+    @Test
+    void register_whenAValueIsAtFault_givesTheReasonTheStockAndTheDay() {
+        // Given
+        post(generateToken(ADMIN, "SUPER_USER"), List.of(quoted("INFY", 1150))).expectStatus().isEqualTo(200);
+
+        // When / Then
+        refused("ANOTHER_ON_FILE", quoted("INFY", 1100));
+        refused("LISTED_TWICE", quoted("INFY", 1150), quoted("INFY", 1150));
+        refused("EXCHANGE_NOT_ACCEPTED", changed("exchange", "UNKNOWN"));
+        refused("VALUE_NOT_EXPECTED", changed("basis", "NOT_LISTED"));
+        refused("VALUE_NOT_ABOVE_ZERO", quoted("INFY", 0));
+        refused("QUOTED_TOO_LATE", changed("quotedOn", "2018-02-01"));
+        refused("VALUE_NEEDED", Map.of("stockCode", "INFY", "valuedOn", "2018-01-31", "basis", "NAV"));
+    }
+
+    @SafeVarargs
+    private void refused(String reason, Map<String, Object>... valuations) {
+        post(generateToken(ADMIN, "SUPER_USER"), List.of(valuations)).expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo(reason)
+                .jsonPath("$.refusal.stockCode").isEqualTo("INFY")
+                .jsonPath("$.refusal.valuedOn").isEqualTo("2018-01-31");
+    }
+
+    private static Map<String, Object> changed(String field, String value) {
+        Map<String, Object> valuation = new HashMap<>(quoted("INFY", 1150));
+        valuation.put(field, value);
+        return valuation;
     }
 }
