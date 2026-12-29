@@ -33,6 +33,11 @@ import com.thiru.wealthlens.tax.engine.rules.temporal.DateRange;
 import com.thiru.wealthlens.tax.engine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.tax.engine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.tax.engine.test.NodeHarness;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.LandlordGap;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.MissingProof;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.Standing;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.UnsupportedTenancy;
+import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.Outstanding;
 import com.thiru.wealthlens.tax.planning.workspace.ChapterViiiEvidence;
 import com.thiru.wealthlens.tax.planning.workspace.DraftEntryIds.EntryIds;
 import com.thiru.wealthlens.tax.planning.workspace.DraftInputs;
@@ -64,6 +69,10 @@ class DraftClaimIntegrityServiceTest {
     private static final ThirdPartyParticulars NOTHING_ON_FILE = new ThirdPartyParticulars(
             new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), EntryIds.NONE, Set.of(), Set.of());
 
+    /** One tenancy, linked to nobody. */
+    private static final ThirdPartyParticulars NO_LANDLORD_LINKED = new ThirdPartyParticulars(
+            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), EntryIds.of(1), Set.of(), Set.of());
+
     /** L1 lets the first tenancy and has name, address and PAN on file. */
     private static final ThirdPartyParticulars FIRST_TENANCY_ON_FILE = new ThirdPartyParticulars(
             new DraftInputs.ThirdParties(List.of("L1"), List.of(),
@@ -86,6 +95,10 @@ class DraftClaimIntegrityServiceTest {
                 DateRange.between(TY_2026_27.startsOn(), TY_2026_27.endsOn()), "BENGALURU", false, Money.of("360000"))));
     }
 
+    private static MissingProof rupees(EvidenceKind kind, String amount) {
+        return new MissingProof(kind, new Outstanding(Optional.of(Money.of(amount)), Optional.empty()));
+    }
+
     private static EvidenceHeld receipted(int months) {
         return new EvidenceHeld(List.of(months), List.of(), Map.of(), ChapterViiiEvidence.NONE);
     }
@@ -93,7 +106,7 @@ class DraftClaimIntegrityServiceTest {
     @Test
     void rows_whenEightOfTwelveMonthsAreReceipted_showsWhatTheReceiptsSupportAndTheGap() {
         // When — T12-1
-        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(t31()), receipted(8), NOTHING_ON_FILE);
+        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(t31()), receipted(8), NO_LANDLORD_LINKED);
 
         // Then — DR 12 C2's hand computation: allowed is limb (b), 3,60,000 − 1,32,000 = 2,28,000; with 8 months'
         // receipts, rent 2,40,000, so 2,40,000 − 1,32,000 = 1,08,000; the gap 1,20,000. Four months are not receipted
@@ -107,6 +120,11 @@ class DraftClaimIntegrityServiceTest {
             assertThat(row.says()).containsExactly("₹1,20,000 of it is not yet evidenced.",
                     "Rent receipts for the 4 months not yet receipted would evidence it.",
                     "No landlord is linked to the tenancy from 1 April 2026 to 31 March 2027; link the landlord who lets it.");
+            assertThat(row.standing()).isEqualTo(Standing.NOT_YET_EVIDENCED);
+            assertThat(row.missing()).containsExactly(new MissingProof(EvidenceKind.RENT_RECEIPTS,
+                    new Outstanding(Optional.empty(), Optional.of(4L))));
+            assertThat(row.unsupportedTenancies()).containsExactly(new UnsupportedTenancy("t0", LocalDate.of(2026, 4, 1),
+                    LocalDate.of(2027, 3, 31), LandlordGap.NOT_LINKED));
         });
     }
 
@@ -121,6 +139,9 @@ class DraftClaimIntegrityServiceTest {
             assertThat(row.gap()).isEqualTo(Money.ZERO);
             assertThat(row.says()).containsExactly("Fully evidenced.",
                     "Your landlord's name, address and PAN are on file for this draft.");
+            assertThat(row.standing()).isEqualTo(Standing.FULLY_EVIDENCED);
+            assertThat(row.missing()).isEmpty();
+            assertThat(row.unsupportedTenancies()).isEmpty();
         });
         assertThat(rows).noneMatch(row -> row.rule().startsWith("SAL-STANDARD-DEDUCTION"));
     }
@@ -143,8 +164,12 @@ class DraftClaimIntegrityServiceTest {
                 new EvidenceHeld(List.of(6, 6), List.of(), Map.of(), ChapterViiiEvidence.NONE), particulars);
 
         // Then
-        assertThat(rows).singleElement().satisfies(row -> assertThat(row.says()).containsExactly("Fully evidenced.",
-                "Your landlord's name, address and PAN are not all on file for the tenancy from 1 October 2026 to 31 March 2027."));
+        assertThat(rows).singleElement().satisfies(row -> {
+            assertThat(row.says()).containsExactly("Fully evidenced.",
+                    "Your landlord's name, address and PAN are not all on file for the tenancy from 1 October 2026 to 31 March 2027.");
+            assertThat(row.unsupportedTenancies()).containsExactly(new UnsupportedTenancy("t1", LocalDate.of(2026, 10, 1),
+                    LocalDate.of(2027, 3, 31), LandlordGap.PARTICULARS_NOT_ON_FILE));
+        });
     }
 
     @Test
@@ -184,6 +209,8 @@ class DraftClaimIntegrityServiceTest {
             assertThat(row.gap()).isEqualTo(Money.of("110000"));
             assertThat(row.says()).containsExactly("₹1,10,000 of it is not yet evidenced.",
                     "Evidence of the ₹1,10,000 paid but not yet evidenced would evidence it.");
+            assertThat(row.missing()).containsExactly(rupees(EvidenceKind.QUALIFYING_PAYMENT, "110000"));
+            assertThat(row.unsupportedTenancies()).isEmpty();
         });
     }
 
@@ -219,6 +246,7 @@ class DraftClaimIntegrityServiceTest {
             assertThat(row.evidenced()).isEqualTo(Money.of("50000"));
             assertThat(row.says()).containsExactly("₹18,000 of it is not yet evidenced.",
                     "Evidence of the ₹18,000 of travel spending not yet evidenced would evidence it.");
+            assertThat(row.missing()).containsExactly(rupees(EvidenceKind.JOURNEY_EXPENDITURE, "18000"));
         });
     }
 
@@ -274,6 +302,7 @@ class DraftClaimIntegrityServiceTest {
             assertThat(row.evidenced()).isEqualTo(Money.of("4000"));
             assertThat(row.says()).containsExactly("₹6,000 of it is not yet evidenced.",
                     "The receipt for the ₹6,000 given but not yet evidenced would evidence it.");
+            assertThat(row.missing()).containsExactly(rupees(EvidenceKind.DONATION, "6000"));
         });
     }
 

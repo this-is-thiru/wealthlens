@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.event.service;
 
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionUseResponse.IsinPutOnFile;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.model.DemergerDetail;
 import java.time.LocalDate;
@@ -39,6 +40,10 @@ record IssuedIsin(String stockCode, String isin, LocalDate from, boolean replace
     private static List<IssuedIsin> replacing(String stockCode, CorporateActionEntity action) {
         return !StringUtils.hasText(action.getToIsin()) ? List.of()
                 : List.of(new IssuedIsin(stockCode, action.getToIsin(), action.getExDate(), true));
+    }
+
+    IsinPutOnFile putOnFile() {
+        return new IsinPutOnFile(stockCode, isin, from);
     }
 
     String describe() {

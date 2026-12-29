@@ -5,11 +5,12 @@ import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.HoldingOutcome;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.PerformedAction;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionUseResponse;
-import com.thiru.wealthlens.portfolio.event.dto.CorporateActionUseResponse.IsinPutOnFile;
 import com.thiru.wealthlens.portfolio.event.dto.SplitRatio;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutcome;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionRefusalReason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionSkipReason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
@@ -159,7 +160,8 @@ public class CorporateActionService {
         CorporateActionEntity actionForSameStock = TCollectionUtil.findFirst(actions, action -> action.getType() == corporateActionEntity.getType());
 
         if (actionForSameStock != null) {
-            throw new IllegalArgumentException("Corporate actions is already present id: " + actionForSameStock.getId());
+            throw CorporateActionRefusal.ofOthers(CorporateActionRefusalReason.ALREADY_RECORDED, List.of(actionForSameStock.getId()),
+                    "Corporate actions is already present id: " + actionForSameStock.getId());
         }
 
         refuseTakenPriority(actions, corporateActionEntity.getPriority());
@@ -172,9 +174,11 @@ public class CorporateActionService {
     }
 
     private static void refuseTakenPriority(List<CorporateActionEntity> actions, int priority) {
-        if (actions.stream().anyMatch(action -> action.getPriority() == priority)) {
+        List<String> holdingIt = actions.stream().filter(action -> action.getPriority() == priority).map(CorporateActionEntity::getId).toList();
+        if (!holdingIt.isEmpty()) {
             List<String> actionIds = TCollectionUtil.map(actions, CorporateActionEntity::getId);
-            throw new IllegalArgumentException("Update the priorities for the corporate actions with Ids: " + actionIds);
+            throw CorporateActionRefusal.ofOthers(CorporateActionRefusalReason.ORDER_TAKEN, holdingIt,
+                    "Update the priorities for the corporate actions with Ids: " + actionIds);
         }
     }
 
@@ -202,7 +206,7 @@ public class CorporateActionService {
     public CorporateActionEntity getCorporateActionDetails(String id) {
         Optional<CorporateActionEntity> corporateAction = corporateActionRepository.findById(id);
         if (corporateAction.isEmpty()) {
-            throw new IllegalArgumentException("No corporate action found with id: " + id);
+            throw CorporateActionRefusal.of(CorporateActionRefusalReason.NOT_ON_FILE, "No corporate action found with id: " + id);
         }
         return corporateAction.get();
     }
@@ -216,15 +220,15 @@ public class CorporateActionService {
 
         Optional<CorporateActionEntity> existingAction = corporateActionRepository.findById(id);
         if (existingAction.isEmpty()) {
-            throw new IllegalArgumentException("No corporate actions found with id: " + id);
+            throw CorporateActionRefusal.of(CorporateActionRefusalReason.NOT_ON_FILE, "No corporate actions found with id: " + id);
         }
         CorporateActionEntity entity = existingAction.get();
         int existingPriority = entity.getPriority();
         if (existingPriority == priority) {
-            throw new IllegalArgumentException("Existing priority and new priority is same.");
+            throw CorporateActionRefusal.of(CorporateActionRefusalReason.ORDER_UNCHANGED, "Existing priority and new priority is same.");
         }
         if (corporateActionUse.isUsed(entity)) {
-            throw new BadRequestException("The " + entity.getType() + " on " + entity.getStockCode()
+            throw CorporateActionRefusal.of(CorporateActionRefusalReason.ALREADY_USED, "The " + entity.getType() + " on " + entity.getStockCode()
                     + " has been performed or is on a recorded trade, so its priority cannot be changed");
         }
         refuseTakenPriority(othersOfItsDay(entity), priority);
@@ -245,7 +249,7 @@ public class CorporateActionService {
     public CorporateActionUseResponse useOf(String id) {
         CorporateActionEntity action = getCorporateActionDetails(id);
         return new CorporateActionUseResponse(corporateActionUse.isUsed(action), IssuedIsin.of(action).stream()
-                .map(issued -> new IsinPutOnFile(issued.stockCode(), issued.isin(), issued.from())).toList());
+                .map(IssuedIsin::putOnFile).toList());
     }
 
     /** Removes an action recorded by mistake; refused once holdings, trades or the ISINs on file rest on it (W-656). */
@@ -254,11 +258,12 @@ public class CorporateActionService {
         CorporateActionEntity action = getCorporateActionDetails(id);
         String named = "The " + action.getType() + " on " + action.getStockCode() + " (record date " + action.getRecordDate() + ")";
         if (corporateActionUse.isUsed(action)) {
-            throw new BadRequestException(named + " has been performed or is on a recorded trade, so it cannot be deleted");
+            throw CorporateActionRefusal.of(CorporateActionRefusalReason.ALREADY_USED,
+                    named + " has been performed or is on a recorded trade, so it cannot be deleted");
         }
         List<IssuedIsin> issued = IssuedIsin.of(action);
         if (!issued.isEmpty()) {
-            throw new BadRequestException(named + " put on file "
+            throw CorporateActionRefusal.ofIsins(issued.stream().map(IssuedIsin::putOnFile).toList(), named + " put on file "
                     + issued.stream().map(IssuedIsin::describe).collect(Collectors.joining(", "))
                     + ", so it cannot be deleted");
         }

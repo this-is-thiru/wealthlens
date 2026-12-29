@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.Outstanding;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -32,13 +33,48 @@ public record DraftClaimIntegrity(LocalDate asOf, String regime, int revision, L
      * @param evidenced what they hold with every evidenced figure cut to what is held
      * @param gap {@code allowed} less {@code evidenced}; below nil where another claim takes over when evidence is cut
      * @param limitedBy what bound the evidenced figure, as the engine names it
+     * @param standing how far it is evidenced (W-847)
+     * @param missing each kind of proof not yet held, and how much of it; empty unless the row is not yet evidenced
+     * @param unsupportedTenancies on a rent row, where the law asks for the landlord's particulars, each tenancy without them
      * @param says what the row means and what would close it, in the year's words
      */
     public record Row(String rule, String plainName, Money allowed, Money evidenced, Money gap, Optional<String> limitedBy,
-            List<String> says) {
+            Standing standing, List<MissingProof> missing, List<UnsupportedTenancy> unsupportedTenancies, List<String> says) {
 
         public Row {
+            missing = List.copyOf(missing);
+            unsupportedTenancies = List.copyOf(unsupportedTenancies);
             says = List.copyOf(says);
         }
+    }
+
+    /** How far a claim is evidenced (W-847). */
+    public enum Standing {
+        FULLY_EVIDENCED,
+        NOT_YET_EVIDENCED,
+        /** Larger with less evidence held, because another claim takes over where evidence is missing. */
+        RISES_WITH_LESS_EVIDENCE
+    }
+
+    /** Proof of one kind not yet held: months of rent, or rupees. */
+    public record MissingProof(EvidenceKind kind, Outstanding outstanding) {
+    }
+
+    /**
+     * A rented tenancy whose landlords' particulars are not all on file.
+     *
+     * @param tenancyId the id the draft gives it
+     * @param from the day it was occupied from
+     * @param to the day it was occupied until, the year's end where none is stated
+     */
+    public record UnsupportedTenancy(String tenancyId, LocalDate from, LocalDate to, LandlordGap gap) {
+    }
+
+    /** What a tenancy lacks. */
+    public enum LandlordGap {
+        /** No landlord is linked to it. */
+        NOT_LINKED,
+        /** A landlord linked to it lacks a name, an address or a PAN. */
+        PARTICULARS_NOT_ON_FILE
     }
 }

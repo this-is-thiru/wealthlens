@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformDto;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionRefusalReason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionLegEntity;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -110,16 +112,19 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
     void correctCorporateAction_whenStockTypeOrACheckOfAddingFails_refusesAndChangesNothing() {
         // Given
         String id = recorded(bonus("ACME", "1:1", "2024-06-03"));
-        recorded(bonus("ACME", "1:2", "2024-09-02"));
+        String september = recorded(bonus("ACME", "1:2", "2024-09-02"));
         Map<String, Object> split = bonus("ACME", "2:1", "2024-06-03");
         split.put("type", "STOCK_SPLIT");
 
         // When / Then
-        assertRefused(send("PUT", ROUTE + "/" + id, bonus("OTHER", "1:1", "2024-06-03")), "keeps its stock and type");
-        assertRefused(send("PUT", ROUTE + "/" + id, split), "keeps its stock and type");
+        refusal(send("PUT", ROUTE + "/" + id, bonus("OTHER", "1:1", "2024-06-03")), "keeps its stock and type",
+                CorporateActionRefusalReason.ANOTHER_STOCK_OR_TYPE);
+        refusal(send("PUT", ROUTE + "/" + id, split), "keeps its stock and type", CorporateActionRefusalReason.ANOTHER_STOCK_OR_TYPE);
         assertRefused(send("PUT", ROUTE + "/" + id, bonus("ACME", "1.5:1", "2024-06-03")), "A bonus ratio");
-        assertRefused(send("PUT", ROUTE + "/" + id, bonus("ACME", "1:1", "2024-09-02")), "already present");
-        assertRefused(send("PUT", ROUTE + "/not-there", bonus("ACME", "1:1", "2024-06-03")), "No corporate action found");
+        assertThat(texts(refusal(send("PUT", ROUTE + "/" + id, bonus("ACME", "1:1", "2024-09-02")), "already present",
+                CorporateActionRefusalReason.ALREADY_RECORDED).get("otherActionIds"))).containsExactly(september);
+        refusal(send("PUT", ROUTE + "/not-there", bonus("ACME", "1:1", "2024-06-03")), "No corporate action found",
+                CorporateActionRefusalReason.NOT_ON_FILE);
         assertThat(corporateActionRepository.findById(id).orElseThrow().getRecordDate()).isEqualTo(LocalDate.of(2024, 6, 3));
     }
 
@@ -140,7 +145,8 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(described.statusCode()).as(described.body()).isEqualTo(200);
-        assertRefused(refused, "this changes ratio, legs");
+        assertThat(texts(refusal(refused, "this changes ratio, legs", CorporateActionRefusalReason.ALREADY_USED).get("fields")))
+                .containsExactly("ratio", "legs");
         CorporateActionEntity stored = corporateActionRepository.findById(id).orElseThrow();
         assertThat(stored.getDescription()).isEqualTo("Split of each share into two");
         assertThat(stored.getStockName()).isEqualTo("Acme Limited");
@@ -161,7 +167,8 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
         described.put("description", "Split");
 
         // When / Then
-        assertRefused(send("PUT", ROUTE + "/" + id, laterDay), "INE000A01029 for ACME from 2024-06-03");
+        assertThat(refusal(send("PUT", ROUTE + "/" + id, laterDay), "INE000A01029 for ACME from 2024-06-03",
+                CorporateActionRefusalReason.ISIN_PUT_ON_FILE).at("/isins/0/isin").asString()).isEqualTo("INE000A01029");
         assertThat(send("PUT", ROUTE + "/" + id, described).statusCode()).isEqualTo(200);
         assertThat(instrumentAliasService.isinOn("ACME", LocalDate.of(2024, 6, 3))).contains("INE000A01029");
     }
@@ -189,7 +196,7 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
         String id = performedSplit();
 
         // When / Then
-        assertRefused(send("DELETE", ROUTE + "/" + id, null), "cannot be deleted");
+        refusal(send("DELETE", ROUTE + "/" + id, null), "cannot be deleted", CorporateActionRefusalReason.ALREADY_USED);
         assertThat(corporateActionRepository.existsById(id)).isTrue();
     }
 
@@ -240,8 +247,12 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
         String id = recorded(split);
 
         // When / Then
-        assertRefused(send("DELETE", ROUTE + "/" + id, null), "INE000A01029 for ACME from 2024-06-03");
-        assertRefused(send("DELETE", ROUTE + "/not-there", null), "No corporate action found");
+        JsonNode isin = refusal(send("DELETE", ROUTE + "/" + id, null), "INE000A01029 for ACME from 2024-06-03",
+                CorporateActionRefusalReason.ISIN_PUT_ON_FILE).at("/isins/0");
+        assertThat(isin.get("stockCode").asString()).isEqualTo("ACME");
+        assertThat(isin.get("isin").asString()).isEqualTo("INE000A01029");
+        assertThat(isin.get("from").asString()).isEqualTo("2024-06-03");
+        refusal(send("DELETE", ROUTE + "/not-there", null), "No corporate action found", CorporateActionRefusalReason.NOT_ON_FILE);
     }
 
     @Test
@@ -263,7 +274,11 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
         String id = performedSplit();
 
         // When / Then
-        assertRefused(send("PATCH", ROUTE + "/" + id, Map.of("priority", 7)), "its priority cannot be changed");
+        refusal(send("PATCH", ROUTE + "/" + id, Map.of("priority", 7)), "its priority cannot be changed",
+                CorporateActionRefusalReason.ALREADY_USED);
+        refusal(send("PATCH", ROUTE + "/" + id, Map.of("priority", 0)), "priority is same", CorporateActionRefusalReason.ORDER_UNCHANGED);
+        refusal(send("PATCH", ROUTE + "/not-there", Map.of("priority", 7)), "No corporate actions found",
+                CorporateActionRefusalReason.NOT_ON_FILE);
         assertThat(corporateActionRepository.findById(id).orElseThrow().getPriority()).isZero();
     }
 
@@ -279,7 +294,8 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
         recorded(otherDay);
 
         // When / Then
-        assertRefused(send("PATCH", ROUTE + "/" + bonus, Map.of("priority", 1)), split);
+        assertThat(texts(refusal(send("PATCH", ROUTE + "/" + bonus, Map.of("priority", 1)), split,
+                CorporateActionRefusalReason.ORDER_TAKEN).get("otherActionIds"))).containsExactly(split);
         assertThat(corporateActionRepository.findById(bonus).orElseThrow().getPriority()).isZero();
         assertThat(send("PATCH", ROUTE + "/" + split, Map.of("priority", 2)).statusCode()).isEqualTo(200);
         assertThat(send("PATCH", ROUTE + "/" + bonus, Map.of("priority", 1)).statusCode()).isEqualTo(200);
@@ -352,6 +368,18 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
     private static void assertRefused(HttpResponse<String> response, String reason) {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(400);
         assertThat(JSON.readTree(response.body()).get("detail").asString()).contains(reason);
+    }
+
+    /** The refusal's facts, once its sentence is checked (W-849). */
+    private static JsonNode refusal(HttpResponse<String> response, String sentence, CorporateActionRefusalReason reason) {
+        assertRefused(response, sentence);
+        JsonNode refusal = JSON.readTree(response.body()).get("refusal");
+        assertThat(refusal.get("reason").asString()).isEqualTo(reason.name());
+        return refusal;
+    }
+
+    private static List<String> texts(JsonNode list) {
+        return list.valueStream().map(JsonNode::asString).toList();
     }
 
     private static Map<String, Object> bonus(String stockCode, String ratio, String recordDate) {
