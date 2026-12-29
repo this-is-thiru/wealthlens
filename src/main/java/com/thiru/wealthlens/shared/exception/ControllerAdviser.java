@@ -78,6 +78,9 @@ public class ControllerAdviser {
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ProblemDetail> handleUnreadableBody(HttpMessageNotReadableException ex, HttpServletRequest request) {
+        if (ex.getCause() != null && ex.getCause().getCause() instanceof ExplainedRefusalException explained) {
+            return handleExplainedRefusal(explained, request);
+        }
         refused(ex);
         return problem(HttpStatus.BAD_REQUEST.value(), unreadable(ex), request);
     }

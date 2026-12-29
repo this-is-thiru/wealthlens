@@ -6,6 +6,8 @@ import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.instrument.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.trade.config.TradeExchangeProperties;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
@@ -95,7 +97,8 @@ public class TradeValidity implements IntakeCheck {
         if (assetType.hasIsin()) {
             assetRequest.setIsin(instrumentAliasService.tradedIsin(assetRequest.getStockCode(), assetRequest.getTransactionDate(), named));
         } else if (named.isPresent()) {
-            throw new BadRequestException("A " + assetType + " has no ISIN, but this trade names " + named.get());
+            throw TradeRefusal.inField(TradeRefusalReason.ISIN_NOT_EXPECTED, "isin",
+                    "A " + assetType + " has no ISIN, but this trade names " + named.get());
         }
     }
 
@@ -103,7 +106,7 @@ public class TradeValidity implements IntakeCheck {
         if (assetRequest.getAssetType() == AssetType.GOLD_BOND) {
             assetRequest.setMaturityDate(instrumentService
                     .maturityOf(assetRequest.getStockCode(), Optional.ofNullable(assetRequest.getMaturityDate()))
-                    .orElseThrow(() -> new BadRequestException(
+                    .orElseThrow(() -> TradeRefusal.inField(TradeRefusalReason.FIELD_MISSING, "maturityDate",
                             "A GOLD_BOND needs its " + ExcelHeaders.MATURITY_DATE + "; it is not assumed")));
         }
     }
@@ -111,14 +114,16 @@ public class TradeValidity implements IntakeCheck {
     private static void checkPriceAndQuantity(AssetRequest assetRequest) {
         Double quantity = assetRequest.getQuantity();
         if (quantity == null || quantity <= 0) {
-            throw new BadRequestException("Quantity must be greater than zero, but was: " + quantity);
+            throw TradeRefusal.inField(quantity == null ? TradeRefusalReason.FIELD_MISSING : TradeRefusalReason.QUANTITY_NOT_ABOVE_NIL, "quantity",
+                    "Quantity must be greater than zero, but was: " + quantity);
         }
 
         if (assetRequest.getPrice() == null) {
-            throw new BadRequestException("Price is required; it may be 0 for a free allotment");
+            throw TradeRefusal.inField(TradeRefusalReason.FIELD_MISSING, "price", "Price is required; it may be 0 for a free allotment");
         }
         if (assetRequest.getPrice() < 0) {
-            throw new BadRequestException("Price must not be negative, but was: " + assetRequest.getPrice());
+            throw TradeRefusal.inField(TradeRefusalReason.PRICE_BELOW_NIL, "price",
+                    "Price must not be negative, but was: " + assetRequest.getPrice());
         }
     }
 
@@ -126,13 +131,14 @@ public class TradeValidity implements IntakeCheck {
         String stockCode = assetRequest.getStockCode();
         if (stockCode != null && !stockCode.equals(stockCode.strip())) {
             // Codes match exactly everywhere, so a spaced one would hold apart from its clean twin (W-345)
-            throw new BadRequestException("Stock code \"" + stockCode + "\" has a leading or trailing space; it would be stored as a "
+            throw TradeRefusal.inField(TradeRefusalReason.STOCK_CODE_HAS_SPACES, "stockCode",
+                    "Stock code \"" + stockCode + "\" has a leading or trailing space; it would be stored as a "
                     + "stock apart from \"" + stockCode.strip() + "\"");
         }
 
         LocalDate transactionDate = assetRequest.getTransactionDate();
         if (transactionDate != null && transactionDate.isAfter(LocalDate.now(clock))) {
-            throw new BadRequestException(
+            throw TradeRefusal.inField(TradeRefusalReason.DATED_IN_THE_FUTURE, "transactionDate",
                     "A trade cannot be dated in the future: " + transactionDate + ". It would be priced "
                             + "against whichever rate card is open-ended today rather than the one in force "
                             + "when it settles");
@@ -141,7 +147,7 @@ public class TradeValidity implements IntakeCheck {
 
     private static void checkAssetTypeConstraints(AssetRequest assetRequest) {
         if (assetRequest.getAssetType() == AssetType.LAND_OR_BUILDING) {
-            throw new BadRequestException(AssetType.NOT_A_BROKER_TRADE);
+            throw TradeRefusal.inField(TradeRefusalReason.NOT_A_BROKER_TRADE, "assetType", AssetType.NOT_A_BROKER_TRADE);
         }
     }
 
@@ -151,31 +157,34 @@ public class TradeValidity implements IntakeCheck {
      */
     private static void checkNamedFacts(AssetRequest assetRequest) {
         if (assetRequest.getStockCode() == null || assetRequest.getStockCode().isBlank()) {
-            throw new BadRequestException("A trade must name its stock code");
+            throw TradeRefusal.inField(TradeRefusalReason.FIELD_MISSING, "stockCode", "A trade must name its stock code");
         }
         if (assetRequest.getBrokerName() == null) {
-            throw new BadRequestException("A trade must name its broker");
+            throw TradeRefusal.inField(TradeRefusalReason.FIELD_MISSING, "brokerName", "A trade must name its broker");
         }
         if (assetRequest.getTransactionType() == null) {
-            throw new BadRequestException("A trade must say whether it is a BUY or a SELL");
+            throw TradeRefusal.inField(TradeRefusalReason.FIELD_MISSING, "transactionType", "A trade must say whether it is a BUY or a SELL");
         }
         if (assetRequest.getTransactionDate() == null) {
-            throw new BadRequestException("A trade must carry its transaction date; it is not taken to be today");
+            throw TradeRefusal.inField(TradeRefusalReason.FIELD_MISSING, "transactionDate",
+                    "A trade must carry its transaction date; it is not taken to be today");
         }
     }
 
     private void checkExchange(AssetRequest assetRequest) {
         AssetType assetType = assetRequest.getAssetType();
         if (assetType == null) {
-            throw new BadRequestException("A trade must name its asset type");
+            throw TradeRefusal.inField(TradeRefusalReason.FIELD_MISSING, "assetType", "A trade must name its asset type");
         }
         List<String> accepted = tradeExchangeProperties.acceptedFor(assetType);
         String exchange = assetRequest.getExchangeName();
         if (exchange == null) {
-            throw new BadRequestException("A trade of type " + assetType + " must name its exchange, one of " + accepted);
+            throw TradeRefusal.ofExchange(TradeRefusalReason.FIELD_MISSING, accepted,
+                    "A trade of type " + assetType + " must name its exchange, one of " + accepted);
         }
         if (!accepted.contains(exchange)) {
-            throw new BadRequestException("Exchange \"" + exchange + "\" is not accepted for a trade of type " + assetType
+            throw TradeRefusal.ofExchange(TradeRefusalReason.EXCHANGE_NOT_ACCEPTED, accepted,
+                    "Exchange \"" + exchange + "\" is not accepted for a trade of type " + assetType
                     + "; name one of " + accepted);
         }
     }
