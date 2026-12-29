@@ -46,7 +46,7 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 | `GET /api/v1/me/charges/user-charges/transaction/{transactionId}` | me | → that trade's contract note, with the charge the user typed (W-770) | `UserChargesController.java:56` – `:59` |
 | `GET /api/v1/me/charges/user-charges/gaps` | me | → rows the engine could not fully price | `UserChargesController.java:68` – `:71`; `UserChargeService.java:97` – `:99` |
 | `GET /api/v1/me/charges/user-charges/reconciliation` | me | → computed against entered, per trade | `UserChargesController.java:84` – `:87` |
-| `GET /api/v1/me/charges/user-charges/reconciliation/totals`, `…/rows?only=` | me | → that report's totals, and a page of its rows, all or only the `DIFFERENT` or `UNRESOLVED` ones (W-665) | `UserChargesController.reconciliationTotals`, `reconciliationRows` |
+| `GET /api/v1/me/charges/user-charges/reconciliation/totals`, `…/rows?only=` | me | → that report's totals, and a page of its rows, all or only the `DIFFERENT` or `UNRESOLVED` ones (W-665). Each row names its stock (W-874); `notEnteredCount` counts the trades with no charge entered (W-872) | `UserChargesController.reconciliationTotals`, `reconciliationRows` |
 | `POST /api/v1/admin/charges/charge-schedules` | admin | `ChargeScheduleRequest` → `ChargeScheduleResponse`; publishes, closing the incumbent | `controller/ChargeSchedulePublishingController.java:41` – `:45` |
 | `PUT /api/v1/admin/charges/charge-schedules/{scheduleCode}/shipped` | admin | → `ChargeScheduleDrift`, the fields it changed (none when the stored card matches); applies the shipped file to the stored card (W-221) | `ChargeSchedulePublishingController.java:51` – `:56`; `service/ChargeSeederService.java:240` – `:297` |
 | `PATCH /api/v1/admin/charges/charge-schedules/{scheduleCode}/close?endDate=` | admin | → the closed card | `ChargeSchedulePublishingController.java:58` – `:64` |
@@ -55,7 +55,7 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 | `POST /api/v1/admin/charges/charge-schedules/preview` | admin | `ChargeScheduleRequest` → `ChargeSchedulePreview`: the card a publish would close (`closes`) and its last day (`closesOn`), or the refusal; writes nothing (W-759) | `ChargeSchedulePublishingController.java`; `service/ChargeScheduleService.java` |
 | `GET /api/v1/admin/charges/charge-accounts/due?frequency=&billedThrough=` | admin | → the accounts a cycle would bill, each with `nextFee`: the amount a run through that day would charge, or no amount and the reason it would be skipped (W-754); writes nothing | `controller/AmcCycleController.java:40` – `:46` |
 | `POST /api/v1/admin/charges/amc/impose?frequency=&billedThrough=` | admin | → the accounts it billed | `AmcCycleController.java:56` – `:62` |
-| `GET /api/v1/admin/charges/user-charges/users/{email}/transaction/{transactionId}`, `…/gaps`, `…/reconciliation` | admin | the three `/me` reads, for one named user | `controller/UserChargesAdminController.java:23` – `:46` |
+| `GET /api/v1/admin/charges/user-charges/users/{email}/transaction/{transactionId}`, `…/gaps`, `…/reconciliation`, `…/reconciliation/totals`, `…/reconciliation/rows?only=` | admin | the `/me` reads, for one named user (W-874); an email with no account is refused (W-873) | `controller/UserChargesAdminController.java:23` – `:46` |
 
 Every admin route also carries `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`AmcCycleController.java:40`, `:56`;
 `ChargeSchedulePublishingController.java:41`, `:48`, `:69`, `:88`; `UserChargesAdminController.java:30`, `:36`, `:42`).
@@ -211,7 +211,8 @@ The cycle publishes `accountOpenedOn`, `accountCompletedYears` and `billingsPerY
 by the billings and charge nothing in a waived first year (W-209).
 
 **The reconciliation** (`ChargeReconciliationService.java:50` – `:95`) pairs each row with its transaction's entered `brokerCharges`.
-Rows that did not resolve, and rows whose transaction is gone, are listed with a note and left out of the totals. It also counts
+Rows that did not resolve, rows whose transaction is gone, and rows with no charge entered are listed with a note and left out of the totals.
+A broker's file brings no charge and the trade stores 0, so 0 is read as none entered, typed or not (W-872). It also counts
 transactions with no row.
 
 ### Worked examples (by hand; the tests assert these)

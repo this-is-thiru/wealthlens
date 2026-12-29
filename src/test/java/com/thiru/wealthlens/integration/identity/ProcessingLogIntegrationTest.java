@@ -182,7 +182,10 @@ class ProcessingLogIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void request_whenTheOwnerReadsBalasData_recordsTheOwnerAsPrincipalAndBalaAsSubject() throws IOException, InterruptedException {
-        // Given / When
+        // Given
+        haveAccounts(BALA);
+
+        // When
         assertThat(read("/api/v1/admin/portfolio/users/" + BALA + "/stocks", generateToken(OWNER, "SUPER_USER"))).isEqualTo(200);
 
         // Then

@@ -30,8 +30,12 @@ import com.thiru.wealthlens.tax.engine.rules.temporal.DateRange;
 import com.thiru.wealthlens.tax.engine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.tax.engine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.tax.engine.test.NodeHarness;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.LandlordGap;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.UnsupportedTenancy;
 import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.Document;
+import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.LenderGap;
 import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.State;
+import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.UnsupportedLoan;
 import com.thiru.wealthlens.tax.planning.workspace.ChapterViiiEvidence;
 import com.thiru.wealthlens.tax.planning.workspace.DraftEntryIds.EntryIds;
 import com.thiru.wealthlens.tax.planning.workspace.DraftInputs;
@@ -62,8 +66,11 @@ class DraftDocumentChecklistServiceTest {
 
     private static final ComponentCode TUITION_FEES = new ComponentCode("TUITION_FEES");
 
-    private static final ThirdPartyParticulars NOTHING_ON_FILE = new ThirdPartyParticulars(
-            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), EntryIds.NONE, Set.of(), Set.of());
+    private static final ThirdPartyParticulars NOTHING_ON_FILE = nobodyLinked(EntryIds.NONE);
+
+    private static ThirdPartyParticulars nobodyLinked(EntryIds entryIds) {
+        return new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), entryIds, Set.of(), Set.of());
+    }
 
     private static EngineInputs inputs(EnteredFacts entered) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
@@ -110,12 +117,13 @@ class DraftDocumentChecklistServiceTest {
         Document landlord = named(rent, "Your landlord's particulars");
         assertThat(landlord.state()).isEqualTo(State.NOT_ASKED);
         assertThat(landlord.says()).startsWith("Not needed this year");
+        assertThat(landlord.unsupportedTenancies()).isEmpty();
     }
 
     @Test
     void claims_whenRentIsAboveTheThresholdAndFourMonthsAreNotReceipted_namesBothAndWhomToAsk() {
         // Given — T22-11: 10,000 × 12 = 1,20,000, above 1,00,000; eight months receipted, so 12 − 8 = 4 outstanding
-        List<DraftDocumentChecklist.Claim> claims = SERVICE.claims(inputs(renting("120000")), receipted(8), NOTHING_ON_FILE);
+        List<DraftDocumentChecklist.Claim> claims = SERVICE.claims(inputs(renting("120000")), receipted(8), nobodyLinked(EntryIds.of(1)));
 
         // When
         List<Document> rent = documentsOf(claims, "SAL-HOUSE-RENT-ALLOWANCE");
@@ -131,6 +139,10 @@ class DraftDocumentChecklistServiceTest {
         assertThat(landlord.askFor()).hasValueSatisfying(ask -> assertThat(ask).contains("PAN"));
         assertThat(landlord.says())
                 .isEqualTo("No landlord is linked to the tenancy from 1 April 2026 to 31 March 2027; link the landlord who lets it.");
+        assertThat(landlord.unsupportedTenancies()).containsExactly(new UnsupportedTenancy("t0", LocalDate.of(2026, 4, 1),
+                LocalDate.of(2027, 3, 31), LandlordGap.NOT_LINKED));
+        assertThat(landlord.unsupportedLoans()).isEmpty();
+        assertThat(receipts.unsupportedTenancies()).isEmpty();
     }
 
     @Test
@@ -178,7 +190,7 @@ class DraftDocumentChecklistServiceTest {
                 .withHouseProperties(List.of(home));
 
         // When
-        List<Document> interest = documentsOf(SERVICE.claims(inputs(entered), EvidenceHeld.NONE, NOTHING_ON_FILE),
+        List<Document> interest = documentsOf(SERVICE.claims(inputs(entered), EvidenceHeld.NONE, nobodyLinked(EntryIds.of(0, 1))),
                 "HP-OWN-RESIDENCE-INTEREST-CAP");
 
         // Then
@@ -187,6 +199,9 @@ class DraftDocumentChecklistServiceTest {
         assertThat(particulars.state()).isEqualTo(State.NOT_HELD);
         assertThat(particulars.from()).isEqualTo("LENDER");
         assertThat(particulars.says()).isEqualTo("No lender is linked to the loan taken on 1 May 2022; link the lender who made it.");
+        assertThat(particulars.unsupportedLoans())
+                .containsExactly(new UnsupportedLoan("h0", "l0-0", LocalDate.of(2022, 5, 1), LenderGap.NOT_LINKED));
+        assertThat(particulars.unsupportedTenancies()).isEmpty();
     }
 
     @Test
@@ -211,6 +226,8 @@ class DraftDocumentChecklistServiceTest {
         assertThat(lender.state()).isEqualTo(State.NOT_HELD);
         assertThat(lender.says())
                 .isEqualTo("Add your lender's name, address and PAN to your profile for the loan taken on 1 May 2022.");
+        assertThat(lender.unsupportedLoans())
+                .containsExactly(new UnsupportedLoan("h0", "l0-0", LocalDate.of(2022, 5, 1), LenderGap.PARTICULARS_NOT_ON_FILE));
     }
 
     @Test

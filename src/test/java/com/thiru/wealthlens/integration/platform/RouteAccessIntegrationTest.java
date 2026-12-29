@@ -16,6 +16,10 @@ import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -32,6 +36,9 @@ class RouteAccessIntegrationTest extends AbstractIntegrationTest {
     private static final String PUBLIC = "/api/v1/public/";
     private static final String ME = "/api/v1/me/";
     private static final String ADMIN = "/api/v1/admin/";
+
+    /** Left out of W-873: an erased account has no login, and its record is what is asked for. */
+    private static final String ERASURE_RECORD = "/api/v1/admin/privacy/erasure/users/{email}";
 
     /** Outside the zones by D-855 C5a: the notice as a page, and where a refusal is rendered. */
     private static final Set<String> OUTSIDE_THE_ZONES = Set.of("/privacy", "/error");
@@ -195,6 +202,49 @@ class RouteAccessIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(reached).as("admin routes that a user's token was not refused on").isEmpty();
+    }
+
+    /** W-873: a mistyped email read as a person who holds nothing. A route added later that names a person is in this loop too. */
+    @Test
+    void everyAdminRouteNamingAPerson_whenNobodyHasTheEmail_refusesWithItsReason() {
+        // Given
+        List<Route> naming = routes().stream().filter(Route::isAdmin).filter(route -> route.pattern().contains("{email}"))
+                .filter(route -> !route.pattern().equals(ERASURE_RECORD)).toList();
+        List<String> answered = new ArrayList<>();
+
+        // When
+        for (Route route : naming) {
+            String body = asOwner(route, "nobody@example.com");
+            if (!body.contains("\"reason\":\"NO_SUCH_ACCOUNT\"")) {
+                answered.add(route + " answered " + body);
+            }
+        }
+
+        // Then
+        assertThat(naming).extracting(Route::toString).contains("GET /api/v1/admin/portfolio/users/{email}/stocks",
+                "POST /api/v1/admin/portfolio/users/{email}/holding-rebuild", "GET /api/v1/admin/charges/user-charges/users/{email}/reconciliation");
+        assertThat(answered).as("admin routes that answered about an email nobody has").isEmpty();
+    }
+
+    @Test
+    void adminRouteNamingAPerson_whenTheyHaveAnAccountAndNoTrade_answersThatTheyHoldNothing() {
+        // Given
+        haveAccounts("holds-nothing@example.com");
+
+        // When
+        String entries = asOwner(new Route(RequestMethod.GET, "/api/v1/admin/portfolio/users/{email}/holding-entries"), "holds-nothing@example.com");
+
+        // Then
+        assertThat(entries).contains("\"content\":[]").contains("\"totalElements\":0");
+    }
+
+    private String asOwner(Route route, String email) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(generateToken("owner@example.com", "SUPER_USER"));
+        boolean hasBody = route.method() != RequestMethod.GET && route.method() != RequestMethod.DELETE;
+        return exchange(URI.create(serverUrl + route.pattern().replace("{email}", email).replaceAll("\\{[^}]+}", "x")),
+                HttpMethod.valueOf(route.method().name()), new HttpEntity<>(hasBody ? "{}" : null, headers), String.class).getBody();
     }
 
     @Test

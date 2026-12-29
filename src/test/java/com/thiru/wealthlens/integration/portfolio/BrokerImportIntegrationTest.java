@@ -106,6 +106,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheInstruments() {
+        haveAccounts(USER);
         Map<String, Object> scripCode = alias(ACME_SCRIP, "ACME");
         scripCode.put("kind", "SCRIP_CODE");
         scripCode.put("brokerName", "UPSTOX");

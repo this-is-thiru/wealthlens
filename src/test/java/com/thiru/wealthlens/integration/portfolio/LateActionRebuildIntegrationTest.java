@@ -42,6 +42,7 @@ class LateActionRebuildIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheTradedIsins() {
+        haveAccounts(EMAIL);
         registerIsins("INFY");
     }
 

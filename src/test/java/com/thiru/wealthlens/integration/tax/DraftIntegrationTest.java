@@ -1016,6 +1016,9 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(rent.at("/1/name").asString()).isEqualTo("Your landlord's particulars");
         assertThat(rent.at("/1/state").asString()).isEqualTo("NOT_HELD");
         assertThat(rent.at("/1/from").asString()).isEqualTo("LANDLORD");
+        assertThat(rent.at("/1/unsupportedTenancies/0/gap").asString()).isEqualTo("NOT_LINKED");
+        assertThat(rent.at("/1/unsupportedTenancies/0/to").asString()).isEqualTo("2027-03-31");
+        assertThat(rent.at("/1/unsupportedLoans").size()).isZero();
         assertThat(checklist.get("notIncluded").toString()).contains("not yet catalogued");
         assertThat(computations.count()).isEqualTo(stored);
         assertThat(computed().get("inputsFingerprint").asString()).isEqualTo(fingerprint);

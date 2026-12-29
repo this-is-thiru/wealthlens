@@ -7,6 +7,8 @@ import com.thiru.wealthlens.tax.engine.input.Tenancy;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.LandlordGap;
 import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.UnsupportedTenancy;
+import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.LenderGap;
+import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.UnsupportedLoan;
 import com.thiru.wealthlens.tax.planning.workspace.DraftEntryIds;
 import com.thiru.wealthlens.tax.planning.workspace.DraftInputs;
 import java.time.LocalDate;
@@ -139,25 +141,33 @@ record ThirdPartyParticulars(DraftInputs.ThirdParties links, DraftEntryIds.Entry
         }).replace("{from}", DAY_MONTH_YEAR.format(tenancy.from())).replace("{to}", DAY_MONTH_YEAR.format(tenancy.to()))).toList();
     }
 
-    /**
-     * A sentence for each loan lacking its lenders' particulars, in entry order, the loan named by the day it was taken;
-     * none when every one has them.
-     *
-     * @param sentence the year's evidence sentence for a code
-     */
-    List<String> lendersLacking(EnteredFacts facts, UnaryOperator<String> sentence) {
-        List<String> says = new ArrayList<>();
+    /** Each loan lacking its lenders' particulars, in entry order (W-876). */
+    List<UnsupportedLoan> unsupportedLoans(EnteredFacts facts) {
+        List<UnsupportedLoan> unsupported = new ArrayList<>();
         for (int house = 0; house < facts.houseProperties().size(); house++) {
             List<HousingLoan> loans = facts.houseProperties().get(house).loans();
             for (int loan = 0; loan < loans.size(); loan++) {
                 if (!isLoanSupported(house, loan)) {
-                    String code = links.lendersOf(entryIds.houseId(house), entryIds.loanId(house, loan)).isEmpty()
-                            ? "LENDER_NOT_LINKED" : "LENDER_NOT_ON_FILE_FOR";
-                    says.add(sentence.apply(code).replace("{on}", DAY_MONTH_YEAR.format(loans.get(loan).borrowedOn())));
+                    String houseId = entryIds.houseId(house);
+                    String loanId = entryIds.loanId(house, loan);
+                    unsupported.add(new UnsupportedLoan(houseId, loanId, loans.get(loan).borrowedOn(),
+                            links.lendersOf(houseId, loanId).isEmpty() ? LenderGap.NOT_LINKED : LenderGap.PARTICULARS_NOT_ON_FILE));
                 }
             }
         }
-        return says;
+        return unsupported;
+    }
+
+    /**
+     * A sentence for each of {@link #unsupportedLoans}, the loan named by the day it was taken; none when every one has them.
+     *
+     * @param sentence the year's evidence sentence for a code
+     */
+    List<String> lendersLacking(EnteredFacts facts, UnaryOperator<String> sentence) {
+        return unsupportedLoans(facts).stream().map(loan -> sentence.apply(switch (loan.gap()) {
+            case NOT_LINKED -> "LENDER_NOT_LINKED";
+            case PARTICULARS_NOT_ON_FILE -> "LENDER_NOT_ON_FILE_FOR";
+        }).replace("{on}", DAY_MONTH_YEAR.format(loan.borrowedOn()))).toList();
     }
 
     private boolean isTenancySupported(int tenancy) {

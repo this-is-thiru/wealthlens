@@ -47,6 +47,7 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheTradedIsins() {
+        haveAccounts(EMAIL);
         registerIsins("INFY", "TCS", "PARENTCO", "MAINCO", "CHILDCO");
     }
 

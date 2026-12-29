@@ -267,6 +267,19 @@ class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest
     }
 
     @Test
+    void importCsv_whenACellIsNotRead_answersItsRowAndColumnAsFacts() {
+        // When
+        ResponseEntity<String> response = upload("NSE", null, "SYMBOL,PURPOSE,EX-DATE\nACME,Bonus 1:1,soon\n", "SUPER_USER");
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        JsonNode refusal = JSON.readTree(response.getBody()).get("refusal");
+        assertThat(refusal.get("reason").asString()).isEqualTo("ROW_NOT_READ");
+        assertThat(refusal.get("row").asInt()).isEqualTo(2);
+        assertThat(refusal.get("column").asString()).isEqualTo("EX-DATE");
+    }
+
+    @Test
     void importCsv_whenCalledByAUser_refuses() {
         // When
         ResponseEntity<String> response = upload("NSE", true,
