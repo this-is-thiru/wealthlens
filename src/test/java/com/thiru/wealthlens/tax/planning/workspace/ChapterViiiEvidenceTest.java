@@ -10,6 +10,7 @@ import com.thiru.wealthlens.tax.engine.input.EnteredFacts;
 import com.thiru.wealthlens.tax.engine.input.HealthPayment;
 import com.thiru.wealthlens.tax.engine.input.HealthPaymentKind;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -66,5 +67,7 @@ class ChapterViiiEvidenceTest {
         assertThatThrownBy(() -> held(List.of(), List.of(), Optional.of(Money.of("1000"))).requireFits(ENTERED))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("/entered/agniveerCorpusFund does not have");
+        assertThat(RefusalFacts.of(() -> held(List.of(), List.of(), Optional.of(Money.of("1000"))).requireFits(ENTERED)))
+                .isEqualTo(DraftEntryRefusal.at(DraftEntryRefusal.Reason.NOT_ENTERED, "/evidence/chapterViii/agniveerOwnSubscription"));
     }
 }

@@ -419,6 +419,59 @@ class AssetRequestParserTest {
         return new SheetRefusal(reason, Optional.of(3), Optional.of(column), accepted, Optional.empty());
     }
 
+    /** The one-trade sheet with a column put in after BROKER NAME, its heading changed to {@code heading} before it is saved. */
+    private static MockMultipartFile withAColumnAfterTheBroker(Object heading, Object value) throws IOException {
+        List<String> headers = new ArrayList<>(HEADERS);
+        headers.add(TYPE, "SPARE");
+        List<Object> trade = new ArrayList<>(INFY);
+        trade.add(TYPE, value);
+        try (XSSFWorkbook book = new XSSFWorkbook(sheet(headers, trade).getInputStream());
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            Row header = book.getSheetAt(0).getRow(0);
+            header.removeCell(header.getCell(TYPE));
+            if (heading instanceof Double number) {
+                header.createCell(TYPE).setCellValue(number);
+            }
+            if ("".equals(value)) {
+                Row row = book.getSheetAt(0).getRow(1);
+                row.removeCell(row.getCell(TYPE));
+            }
+            book.write(bytes);
+            return new MockMultipartFile("file", "template.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    bytes.toByteArray());
+        }
+    }
+
+    @Test
+    void parse_whenAHeadingBetweenTwoIsEmpty_readsEachValueUnderItsOwnHeading() throws IOException {
+        // When — W-868: the empty heading was skipped, so EQUITY was read as the price
+        AssetRequest trade = parser.parse(withAColumnAfterTheBroker("", "")).getFirst().request();
+
+        // Then
+        assertThat(trade.getAssetType()).isEqualTo(AssetType.EQUITY);
+        assertThat(trade.getQuantity()).isEqualTo(2.0);
+    }
+
+    @Test
+    void parse_whenAValueStandsUnderAnEmptyHeading_refusesNamingItsColumnByLetter() throws IOException {
+        // Given — BROKER NAME is the fourth column, D
+        MockMultipartFile upload = withAColumnAfterTheBroker("", "note");
+
+        // When / Then
+        assertThat(refusal(upload)).isEqualTo(new SheetRefusal(Reason.VALUE_WITHOUT_HEADER, Optional.of(2), Optional.of("E"), List.of(),
+                Optional.empty()));
+    }
+
+    @Test
+    void parse_whenAHeadingIsANumber_leavesItsColumnUnreadAsAnyWordItDoesNotKnow() throws IOException {
+        // When
+        AssetRequest trade = parser.parse(withAColumnAfterTheBroker(2026.0, "note")).getFirst().request();
+
+        // Then
+        assertThat(trade.getAssetType()).isEqualTo(AssetType.EQUITY);
+        assertThat(trade.getQuantity()).isEqualTo(2.0);
+    }
+
     /** A sheet with the header in its row 1 and each trade in the next; a trade with no values leaves its row unwritten. */
     @SafeVarargs
     private static MockMultipartFile sheet(List<String> headers, List<Object>... trades) throws IOException {

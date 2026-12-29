@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.shared.exception.ControllerAdviser;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.planning.compute.DraftComputationRepository;
 import com.thiru.wealthlens.tax.planning.profile.LandlordRepository;
@@ -20,6 +21,7 @@ import com.thiru.wealthlens.tax.planning.workspace.RegimeElectionHistory;
 import com.thiru.wealthlens.tax.planning.workspace.RegimeElectionHistoryRepository;
 import com.thiru.wealthlens.tax.planning.workspace.TaxYearWorkspace;
 import com.thiru.wealthlens.tax.planning.workspace.TaxYearWorkspaceRepository;
+import com.thiru.wealthlens.testsupport.LogCapture;
 import java.net.URI;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -169,9 +171,14 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(anotherYear.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(anotherYear.getBody()).contains("only within its own profile and tax year");
+        assertThat(refusal(anotherYear).get("reason").asString()).isEqualTo("COPY_FROM_ELSEWHERE");
         assertThat(anotherAccount.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(anotherAccount.getBody()).contains("This account holds no such profile");
         assertThat(drafts.findAll()).hasSize(1);
+    }
+
+    private static JsonNode refusal(ResponseEntity<String> refused) {
+        return JsonMapper.builder().build().readTree(refused.getBody()).get("refusal");
     }
 
     private ResponseEntity<String> copyOf(String caller, String profile, int year) {
@@ -370,6 +377,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(refused.getBody()).contains("landlord " + landlordId + " is not one of this profile's landlords");
+        assertThat(refusal(refused).get("reason").asString()).isEqualTo("LANDLORD_NOT_ON_FILE");
         assertThat(revisions.findAll()).hasSize(1);
     }
 
@@ -381,6 +389,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(refused.getBody()).contains("lender no-such-lender is not one of this profile's lenders");
+        assertThat(refusal(refused).get("reason").asString()).isEqualTo("LENDER_NOT_ON_FILE");
     }
 
     @Test
@@ -410,8 +419,10 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(second).contains("\"amountInRupees\":100", "\"amountInRupees\":200")
                 .doesNotContain("\"amountInRupees\":300");
-        assertThat(call(HttpMethod.GET, OWNER, "/drafts/" + draftId + "/revisions/4", null, null).getStatusCode())
-                .isEqualTo(HttpStatus.BAD_REQUEST);
+        ResponseEntity<String> fourth = call(HttpMethod.GET, OWNER, "/drafts/" + draftId + "/revisions/4", null, null);
+        assertThat(fourth.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refusal(fourth).get("reason").asString()).isEqualTo("REVISION_NOT_THERE");
+        assertThat(refusal(fourth).get("revision").asInt()).isEqualTo(3);
     }
 
     @Test
@@ -614,6 +625,9 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(refused.getBody()).contains("TY 2026-27 offers no regime old regime; it offers FIRST_SCHEDULE_RATES, NEW_TAX_REGIME");
+        assertThat(refusal(refused).get("reason").asString()).isEqualTo("REGIME_NOT_OFFERED");
+        assertThat(refusal(refused).get("regimesOffered").valueStream().map(JsonNode::asString))
+                .containsExactly("FIRST_SCHEDULE_RATES", "NEW_TAX_REGIME");
         assertThat(elections.findAll()).isEmpty();
         assertThat(drafts.findById(draftId).orElseThrow().getStatus().name()).isEqualTo("READY");
     }
@@ -913,8 +927,13 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> saved = save("[{\"op\": \"add\", \"path\": \"/evidence/chapterViii\", \"value\":"
                 + " {\"donations\": [{\"amountInRupees\": 4000}]}}]", "\"rev-2\"");
         JsonNode after = computed();
-        ResponseEntity<String> beyond = save("[{\"op\": \"replace\", \"path\":"
-                + " \"/evidence/chapterViii/donations/0/amountInRupees\", \"value\": 12000}]", "\"rev-3\"");
+        ResponseEntity<String> beyond;
+        List<String> logged;
+        try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
+            beyond = save("[{\"op\": \"replace\", \"path\":"
+                    + " \"/evidence/chapterViii/donations/0/amountInRupees\", \"value\": 12000}]", "\"rev-3\"");
+            logged = logs.warnings();
+        }
 
         // Then
         assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
@@ -924,7 +943,10 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(after.get("finalAmount")).isEqualTo(before.get("finalAmount"));
         assertThat(after.get("trace")).isEqualTo(before.get("trace"));
         assertThat(beyond.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(beyond.getBody()).contains("/evidence/chapterViii/donations/0 must be from nil to");
+        assertThat(beyond.getBody()).contains("/evidence/chapterViii/donations/0 must be from nil to what entry 0 states");
+        assertThat(refusal(beyond).get("reason").asString()).isEqualTo("PROOF_BEYOND_CLAIM");
+        assertThat(refusal(beyond).at("/mostAmount/amountInRupees").decimalValue()).isEqualByComparingTo("10000");
+        assertThat(logged).singleElement().asString().contains("/evidence/chapterViii/donations/0").doesNotContain("12000", "10000");
     }
 
     @Test

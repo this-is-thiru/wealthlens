@@ -108,6 +108,11 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(JSON.readTree(refused.getBody()).at("/detail").asString())
                 .startsWith("/employerYears/0/payslips/2 must fall in a later month than /employerYears/0/payslips/1");
+        JsonNode refusal = JSON.readTree(refused.getBody()).get("refusal");
+        assertThat(refusal.get("reason").asString()).isEqualTo("PAYSLIP_NOT_IN_A_LATER_MONTH");
+        assertThat(refusal.get("at").asString()).isEqualTo("/employerYears/0/payslips/2/paidOn");
+        assertThat(refusal.get("firstDay").asString()).isEqualTo("2026-11-01");
+        assertThat(refusal.get("lastDay").asString()).isEqualTo("2027-03-31");
     }
 
     @Test

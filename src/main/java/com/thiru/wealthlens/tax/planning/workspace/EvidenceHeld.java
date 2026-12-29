@@ -7,6 +7,7 @@ import com.thiru.wealthlens.tax.engine.input.Tenancy;
 import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.workspace.DraftEntryRefusal.Reason;
 import java.util.List;
 import java.util.Map;
 
@@ -43,7 +44,7 @@ public record EvidenceHeld(List<Integer> receiptedMonths, List<Money> journeyExp
      * in the year, expenditure beyond what a journey incurred, or an amount for a payment code not entered or beyond what
      * was paid under it. Removing an entry therefore means removing its evidence in the same patch.
      *
-     * @throws IllegalArgumentException naming the field and the bound
+     * @throws IllegalArgumentException naming the field and what bounds it, never an amount
      */
     public void requireFits(EnteredFacts entered, TaxYearId taxYear) {
         List<Tenancy> tenancies = entered.tenancies();
@@ -52,8 +53,9 @@ public record EvidenceHeld(List<Integer> receiptedMonths, List<Money> journeyExp
             long months = tenancies.get(i).monthsOccupiedIn(taxYear);
             int receipted = receiptedMonths.get(i);
             if (receipted < 0 || receipted > months) {
-                throw new IllegalArgumentException("/evidence/receiptedMonths/" + i + " must be from nil to the " + months
-                        + " months tenancy " + i + " runs in the year, but was " + receipted);
+                String field = "/evidence/receiptedMonths/" + i;
+                throw DraftEntryRefusal.ofMonths(receipted < 0 ? Reason.NEGATIVE : Reason.PROOF_BEYOND_CLAIM, field, months,
+                        field + " must be from nil to the " + months + " months tenancy " + i + " runs in the year");
             }
         }
         List<Journey> journeys = entered.leaveTravel();
@@ -69,22 +71,23 @@ public record EvidenceHeld(List<Integer> receiptedMonths, List<Money> journeyExp
 
     static void requireMatched(String evidence, int evidenced, String entries, int entered) {
         if (evidenced != 0 && evidenced != entered) {
-            throw new IllegalArgumentException(evidence + " holds " + evidenced + " but " + entries + " holds " + entered
+            throw DraftEntryRefusal.of(Reason.PROOF_NOT_MATCHED, evidence, evidence + " holds " + evidenced + " but " + entries + " holds " + entered
                     + "; it is matched to them by position, so it is empty or as long — remove an entry's evidence with it");
         }
     }
 
     static void requireWithin(String field, Money amount, Money bound, String what) {
         if (amount.isLessThan(Money.ZERO) || amount.isGreaterThan(bound)) {
-            throw new IllegalArgumentException(field + " must be from nil to " + bound + ", " + what + ", but was "
-                    + amount);
+            throw DraftEntryRefusal.ofAmount(amount.isLessThan(Money.ZERO) ? Reason.NEGATIVE : Reason.PROOF_BEYOND_CLAIM, field, bound,
+                    field + " must be from nil to " + what);
         }
     }
 
     private static Money paidUnder(List<QualifyingPayment> payments, ComponentCode code) {
         List<QualifyingPayment> under = payments.stream().filter(payment -> payment.code().equals(code)).toList();
         if (under.isEmpty()) {
-            throw new IllegalArgumentException("/evidence/qualifyingPayments/" + code + " is for a payment code no"
+            String field = "/evidence/qualifyingPayments/" + code;
+            throw DraftEntryRefusal.of(Reason.NOT_ENTERED, field, field + " is for a payment code no"
                     + " /entered/qualifyingPayments entry has");
         }
         return under.stream().map(QualifyingPayment::amount).reduce(Money.ZERO, Money::plus);

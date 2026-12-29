@@ -11,8 +11,10 @@ import com.thiru.wealthlens.tax.planning.profile.FamilyMemberRepository;
 import com.thiru.wealthlens.tax.planning.profile.TaxProfileReferenceService;
 import com.thiru.wealthlens.tax.planning.profile.TaxProfileService;
 import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -95,6 +97,8 @@ class DraftRevisionReplayTest {
         assertThatThrownBy(() -> draftService.inputsAt(EMAIL, DRAFT_ID, 1))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("This revision predates entry ids and cannot be shown exactly");
+        assertThat(RefusalFacts.of(() -> draftService.inputsAt(EMAIL, DRAFT_ID, 1)))
+                .isEqualTo(new DraftRefusal(DraftRefusal.Reason.REVISION_TOO_OLD, Optional.empty(), List.of()));
     }
 
     @Test

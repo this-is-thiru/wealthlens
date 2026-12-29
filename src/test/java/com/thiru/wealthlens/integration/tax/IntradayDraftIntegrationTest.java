@@ -181,6 +181,8 @@ class IntradayDraftIntegrationTest extends AbstractChargeAuditIntegrationTest {
         assertThat(json(old).get("detail").asString()).contains("had to be chosen by 2027-07-31", "furnished on 2027-08-01");
         assertThat(form.getStatusCode()).as(form.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(json(form).get("detail").asString()).contains("had to be chosen by 2027-07-31");
+        assertThat(json(old).at("/refusal/reason").asString()).isEqualTo("REGIME_CHOSEN_TOO_LATE");
+        assertThat(json(form).at("/refusal/reason").asString()).isEqualTo("REGIME_CHOSEN_TOO_LATE");
         assertThat(compute(draftId, "NEW_TAX_REGIME").getStatusCode()).isEqualTo(HttpStatus.OK);
 
         // When -- they say they filed on it
