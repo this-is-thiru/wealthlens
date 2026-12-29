@@ -2,6 +2,8 @@ package com.thiru.wealthlens.portfolio.trade.service;
 
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.trade.dto.PendingAnswerRefusal;
+import com.thiru.wealthlens.portfolio.trade.dto.PendingAnswerRefusal.Reason;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResponse;
@@ -19,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -115,7 +118,8 @@ public class PendingTradeService {
         boolean hasAction = request.corporateActionId() != null && !request.corporateActionId().isBlank();
         boolean hasCorrections = hasQtyOrPrice || hasAction;
         if (request.resolution() == PendingTradeResolution.RECORD_CORRECTED && !hasCorrections) {
-            throw new BadRequestException("RECORD_CORRECTED requires at least one correction (quantity, price or corporateActionId)");
+            throw PendingAnswerRefusal.of(Reason.NOTHING_CORRECTED,
+                    "RECORD_CORRECTED requires at least one correction (quantity, price or corporateActionId)");
         }
         if (request.resolution() != PendingTradeResolution.RECORD_CORRECTED && hasCorrections) {
             throw new BadRequestException("Corrections are only accepted with RECORD_CORRECTED");
@@ -130,19 +134,20 @@ public class PendingTradeService {
             throw new BadRequestException("Corrections are only accepted with RECORD_CORRECTED");
         }
         if (request.acceptedQuantity() == null || request.acceptedQuantity() < 0) {
-            throw new BadRequestException("A TENDER resolution needs an acceptedQuantity of zero or more");
+            throw PendingAnswerRefusal.of(Reason.ACCEPTED_SHARES_MISSING, "A TENDER resolution needs an acceptedQuantity of zero or more");
         }
     }
 
     private static void validateCorrectedValues(PendingTradeResolutionRequest request, boolean qtyOrPriceOnGroup) {
         if (request.quantity() != null && request.quantity() <= 0) {
-            throw new BadRequestException("Corrected quantity must be greater than zero");
+            throw PendingAnswerRefusal.of(Reason.QUANTITY_NOT_ABOVE_NIL, "Corrected quantity must be greater than zero");
         }
         if (request.price() != null && request.price() < 0) {
-            throw new BadRequestException("Corrected price cannot be negative");
+            throw PendingAnswerRefusal.of(Reason.PRICE_BELOW_NIL, "Corrected price cannot be negative");
         }
         if (qtyOrPriceOnGroup) {
-            throw new BadRequestException("Quantity or price overrides cannot be applied to a multi-row group; resolve each row individually");
+            throw PendingAnswerRefusal.of(Reason.CORRECTED_ONE_BY_ONE,
+                    "Quantity or price overrides cannot be applied to a multi-row group; resolve each row individually");
         }
     }
 
@@ -157,7 +162,7 @@ public class PendingTradeService {
         if (row.getResolution() == requested) {
             return true;
         }
-        throw new BadRequestException("Pending trade " + row.getId() + " was already resolved as " + row.getResolution()
+        throw PendingAnswerRefusal.of(Reason.ALREADY_ANSWERED, "Pending trade " + row.getId() + " was already resolved as " + row.getResolution()
                 + " (" + row.getStatus() + ") and cannot be resolved as " + requested);
     }
 
@@ -175,11 +180,12 @@ public class PendingTradeService {
                                 PendingReasonCode.WAITING_BEHIND, PendingReasonCode.INSIDE_TENDER_WINDOW,
                                 PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING,
                                 PendingReasonCode.UNKNOWN_INSTRUMENT, PendingReasonCode.REBUILD_REFUSED));
-        boolean hasEarlierAnswerable = openForKey.stream()
-                .anyMatch(other -> other.getReasonCode() != PendingReasonCode.WAITING_BEHIND);
-        boolean firstWaiting = !openForKey.isEmpty() && openForKey.getFirst().getId().equals(row.getId());
-        if (hasEarlierAnswerable || !firstWaiting) {
-            throw new BadRequestException("Pending trade " + row.getId() + " waits behind an earlier " + row.getStockCode()
+        Optional<PendingTradeEntity> answerFirst = openForKey.stream()
+                .filter(other -> other.getReasonCode() != PendingReasonCode.WAITING_BEHIND).findFirst()
+                .or(() -> openForKey.stream().findFirst());
+        if (answerFirst.isEmpty() || !answerFirst.get().getId().equals(row.getId())) {
+            throw PendingAnswerRefusal.waitsBehind(answerFirst.map(PendingTradeEntity::getId),
+                    "Pending trade " + row.getId() + " waits behind an earlier " + row.getStockCode()
                     + " row; resolve that one first");
         }
     }

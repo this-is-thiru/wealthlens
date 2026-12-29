@@ -101,6 +101,10 @@ class UnknownInstrumentIntegrationTest extends AbstractIntegrationTest {
         importFile(BrokerImportIntegrationTest.fyers(row("DELISTED", "02 May 2025, 10:00:00 AM", "BUY", "5.00", "10.00", "50.00", "1005")))
                 .expectStatus().isEqualTo(200).expectBody(String.class).value(answer -> assertThat(answer).contains("1 held"));
         String id = pendingTradeRepository.findAll().getFirst().getId();
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + id + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "RECORD")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("STOCK_NOT_KNOWN");
 
         // When
         client.post().uri("/api/v1/me/portfolio/pending-trades/" + id + "/resolution")

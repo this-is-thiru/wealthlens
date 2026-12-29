@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
+import com.thiru.wealthlens.portfolio.trade.dto.ShareEvidenceRefusal.Reason;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -12,7 +13,7 @@ public record ShareEvidence(@Valid Offer offer, @Valid AcquisitionHistory acquis
 
     public ShareEvidence {
         if ((offer == null) == (acquisition == null)) {
-            throw new IllegalArgumentException("Supply either the seller's offer or the acquisition history");
+            throw ShareEvidenceRefusal.of(Reason.OFFER_OR_HISTORY, "Supply either the seller's offer or the acquisition history");
         }
     }
 
@@ -21,7 +22,7 @@ public record ShareEvidence(@Valid Offer offer, @Valid AcquisitionHistory acquis
                         @NotNull LocalDate valuedOn, @NotNull @Positive BigDecimal valuePerUnitRupees) {
         public Offer {
             if (transferredOn != null && (!transferredOn.equals(valuedOn) || listedOn == null || !listedOn.isAfter(transferredOn))) {
-                throw new IllegalArgumentException("An IPO offer needs a transfer-day valuation and a later listing");
+                throw ShareEvidenceRefusal.of(Reason.OFFER_DAYS_DO_NOT_FIT, "An IPO offer needs a transfer-day valuation and a later listing");
             }
         }
     }
@@ -37,16 +38,17 @@ public record ShareEvidence(@Valid Offer offer, @Valid AcquisitionHistory acquis
         public AcquisitionHistory {
             if (choice == Choice.FAIR_MARKET_VALUE ? valuedOn == null || valuePerUnitRupees == null
                     : valuedOn != null || valuePerUnitRupees != null) {
-                throw new IllegalArgumentException("Supply a dated value only for the fair market value choice");
+                throw ShareEvidenceRefusal.of(Reason.VALUE_DOES_NOT_FIT_CHOICE, "Supply a dated value only for the fair market value choice");
             }
             if ((receivedOn == null) != (taxedOnReceipt == null)) {
-                throw new IllegalArgumentException("For a previous owner, state the recipient date and whether the receipt was taxed");
+                throw ShareEvidenceRefusal.of(Reason.RECEIPT_FACTS_MISSING,
+                        "For a previous owner, state the recipient date and whether the receipt was taxed");
             }
             if (Boolean.TRUE.equals(taxedOnReceipt)) {
-                throw new IllegalArgumentException("A taxed receipt requires a separate cost determination");
+                throw ShareEvidenceRefusal.of(Reason.TAXED_ON_RECEIPT, "A taxed receipt requires a separate cost determination");
             }
             if (receivedOn != null && acquiredOn != null && receivedOn.isBefore(acquiredOn)) {
-                throw new IllegalArgumentException("Receipt cannot precede the previous owner's acquisition");
+                throw ShareEvidenceRefusal.of(Reason.RECEIVED_BEFORE_ACQUIRED, "Receipt cannot precede the previous owner's acquisition");
             }
         }
     }

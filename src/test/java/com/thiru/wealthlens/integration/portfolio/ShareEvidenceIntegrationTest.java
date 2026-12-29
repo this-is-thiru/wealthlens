@@ -87,6 +87,10 @@ class ShareEvidenceIntegrationTest extends AbstractChargeAuditIntegrationTest {
                 "receivedOn", "2015-07-10", "taxedOnReceipt", false, "choice", "ACTUAL_COST"));
         assertThat(put(EMAIL, id, Map.of("acquisition", Map.of("acquiredOn", "2015-06-10",
                 "receivedOn", "2015-07-10", "taxedOnReceipt", true, "choice", "ACTUAL_COST"))).getStatusCode().value()).isEqualTo(400);
+        assertThat(refusal(id, Map.of("acquisition", Map.of("acquiredOn", "2015-06-10",
+                "receivedOn", "2015-07-11", "taxedOnReceipt", false, "choice", "ACTUAL_COST")))).isEqualTo("RECEIPT_DIFFERS_FROM_GIFT");
+        assertThat(refusal(id, Map.of("acquisition", Map.of("acquiredOn", "2015-06-11",
+                "receivedOn", "2015-07-10", "taxedOnReceipt", false, "choice", "ACTUAL_COST")))).isEqualTo("HISTORY_DIFFERS_FROM_CREDIT");
         assertThat(put(EMAIL, id, evidence).getStatusCode().value()).isEqualTo(200);
 
         // When
@@ -148,6 +152,49 @@ class ShareEvidenceIntegrationTest extends AbstractChargeAuditIntegrationTest {
         assertThat(json(answer).get("salesNotTraced").get(0).get("soldOn").asString()).isEqualTo("2025-06-02");
         assertThat(tradeOutcomeRepository.findAll()).filteredOn(sale -> sale.getSourceBuyEntryId() == null).singleElement()
                 .satisfies(sale -> assertThat(sale.getSellQuantity()).isEqualTo(4.0));
+    }
+
+    /** Bought 10 on 1 May 2000 and sold at 1,200 on 2 and 3 June 2025; the share is listed on 1 July 2025. */
+    @Test
+    void record_whenTheHistoryDoesNotFit_givesTheReasonAsACode() {
+        // Given
+        registerIsins("INFY");
+        recordTrades();
+        TradeOutcomeEntity sold = tradeOutcomeRepository.findAll().getFirst();
+        String buy = sold.getSourceBuyEntryId();
+        String sale = sold.getSourceSellTransactionId();
+        String day = sold.getSellDate().toString();
+
+        // When / Then — what the entry says otherwise
+        assertThat(refusal("no-such-entry", history(Map.of()))).isEqualTo("NOT_ON_FILE");
+        assertThat(refusal(buy, history(Map.of("acquiredOn", "2000-05-02")))).isEqualTo("HISTORY_DIFFERS_FROM_PURCHASE");
+        assertThat(refusal(buy, offer(day, day, 1000))).isEqualTo("OFFER_DIFFERS_FROM_SALE");
+        assertThat(refusal(sale, offer(day, day, 1201))).isEqualTo("VALUE_ABOVE_SALE_PRICE");
+
+        // When / Then — what the body says against itself
+        assertThat(refusal(buy, Map.of())).isEqualTo("OFFER_OR_HISTORY");
+        assertThat(refusal(sale, offer(day, "2025-06-10", 1000))).isEqualTo("OFFER_DAYS_DO_NOT_FIT");
+        assertThat(refusal(buy, history(Map.of("choice", "FAIR_MARKET_VALUE")))).isEqualTo("VALUE_DOES_NOT_FIT_CHOICE");
+        assertThat(refusal(buy, history(Map.of("receivedOn", "2001-05-01")))).isEqualTo("RECEIPT_FACTS_MISSING");
+        assertThat(refusal(buy, history(Map.of("receivedOn", "2001-05-01", "taxedOnReceipt", true)))).isEqualTo("TAXED_ON_RECEIPT");
+        assertThat(refusal(buy, history(Map.of("receivedOn", "2000-04-30", "taxedOnReceipt", false)))).isEqualTo("RECEIVED_BEFORE_ACQUIRED");
+    }
+
+    private static Map<String, Object> offer(String transferredOn, String valuedOn, int value) {
+        return Map.of("offer", Map.of("transferredOn", transferredOn, "listedOn", "2025-07-01", "listingExchange", "NSE", "valuedOn", valuedOn,
+                "valuePerUnitRupees", value));
+    }
+
+    private static Map<String, Object> history(Map<String, Object> changes) {
+        Map<String, Object> acquisition = new HashMap<>(Map.of("acquiredOn", "2000-05-01", "choice", "ACTUAL_COST"));
+        acquisition.putAll(changes);
+        return Map.of("acquisition", acquisition);
+    }
+
+    private String refusal(String id, Map<String, Object> body) {
+        ResponseEntity<String> refused = put(EMAIL, id, body);
+        assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(400);
+        return json(refused).at("/refusal/reason").asString();
     }
 
     private void sellOrBuyAtDestination(String side, String day) {
