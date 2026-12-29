@@ -4,6 +4,8 @@ import com.thiru.wealthlens.identity.auth.entity.UserDetail;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -16,6 +18,10 @@ public interface UserDetailsRepository extends JpaRepository<UserDetail, String>
     void deleteByEmail(String email);
 
     List<UserDetail> findByLastSignedInAtLessThanEqual(LocalDateTime cutoffUtc);
+
+    /** Those whose email holds {@code text}, which is in lower case, by email; an empty text keeps every one (W-877). */
+    @Query("SELECT u FROM UserDetail u WHERE LOCATE(:text, LOWER(u.email)) > 0 ORDER BY u.email")
+    Page<UserDetail> search(@Param("text") String text, Pageable pageable);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE UserDetail u SET u.lastSignedInAt = :atUtc WHERE u.email = :email")

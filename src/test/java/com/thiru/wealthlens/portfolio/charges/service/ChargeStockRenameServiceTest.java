@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
@@ -9,6 +10,8 @@ import com.thiru.wealthlens.portfolio.charges.engine.ChargeInstrumentResolver;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeInstrumentEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockMoveRefusal;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -51,6 +54,8 @@ class ChargeStockRenameServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("BARBEQUE cannot become UFBL: both have a charge profile starting [2025-04-01], and one would be lost;"
                         + " remove one before renaming");
+        assertThat(RefusalFacts.of(() -> chargeStockRenameService.refuseClash("BARBEQUE", "UFBL"))).isEqualTo(new StockMoveRefusal(
+                StockMoveRefusal.Reason.BOTH_HAVE_CHARGE_PROFILE, "BARBEQUE", "UFBL", List.of(), List.of(LocalDate.of(2025, 4, 1))));
     }
 
     @Test

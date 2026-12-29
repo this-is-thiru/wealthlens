@@ -4,9 +4,10 @@ import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
 import com.thiru.wealthlens.portfolio.instrument.dto.FundSharesRegistration;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentFundSharesRequest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentFundSharesResponse;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockFactRefusal;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockFactRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentFundSharesEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentFundSharesRepository;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -58,7 +59,7 @@ public class InstrumentFundSharesService {
             } else if (onFile.get().shares().equals(shares)) {
                 skipped.add(fund.describe());
             } else {
-                throw new BadRequestException(fund.describe() + " already holds " + onFile.get().shares()
+                throw StockFactRefusal.ofYear(Reason.ANOTHER_ON_FILE, fund, fund.describe() + " already holds " + onFile.get().shares()
                         + ", so it cannot hold " + shares + "; nothing was registered.");
             }
         }
@@ -99,12 +100,13 @@ public class InstrumentFundSharesService {
 
     private static FundShares sharesOf(InstrumentFundSharesRequest fund) {
         if (FinancialYear.ofLabel(fund.taxYear()).isEmpty()) {
-            throw new BadRequestException("taxYear is a tax year written as 2025-2026, not '" + fund.taxYear() + "': " + fund.stockCode());
+            throw StockFactRefusal.ofYear(Reason.TAX_YEAR_NOT_READ, fund,
+                    "taxYear is a tax year written as 2025-2026, not '" + fund.taxYear() + "': " + fund.stockCode());
         }
         try {
             return fund.shares();
         } catch (IllegalArgumentException outOfRange) {
-            throw new IllegalArgumentException(fund.describe() + ": " + outOfRange.getMessage(), outOfRange);
+            throw StockFactRefusal.ofYear(Reason.SHARE_OUT_OF_RANGE, fund, fund.describe() + ": " + outOfRange.getMessage());
         }
     }
 
@@ -112,7 +114,7 @@ public class InstrumentFundSharesService {
         Set<String> seen = new HashSet<>();
         for (InstrumentFundSharesRequest fund : funds) {
             if (!seen.add(fund.describe())) {
-                throw new BadRequestException(fund.describe() + " is listed twice; nothing was registered.");
+                throw StockFactRefusal.ofYear(Reason.LISTED_TWICE, fund, fund.describe() + " is listed twice; nothing was registered.");
             }
         }
     }

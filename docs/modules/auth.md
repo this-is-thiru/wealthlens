@@ -42,6 +42,7 @@ server, configured here.
 | `POST /api/v1/public/auth/token/refresh` | public | `RefreshRequest` (`refresh_token`) → `RefreshResponse` | `AuthController.java:58` – `:62` |
 | `POST /api/v1/public/auth/logout` | public | `RefreshRequest` → 204 | `AuthController.java:64` – `:69` |
 | `PUT /api/v1/me/auth/password` | me | `PasswordChangeRequest` (password, `newPassword`; the token names the caller, W-380c) → 204, no body (W-380e) | `controller/PasswordController.java:23` – `:28`; `AuthService.java:67` – `:85` |
+| `GET /api/v1/admin/auth/accounts?search=` | admin | → a page of `RegisteredAccount`, by email: `email`, `lastSignedInAt`, `waitingForErasure`; `search` keeps those whose email contains it, whatever its case (W-877) | `controller/AccountAdminController.java`; `service/RegisteredUserDirectory.java` |
 
 **`LoginResponse`** (`dto/LoginResponse.java:10` – `:22`):
 - `access_token` and `expires_in` (900);

@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.instrument.dto.StockCodeFold;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockMoveRefusal;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentFundSharesEntity;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentValuationEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentFundSharesRepository;
@@ -162,13 +163,15 @@ public class StockRenameService {
         Set<String> years = taxYears(stockCode);
         years.retainAll(taxYears(toStockCode));
         if (!years.isEmpty()) {
-            throw new IllegalArgumentException(stockCode + " cannot become " + toStockCode + ": both have fund shares for " + years
+            throw StockMoveRefusal.ofYears(stockCode, toStockCode, years,
+                    stockCode + " cannot become " + toStockCode + ": both have fund shares for " + years
                     + ", and one would be lost; remove one before renaming");
         }
         Set<LocalDate> days = valuedOn(stockCode);
         days.retainAll(valuedOn(toStockCode));
         if (!days.isEmpty()) {
-            throw new IllegalArgumentException(stockCode + " cannot become " + toStockCode + ": both have a value for " + days
+            throw StockMoveRefusal.ofDays(StockMoveRefusal.Reason.BOTH_HAVE_VALUE, stockCode, toStockCode, days,
+                    stockCode + " cannot become " + toStockCode + ": both have a value for " + days
                     + ", and one would be lost; remove one before renaming");
         }
     }

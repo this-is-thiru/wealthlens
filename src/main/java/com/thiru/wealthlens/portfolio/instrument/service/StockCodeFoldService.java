@@ -3,6 +3,8 @@ package com.thiru.wealthlens.portfolio.instrument.service;
 import com.thiru.wealthlens.portfolio.event.service.StockCodeReferences;
 import com.thiru.wealthlens.portfolio.instrument.dto.StockCodeFold;
 import com.thiru.wealthlens.portfolio.instrument.dto.StockCodeFoldRequest;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockMoveRefusal;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockMoveRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
 import java.util.Optional;
@@ -29,7 +31,7 @@ public class StockCodeFoldService {
     public StockCodeFold fold(String stockCode, StockCodeFoldRequest request) {
         String toStockCode = request.toStockCode();
         if (stockCode.equals(toStockCode)) {
-            throw new IllegalArgumentException(stockCode + " cannot be folded into itself");
+            throw StockMoveRefusal.of(Reason.SAME_STOCK, stockCode, toStockCode, stockCode + " cannot be folded into itself");
         }
         refuseTwoIsins(stockCode, toStockCode);
         StockCodeFold moved = stockRenameService.move(stockCode, toStockCode, request.toStockName(), Optional.empty());
@@ -42,7 +44,8 @@ public class StockCodeFoldService {
     private void refuseTwoIsins(String stockCode, String toStockCode) {
         if (!instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, stockCode).isEmpty()
                 && !instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, toStockCode).isEmpty()) {
-            throw new IllegalArgumentException(stockCode + " cannot be folded into " + toStockCode + ": both have an ISIN registered,"
+            throw StockMoveRefusal.of(Reason.BOTH_HAVE_ISIN, stockCode, toStockCode,
+                    stockCode + " cannot be folded into " + toStockCode + ": both have an ISIN registered,"
                     + " and the kept code would hold two; remove one before folding");
         }
     }

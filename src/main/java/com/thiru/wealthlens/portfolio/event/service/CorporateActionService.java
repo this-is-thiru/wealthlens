@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.portfolio.event.service;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionEntryRefusal;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionEntryRefusal.Reason;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionFilter;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult;
@@ -42,6 +44,7 @@ import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
@@ -85,6 +88,7 @@ public class CorporateActionService {
     /** New shares to shares held, as the market writes a bonus or demerger (W-313, W-381b). */
     private static final String WHOLE_RATIO = "[1-9][0-9]{0,8}:[1-9][0-9]{0,8}";
     private static final String PER_CENT_RATIO = "[0-9]{1,3}(\\.[0-9]{1,2})?:[0-9]{1,3}(\\.[0-9]{1,2})?";
+    private static final String DEMERGED_CODE = "demergerDetail.demergerStocks.stockCode";
     private static final long WHOLE_COST_HUNDREDTHS = 10_000;
 
     private final PortfolioService portfolioService;
@@ -1005,9 +1009,9 @@ public class CorporateActionService {
     }
 
     /** Codes match exactly everywhere, so a spaced one would name a stock apart from its clean twin (W-345). */
-    private static void refuseOuterSpace(String stockCode) {
+    private static void refuseOuterSpace(String field, String stockCode) {
         if (stockCode != null && !stockCode.equals(stockCode.strip())) {
-            throw new IllegalArgumentException("Stock code \"" + stockCode + "\" has a leading or trailing space; it would name a "
+            throw CorporateActionEntryRefusal.of(Reason.OUTER_SPACE, field, "Stock code \"" + stockCode + "\" has a leading or trailing space; it would name a "
                     + "stock apart from \"" + stockCode.strip() + "\"");
         }
     }
@@ -1015,31 +1019,31 @@ public class CorporateActionService {
     /** A tender (buyback) is bounded by its record date and window, and its Letter of Offer may give no ex-date (W-561). */
     private static void requireExDateUnlessTender(CorporateActionDto actionWrapper) {
         if (actionWrapper.getExDate() == null && !CorporateActionType.TENDER_ACTIONS.contains(actionWrapper.getType())) {
-            throw new IllegalArgumentException("Ex date is invalid");
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "exDate", "Ex date is invalid");
         }
     }
 
     private void validateCorporateActionData(CorporateActionDto actionWrapper) {
         if (actionWrapper == null) {
-            throw new IllegalArgumentException("Corporate action data is missing");
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "corporateAction", "Corporate action data is missing");
         }
         if (!StringUtils.hasText(actionWrapper.getStockCode())) {
-            throw new IllegalArgumentException("Stock code is missing");
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "stockCode", "Stock code is missing");
         }
-        refuseOuterSpace(actionWrapper.getStockCode());
-        refuseOuterSpace(actionWrapper.getToStockCode());
+        refuseOuterSpace("stockCode", actionWrapper.getStockCode());
+        refuseOuterSpace("toStockCode", actionWrapper.getToStockCode());
         CorporateActionDto.DemergerDetailDto demerger = actionWrapper.getDemergerDetail();
         if (demerger != null) {
-            refuseOuterSpace(demerger.mainStockCode());
+            refuseOuterSpace("demergerDetail.mainStockCode", demerger.mainStockCode());
             if (demerger.demergerStocks() != null) {
-                demerger.demergerStocks().forEach(stock -> refuseOuterSpace(stock.stockCode()));
+                demerger.demergerStocks().forEach(stock -> refuseOuterSpace(DEMERGED_CODE, stock.stockCode()));
             }
         }
         if (actionWrapper.getType() == null) {
-            throw new IllegalArgumentException("Invalid corporate action type");
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "type", "Invalid corporate action type");
         }
         if (actionWrapper.getRecordDate() == null) {
-            throw new IllegalArgumentException("Record date is invalid");
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "recordDate", "Record date is invalid");
         }
         requireExDateUnlessTender(actionWrapper);
 
@@ -1054,13 +1058,13 @@ public class CorporateActionService {
         }
         validateToIsin(actionWrapper.getType(), actionWrapper.getToIsin());
         if (actionWrapper.getType() == CorporateActionType.STOCK_SPLIT) {
-            SplitRatio.parse(actionWrapper.getRatio());
+            CorporateActionLegShapes.requireSplitRatio(actionWrapper.getRatio(), Optional.empty());
         }
     }
 
     private void validateIsinChangeData(String toIsin) {
         if (!StringUtils.hasText(toIsin)) {
-            throw new IllegalArgumentException("An ISIN change names the stock's new ISIN (toIsin), but none was given");
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "toIsin", "An ISIN change names the stock's new ISIN (toIsin), but none was given");
         }
     }
 
@@ -1070,55 +1074,64 @@ public class CorporateActionService {
             return;
         }
         if (!StringUtils.hasText(toIsin)) {
-            throw new IllegalArgumentException("toIsin is blank; omit it when the action does not issue a new ISIN");
+            throw CorporateActionEntryRefusal.of(Reason.BLANK, "toIsin", "toIsin is blank; omit it when the action does not issue a new ISIN");
         }
         switch (type) {
             case STOCK_SPLIT, DEMERGER, NAME_OR_SYMBOL_CHANGE, ISIN_CHANGE -> instrumentAliasService.requireValidIsin(toIsin);
-            default -> throw new IllegalArgumentException("A " + type + " does not issue a new ISIN (toIsin)");
+            default -> throw CorporateActionEntryRefusal.of(Reason.NOT_FOR_THIS_TYPE, "toIsin", "A " + type + " does not issue a new ISIN (toIsin)");
         }
     }
 
     /** A rename's new code and name are what every row moves to; a missing one would leave rows with no code or name. */
     private static void validateRenameData(String toStockCode, String toStockName) {
         if (!StringUtils.hasText(toStockCode)) {
-            throw new IllegalArgumentException("A name or symbol change names the stock's new code, but none was given");
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "toStockCode",
+                    "A name or symbol change names the stock's new code, but none was given");
         }
         if (!StringUtils.hasText(toStockName)) {
-            throw new IllegalArgumentException("A name or symbol change names the stock's new name, but none was given");
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "toStockName",
+                    "A name or symbol change names the stock's new name, but none was given");
         }
     }
 
     private void validateDemergerData(CorporateActionDto.DemergerDetailDto demergerDetail) {
         if (demergerDetail == null) {
-            throw new IllegalArgumentException("Demerger data is missing");
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "demergerDetail", "Demerger data is missing");
         }
         String demergerRatio = demergerDetail.demergerRatio();
-        if (demergerRatio == null || !demergerRatio.matches(WHOLE_RATIO)) {
-            throw new IllegalArgumentException("A demerger's ratio is new shares to shares held, two whole numbers above nil"
-                    + " such as 1:10, but it was " + Objects.requireNonNullElse(demergerRatio, "missing"));
-        }
+        requireDemergerRatio(demergerRatio);
         if (demergerDetail.demergerStocks() == null || demergerDetail.demergerStocks().isEmpty()) {
-            throw new IllegalArgumentException("A demerger names the stock it allots, but none was given");
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "demergerDetail.demergerStocks", "A demerger names the stock it allots, but none was given");
         }
         if (demergerRatio.split(":").length != demergerDetail.demergerStocks().size() + 1) {
-            throw new IllegalArgumentException("Demerger ratios must have one more element than the number of demerger stocks");
+            throw CorporateActionEntryRefusal.of(Reason.RATIO_PARTS_DIFFER, "demergerDetail.demergerRatio",
+                    "Demerger ratios must have one more element than the number of demerger stocks");
         }
         String demergerPriceRatio = demergerDetail.demergerPriceRatio();
         if (demergerPriceRatio == null) {
-            throw priceRatioRefused("missing");
+            throw priceRatioRefused(Reason.MISSING, "missing");
         }
         if (demergerPriceRatio.split(":").length != demergerRatio.split(":").length) {
-            throw new IllegalArgumentException("Demerger ratios and price ratios must have the same length");
+            throw CorporateActionEntryRefusal.of(Reason.RATIO_PARTS_DIFFER, "demergerDetail.demergerPriceRatio",
+                    "Demerger ratios and price ratios must have the same length");
         }
         requireWholeCost(demergerPriceRatio);
         for (CorporateActionDto.DemergerStockDto stock : demergerDetail.demergerStocks()) {
             if (stock.isin() != null) {
                 if (!StringUtils.hasText(stock.isin())) {
-                    throw new IllegalArgumentException("Demerged stock " + stock.stockCode()
+                    throw CorporateActionEntryRefusal.of(Reason.BLANK, "demergerDetail.demergerStocks.isin", "Demerged stock " + stock.stockCode()
                             + " has a blank isin; omit it when unknown");
                 }
                 instrumentAliasService.requireValidIsin(stock.isin());
             }
+        }
+    }
+
+    private static void requireDemergerRatio(String demergerRatio) {
+        if (demergerRatio == null || !demergerRatio.matches(WHOLE_RATIO)) {
+            throw CorporateActionEntryRefusal.of(demergerRatio == null ? Reason.MISSING : Reason.RATIO_NOT_READ, "demergerDetail.demergerRatio",
+                    "A demerger's ratio is new shares to shares held, two whole numbers above nil"
+                    + " such as 1:10, but it was " + Objects.requireNonNullElse(demergerRatio, "missing"));
         }
     }
 
@@ -1128,25 +1141,27 @@ public class CorporateActionService {
      */
     private static void requireWholeCost(String demergerPriceRatio) {
         if (!demergerPriceRatio.matches(PER_CENT_RATIO)) {
-            throw priceRatioRefused(demergerPriceRatio);
+            throw priceRatioRefused(Reason.COST_NOT_WHOLE, demergerPriceRatio);
         }
         String[] parts = demergerPriceRatio.split(":");
         long mainHundredths = Math.round(Double.parseDouble(parts[0]) * 100);
         long demergedHundredths = Math.round(Double.parseDouble(parts[1]) * 100);
         if (mainHundredths == 0 || demergedHundredths == 0 || mainHundredths + demergedHundredths != WHOLE_COST_HUNDREDTHS) {
-            throw priceRatioRefused(demergerPriceRatio);
+            throw priceRatioRefused(Reason.COST_NOT_WHOLE, demergerPriceRatio);
         }
     }
 
-    private static IllegalArgumentException priceRatioRefused(String given) {
-        return new IllegalArgumentException("A demerger's price ratio is the per cent of cost each company keeps, main first, such as"
+    private static ExplainedRefusalException priceRatioRefused(Reason reason, String given) {
+        return CorporateActionEntryRefusal.of(reason, "demergerDetail.demergerPriceRatio",
+                "A demerger's price ratio is the per cent of cost each company keeps, main first, such as"
                 + " 86.49:13.51, adding up to 100, but it was " + given);
     }
 
     private void validateBonusData(CorporateActionDto corporateActionDto) {
         String ratio = corporateActionDto.getRatio();
         if (ratio == null || !ratio.matches(WHOLE_RATIO)) {
-            throw new IllegalArgumentException("A bonus ratio is new shares to shares held, two whole numbers above nil such as 1:1,"
+            throw CorporateActionEntryRefusal.of(ratio == null ? Reason.MISSING : Reason.RATIO_NOT_READ, "ratio",
+                    "A bonus ratio is new shares to shares held, two whole numbers above nil such as 1:1,"
                     + " but it was " + Objects.requireNonNullElse(ratio, "missing"));
         }
     }

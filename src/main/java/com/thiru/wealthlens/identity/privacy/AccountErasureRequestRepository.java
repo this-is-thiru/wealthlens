@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.identity.privacy;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -17,6 +18,8 @@ public interface AccountErasureRequestRepository extends JpaRepository<AccountEr
     Optional<AccountErasureRequest> findFirstByEmailOrderByRequestedAtDesc(String email);
 
     Optional<AccountErasureRequest> findByEmailAndErasedAtIsNull(String email);
+
+    List<AccountErasureRequest> findByEmailInAndErasedAtIsNull(Collection<String> emails);
 
     List<AccountErasureRequest> findByErasedAtIsNullAndRequestedAtLessThanEqual(LocalDateTime requestedBy);
 
