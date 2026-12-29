@@ -258,6 +258,17 @@ public abstract class AbstractIntegrationTest {
         return userDetailsRepository.findByEmail(email).orElse(null);
     }
 
+    /** A login for each of {@code emails}: an admin's route that names a person refuses an email nobody has (W-873). */
+    protected void haveAccounts(String... emails) {
+        for (String email : emails) {
+            UserDetail user = new UserDetail();
+            user.setEmail(email);
+            user.setPassword("no test signs in with this");
+            user.setRoles("USER");
+            saveLogin(user);
+        }
+    }
+
     /** Saves a {@link UserDetail} into PostgreSQL (W-337c1). */
     protected UserDetail saveLogin(UserDetail user) {
         return userDetailsRepository.save(user);

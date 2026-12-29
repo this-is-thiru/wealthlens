@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.UnsupportedTenancy;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -44,9 +45,34 @@ public record DraftDocumentChecklist(LocalDate asOf, String regime, int revision
      * @param state whether it is held
      * @param outstanding what is not yet evidenced, where the draft measures it
      * @param says what the state means and what would close it, in the year's words
+     * @param unsupportedTenancies the tenancies a landlord's missing particulars leave unsupported (W-876)
+     * @param unsupportedLoans the loans a lender's missing particulars leave unsupported (W-876)
      */
     public record Document(String name, String closedBy, String from, Optional<String> askFor, State state,
-            Optional<Outstanding> outstanding, String says) {
+            Optional<Outstanding> outstanding, String says, List<UnsupportedTenancy> unsupportedTenancies,
+            List<UnsupportedLoan> unsupportedLoans) {
+
+        public Document {
+            unsupportedTenancies = List.copyOf(unsupportedTenancies);
+            unsupportedLoans = List.copyOf(unsupportedLoans);
+        }
+    }
+
+    /**
+     * A home loan whose lenders' particulars are not all on file.
+     *
+     * @param houseId the id the draft gives its house
+     * @param loanId the id the draft gives it
+     */
+    public record UnsupportedLoan(String houseId, String loanId, LocalDate borrowedOn, LenderGap gap) {
+    }
+
+    /** What a loan lacks. */
+    public enum LenderGap {
+        /** No lender is linked to it. */
+        NOT_LINKED,
+        /** A lender linked to it lacks a name, an address or a PAN. */
+        PARTICULARS_NOT_ON_FILE
     }
 
     /** What a document's absence leaves unevidenced: rupees, or months of rent. */

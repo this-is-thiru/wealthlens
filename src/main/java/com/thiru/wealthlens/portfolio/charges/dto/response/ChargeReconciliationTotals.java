@@ -7,10 +7,11 @@ public record ChargeReconciliationTotals(
         double totalDelta,
         int comparableCount,
         int unresolvedCount,
+        int notEnteredCount,
         int transactionsWithoutComputation) {
 
     public static ChargeReconciliationTotals of(ChargeReconciliationResponse report) {
         return new ChargeReconciliationTotals(report.totalComputed(), report.totalEntered(), report.totalDelta(),
-                report.comparableCount(), report.unresolvedCount(), report.transactionsWithoutComputation());
+                report.comparableCount(), report.unresolvedCount(), report.notEnteredCount(), report.transactionsWithoutComputation());
     }
 }

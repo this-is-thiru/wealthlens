@@ -10,9 +10,11 @@ import com.thiru.wealthlens.tax.engine.input.HouseProperty;
 import com.thiru.wealthlens.tax.engine.input.HousingLoan;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.planning.assemble.EngineInputsAssembler;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.UnsupportedTenancy;
 import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.Document;
 import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.Outstanding;
 import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.State;
+import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.UnsupportedLoan;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.EvidenceHeld;
 import java.time.Clock;
@@ -84,8 +86,9 @@ public class DraftDocumentChecklistService {
         Map<String, String> sentences = taxLaw.evidenceSentences(inputs.taxYear());
         UnaryOperator<String> sentence = code -> Reading.sentenceOf(sentences, code);
         return new Reading(new EvidencedFacts(inputs.entered(), held, inputs.taxYear()),
-                particulars.landlordsLacking(inputs.entered(), inputs.taxYear().endsOn(), sentence),
-                particulars.lendersLacking(inputs.entered(), sentence), asked, certificatesHeld(inputs), sentences);
+                new Lacking<>(particulars.unsupportedTenancies(inputs.entered(), inputs.taxYear().endsOn()),
+                        particulars.landlordsLacking(inputs.entered(), inputs.taxYear().endsOn(), sentence)),
+                new Lacking<>(particulars.unsupportedLoans(inputs.entered()), particulars.lendersLacking(inputs.entered(), sentence)), asked, certificatesHeld(inputs), sentences);
     }
 
     private static Document document(ClaimPlaybook playbook, ClaimPlaybook.Evidence item, Reading reading) {
@@ -93,7 +96,7 @@ public class DraftDocumentChecklistService {
                 .filter(request -> request.whom().equals(item.from())).map(ClaimPlaybook.Request::askFor).findFirst();
         Reading.Read read = reading.of(item.recordedAs(), playbook.rule());
         return new Document(item.name(), item.closedBy(), item.from(), askFor, read.state(), read.outstanding(),
-                read.says());
+                read.says(), read.unsupportedTenancies(), read.unsupportedLoans());
     }
 
     private static boolean certificatesHeld(EngineInputs inputs) {
@@ -102,17 +105,31 @@ public class DraftDocumentChecklistService {
     }
 
     /**
+     * What lacks another party's particulars.
+     *
+     * @param entries the tenancies or the loans, none when all have them
+     * @param sentences one for each of them
+     */
+    record Lacking<T>(List<T> entries, List<String> sentences) {
+    }
+
+    /**
      * What the draft shows for each record the catalogue names, by its name: the catalogue's type is inside the engine,
      * so a name this does not read is refused rather than shown as held ({@code DraftDocumentChecklistServiceTest}
      * holds every name the catalogue can give to a case here).
      *
-     * @param landlordsLacking a sentence for each tenancy lacking its own landlords' particulars; none when all have them
-     * @param lendersLacking a sentence for each loan lacking its own lenders' particulars; none when all have them
+     * @param landlordsLacking the tenancies lacking their own landlords' particulars
+     * @param lendersLacking the loans lacking their own lenders' particulars
      */
-    record Reading(EvidencedFacts facts, List<String> landlordsLacking, List<String> lendersLacking, Set<String> asked,
-            boolean certificatesHeld, Map<String, String> sentences) {
+    record Reading(EvidencedFacts facts, Lacking<UnsupportedTenancy> landlordsLacking, Lacking<UnsupportedLoan> lendersLacking,
+            Set<String> asked, boolean certificatesHeld, Map<String, String> sentences) {
 
-        record Read(State state, Optional<Outstanding> outstanding, String says) {
+        record Read(State state, Optional<Outstanding> outstanding, String says, List<UnsupportedTenancy> unsupportedTenancies,
+                List<UnsupportedLoan> unsupportedLoans) {
+
+            Read(State state, Optional<Outstanding> outstanding, String says) {
+                this(state, outstanding, says, List.of(), List.of());
+            }
         }
 
         Read of(String record, String rule) {
@@ -123,9 +140,10 @@ public class DraftDocumentChecklistService {
                 case "HEALTH_PAYMENT", "DONATION", "DEPENDANT_SUPPORT" ->
                         amount(facts.chapterViiiNotEvidenced(EvidenceKind.valueOf(record)), record);
                 case "LANDLORD_PARTICULARS" -> asked.contains(rule)
-                        ? particulars(landlordsLacking, "LANDLORD_ON_FILE")
+                        ? particulars(landlordsLacking.sentences(), "LANDLORD_ON_FILE", landlordsLacking.entries(), List.of())
                         : new Read(State.NOT_ASKED, Optional.empty(), sentence("LANDLORD_NOT_ASKED"));
-                case "LENDER_PARTICULARS" -> particulars(lendersLacking, "LENDER_ON_FILE");
+                case "LENDER_PARTICULARS" ->
+                        particulars(lendersLacking.sentences(), "LENDER_ON_FILE", List.of(), lendersLacking.entries());
                 case "LENDER_CERTIFICATE" ->
                         onFile(certificatesHeld, "LENDER_CERTIFICATE_HELD", "LENDER_CERTIFICATE_NOT_HELD");
                 case "NOT_RECORDED" -> new Read(State.NOT_RECORDED, Optional.empty(), sentence("NOT_RECORDED"));
@@ -150,9 +168,10 @@ public class DraftDocumentChecklistService {
                     sentence(record).replace("{amount}", notEvidenced.inIndianNotation()));
         }
 
-        private Read particulars(List<String> lacking, String heldSentence) {
+        private Read particulars(List<String> lacking, String heldSentence, List<UnsupportedTenancy> tenancies,
+                List<UnsupportedLoan> loans) {
             return lacking.isEmpty() ? new Read(State.HELD, Optional.empty(), sentence(heldSentence))
-                    : new Read(State.NOT_HELD, Optional.empty(), String.join(" ", lacking));
+                    : new Read(State.NOT_HELD, Optional.empty(), String.join(" ", lacking), tenancies, loans);
         }
 
         private Read onFile(boolean held, String heldSentence, String notHeldSentence) {

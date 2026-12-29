@@ -73,6 +73,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
@@ -1104,7 +1105,6 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         assertThat(scheduleRepository.findByScheduleCode("IT_EQ_SPOOF_2026")).isEmpty();
     }
 
-
     // ------------------------------------------------------- Phase B — reconciliation
 
     /**
@@ -1187,6 +1187,32 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         assertThat(gaps.getBody()).contains("txn-old").doesNotContain("txn-1").contains("\"totalElements\":1");
     }
 
+    /** W-872, W-874: an admin reads one person's comparison as that person does, a trade with no charge entered apart from the rest. */
+    @Test
+    void reconciliationAdminEndpoints_whenOnePersonIsNamed_answerWhatThatPersonReads() {
+        // Given — one trade entered 5 rupees below the engine's figure, and one stored with no charge, as a broker's file leaves it
+        haveAccounts(EMAIL);
+        registerIsins("INFY");
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Infosys Ltd' WHERE stock_code = 'INFY'");
+        ChargeComputation computation = userChargeService.computeAndRecord(sell("txn-1", "INFY", HOLDER, TRADE_DATE));
+        saveTransaction(transaction("txn-1", computation.total() - 5.00));
+        userChargeService.computeAndRecord(sell("txn-imported", "INFY", HOLDER, TRADE_DATE.plusDays(1)));
+        saveTransaction(transaction("txn-imported", 0));
+        String mine = "/api/v1/me/charges/user-charges/reconciliation";
+        String theirs = "/api/v1/admin/charges/user-charges/users/" + EMAIL + "/reconciliation";
+
+        // When
+        String totals = get(theirs + "/totals", adminToken()).getBody();
+        String rows = get(theirs + "/rows", adminToken()).getBody();
+        String different = get(theirs + "/rows?only=DIFFERENT&size=1", adminToken()).getBody();
+
+        // Then
+        assertThat(totals).isEqualTo(get(mine + "/totals", token(EMAIL)).getBody())
+                .contains("\"totalDelta\":5.0").contains("\"comparableCount\":1").contains("\"notEnteredCount\":1").doesNotContain("rows");
+        assertThat(rows).isEqualTo(get(mine + "/rows", token(EMAIL)).getBody()).contains("\"totalElements\":2").contains("\"stockName\":\"Infosys Ltd\"");
+        assertThat(different).contains("txn-1").doesNotContain("txn-imported").contains("\"totalElements\":1");
+    }
+
     @Test
     void reconciliationEndpoint_refusesAnUnauthenticatedRequest() {
         // When
@@ -1195,7 +1221,6 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.getStatusCode().value()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
     }
-
 
     // ------------------------------------------------------------------- harness
 
@@ -1221,7 +1246,6 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         if (token != null) {
             headers.setBearerAuth(token);
         }
-
 
         return exchange(
                 URI.create(serverUrl + path),

@@ -28,6 +28,7 @@ class HoldingRebuildConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheTradedIsin() {
+        haveAccounts(EMAIL);
         registerIsins("INFY");
     }
 

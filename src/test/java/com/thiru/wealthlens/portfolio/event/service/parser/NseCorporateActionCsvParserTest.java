@@ -3,13 +3,17 @@ package com.thiru.wealthlens.portfolio.event.service.parser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.portfolio.event.dto.ExchangeFileRefusal;
+import com.thiru.wealthlens.portfolio.event.dto.ExchangeFileRefusal.Reason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActionParser.ParsedCsv;
 import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActionParser.ParsedRow;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -231,5 +235,34 @@ class NseCorporateActionCsvParserTest {
                 .hasMessageContaining("Row 2")
                 .hasMessageContaining("ISIN")
                 .hasMessageContaining("BAD");
+    }
+
+    /** W-875: each refusal's facts, the row as a spreadsheet numbers it and the column by NSE's own name. */
+    @Test
+    void parse_whenTheFileIsRefused_givesTheReasonAndTheCell() {
+        // Given
+        String header = "SYMBOL,PURPOSE,EX-DATE,ISIN\n";
+        byte[] notText = {'S', (byte) 0xFF, (byte) 0xFE};
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> parse("\n \n"))).isEqualTo(whole(Reason.NOTHING_IN_FILE));
+        assertThat(RefusalFacts.of(() -> parse("SYMBOL,PURPOSE\nACME,Bonus 1:1\n"))).isEqualTo(whole(Reason.NOT_THIS_EXCHANGES_FILE));
+        assertThat(RefusalFacts.of(() -> parse("SYMBOL,SYMBOL,PURPOSE,EX-DATE\n"))).isEqualTo(whole(Reason.NOT_THIS_EXCHANGES_FILE));
+        assertThat(RefusalFacts.of(() -> parser.parse(new ByteArrayInputStream(notText)))).isEqualTo(whole(Reason.NOT_THIS_EXCHANGES_FILE));
+        assertThat(RefusalFacts.of(() -> parse(header + "ACME,Bonus 1:1\n"))).isEqualTo(cell(2, null));
+        assertThat(RefusalFacts.of(() -> parse(header + "ACME,\"Bonus 1:1,10-May-2025,\n"))).isEqualTo(cell(2, null));
+        assertThat(RefusalFacts.of(() -> parse(header + "ACME,\"Bonus\" 1:1,10-May-2025,\n"))).isEqualTo(cell(2, null));
+        assertThat(RefusalFacts.of(() -> parse(header + "ACME,Bonus \"1:1\",10-May-2025,\n"))).isEqualTo(cell(2, null));
+        assertThat(RefusalFacts.of(() -> parse(header + "\nACME,,10-May-2025,\n"))).isEqualTo(cell(3, "PURPOSE"));
+        assertThat(RefusalFacts.of(() -> parse(header + "ACME,Bonus 1:1,not-a-date,\n"))).isEqualTo(cell(2, "EX-DATE"));
+        assertThat(RefusalFacts.of(() -> parse(header + "ACME,Bonus 1:1,10-May-2025,BAD\n"))).isEqualTo(cell(2, "ISIN"));
+    }
+
+    private static ExchangeFileRefusal whole(Reason reason) {
+        return new ExchangeFileRefusal(reason, Optional.empty(), Optional.empty());
+    }
+
+    private static ExchangeFileRefusal cell(int row, String column) {
+        return new ExchangeFileRefusal(Reason.ROW_NOT_READ, Optional.of(row), Optional.ofNullable(column));
     }
 }

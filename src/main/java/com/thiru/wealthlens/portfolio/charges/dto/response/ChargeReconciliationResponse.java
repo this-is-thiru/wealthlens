@@ -7,6 +7,11 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * What the engine worked out against what was entered, trade by trade.
+ *
+ * @param notEnteredCount the priced trades with no charge entered, which no total counts (W-872)
+ */
 public record ChargeReconciliationResponse(
         List<Row> rows,
         double totalComputed,
@@ -14,11 +19,17 @@ public record ChargeReconciliationResponse(
         double totalDelta,
         int comparableCount,
         int unresolvedCount,
+        int notEnteredCount,
         int transactionsWithoutComputation) {
 
+    /**
+     * @param stockName the stock's name on file, null when it has none (W-874)
+     * @param entered the charge entered, null when none was: a file that brings no charge, or a trade no longer on file
+     */
     public record Row(
             String transactionId,
             String stockCode,
+            String stockName,
             LocalDate transactionDate,
             BrokerName brokerName,
             AssetType assetType,

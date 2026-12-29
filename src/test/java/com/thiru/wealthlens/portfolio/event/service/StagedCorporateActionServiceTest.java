@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionRefusal;
+import com.thiru.wealthlens.portfolio.event.dto.ExchangeFileRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionResponse;
 import com.thiru.wealthlens.portfolio.event.dto.StagedSourceKey;
@@ -467,6 +468,10 @@ class StagedCorporateActionServiceTest {
         assertThatThrownBy(() -> service.importCsv("LSE", file("SYMBOL,PURPOSE,EX-DATE\nACME,Bonus 1:1,10-May-2025\n"), true))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("not one of").hasMessageContaining("BSE")
                 .hasMessageContaining("NSE");
+        assertThat(RefusalFacts.of(() -> service.importCsv("LSE", file(""), true)))
+                .isEqualTo(new ExchangeFileRefusal(ExchangeFileRefusal.Reason.EXCHANGE_NOT_KNOWN, Optional.empty(), Optional.empty()));
+        assertThat(RefusalFacts.of(() -> service.importCsv(" ", file(""), true)))
+                .isEqualTo(new ExchangeFileRefusal(ExchangeFileRefusal.Reason.EXCHANGE_NEEDED, Optional.empty(), Optional.empty()));
         verifyNoInteractions(stagedCorporateActionRepository, heldInstrumentsLookup);
     }
 }

@@ -55,6 +55,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
 
     @BeforeEach
     void registerTheTradedIsins() {
+        haveAccounts(EMAIL);
         registerIsins("INFY", "TCS", "HDFCBANK", "PARENTCO", "MAINCO", "CHILDCO");
     }
 

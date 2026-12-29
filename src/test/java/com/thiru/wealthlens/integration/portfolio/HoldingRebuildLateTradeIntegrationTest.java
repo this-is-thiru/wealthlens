@@ -35,6 +35,7 @@ class HoldingRebuildLateTradeIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheTradedIsins() {
+        haveAccounts(EMAIL);
         registerIsins("INFY");
     }
 

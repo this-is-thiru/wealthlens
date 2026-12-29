@@ -88,8 +88,8 @@ public class UserChargesController {
      * <p>A V2 buy's lot costs the computed total when the engine has a figure, else the charges entered,
      * so a delta here is a difference in what a lot cost; this is where the two are compared.
      *
-     * <p>Rows the engine could not price, and rows whose transaction is gone, are listed with a note
-     * and left out of the totals. Subtracting either produces a figure that reads as a defect and is
+     * <p>Rows the engine could not price, rows whose transaction is gone, and rows with no charge entered are listed
+     * with a note and left out of the totals. Subtracting any of them produces a figure that reads as a defect and is
      * not one.
      */
     @GetMapping("/reconciliation")

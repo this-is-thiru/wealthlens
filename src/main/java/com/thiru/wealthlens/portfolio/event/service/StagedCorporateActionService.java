@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.event.service;
 
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionRefusal;
+import com.thiru.wealthlens.portfolio.event.dto.ExchangeFileRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionResponse;
 import com.thiru.wealthlens.portfolio.event.dto.StagedSourceKey;
@@ -18,7 +19,6 @@ import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActi
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.instrument.service.RegisteredAliases;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -78,10 +78,10 @@ public class StagedCorporateActionService {
     public StagedCorporateActionImportResult importCsv(String exchange, MultipartFile file, boolean heldOnly) {
         String normalized = exchange == null ? "" : exchange.strip().toUpperCase(Locale.ROOT);
         if (normalized.isEmpty()) {
-            throw new BadRequestException("Exchange is missing; it is one of " + supportedExchanges());
+            throw ExchangeFileRefusal.of(ExchangeFileRefusal.Reason.EXCHANGE_NEEDED, "Exchange is missing; it is one of " + supportedExchanges());
         }
         ExchangeCorporateActionParser parser = parsers.stream().filter(candidate -> candidate.exchange().equals(normalized))
-                .findFirst().orElseThrow(() -> new BadRequestException("Exchange \"" + exchange + "\" is not one of "
+                .findFirst().orElseThrow(() -> ExchangeFileRefusal.of(ExchangeFileRefusal.Reason.EXCHANGE_NOT_KNOWN, "Exchange \"" + exchange + "\" is not one of "
                         + supportedExchanges()));
         ParsedCsv csv = parse(parser, file);
         HeldInstruments held = heldInstrumentsLookup.held();
