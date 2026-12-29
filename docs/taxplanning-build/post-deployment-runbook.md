@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. The current release is `m1.105` (master dac63886e), at Flyway v86; it needs no SQL and no migration.
+hosted. The current release is `m1.107` (master fbe3e227d), at Flyway v86; it needs no SQL and no migration.
 
 | § | What | When |
 |---|---|---|
@@ -174,13 +174,12 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `dac63886e`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `fbe3e227d`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-855 to W-858: reasons as codes for a refused trade, answer to a waiting trade, unlisted share history and salary sheet | A, `m1.123` | none | nothing |
-| W-847 to W-849, W-870, W-871: facts on missing proof, reasons as codes, a wrong yearly return corrected | B, `m1.75` | none | nothing |
+| None yet | | | |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -927,3 +926,5 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-29 | dev | start `m1.104` (247ee6315; PRs #230 to #237: W-808 to W-829, W-837 to W-846; no migration, no SQL), `deploy-m1.104.sh` | session B, on the owner's word | dump `dev-pre-m1.104.dump` 1628449 B; v86 → v86; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before — OK |
 | 2026-12-29 | staging, prod | `m1.104` (247ee6315; PRs #230 to #237: W-808 to W-829, W-837 to W-846; no migration, no SQL), marked as released | session B, on the owner's word | Not started there: nothing in a database changes, so the owner had it marked as released. Rehearsed twice on a local copy of prod, OK. Staging's run was stopped before its start, after a dump (`staging-pre-m1.104.dump`, 949425 B) and reads; §1.92 not run |
 | 2026-12-29 | dev, staging, prod | `m1.105` (dac63886e; PR #238: W-850 to W-854; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so the owner had it marked as released. Not rehearsed; checks of PR #238 green, and no file under `src/main/resources` differs from `m1.103` |
+| 2026-12-29 | dev, staging, prod | `m1.106` (a812ab802; PR #240: W-855 to W-858; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #240 green, and no file under `src/main/resources` differs from `m1.105` |
+| 2026-12-29 | dev, staging, prod | `m1.107` (fbe3e227d; PR #239: W-847 to W-849, W-870, W-871; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #239 green, and no file under `src/main/resources` differs from `m1.106`; §1.92 not run |
