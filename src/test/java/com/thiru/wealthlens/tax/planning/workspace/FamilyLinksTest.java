@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -49,6 +50,8 @@ class FamilyLinksTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("/entered/healthPayments/0/familyMembers/0 names a family member by position; send the member's id"
                         + " from GET /api/v1/me/tax/profiles/p1/family-members");
+        assertThat(RefusalFacts.of(() -> FamilyLinks.requireNamed(named, Set.of("asha"), "p1")))
+                .isEqualTo(DraftEntryRefusal.at(DraftEntryRefusal.Reason.NAMED_BY_PLACE, "/entered/healthPayments/0/familyMembers/0"));
     }
 
     @Test
@@ -69,5 +72,7 @@ class FamilyLinksTest {
         assertThatThrownBy(() -> FamilyLinks.requireNamed(named, Set.of("asha"), "p1"))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("/entered/healthPayments/0/familyMembers/0 names family member bala, which is not in the profile's family");
+        assertThat(RefusalFacts.of(() -> FamilyLinks.requireNamed(named, Set.of("asha"), "p1")))
+                .isEqualTo(DraftEntryRefusal.at(DraftEntryRefusal.Reason.NOT_IN_PROFILE, "/entered/healthPayments/0/familyMembers/0"));
     }
 }

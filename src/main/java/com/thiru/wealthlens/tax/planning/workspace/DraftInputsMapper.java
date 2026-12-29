@@ -2,13 +2,14 @@ package com.thiru.wealthlens.tax.planning.workspace;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.tax.engine.input.Declaration;
 import com.thiru.wealthlens.tax.engine.input.FairMarketValueBasis;
 import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
 import com.thiru.wealthlens.tax.engine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
+import com.thiru.wealthlens.tax.planning.workspace.DraftEntryRefusal.Reason;
 import java.util.List;
 import java.util.stream.Collectors;
 import tools.jackson.core.JacksonException;
@@ -16,6 +17,8 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.KeyDeserializer;
+import tools.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.node.ObjectNode;
@@ -140,10 +143,23 @@ final class DraftInputsMapper {
         try {
             return bind(tree);
         } catch (JacksonException e) {
-            throw new BadRequestException("The draft's inputs do not fit at /" + e.getPath().stream()
+            String at = "/" + e.getPath().stream()
                     .map(reference -> reference.getPropertyName() != null ? reference.getPropertyName()
                             : String.valueOf(reference.getIndex()))
-                    .collect(Collectors.joining("/")));
+                    .collect(Collectors.joining("/"));
+            throw new ExplainedRefusalException("The draft's inputs do not fit at " + at, whyNot(e, at));
         }
+    }
+
+    /** A check with a reason of its own names its field from the entry it checks, whose path only the binding knows. */
+    private static DraftEntryRefusal whyNot(JacksonException e, String at) {
+        if (e.getCause() instanceof ExplainedRefusalException explained && explained.getFacts() instanceof DraftEntryRefusal own) {
+            return DraftEntryRefusal.at(own.reason(), at + own.at());
+        }
+        return DraftEntryRefusal.at(switch (e) {
+            case UnrecognizedPropertyException _ -> Reason.FIELD_NOT_KNOWN;
+            case MismatchedInputException _ -> Reason.VALUE_NOT_READ;
+            default -> Reason.ENTRY_BREAKS_A_RULE;
+        }, at);
     }
 }

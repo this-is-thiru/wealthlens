@@ -13,7 +13,6 @@ import java.time.DateTimeException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.log4j.Log4j2;
@@ -70,15 +69,22 @@ public class AssetRequestParserImpl implements ExcelParser {
         }
     }
 
+    /** Heading <i>i</i> is column <i>i</i>'s: a spreadsheet program writes no cell for an empty one, which a cell iterator skips (W-868). */
     private static List<String> extractHeaders(Row row) {
-        Iterator<Cell> cellIterator = row.cellIterator();
-
         List<String> fileHeaders = new ArrayList<>();
-        while (cellIterator.hasNext()) {
-            Cell cell = cellIterator.next();
-            fileHeaders.add(cell.getStringCellValue());
+        for (int column = 0; column < row.getLastCellNum(); column++) {
+            fileHeaders.add(heading(row.getCell(column)));
         }
         return fileHeaders;
+    }
+
+    /** Empty for a cell with no heading. A number is kept as text: like any word we do not know, its column is not read. */
+    private static String heading(Cell cell) {
+        if (isEmpty(cell)) {
+            return "";
+        }
+        CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
+        return type == CellType.STRING ? cell.getStringCellValue() : cell.toString();
     }
 
     /** A row a spreadsheet keeps after the data, formatted but empty, is not a trade (W-276 C2a). */
@@ -103,7 +109,7 @@ public class AssetRequestParserImpl implements ExcelParser {
      */
     private static Map<String, CellDetail> extractRow(int rowNumber, Row row, List<String> fileHeaders,
                                                       Map<String, ExcelDataType> dataTypeMap) {
-        refuseValuesUnderNoHeader(rowNumber, row, fileHeaders.size());
+        refuseValuesUnderNoHeader(rowNumber, row, fileHeaders);
         Map<String, CellDetail> record = new HashMap<>();
         for (int column = 0; column < fileHeaders.size(); column++) {
             String header = fileHeaders.get(column);
@@ -113,9 +119,10 @@ public class AssetRequestParserImpl implements ExcelParser {
         return record;
     }
 
-    private static void refuseValuesUnderNoHeader(int rowNumber, Row row, int headerCount) {
+    private static void refuseValuesUnderNoHeader(int rowNumber, Row row, List<String> fileHeaders) {
         for (Cell cell : row) {
-            if (cell.getColumnIndex() >= headerCount && !isEmpty(cell)) {
+            boolean headed = cell.getColumnIndex() < fileHeaders.size() && !fileHeaders.get(cell.getColumnIndex()).isEmpty();
+            if (!headed && !isEmpty(cell)) {
                 throw SheetRefusal.atCell(Reason.VALUE_WITHOUT_HEADER, rowNumber, CellReference.convertNumToColString(cell.getColumnIndex()),
                         "Row " + rowNumber + " has a value in column " + (cell.getColumnIndex() + 1)
                         + ", which has no header");

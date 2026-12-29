@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.planning.workspace;
 
+import com.thiru.wealthlens.tax.planning.workspace.DraftEntryRefusal.Reason;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -298,10 +299,10 @@ public final class DraftEntryIds {
         for (int i = 0; i < entries.size(); i++) {
             String id = text(entries.get(i).get("id"));
             if (id == null || id.isBlank()) {
-                throw new IllegalArgumentException(at + "/" + i + "/id must not be blank");
+                throw DraftEntryRefusal.of(Reason.VALUE_MISSING, at + "/" + i + "/id", at + "/" + i + "/id must not be blank");
             }
             if (!seen.add(id)) {
-                throw new IllegalArgumentException(at + "/" + i + "/id " + id + " is also the id of an earlier entry");
+                throw DraftEntryRefusal.of(Reason.ID_REPEATED, at + "/" + i + "/id", at + "/" + i + "/id " + id + " is also the id of an earlier entry");
             }
             ids.add(id);
         }
@@ -314,7 +315,7 @@ public final class DraftEntryIds {
             return;
         }
         if (!name.isString() || name.asString().isBlank() || name.asString().length() > LONGEST_NAME) {
-            throw new IllegalArgumentException(at + " must be text of 1 to " + LONGEST_NAME + " characters, or absent");
+            throw DraftEntryRefusal.of(Reason.NAME_NOT_SHORT_TEXT, at, at + " must be text of 1 to " + LONGEST_NAME + " characters, or absent");
         }
     }
 
@@ -324,13 +325,13 @@ public final class DraftEntryIds {
 
     private static void requireNoPosition(ObjectNode link, String field, String at) {
         if (link.get(field) != null) {
-            throw new IllegalArgumentException(at + " names an entry by position; send the id the draft gave it");
+            throw DraftEntryRefusal.of(Reason.NAMED_BY_PLACE, at, at + " names an entry by position; send the id the draft gave it");
         }
     }
 
     private static void requireHeld(String at, String id, List<String> held, String list) {
         if (id == null || !held.contains(id)) {
-            throw new IllegalArgumentException(at + " " + id + " is not one of " + list);
+            throw DraftEntryRefusal.of(id == null ? Reason.VALUE_MISSING : Reason.NOT_ENTERED, at, at + " " + id + " is not one of " + list);
         }
     }
 

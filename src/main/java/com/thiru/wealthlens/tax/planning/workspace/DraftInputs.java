@@ -107,7 +107,7 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
 
         private static void requireNamed(String at, String id, List<String> named, String list) {
             if (!named.contains(id)) {
-                throw new IllegalArgumentException(at + " " + id + " is not one of " + list);
+                throw DraftEntryRefusal.of(DraftEntryRefusal.Reason.NOT_ENTERED, at, at + " " + id + " is not one of " + list);
             }
         }
 

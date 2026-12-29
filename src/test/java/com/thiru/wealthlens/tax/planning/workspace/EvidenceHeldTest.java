@@ -13,6 +13,8 @@ import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.engine.rules.temporal.DateRange;
+import com.thiru.wealthlens.tax.planning.workspace.DraftEntryRefusal.Reason;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -138,6 +140,34 @@ class EvidenceHeldTest {
                 .requireFits(entered(), TY_2026_27))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("/evidence/journeyExpenditure/0 must be from nil to");
+    }
+
+    private static Object refusal(EvidenceHeld held) {
+        return RefusalFacts.of(() -> held.requireFits(entered(), TY_2026_27));
+    }
+
+    private static DraftEntryRefusal upTo(Reason reason, String at, Long months, String rupees) {
+        return new DraftEntryRefusal(reason, at, Optional.empty(), Optional.empty(), Optional.ofNullable(months),
+                Optional.ofNullable(rupees).map(Money::of));
+    }
+
+    @Test
+    void requireFits_whenProofDoesNotFitItsClaim_saysWhyWhereAndTheMostThatCanBeProved() {
+        // When / Then — the first home runs six months, the journey cost 40,000, the tuition 30,000 + 20,000
+        assertThat(refusal(evidence(List.of(7, 12), List.of(), Map.of())))
+                .isEqualTo(upTo(Reason.PROOF_BEYOND_CLAIM, "/evidence/receiptedMonths/0", 6L, null));
+        assertThat(refusal(evidence(List.of(-1, 0), List.of(), Map.of())))
+                .isEqualTo(upTo(Reason.NEGATIVE, "/evidence/receiptedMonths/0", 6L, null));
+        assertThat(refusal(evidence(List.of(), List.of(Money.of("40001")), Map.of())))
+                .isEqualTo(upTo(Reason.PROOF_BEYOND_CLAIM, "/evidence/journeyExpenditure/0", null, "40000"));
+        assertThat(refusal(evidence(List.of(), List.of(Money.of("-1")), Map.of())))
+                .isEqualTo(upTo(Reason.NEGATIVE, "/evidence/journeyExpenditure/0", null, "40000"));
+        assertThat(refusal(evidence(List.of(), List.of(), Map.of(TUITION_FEES, Money.of("50001")))))
+                .isEqualTo(upTo(Reason.PROOF_BEYOND_CLAIM, "/evidence/qualifyingPayments/TUITION_FEES", null, "50000"));
+        assertThat(refusal(evidence(List.of(), List.of(), Map.of(new ComponentCode("LIFE_INSURANCE_PREMIUM"), Money.of("1")))))
+                .isEqualTo(DraftEntryRefusal.at(Reason.NOT_ENTERED, "/evidence/qualifyingPayments/LIFE_INSURANCE_PREMIUM"));
+        assertThat(refusal(evidence(List.of(6), List.of(), Map.of())))
+                .isEqualTo(DraftEntryRefusal.at(Reason.PROOF_NOT_MATCHED, "/evidence/receiptedMonths"));
     }
 
     @Test

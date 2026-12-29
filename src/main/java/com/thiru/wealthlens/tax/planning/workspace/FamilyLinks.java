@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.workspace;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.tax.planning.workspace.DraftEntryRefusal.Reason;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -45,11 +46,11 @@ final class FamilyLinks {
     static void requireNamed(JsonNode document, Set<String> family, String profileId) {
         for (Link link : links(document)) {
             if (link.value().isNumber()) {
-                throw new BadRequestException(link.path() + " names a family member by position; send the member's id from GET"
+                throw DraftEntryRefusal.of(Reason.NAMED_BY_PLACE, link.path(), link.path() + " names a family member by position; send the member's id from GET"
                         + " /api/v1/me/tax/profiles/" + profileId + "/family-members");
             }
             if (link.value().isString() && !family.contains(link.value().asString())) {
-                throw new BadRequestException(link.path() + " names family member " + link.value().asString()
+                throw DraftEntryRefusal.of(Reason.NOT_IN_PROFILE, link.path(), link.path() + " names family member " + link.value().asString()
                         + ", which is not in the profile's family");
             }
         }

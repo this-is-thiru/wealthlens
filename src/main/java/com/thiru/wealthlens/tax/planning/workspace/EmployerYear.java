@@ -8,6 +8,7 @@ import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
 import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.workspace.DraftEntryRefusal.Reason;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.HashSet;
@@ -56,20 +57,21 @@ public record EmployerYear(String employmentId, Optional<LocalDate> joinedOn, Op
         eligibleStartUp = Boolean.TRUE.equals(eligibleStartUp);
         sharesFirstSoldOn = sharesFirstSoldOn == null ? Optional.empty() : sharesFirstSoldOn;
         if (perquisiteValueCovered.isLessThan(Money.ZERO)) {
-            throw new IllegalArgumentException("An employer year's perquisiteValueCovered may not be negative");
+            throw DraftEntryRefusal.of(Reason.NEGATIVE, "/perquisiteValueCovered", "An employer year's perquisiteValueCovered may not be negative");
         }
         requireJoinedBeforeLeft(joinedOn, leftOn);
     }
 
     private static void requireEmploymentId(String employmentId) {
         if (employmentId == null || employmentId.isBlank()) {
-            throw new IllegalArgumentException("An employer's year names an employment by the id the draft gave it");
+            throw DraftEntryRefusal.of(Reason.VALUE_MISSING, "/employmentId",
+                    "An employer's year names an employment by the id the draft gave it");
         }
     }
 
     private static void requireJoinedBeforeLeft(Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn) {
         if (joinedOn.isPresent() && leftOn.isPresent() && joinedOn.get().isAfter(leftOn.get())) {
-            throw new IllegalArgumentException("An employer's year cannot be left before it was joined");
+            throw DraftEntryRefusal.of(Reason.LEFT_BEFORE_JOINED, "/leftOn", "An employer's year cannot be left before it was joined");
         }
     }
 
@@ -83,10 +85,11 @@ public record EmployerYear(String employmentId, Optional<LocalDate> joinedOn, Op
 
         public Payslip {
             if (paidOn == null || taxDeducted == null) {
-                throw new IllegalArgumentException("A payslip needs the day paid and the tax deducted");
+                throw DraftEntryRefusal.of(Reason.VALUE_MISSING, paidOn == null ? "/paidOn" : "/taxDeducted",
+                        "A payslip needs the day paid and the tax deducted");
             }
             if (taxDeducted.isLessThan(Money.ZERO)) {
-                throw new IllegalArgumentException("A payslip's tax deducted may not be negative");
+                throw DraftEntryRefusal.of(Reason.NEGATIVE, "/taxDeducted", "A payslip's tax deducted may not be negative");
             }
         }
     }
@@ -103,10 +106,11 @@ public record EmployerYear(String employmentId, Optional<LocalDate> joinedOn, Op
 
         public PayChange {
             if (knownOn == null || code == null || annualAmountBefore == null) {
-                throw new IllegalArgumentException("A pay change needs the day known, the component and the earlier figure");
+                throw DraftEntryRefusal.of(Reason.VALUE_MISSING, knownOn == null ? "/knownOn" : code == null ? "/code" : "/annualAmountBefore",
+                        "A pay change needs the day known, the component and the earlier figure");
             }
             if (annualAmountBefore.isLessThan(Money.ZERO)) {
-                throw new IllegalArgumentException("A pay change's earlier figure may not be negative");
+                throw DraftEntryRefusal.of(Reason.NEGATIVE, "/annualAmountBefore", "A pay change's earlier figure may not be negative");
             }
         }
     }
@@ -125,13 +129,15 @@ public record EmployerYear(String employmentId, Optional<LocalDate> joinedOn, Op
 
         public Particulars {
             if (furnishedOn == null || kinds == null || kinds.isEmpty()) {
-                throw new IllegalArgumentException("Particulars need the day furnished and at least one kind");
+                throw DraftEntryRefusal.of(Reason.VALUE_MISSING, furnishedOn == null ? "/furnishedOn" : "/kinds",
+                        "Particulars need the day furnished and at least one kind");
             }
             kinds = Set.copyOf(kinds);
             taxDeducted = taxDeducted == null ? Money.ZERO : taxDeducted;
             taxCollected = taxCollected == null ? Money.ZERO : taxCollected;
             if (taxDeducted.isLessThan(Money.ZERO) || taxCollected.isLessThan(Money.ZERO)) {
-                throw new IllegalArgumentException("Particulars' tax deducted or collected may not be negative");
+                throw DraftEntryRefusal.of(Reason.NEGATIVE, taxDeducted.isLessThan(Money.ZERO) ? "/taxDeducted" : "/taxCollected",
+                        "Particulars' tax deducted or collected may not be negative");
             }
         }
 
@@ -163,11 +169,11 @@ public record EmployerYear(String employmentId, Optional<LocalDate> joinedOn, Op
             String at = "/employerYears/" + i;
             int employment = entryIds.employmentIndex(year.employmentId());
             if (employment < 0) {
-                throw new IllegalArgumentException(at + "/employmentId " + year.employmentId()
+                throw DraftEntryRefusal.of(Reason.NOT_ENTERED, at + "/employmentId", at + "/employmentId " + year.employmentId()
                         + " is not one of /entered/employments");
             }
             if (!named.add(year.employmentId())) {
-                throw new IllegalArgumentException(at + "/employmentId " + year.employmentId()
+                throw DraftEntryRefusal.of(Reason.EMPLOYMENT_NAMED_TWICE, at + "/employmentId", at + "/employmentId " + year.employmentId()
                         + ", which an earlier employer year already names");
             }
             year.requireFits(at, employments.get(employment), taxYear);
@@ -177,38 +183,38 @@ public record EmployerYear(String employmentId, Optional<LocalDate> joinedOn, Op
 
     private void requireFits(String at, Employment of, TaxYearId taxYear) {
         sharesFirstSoldOn.filter(day -> day.isBefore(taxYear.startsOn())).ifPresent(day -> {
-            throw new IllegalArgumentException(at + "/sharesFirstSoldOn cannot be before the tax year, " + taxYear.startsOn());
+            throw DraftEntryRefusal.ofDay(Reason.DAY_OUTSIDE_TAX_YEAR, at + "/sharesFirstSoldOn", taxYear.startsOn(), Optional.empty(),
+                    at + "/sharesFirstSoldOn cannot be before the tax year, " + taxYear.startsOn());
         });
         joinedOn.ifPresent(day -> requireInYear(at + "/joinedOn", day, taxYear));
         leftOn.ifPresent(day -> requireInYear(at + "/leftOn", day, taxYear));
-        proofsDueBy.ifPresent(day -> {
-            requireInYear(at + "/proofsDueBy", day, taxYear);
-            if (joinedOn.filter(day::isBefore).isPresent() || leftOn.filter(day::isAfter).isPresent()) {
-                throw new IllegalArgumentException(at + "/proofsDueBy is outside the period with the employer");
-            }
-        });
-        YearMonth previous = null;
-        for (int i = 0; i < payslips.size(); i++) {
-            String field = at + "/payslips/" + i;
-            LocalDate paidOn = payslips.get(i).paidOn();
-            requireInYear(field, paidOn, taxYear);
-            if (joinedOn.filter(paidOn::isBefore).isPresent() || leftOn.filter(paidOn::isAfter).isPresent()) {
-                throw new IllegalArgumentException(field + " is paid outside the period with the employer");
-            }
-            YearMonth month = YearMonth.from(paidOn);
-            if (previous != null && !month.isAfter(previous)) {
-                throw new IllegalArgumentException(field + " must fall in a later month than " + at + "/payslips/"
-                        + (i - 1) + ": runs are monthly, one payslip each, in date order");
-            }
-            previous = month;
-        }
+        proofsDueBy.ifPresent(day -> requireWithEmployer(at + "/proofsDueBy", day, taxYear,
+                at + "/proofsDueBy is outside the period with the employer"));
+        requirePayslipsFit(at, taxYear);
         Set<ComponentCode> codes = new HashSet<>(of.components().stream().map(SalaryComponent::code).toList());
         for (int i = 0; i < changes.size(); i++) {
             String field = at + "/changes/" + i;
             requireInYear(field + "/knownOn", changes.get(i).knownOn(), taxYear);
             if (!codes.contains(changes.get(i).code())) {
-                throw new IllegalArgumentException(field + "/code is not a component of employment " + employmentId);
+                throw DraftEntryRefusal.of(Reason.NOT_ENTERED, field + "/code",
+                        field + "/code is not a component of employment " + employmentId);
             }
+        }
+    }
+
+    private void requirePayslipsFit(String at, TaxYearId taxYear) {
+        YearMonth previous = null;
+        for (int i = 0; i < payslips.size(); i++) {
+            String field = at + "/payslips/" + i;
+            LocalDate paidOn = payslips.get(i).paidOn();
+            requireWithEmployer(field + "/paidOn", paidOn, taxYear, field + " is paid outside the period with the employer");
+            YearMonth month = YearMonth.from(paidOn);
+            if (previous != null && !month.isAfter(previous)) {
+                throw DraftEntryRefusal.ofDay(Reason.PAYSLIP_NOT_IN_A_LATER_MONTH, field + "/paidOn", previous.plusMonths(1).atDay(1),
+                        Optional.of(lastDay(taxYear)), field + " must fall in a later month than " + at + "/payslips/"
+                        + (i - 1) + ": runs are monthly, one payslip each, in date order");
+            }
+            previous = month;
         }
     }
 
@@ -217,35 +223,50 @@ public record EmployerYear(String employmentId, Optional<LocalDate> joinedOn, Op
         for (int i = 0; i < particulars.size(); i++) {
             String field = at + "/particulars/" + i;
             Particulars told = particulars.get(i);
-            requireInYear(field + "/furnishedOn", told.furnishedOn(), taxYear);
-            if (joinedOn.filter(told.furnishedOn()::isBefore).isPresent()
-                    || leftOn.filter(told.furnishedOn()::isAfter).isPresent()) {
-                throw new IllegalArgumentException(field + "/furnishedOn is outside the period with the employer");
-            }
+            requireWithEmployer(field + "/furnishedOn", told.furnishedOn(), taxYear,
+                    field + "/furnishedOn is outside the period with the employer");
             if (previous != null && !told.furnishedOn().isAfter(previous)) {
-                throw new IllegalArgumentException(field + "/furnishedOn must be later than " + at + "/particulars/" + (i - 1));
+                throw DraftEntryRefusal.ofDay(Reason.DAY_NOT_AFTER_THE_LAST, field + "/furnishedOn", previous.plusDays(1),
+                        Optional.of(lastDay(taxYear)), field + "/furnishedOn must be later than " + at + "/particulars/" + (i - 1));
             }
             previous = told.furnishedOn();
             requireCredit(field + "/taxDeducted", told.taxDeducted(), told.kinds().contains(FurnishedParticular.TAX_DEDUCTED));
             requireCredit(field + "/taxCollected", told.taxCollected(), told.kinds().contains(FurnishedParticular.TAX_COLLECTED));
             if (employmentCount < 2 && told.kinds().contains(FurnishedParticular.OTHER_EMPLOYER_SALARY)) {
-                throw new IllegalArgumentException(field + "/kinds tells another employer's salary, but /entered/employments"
-                        + " holds no other employment");
+                throw DraftEntryRefusal.of(Reason.NO_OTHER_EMPLOYMENT, field + "/kinds", field
+                        + "/kinds tells another employer's salary, but /entered/employments holds no other employment");
             }
         }
     }
 
     private static void requireCredit(String field, Money amount, boolean told) {
         if (told != amount.isGreaterThan(Money.ZERO)) {
-            throw new IllegalArgumentException(field + " is stated exactly when its kind is among the particulars, and is"
-                    + " then more than nil");
+            throw DraftEntryRefusal.of(Reason.CREDIT_DOES_NOT_MATCH_ITS_KIND, field, field
+                    + " is stated exactly when its kind is among the particulars, and is then more than nil");
         }
     }
 
     private static void requireInYear(String field, LocalDate day, TaxYearId taxYear) {
+        requireInYear(field, day, taxYear, taxYear.startsOn(), taxYear.endsOn());
+    }
+
+    private static void requireInYear(String field, LocalDate day, TaxYearId taxYear, LocalDate first, LocalDate last) {
         if (!taxYear.contains(day)) {
-            throw new IllegalArgumentException(field + " must fall in the tax year, " + taxYear.startsOn() + " to "
-                    + taxYear.endsOn());
+            throw DraftEntryRefusal.ofDay(Reason.DAY_OUTSIDE_TAX_YEAR, field, first, Optional.of(last), field
+                    + " must fall in the tax year, " + taxYear.startsOn() + " to " + taxYear.endsOn());
         }
+    }
+
+    /** Refuses a day outside the year, or outside the part of it the person was with the employer. */
+    private void requireWithEmployer(String field, LocalDate day, TaxYearId taxYear, String outside) {
+        LocalDate first = joinedOn.orElse(taxYear.startsOn());
+        requireInYear(field, day, taxYear, first, lastDay(taxYear));
+        if (day.isBefore(first) || day.isAfter(lastDay(taxYear))) {
+            throw DraftEntryRefusal.ofDay(Reason.DAY_OUTSIDE_EMPLOYMENT, field, first, Optional.of(lastDay(taxYear)), outside);
+        }
+    }
+
+    private LocalDate lastDay(TaxYearId taxYear) {
+        return leftOn.orElse(taxYear.endsOn());
     }
 }

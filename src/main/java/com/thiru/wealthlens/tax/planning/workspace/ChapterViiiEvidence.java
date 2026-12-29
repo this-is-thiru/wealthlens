@@ -2,6 +2,7 @@ package com.thiru.wealthlens.tax.planning.workspace;
 
 import com.thiru.wealthlens.tax.engine.input.EnteredFacts;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.workspace.DraftEntryRefusal.Reason;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -41,7 +42,7 @@ public record ChapterViiiEvidence(List<Money> healthPayments, List<Money> donati
     /**
      * Refuses evidence that does not fit its entries: a list of another length, or an amount beyond what the entry states.
      *
-     * @throws IllegalArgumentException naming the field and the bound
+     * @throws IllegalArgumentException naming the field and what bounds it, never an amount
      */
     void requireFits(EnteredFacts entered) {
         fits("healthPayments", healthPayments, entered.healthPayments(), payment -> payment.amount());
@@ -54,8 +55,8 @@ public record ChapterViiiEvidence(List<Money> healthPayments, List<Money> donati
                 treatment -> treatment.paid());
         agniveerOwnSubscription.ifPresent(evidenced -> EvidenceHeld.requireWithin(
                 "/evidence/chapterViii/agniveerOwnSubscription", evidenced,
-                entered.agniveerCorpusFund().orElseThrow(() -> new IllegalArgumentException(
-                        "/evidence/chapterViii/agniveerOwnSubscription is for an Agniveer fund /entered/agniveerCorpusFund"
+                entered.agniveerCorpusFund().orElseThrow(() -> DraftEntryRefusal.of(Reason.NOT_ENTERED,
+                        "/evidence/chapterViii/agniveerOwnSubscription", "/evidence/chapterViii/agniveerOwnSubscription is for an Agniveer fund /entered/agniveerCorpusFund"
                                 + " does not have")).ownSubscription(),
                 "the own subscription entered"));
     }

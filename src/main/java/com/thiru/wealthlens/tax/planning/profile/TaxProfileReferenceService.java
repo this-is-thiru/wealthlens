@@ -101,17 +101,20 @@ public class TaxProfileReferenceService {
      */
     @Transactional(readOnly = true)
     public void requireHeld(String profileId, Collection<String> landlordIds, Collection<String> lenderIds) {
-        requireAmong(landlordIds, landlordRepository.findByProfileId(profileId).stream().map(Landlord::getId), "landlord");
-        requireAmong(lenderIds, lenderRepository.findByProfileId(profileId).stream().map(Lender::getId), "lender");
+        requireAmong(landlordIds, landlordRepository.findByProfileId(profileId).stream().map(Landlord::getId), "landlord",
+                ProfileRefusal.Reason.LANDLORD_NOT_ON_FILE);
+        requireAmong(lenderIds, lenderRepository.findByProfileId(profileId).stream().map(Lender::getId), "lender",
+                ProfileRefusal.Reason.LENDER_NOT_ON_FILE);
     }
 
-    private static void requireAmong(Collection<String> named, Stream<String> held, String kind) {
+    private static void requireAmong(Collection<String> named, Stream<String> held, String kind,
+            ProfileRefusal.Reason notHeld) {
         if (named.isEmpty()) {
             return;
         }
         Set<String> heldIds = held.collect(Collectors.toSet());
         named.stream().filter(id -> !heldIds.contains(id)).findFirst().ifPresent(id -> {
-            throw new BadRequestException(kind + " " + id + " is not one of this profile's " + kind + "s");
+            throw ProfileRefusal.of(notHeld, kind + " " + id + " is not one of this profile's " + kind + "s");
         });
     }
 

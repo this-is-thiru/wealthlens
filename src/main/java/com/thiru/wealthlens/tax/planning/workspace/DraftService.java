@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -141,7 +140,7 @@ public class DraftService {
     public DraftView copyDraft(String email, String profileId, int taxYearStart, NewDraftRequest request) {
         FilingDraft source = owned(email, request.copyOf());
         if (!source.getProfileId().equals(profileId) || source.getTaxYearStart() != taxYearStart) {
-            throw new BadRequestException("A draft can be copied only within its own profile and tax year");
+            throw DraftRefusal.copiedFromElsewhere();
         }
         taxAccessLog.record(email, ReadSubject.DRAFT, source.getId());
         String entries = DraftInputsMapper.text(DraftInputsMapper.tree(source.getInputsJson(), familyOf(source)));
@@ -329,12 +328,12 @@ public class DraftService {
     public JsonNode inputsAt(String email, String draftId, int number) {
         FilingDraft draft = owned(email, draftId);
         if (number < 0 || number > draft.getCurrentRevision()) {
-            throw new BadRequestException("This draft has no revision " + number);
+            throw DraftRefusal.noRevision(number, draft.getCurrentRevision());
         }
         List<DraftRevision> revisions = revisionRepository.findByDraftIdOrderByRevisionNumber(draftId);
         DraftRevision base = latestFullState(revisions, number);
         if (base == null) {
-            throw predatesEntryIds();
+            throw DraftRefusal.revisionTooOld();
         }
         JsonNode state = base.getRevisionNumber() == number ? DraftInputsMapper.tree(base.getFullStateJson())
                 : replayAfter(base, draft, revisions, number);
@@ -367,7 +366,7 @@ public class DraftService {
                 state = JsonPatchApplier.apply(state, DraftInputsMapper.tree(revision.getChangeSetJson()));
             }
         } catch (IllegalArgumentException cannotReplay) {
-            throw predatesEntryIds();
+            throw DraftRefusal.revisionTooOld();
         }
         return replayableEntryIds(state, draft, revisions);
     }
@@ -379,7 +378,7 @@ public class DraftService {
             JsonNode current = DraftInputsMapper.tree(draft.getInputsJson());
             for (String list : positional) {
                 if (sizeAt(current, list) < sizeAt(state, list) || removedUnder(revisions, list)) {
-                    throw predatesEntryIds();
+                    throw DraftRefusal.revisionTooOld();
                 }
             }
         }
@@ -387,7 +386,7 @@ public class DraftService {
         try {
             DraftEntryIds.requireNamed(named);
         } catch (IllegalArgumentException cannotRebuild) {
-            throw predatesEntryIds();
+            throw DraftRefusal.revisionTooOld();
         }
         return named;
     }
@@ -417,10 +416,6 @@ public class DraftService {
         return false;
     }
 
-    private static BadRequestException predatesEntryIds() {
-        return new BadRequestException("This revision predates entry ids and cannot be shown exactly");
-    }
-
     /** Moves the draft along its life cycle; acting on it with a regime records that election ({@code DR 17} L3). */
     public DraftView changeStatus(String email, String draftId, DraftStatusRequest request) {
         FilingDraft draft = owned(email, draftId);
@@ -448,10 +443,9 @@ public class DraftService {
     /** A stored election is read back as a {@code RegimeCode} for every later computation, so only one the year offers is taken (W-395a). */
     private void requireOffered(FilingDraft draft, String regimeCode) {
         TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
-        List<RegimeCode> offered = taxLaw.regimes(year);
-        if (offered.stream().noneMatch(regime -> regime.value().equals(regimeCode))) {
-            throw new BadRequestException("TY " + year.label() + " offers no regime " + regimeCode + "; it offers "
-                    + offered.stream().map(RegimeCode::value).collect(Collectors.joining(", ")));
+        List<String> offered = taxLaw.regimes(year).stream().map(RegimeCode::value).toList();
+        if (!offered.contains(regimeCode)) {
+            throw DraftRefusal.notOffered(year, regimeCode, offered);
         }
     }
 

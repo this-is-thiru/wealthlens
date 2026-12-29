@@ -18,6 +18,7 @@ import com.thiru.wealthlens.tax.planning.assemble.EngineInputsAssembler;
 import com.thiru.wealthlens.tax.planning.protection.ReadSubject;
 import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
 import com.thiru.wealthlens.tax.planning.workspace.DraftInputs;
+import com.thiru.wealthlens.tax.planning.workspace.DraftRefusal;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.FilingDraft;
 import com.thiru.wealthlens.tax.planning.workspace.OnboardingStep;
@@ -209,7 +210,7 @@ public class DraftComputationService {
     private void requireStillOpen(EngineInputsAssembler.Assembled assembled) {
         if (!assembled.inputs().regime().value().equals(assembled.draft().getRegimeElection())) {
             taxLaw.choiceMissed(assembled.inputs()).ifPresent(reason -> {
-                throw new BadRequestException(reason);
+                throw DraftRefusal.chosenTooLate(reason);
             });
         }
     }
