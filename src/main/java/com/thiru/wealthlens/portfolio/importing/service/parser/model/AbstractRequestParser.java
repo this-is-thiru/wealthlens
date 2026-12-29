@@ -1,9 +1,10 @@
 package com.thiru.wealthlens.portfolio.importing.service.parser.model;
 
+import com.thiru.wealthlens.portfolio.importing.dto.SheetRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.SheetRefusal.Reason;
 import com.thiru.wealthlens.shared.dto.InputRecord;
 import com.thiru.wealthlens.shared.dto.InputRecords;
 import com.thiru.wealthlens.shared.dto.enums.ExcelDataType;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.util.List;
 import java.util.Map;
@@ -18,22 +19,26 @@ public abstract class AbstractRequestParser<RequestType> implements RequestParse
 
     protected abstract Map<String, ExcelDataType> simpleDataTypeMap();
 
+    /** The columns a row cannot be read without; the others may be left out of the sheet. */
+    protected abstract List<String> neededColumns();
+
     protected abstract RequestType toRequest(InputRecord inputRecord);
 
     @Override
-    public List<RequestType> parse(MultipartFile file) {
+    public List<SheetRow<RequestType>> parse(MultipartFile file) {
 
         validateFile(file);
 
         // Excel parser
         ExcelParser excelParser = this.getExcelParser();
         InputRecords parsedRecords = excelParser.parse(file, this.simpleDataTypeMap());
+        requireColumns(parsedRecords);
         return parseRequests(parsedRecords);
     }
 
     private static void validateFile(MultipartFile file) {
         if (!isValidExcelFile(file)) {
-            throw new BadRequestException("Invalid file format");
+            throw SheetRefusal.of(Reason.NOT_A_WORKBOOK, "Invalid file format");
         }
     }
 
@@ -42,8 +47,17 @@ public abstract class AbstractRequestParser<RequestType> implements RequestParse
     }
 
 
-    private List<RequestType> parseRequests(InputRecords records) {
-        return TCollectionUtil.map(sanitizeRecords(records), this::toRequest);
+    private void requireColumns(InputRecords records) {
+        if (records.getHeaders() == null) {
+            return;
+        }
+        neededColumns().stream().filter(column -> !records.getHeaders().contains(column)).findFirst().ifPresent(missing -> {
+            throw SheetRefusal.ofColumn(Reason.COLUMN_MISSING, missing, "The sheet has no " + missing + " column");
+        });
+    }
+
+    private List<SheetRow<RequestType>> parseRequests(InputRecords records) {
+        return TCollectionUtil.map(sanitizeRecords(records), record -> new SheetRow<>(record.getRecordNumber(), toRequest(record)));
     }
 
     private static List<InputRecord> sanitizeRecords(InputRecords records) {

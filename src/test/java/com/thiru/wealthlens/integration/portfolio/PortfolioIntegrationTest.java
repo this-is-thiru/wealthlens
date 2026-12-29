@@ -885,7 +885,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> response = exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
-        assertTrue(response.getBody().contains("Row 1, TRANSACTION DATE: expected a date"), response.getBody());
+        assertTrue(response.getBody().contains("Row 2, TRANSACTION DATE: expected a date"), response.getBody());
     }
 
     // === addTransactionV2 ===

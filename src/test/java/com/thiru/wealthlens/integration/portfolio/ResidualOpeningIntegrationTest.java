@@ -142,7 +142,9 @@ class ResidualOpeningIntegrationTest extends AbstractIntegrationTest {
         client.post().uri(PENDING + "/" + held.getId() + "/resolution")
                 .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING")).exchange().expectStatus().isEqualTo(400)
-                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("exceeds"));
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("exceeds"))
+                .jsonPath("$.refusal.reason").isEqualTo("MORE_FOUND_THAN_STATED")
+                .jsonPath("$.refusal.sharesFound").isEqualTo(200.0).jsonPath("$.refusal.sharesStated").isEqualTo(150.0);
 
         assertThat(movementRepository.findById(openingId).orElseThrow().isVoided()).isFalse();
         assertThat(activeOpenings()).hasSize(1);
@@ -166,11 +168,28 @@ class ResidualOpeningIntegrationTest extends AbstractIntegrationTest {
                 .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING")).exchange().expectStatus().isEqualTo(400)
                 .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(firstId))
-                .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(secondId));
+                .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(secondId))
+                .jsonPath("$.refusal.reason").isEqualTo("SEVERAL_OPENINGS");
 
         assertThat(activeOpenings()).hasSize(2);
         assertThat(pendingTradeRepository.findById(held.getId()).orElseThrow().getStatus())
                 .isEqualTo(PendingTradeStatus.PENDING);
+    }
+
+    /** The opening is of 1 April 2020; the file covers only to 31 December 2019, so 2020's first three months are open. */
+    @Test
+    void resolve_whenTheFilesStopBeforeTheOpening_saysTheDatesAreNotCovered() {
+        // Given
+        recordOpening(150.0, null, 15_000.0);
+        importBackfill(100.0, "2017-01-01", "2019-12-31");
+        PendingTradeEntity held = onlyPendingRow();
+
+        // When / Then
+        client.post().uri(PENDING + "/" + held.getId() + "/resolution")
+                .header("Authorization", "Bearer " + generateToken(EMAIL, "USER")).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("resolution", "KEEP_RESIDUAL_OPENING")).exchange().expectStatus().isEqualTo(400)
+                .expectBody().jsonPath("$.refusal.reason").isEqualTo("DATES_NOT_COVERED");
+        assertThat(activeOpenings()).hasSize(1);
     }
 
     @Test

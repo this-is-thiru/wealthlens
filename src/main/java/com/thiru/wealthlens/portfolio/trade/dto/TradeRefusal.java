@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import java.util.List;
@@ -27,7 +28,19 @@ public record TradeRefusal(TradeRefusalReason reason, Optional<String> field, Li
 
     /** The reason a refusal carries, or {@code OTHER} for one that carries none. */
     public static TradeRefusalReason reasonOf(IllegalArgumentException refused) {
-        return refused instanceof ExplainedRefusalException explained && explained.getFacts() instanceof TradeRefusal refusal
-                ? refusal.reason() : TradeRefusalReason.OTHER;
+        return switch (refused instanceof ExplainedRefusalException explained ? explained.getFacts() : null) {
+            case TradeRefusal refusal -> refusal.reason();
+            case InstrumentRefusal refusal -> ofInstrument(refusal.reason());
+            case null, default -> TradeRefusalReason.OTHER;
+        };
+    }
+
+    private static TradeRefusalReason ofInstrument(InstrumentRefusal.Reason reason) {
+        return switch (reason) {
+            case STOCK_NOT_ON_FILE -> TradeRefusalReason.STOCK_NOT_ON_FILE;
+            case ASSET_TYPE_DIFFERS -> TradeRefusalReason.ASSET_TYPE_DIFFERS;
+            case ISIN_NOT_ON_FILE -> TradeRefusalReason.ISIN_NOT_ON_FILE;
+            case ISIN_DIFFERS -> TradeRefusalReason.ISIN_DIFFERS;
+        };
     }
 }

@@ -149,6 +149,6 @@ class LandTradeRefusalIntegrationTest extends AbstractIntegrationTest {
                 HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
 
         // Then
-        assertRefusedBeforeAnyWrite(response, "Row 1: " + AssetType.NOT_A_BROKER_TRADE);
+        assertRefusedBeforeAnyWrite(response, "Row 2: " + AssetType.NOT_A_BROKER_TRADE);
     }
 }

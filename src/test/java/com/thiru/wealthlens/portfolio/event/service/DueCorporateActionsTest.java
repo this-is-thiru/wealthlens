@@ -10,6 +10,7 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionSkipReason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.CorporateActionsDue;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -53,5 +54,7 @@ class DueCorporateActionsTest {
         assertThat(refused).hasMessage("the history does not fit");
         assertThat(TradeRefusal.reasonOf(refused)).isEqualTo(TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED);
         assertThat(TradeRefusal.reasonOf(new IllegalArgumentException("another"))).isEqualTo(TradeRefusalReason.OTHER);
+        assertThat(InstrumentRefusal.Reason.values()).allSatisfy(reason -> assertThat(TradeRefusal.reasonOf(
+                InstrumentRefusal.missing(reason, "INFY", "not as on file")).name()).isEqualTo(reason.name()));
     }
 }

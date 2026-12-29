@@ -11,6 +11,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentConfirmationReque
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals.OnFile;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals.Unsettled;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
@@ -22,6 +23,7 @@ import com.thiru.wealthlens.portfolio.instrument.service.InstrumentProposalServi
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -462,6 +464,10 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
                 .hasMessage("ACME is on file as EQUITY, so it cannot be recorded as MUTUAL_FUND");
         assertThatThrownBy(() -> instrumentService.requireType("NOWHERE", AssetType.EQUITY)).isInstanceOf(BadRequestException.class)
                 .hasMessageStartingWith("NOWHERE is not on file");
+        assertThat(RefusalFacts.of(() -> instrumentService.requireType("ACME", AssetType.MUTUAL_FUND))).isEqualTo(new InstrumentRefusal(
+                InstrumentRefusal.Reason.ASSET_TYPE_DIFFERS, "ACME", Optional.empty(), Optional.of(AssetType.EQUITY)));
+        assertThat(RefusalFacts.of(() -> instrumentService.requireType("NOWHERE", AssetType.EQUITY))).isEqualTo(new InstrumentRefusal(
+                InstrumentRefusal.Reason.STOCK_NOT_ON_FILE, "NOWHERE", Optional.empty(), Optional.empty()));
     }
 
     @Test
