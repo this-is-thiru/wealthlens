@@ -96,6 +96,11 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST /api/v1/me/portfolio/custody-transfers/{id}/void` | me | optional `reason` → as `DELETE`, keeping why (W-730) | `CustodyTransferController.java`; `CustodyTransferService.java` |
 | `POST /api/v1/me/portfolio/custody-transfers/preview`, `…/custody-transfers/{id}/void/preview` | me | the same request → `EntryEffect` (W-731) | `CustodyTransferController.java`; `EntryPreview.java` |
 
+**More refusals with facts** (W-882, W-886), each as `refusal` beside its sentence: a sale's charges entered by code (`ChargesByCodeRefusal`: `reason`,
+`side`, `chargeCode`, `enteredRupees`, `recordedRupees`); a corrected trade that is not the caller's, or whose quantity or price cannot be
+(`EntryRefusal`); a waiting trade, group or event not on file, and corrections or accepted shares sent with an answer that takes none
+(`PendingAnswerRefusal`); a day not set off (`SameDaySetOffRefusal`, or `EntryRefusal` when the holding cannot be worked out again).
+
 The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
 **Refusals (400 unless said)**, all in `PortfolioService.validateAssetRequest` unless named (`PortfolioService.java:189` – `:269`), so the JSON routes, every

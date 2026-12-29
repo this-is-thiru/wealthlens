@@ -35,6 +35,7 @@ public enum EntryRefusalReason {
     ISIN_MISSING,
     DATE_MISSING,
     QUANTITY_NOT_ABOVE_NIL,
+    PRICE_BELOW_NIL,
     CHARGES_BELOW_NIL,
     COST_MISSING,
     COST_NOT_ABOVE_NIL,

@@ -458,6 +458,53 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void release_whenAnEventDueFirstCannotBeApplied_saysSoAndKeepsTheSentenceOnTheRow() {
+        // Given: a waiting purchase after a bonus whose allotment date is not on file
+        CorporateActionEntity bonus = new CorporateActionEntity();
+        bonus.setStockCode("INFY");
+        bonus.setStockName("INFY");
+        bonus.setType(CorporateActionType.BONUS);
+        bonus.setAssetType(AssetType.EQUITY);
+        bonus.setRecordDate(LocalDate.of(2025, 4, 20));
+        bonus.setExDate(LocalDate.of(2025, 4, 20));
+        bonus.setRatio("1:1");
+        bonus.setPriority(1);
+        corporateActionRepository.save(bonus);
+        PendingTradeEntity waiting = savePending("INFY", PendingReasonCode.AWAITING_CORPORATE_ACTION, null, TransactionType.BUY, 3, 1450.0,
+                LocalDate.of(2025, 5, 10));
+
+        // When / Then
+        client.post().uri("/api/v1/me/portfolio/pending-trades/release").header("Authorization", "Bearer " + generateToken(USER))
+                .exchange().expectStatus().isEqualTo(200).expectBody()
+                .jsonPath("$.failures[0].id").isEqualTo(waiting.getId())
+                .jsonPath("$.failures[0].reason").isEqualTo("CORPORATE_ACTION_NOT_APPLIED")
+                .jsonPath("$.failures[0].message").value(String.class, why -> assertThat(why).contains("has no allotment date"));
+        PendingTradeEntity kept = pendingTradeRepository.findById(waiting.getId()).orElseThrow();
+        assertThat(kept.getReason()).startsWith("Not recorded on release: The bonus on INFY (record date 2025-04-20) has no allotment date; a bonus share's")
+                .endsWith("— add it before performing");
+        assertThat(kept.getReasonCode()).isEqualTo(PendingReasonCode.REFUSED_ON_RELEASE);
+        answer(waiting.getId(), Map.of("resolution", "RECORD"), "ALLOTMENT_DATE_MISSING");
+    }
+
+    @Test
+    void resolve_whenWhatItNamesIsNotOnFile_givesTheReasonAsACode() {
+        // Given
+        PendingTradeEntity waiting = savePending("INFY", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:k", TransactionType.BUY, 3, 1450.0,
+                LocalDate.of(2025, 5, 10));
+
+        // When / Then
+        answer("no-such-trade", Map.of("resolution", "RECORD"), "NOT_ON_FILE");
+        answer("groups/no-such-group", Map.of("resolution", "RECORD"), "NOT_ON_FILE");
+        answer(waiting.getId(), Map.of("resolution", "RECORD_CORRECTED", "corporateActionId", "no-such-event"), "EVENT_NOT_ON_FILE");
+    }
+
+    private void answer(String path, Map<String, Object> resolution, String refusedFor) {
+        client.post().uri("/api/v1/me/portfolio/pending-trades/" + path + "/resolution").header("Authorization", "Bearer " + generateToken(USER))
+                .contentType(MediaType.APPLICATION_JSON).body(resolution).exchange().expectStatus().isEqualTo(400).expectBody()
+                .jsonPath("$.refusal.reason").isEqualTo(refusedFor);
+    }
+
+    @Test
     void resolve_whenTheTradeBehindIsRefused_givesItsReasonAsACode() {
         // Given: a sale to drop and a purchase behind it, of a stock renamed since
         PendingTradeEntity dropped = savePending("TCS", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:d", TransactionType.SELL, 4, 150.0,

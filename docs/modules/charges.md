@@ -57,6 +57,12 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 | `POST /api/v1/admin/charges/amc/impose?frequency=&billedThrough=` | admin | → the accounts it billed | `AmcCycleController.java:56` – `:62` |
 | `GET /api/v1/admin/charges/user-charges/users/{email}/transaction/{transactionId}`, `…/gaps`, `…/reconciliation`, `…/reconciliation/totals`, `…/reconciliation/rows?only=` | admin | the `/me` reads, for one named user (W-874); an email with no account is refused (W-873) | `controller/UserChargesAdminController.java:23` – `:46` |
 
+**A refusal's facts** (W-884, W-885) come beside its sentence as `refusal`. A rate card (`RateCardRefusal`): a `reason`, the card's `code`, every
+problem of an invalid card (`problems`: `kind`, `chargeCode`, `field`, `says`; the sentence is the `says` joined), and each pair of cards whose days
+collide (`clashes`). The fee calculator (`FeeCalculationRefusal`): a `reason`, the `field`, and for a purchase its place in `lots`, counted from 0. A demat
+account (`DematAccountRefusal`): `ALREADY_REGISTERED` or `NOT_ON_FILE`. A scheme's own charges that are invalid stop the seed as a fault of the shipped
+file (500), so their problems never reach a caller.
+
 Every admin route also carries `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`AmcCycleController.java:40`, `:56`;
 `ChargeSchedulePublishingController.java:41`, `:48`, `:69`, `:88`; `UserChargesAdminController.java:30`, `:36`, `:42`).
 

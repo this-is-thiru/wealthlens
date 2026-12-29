@@ -1,5 +1,8 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardClash;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal.Reason;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeInstrumentDrift;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeScheduleDrift;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeSeedReport;
@@ -22,6 +25,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -248,10 +252,10 @@ public class ChargeSeederService {
         Resource file = scheduleFiles().stream()
                 .filter(candidate -> read(candidate, ChargeScheduleEntity::new).getScheduleCode().equals(scheduleCode))
                 .findFirst()
-                .orElseThrow(() -> new BadRequestException("No shipped rate card has the code " + scheduleCode));
+                .orElseThrow(() -> RateCardRefusal.of(Reason.NOT_SHIPPED, scheduleCode, "No shipped rate card has the code " + scheduleCode));
         ChargeScheduleEntity shipped = read(file, ChargeScheduleEntity::new);
         ChargeScheduleEntity stored = chargeScheduleRepository.findByScheduleCode(scheduleCode)
-                .orElseThrow(() -> new BadRequestException("Rate card " + scheduleCode
+                .orElseThrow(() -> RateCardRefusal.of(Reason.NOT_ON_FILE, scheduleCode, "Rate card " + scheduleCode
                         + " is not on file; POST /api/v1/admin/charges/seed writes it"));
 
         List<FieldDifference> changed = difference(stored, shipped);
@@ -288,14 +292,14 @@ public class ChargeSeederService {
         List<ChargeScheduleEntity> others = chargeScheduleRepository.findAll().stream()
                 .filter(card -> !card.getScheduleCode().equals(stored.getScheduleCode()))
                 .toList();
-        List<String> before = ChargeScheduleWindows.clashes(Stream.concat(others.stream(), Stream.of(stored)).toList());
-        List<String> introduced = new ArrayList<>(
+        List<RateCardClash> before = ChargeScheduleWindows.clashes(Stream.concat(others.stream(), Stream.of(stored)).toList());
+        List<RateCardClash> introduced = new ArrayList<>(
                 ChargeScheduleWindows.clashes(Stream.concat(others.stream(), Stream.of(shipped)).toList()));
         introduced.removeAll(before);
         if (!introduced.isEmpty()) {
-            throw new BadRequestException("Applying rate card " + stored.getScheduleCode()
+            throw RateCardRefusal.ofClashes(Reason.DAYS_OVERLAP, Optional.of(stored.getScheduleCode()), introduced, "Applying rate card " + stored.getScheduleCode()
                     + " would make cards of one scope overlap, so a trade in the overlap would be priced by whichever"
-                    + " the resolver happened to prefer: " + String.join("; ", introduced));
+                    + " the resolver happened to prefer: " + ChargeScheduleWindows.named(introduced));
         }
     }
 
@@ -433,11 +437,11 @@ public class ChargeSeederService {
                     return shipped.getStockCode().equals(stockCode) && startDate.equals(shipped.getStartDate());
                 })
                 .findFirst()
-                .orElseThrow(() -> new BadRequestException("No shipped instrument profile has " + stockCode + " from "
+                .orElseThrow(() -> RateCardRefusal.of(Reason.NOT_SHIPPED, stockCode, "No shipped instrument profile has " + stockCode + " from "
                         + startDate));
         ChargeInstrumentEntity shipped = read(file, ChargeInstrumentEntity::new);
         ChargeInstrumentEntity stored = chargeInstrumentRepository.findByStockCodeAndStartDate(stockCode, startDate)
-                .orElseThrow(() -> new BadRequestException("Instrument profile " + stockCode + " from " + startDate
+                .orElseThrow(() -> RateCardRefusal.of(Reason.NOT_ON_FILE, stockCode, "Instrument profile " + stockCode + " from " + startDate
                         + " is not on file; POST /api/v1/admin/charges/seed writes it"));
 
         List<FieldDifference> changed = difference(stored, shipped);

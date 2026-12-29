@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Entering what an old sale's charges were (W-644). The sale of 40 took lots of 10 and 30, so its ₹20 stands as ₹5 and ₹15, and each
@@ -124,9 +125,58 @@ class ChargesByCodeIntegrationTest extends AbstractChargeAuditIntegrationTest {
         assertRefused(answer, "No sale " + saleId + " of yours");
     }
 
+    @Test
+    void enter_whenTheEntryIsRefused_givesTheReasonAsACode() {
+        // Given -- ₹20.00 of the sale's charges and nothing of the purchase's
+        String saleId = oldSale(5, 15);
+        tradeOutcomeRepository.saveAll(tradeOutcomeRepository.findAll().stream().peek(row -> row.setSellExchangeName(null)).toList());
+
+        // When / Then
+        JsonNode short1 = refusal(enter(saleId, Map.of(), Map.of("BROKERAGE", 18.99, "STT", 1.0)));
+        assertThat(short1.get("reason").asString()).isEqualTo("DOES_NOT_ADD_UP");
+        assertThat(short1.get("side").asString()).isEqualTo("SELL");
+        assertThat(short1.get("enteredRupees").decimalValue()).isEqualByComparingTo("19.99");
+        assertThat(short1.get("recordedRupees").decimalValue()).isEqualByComparingTo("20.00");
+        JsonNode bought = refusal(enter(saleId, Map.of("BROKERAGE", 1.0), Map.of("BROKERAGE", 19.0, "STT", 1.0)));
+        assertThat(bought.get("reason").asString()).isEqualTo("DOES_NOT_ADD_UP");
+        assertThat(bought.get("side").asString()).isEqualTo("BUY");
+        assertCode(enter(saleId, Map.of(), Map.of("BROKERAGES", 20.0)), "CODE_NOT_KNOWN", "BROKERAGES");
+        assertCode(enter(saleId, Map.of(), Map.of("BROKERAGE", 21.0, "GST", -1.0)), "AMOUNT_NOT_IN_PAISE", "GST");
+        assertCode(enter(saleId, Map.of(), Map.of("BROKERAGE", 20.0)), "STT_NEEDED", "STT");
+        assertThat(refusal(enter("no-such-sale", Map.of(), Map.of("BROKERAGE", 20.0))).get("reason").asString()).isEqualTo("SALE_NOT_ON_FILE");
+    }
+
+    @Test
+    void enter_whenNothingIsLeftToBreakDown_givesTheReasonAsACode() {
+        // Given
+        String saleId = sale();
+
+        // When / Then -- first priced by the rate card, then an old sale that bore no charge
+        assertThat(refusal(enter(saleId, Map.of(), Map.of("BROKERAGE", 20.0))).get("reason").asString()).isEqualTo("PRICED_BY_RATE_CARD");
+        withoutBreakdown(0, 0);
+        assertThat(refusal(enter(saleId, Map.of(), Map.of("BROKERAGE", 20.0))).get("reason").asString()).isEqualTo("NOTHING_TO_BREAK_DOWN");
+    }
+
+    private JsonNode refusal(ResponseEntity<String> answer) {
+        assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(400);
+        return json(answer).get("refusal");
+    }
+
+    private void assertCode(ResponseEntity<String> answer, String reason, String chargeCode) {
+        JsonNode refusal = refusal(answer);
+        assertThat(refusal.get("reason").asString()).isEqualTo(reason);
+        assertThat(refusal.get("side").asString()).isEqualTo("SELL");
+        assertThat(refusal.get("chargeCode").asString()).isEqualTo(chargeCode);
+    }
+
     /** A sale of 40 from lots of 10 and 30, as the first trade flow left it: a total on each row and no breakdown. */
     private String oldSale(double onTheLotOfTen, double onTheLotOfThirty) {
         String saleId = sale();
+        withoutBreakdown(onTheLotOfTen, onTheLotOfThirty);
+        return saleId;
+    }
+
+    private void withoutBreakdown(double onTheLotOfTen, double onTheLotOfThirty) {
         transactionRepository.saveAll(transactionRepository.findAll().stream().peek(trade -> trade.setTradeFlow(null)).toList());
         tradeOutcomeRepository.saveAll(tradeOutcomeRepository.findAll().stream().peek(row -> {
             row.setBuyBrokerCharges(0);
@@ -134,7 +184,6 @@ class ChargesByCodeIntegrationTest extends AbstractChargeAuditIntegrationTest {
             row.setSellBrokerCharges(row.getSellQuantity() == 10 ? onTheLotOfTen : onTheLotOfThirty);
             row.setSellChargeBreakup(new HashMap<>());
         }).toList());
-        return saleId;
     }
 
     private String sale() {

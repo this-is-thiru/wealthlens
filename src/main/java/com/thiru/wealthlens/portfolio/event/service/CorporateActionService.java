@@ -1,4 +1,5 @@
 package com.thiru.wealthlens.portfolio.event.service;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionApplyRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionEntryRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionEntryRefusal.Reason;
@@ -43,7 +44,6 @@ import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
@@ -290,7 +290,7 @@ public class CorporateActionService {
     public CorporateActionPerformResult performPendingCorporateActions(String email, CorporateActionPerformDto actionPerformDto,
                                                                        boolean allBrokers) {
         if (actionPerformDto.brokerName() == null && !allBrokers) {
-            throw new IllegalArgumentException("Invalid action perform details: " + actionPerformDto);
+            throw CorporateActionApplyRefusal.ofRequest(CorporateActionApplyRefusal.Reason.BROKER_MISSING, "Invalid action perform details: " + actionPerformDto);
         }
 
         if (actionPerformDto.brokerName() != null) {
@@ -349,7 +349,7 @@ public class CorporateActionService {
         return QUARTER_START_MONTHS.stream()
                 .filter(start -> start.name().equals(month))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("A quarter starts in one of " + QUARTER_START_MONTHS
+                .orElseThrow(() -> CorporateActionApplyRefusal.ofRequest(CorporateActionApplyRefusal.Reason.NOT_A_QUARTERS_START, "A quarter starts in one of " + QUARTER_START_MONTHS
                         + ", but the month was '" + month + "'"));
     }
 
@@ -362,7 +362,7 @@ public class CorporateActionService {
     public PerformedAction performForBroker(String email, String id, BrokerName brokerName) {
         CorporateActionEntity action = getCorporateActionDetails(id);
         if (!CorporateActionType.FILTERABLE_CORPORATE_ACTIONS.contains(action.getType())) {
-            throw new BadRequestException("A " + action.getType() + " is not applied to a holding");
+            throw CorporateActionApplyRefusal.ofEvent(CorporateActionApplyRefusal.Reason.RECORDED_ONLY, action, "A " + action.getType() + " is not applied to a holding");
         }
         return performPendingCorporateAction(email, action, brokerName);
     }
@@ -392,7 +392,7 @@ public class CorporateActionService {
                     action.getType() + " on " + action.getStockCode() + " has no ex-date");
         }
         if (action.getType() == CorporateActionType.STOCK_SPLIT) {
-            SplitRatio.parse(action.getRatio());
+            requireReadRatio(action);
         }
         holdingKeyLock.holdForAction(email, broker, action.getId());
         List<AppliedCorporateActionEntity> recorded = appliedCorporateActionRepository.findByEmail(email).stream()
@@ -804,9 +804,9 @@ public class CorporateActionService {
         switch (action.getType()) {
             case NAME_OR_SYMBOL_CHANGE -> renameStock(action);
             case BONUS, STOCK_SPLIT, DEMERGER, MERGER, CONSOLIDATION_WITH_CASH, SCHEME_MERGER, SEGREGATED_PORTFOLIO ->
-                    throw new IllegalArgumentException("A " + action.getType()
+                    throw CorporateActionApplyRefusal.ofEvent(CorporateActionApplyRefusal.Reason.APPLIED_BY_EACH_USER, action, "A " + action.getType()
                             + " applies per user and broker, through PUT /api/v1/me/corporate-actions/perform");
-            default -> throw new IllegalArgumentException("A " + action.getType() + " is recorded, not performed");
+            default -> throw CorporateActionApplyRefusal.ofEvent(CorporateActionApplyRefusal.Reason.RECORDED_ONLY, action, "A " + action.getType() + " is recorded, not performed");
         }
         return "Corporate action: " + action.getType() + " noted successfully for stock: " + action.getStockCode();
     }
@@ -827,11 +827,19 @@ public class CorporateActionService {
      */
     private static void requireAllotmentDate(CorporateActionEntity corporateAction) {
         if (isBonus(corporateAction) && corporateAction.getAllotmentDate() == null) {
-            throw new IllegalArgumentException("The bonus on " + corporateAction.getStockCode() + " (record date "
+            throw CorporateActionApplyRefusal.ofEvent(CorporateActionApplyRefusal.Reason.ALLOTMENT_DATE_MISSING, corporateAction, "The bonus on " + corporateAction.getStockCode() + " (record date "
                     + corporateAction.getRecordDate() + ") has no"
                     + " allotment date; a bonus share's holding period runs from its allotment (Income-tax Act, 1961"
                     + " Explanation 1(i)(f) to s.2(42A); Income-tax Act, 2025 s.2(101)(c)(C)(IV)) — add it before"
                     + " performing");
+        }
+    }
+
+    private static void requireReadRatio(CorporateActionEntity split) {
+        try {
+            SplitRatio.parse(split.getRatio());
+        } catch (IllegalArgumentException notRead) {
+            throw CorporateActionApplyRefusal.ofEvent(CorporateActionApplyRefusal.Reason.RATIO_NOT_READ, split, notRead.getMessage());
         }
     }
 
