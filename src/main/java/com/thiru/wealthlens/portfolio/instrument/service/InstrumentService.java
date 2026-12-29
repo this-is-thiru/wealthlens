@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentChoice;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentResponse;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
@@ -99,13 +100,15 @@ public class InstrumentService {
         Optional<InstrumentEntity> onFile = instrumentRepository.findById(stockCode);
         if (onFile.isEmpty()) {
             if (assetType.hasIsin()) {
-                throw new BadRequestException(stockCode + " is not on file; confirm the instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE);
+                throw InstrumentRefusal.missing(InstrumentRefusal.Reason.STOCK_NOT_ON_FILE, stockCode,
+                        stockCode + " is not on file; confirm the instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE);
             }
             InstrumentEntity instrument = InstrumentEntity.of(stockCode);
             instrument.setAssetType(assetType);
             instrumentRepository.saveAndFlush(instrument);
         } else if (onFile.get().getAssetType() != assetType) {
-            throw new BadRequestException(stockCode + " is on file as " + onFile.get().getAssetType() + ", so it cannot be recorded as " + assetType);
+            throw InstrumentRefusal.assetTypeDiffers(stockCode, onFile.get().getAssetType(),
+                    stockCode + " is on file as " + onFile.get().getAssetType() + ", so it cannot be recorded as " + assetType);
         }
     }
 

@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.importing.service.parser.AssetRequestParser;
+import com.thiru.wealthlens.portfolio.importing.service.parser.model.SheetRow;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioQueryService;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
@@ -36,11 +37,11 @@ class EntityExportServiceTest {
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", template);
 
         // When
-        List<AssetRequest> trades = new AssetRequestParser("Q1").parse(upload);
+        List<SheetRow<AssetRequest>> trades = new AssetRequestParser("Q1").parse(upload);
 
         // Then
         assertThat(trades).hasSize(1);
-        AssetRequest trade = trades.getFirst();
+        AssetRequest trade = trades.getFirst().request();
         assertThat(trade.getStockCode()).isEqualTo("STOCK_CODE");
         assertThat(trade.getOrderId()).isEqualTo("ORDER_ID");
         assertThat(trade.getOrderExecutionDateTime()).isEqualTo(LocalDateTime.of(2026, 6, 10, 10, 0, 0));

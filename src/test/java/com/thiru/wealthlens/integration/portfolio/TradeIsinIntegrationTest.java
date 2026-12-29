@@ -61,7 +61,8 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
     void addTransactionV2_whenTheCodeHasNoIsinOnTheDay_isRefusedNamingIt() {
         // When
         trade(buy("NOISIN", "2024-05-31")).expectStatus().isEqualTo(400)
-                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("NOISIN", "2024-05-31", "instruments/confirmations"));
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("NOISIN", "2024-05-31", "instruments/confirmations"))
+                .jsonPath("$.refusal.reason").isEqualTo("ISIN_NOT_ON_FILE").jsonPath("$.refusal.stockCode").isEqualTo("NOISIN");
 
         // Then
         assertThat(transactionRepository.findByEmail(OWNER)).isEmpty();
@@ -121,7 +122,8 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         trade(namingTheNew).expectStatus().isEqualTo(400)
                 .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(NEW, OLD, "ACME"));
         trade(namingAnotherCodes).expectStatus().isEqualTo(400)
-                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(OTHER, OLD));
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains(OTHER, OLD))
+                .jsonPath("$.refusal.reason").isEqualTo("ISIN_DIFFERS").jsonPath("$.refusal.isinOnFile").isEqualTo(OLD);
         assertThat(transactionRepository.findByEmail(OWNER)).isEmpty();
     }
 

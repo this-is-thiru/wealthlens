@@ -1,9 +1,10 @@
 package com.thiru.wealthlens.portfolio.importing.service.parser.model;
 
+import com.thiru.wealthlens.portfolio.importing.dto.SheetRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.SheetRefusal.Reason;
 import com.thiru.wealthlens.shared.dto.InputRecord;
 import com.thiru.wealthlens.shared.dto.InputRecords;
 import com.thiru.wealthlens.shared.dto.enums.ExcelDataType;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TOptional;
 import com.thiru.wealthlens.shared.util.parser.CellDetail;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
@@ -16,9 +17,12 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.log4j.Log4j2;
+import org.apache.poi.UnsupportedFileFormatException;
+import org.apache.poi.ooxml.POIXMLException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.web.multipart.MultipartFile;
@@ -40,26 +44,29 @@ public class AssetRequestParserImpl implements ExcelParser {
         try {
             XSSFWorkbook excelWorkbook = new XSSFWorkbook(file.getInputStream());
             var sheetIndex = sheetIndex(quarter);
+            if (sheetIndex >= excelWorkbook.getNumberOfSheets()) {
+                throw SheetRefusal.of(Reason.QUARTER_SHEET_MISSING, "The workbook has no sheet for " + quarter);
+            }
             XSSFSheet transactionsSheet = excelWorkbook.getSheetAt(sheetIndex);
 
             InputRecords inputRecords = new InputRecords();
 
-            int rowIndex = 0;
             for (Row row : transactionsSheet) {
-                if (rowIndex == 0) {
+                int rowNumber = row.getRowNum() + 1;
+                if (inputRecords.getHeaders() == null) {
                     inputRecords.setHeaders(extractHeaders(row));
                 } else if (hasAnyValue(row)) {
                     InputRecord inputRecord = new InputRecord();
-                    inputRecord.setRecord(extractRow(rowIndex, row, inputRecords.getHeaders(), dataTypeMap));
-                    inputRecord.setRecordNumber(rowIndex);
+                    inputRecord.setRecord(extractRow(rowNumber, row, inputRecords.getHeaders(), dataTypeMap));
+                    inputRecord.setRecordNumber(rowNumber);
                     inputRecords.getRecords().add(inputRecord);
                 }
-                rowIndex++;
             }
+            log.info("Read {} rows of a template's {} sheet", inputRecords.getRecords().size(), quarter);
 
             return inputRecords;
-        } catch (IOException e) {
-            throw new BadRequestException("Data is not in valid format");
+        } catch (IOException | POIXMLException | UnsupportedFileFormatException unreadable) {
+            throw SheetRefusal.of(Reason.NOT_A_WORKBOOK, "Data is not in valid format");
         }
     }
 
@@ -94,29 +101,29 @@ public class AssetRequestParserImpl implements ExcelParser {
      * Reads cell <i>i</i> under header <i>i</i>. A spreadsheet program writes no cell for an empty one, so reading in
      * iteration order moved every later value one header left; an empty or blank cell is absent, never 0 (W-276).
      */
-    private static Map<String, CellDetail> extractRow(int rowIndex, Row row, List<String> fileHeaders,
+    private static Map<String, CellDetail> extractRow(int rowNumber, Row row, List<String> fileHeaders,
                                                       Map<String, ExcelDataType> dataTypeMap) {
-        refuseValuesUnderNoHeader(rowIndex, row, fileHeaders.size());
+        refuseValuesUnderNoHeader(rowNumber, row, fileHeaders.size());
         Map<String, CellDetail> record = new HashMap<>();
         for (int column = 0; column < fileHeaders.size(); column++) {
             String header = fileHeaders.get(column);
             Cell cell = row.getCell(column, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
-            record.put(header, isEmpty(cell) ? CellDetail.def() : getCellDetail(rowIndex, cell, header, dataTypeMap));
+            record.put(header, isEmpty(cell) ? CellDetail.def() : getCellDetail(rowNumber, cell, header, dataTypeMap));
         }
-        log.info("Parsed Record: {}", record);
         return record;
     }
 
-    private static void refuseValuesUnderNoHeader(int rowIndex, Row row, int headerCount) {
+    private static void refuseValuesUnderNoHeader(int rowNumber, Row row, int headerCount) {
         for (Cell cell : row) {
             if (cell.getColumnIndex() >= headerCount && !isEmpty(cell)) {
-                throw new BadRequestException("Row " + rowIndex + " has a value in column " + (cell.getColumnIndex() + 1)
+                throw SheetRefusal.atCell(Reason.VALUE_WITHOUT_HEADER, rowNumber, CellReference.convertNumToColString(cell.getColumnIndex()),
+                        "Row " + rowNumber + " has a value in column " + (cell.getColumnIndex() + 1)
                         + ", which has no header");
             }
         }
     }
 
-    private static CellDetail getCellDetail(int rowIndex, Cell cell, String cellHeader, Map<String, ExcelDataType> dataTypeMap) {
+    private static CellDetail getCellDetail(int rowNumber, Cell cell, String cellHeader, Map<String, ExcelDataType> dataTypeMap) {
         ExcelDataType excelDataType = dataTypeMap.getOrDefault(cellHeader, ExcelDataType.NULL);
         try {
             return switch (excelDataType) {
@@ -132,8 +139,10 @@ public class AssetRequestParserImpl implements ExcelParser {
                 case NULL -> CellDetail.of(ExcelDataType.NULL, null);
             };
         } catch (IllegalStateException | DateTimeException misfit) {
-            log.warn("Row {}, {}: {}", rowIndex, cellHeader, misfit.getMessage());
-            throw new BadRequestException("Row " + rowIndex + ", " + cellHeader + ": expected " + expected(excelDataType));
+            // The exception's own words can quote the cell
+            log.warn("Row {}, {}: {}", rowNumber, cellHeader, misfit.getClass().getSimpleName());
+            throw SheetRefusal.atCell(Reason.CELL_NOT_READ, rowNumber, cellHeader,
+                    "Row " + rowNumber + ", " + cellHeader + ": expected " + expected(excelDataType));
         }
     }
 
@@ -150,7 +159,7 @@ public class AssetRequestParserImpl implements ExcelParser {
 
     private static int sheetIndex(String quarter) {
         if (quarter == null || !ALLOWED_QUARTERS.contains(quarter)) {
-            throw new BadRequestException("Invalid quarter: " + quarter + ", Allowed quarters: " + ALLOWED_QUARTERS);
+            throw SheetRefusal.of(Reason.QUARTER_NOT_KNOWN, "Invalid quarter: " + quarter + ", Allowed quarters: " + ALLOWED_QUARTERS);
         }
 
         return ALLOWED_QUARTERS.indexOf(quarter);

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.instrument.service;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasesRegistered;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
@@ -154,10 +155,12 @@ public class InstrumentAliasService {
      */
     @Transactional(readOnly = true)
     public String tradedIsin(String stockCode, LocalDate day, Optional<String> named) {
-        String inForce = isinOn(stockCode, day).orElseThrow(() -> new BadRequestException(stockCode + " has no ISIN registered for "
+        String inForce = isinOn(stockCode, day).orElseThrow(() -> InstrumentRefusal.missing(
+                InstrumentRefusal.Reason.ISIN_NOT_ON_FILE, stockCode, stockCode + " has no ISIN registered for "
                 + day + "; confirm the instrument at " + CONFIRMATION_ROUTE));
         if (named.isPresent() && !named.get().equals(inForce)) {
-            throw new BadRequestException("ISIN " + named.get() + " is not " + stockCode + "'s on " + day + "; the registry's is "
+            throw InstrumentRefusal.isinDiffers(stockCode, inForce,
+                    "ISIN " + named.get() + " is not " + stockCode + "'s on " + day + "; the registry's is "
                     + inForce);
         }
         return inForce;

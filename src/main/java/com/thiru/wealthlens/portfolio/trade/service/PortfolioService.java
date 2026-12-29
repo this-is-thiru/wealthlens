@@ -13,8 +13,11 @@ import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.LateTradeRebuilds;
+import com.thiru.wealthlens.portfolio.importing.dto.SheetRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.TemplateImportAnswer;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.importing.service.parser.AssetRequestParser;
+import com.thiru.wealthlens.portfolio.importing.service.parser.model.SheetRow;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.profitloss.service.ProfitAndLossService;
@@ -44,6 +47,7 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
+import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -310,28 +314,28 @@ public class PortfolioService {
      * D-1186 C2a) — atomically in one PostgreSQL transaction (W-337e, D-949).
      */
     @Transactional
-    public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {
+    public TemplateImportAnswer importTemplate(UserMail userMail, String quarter, MultipartFile file) {
         AssetRequestParser assetRequestParser = new AssetRequestParser(quarter);
-        List<AssetRequest> assetRequests = assetRequestParser.parse(file);
-        List<String> writtenHolders = namedHolders(userMail, assetRequests);
+        List<SheetRow<AssetRequest>> trades = assetRequestParser.parse(file);
+        List<String> writtenHolders = namedHolders(userMail, trades);
 
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
         int repeated = 0;
         int held = 0;
         // A bulk sheet's late keys are collected and rebuilt once each at the end, not once per row (W-540p).
         LateTradeRebuilds lateRebuilds = new LateTradeRebuilds();
-        for (int row = 0; row < assetRequests.size(); row++) {
-            AssetRequest assetRequest = assetRequests.get(row);
+        for (int place = 0; place < trades.size(); place++) {
+            AssetRequest assetRequest = trades.get(place).request();
             // A row is its trade and how many equal rows came before it in this file: two equal rows are two trades
             // (W-275), and a later file holding the same trade — other bytes, an overlapping export — records it once
             // (W-440a). Unique across users, as the index is, since the user is in the fingerprint.
-            String trade = TradeFingerprint.ofRow(userMail.getEmail(), assetRequest, writtenHolders.get(row));
+            String trade = TradeFingerprint.ofRow(userMail.getEmail(), assetRequest, writtenHolders.get(place));
             int occurrence = equalRowsSoFar.merge(trade, 1, Integer::sum);
-            List<String> earlierKeys = TradeFingerprint.ofRowBeforeW505b(userMail.getEmail(), assetRequest, writtenHolders.get(row))
+            List<String> earlierKeys = TradeFingerprint.ofRowBeforeW505b(userMail.getEmail(), assetRequest, writtenHolders.get(place))
                     .stream().map(earlier -> "upload-trade:" + earlier + ":" + occurrence).toList();
             assetRequest.setIdempotencyKey(heldTradeService.keyKnownBy(userMail, "upload-trade:" + trade + ":" + occurrence, earlierKeys));
             String outcome = uploadTrade(userMail, assetRequest,
-                    new HeldTradeService.FileRow(file.getOriginalFilename(), row + 1, null), lateRebuilds);
+                    new HeldTradeService.FileRow(file.getOriginalFilename(), trades.get(place).row(), null), lateRebuilds);
             if (REPLAYED_MESSAGE.equals(outcome)) {
                 repeated++;
             } else if (HELD_FOR_ANSWER_MESSAGE.equals(outcome)) {
@@ -340,11 +344,16 @@ public class PortfolioService {
         }
         rebuildLateKeys(userMail, lateRebuilds);
 
-        int recorded = assetRequests.size() - repeated - held;
-        String answer = "From " + file.getOriginalFilename() + ", quarter " + quarter + ": " + recorded + " recorded, "
-                + repeated + " already recorded by an earlier upload"
-                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/pending-trades");
-        return answer;
+        return new TemplateImportAnswer(trades.size() - repeated - held, repeated, held);
+    }
+
+    /** {@link #importTemplate} answered as a sentence, for the front end that reads one (removed with its route by W-724). */
+    @Transactional
+    public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {
+        TemplateImportAnswer answer = importTemplate(userMail, quarter, file);
+        return "From " + file.getOriginalFilename() + ", quarter " + quarter + ": " + answer.recorded() + " recorded, "
+                + answer.alreadyRecorded() + " already recorded by an earlier upload"
+                + (answer.held() == 0 ? "" : ", " + answer.held() + " held for your answer at GET /api/v1/me/portfolio/pending-trades");
     }
 
     /**
@@ -352,28 +361,34 @@ public class PortfolioService {
      * registered refuses the whole sheet (W-502a, D-1273). The cells as written are returned: a row's idempotency key is made from
      * them, as it was before the register, so a sheet sent again is still recognised.
      */
-    private List<String> namedHolders(UserMail userMail, List<AssetRequest> assetRequests) {
+    private List<String> namedHolders(UserMail userMail, List<SheetRow<AssetRequest>> trades) {
         List<String> written = new ArrayList<>();
-        for (int row = 0; row < assetRequests.size(); row++) {
-            AssetRequest request = assetRequests.get(row);
+        for (SheetRow<AssetRequest> trade : trades) {
+            AssetRequest request = trade.request();
             written.add(request.getAccountHolder());
-            AccountHolderEntity holder = accountHolders.byName(userMail.getEmail(), request.getAccountHolder(), "Trade " + (row + 1));
+            AccountHolderEntity holder = holderOf(userMail, trade);
             request.setAccountHolderId(holder.getId());
             request.setAccountHolder(holder.getName());
         }
         return written;
     }
 
-    /**
-     * One upload row through V2's processing (W-416b, W-540b3); a refusal names the trade, numbered by its place among the sheet's
-     * trades — the upload does not know the sheet's row (W-277 C2a).
-     */
+    private AccountHolderEntity holderOf(UserMail userMail, SheetRow<AssetRequest> trade) {
+        try {
+            return accountHolders.byName(userMail.getEmail(), trade.request().getAccountHolder(), "Row " + trade.row());
+        } catch (BadRequestException notRegistered) {
+            throw SheetRefusal.atCell(SheetRefusal.Reason.PERSON_NOT_REGISTERED, trade.row(), ExcelHeaders.ACCOUNT_HOLDER,
+                    notRegistered.getMessage());
+        }
+    }
+
+    /** One upload row through V2's processing (W-416b, W-540b3); a refusal names the spreadsheet's row (W-861). */
     private String uploadTrade(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow,
                                LateTradeRebuilds lateRebuilds) {
         try {
             return enter(userMail, assetRequest, IntakeRoute.UPLOAD, fileRow, lateRebuilds);
         } catch (IllegalArgumentException refused) {
-            throw new BadRequestException("Trade " + fileRow.row() + ": " + refused.getMessage());
+            throw SheetRefusal.ofTrade(fileRow.row(), refused);
         }
     }
 

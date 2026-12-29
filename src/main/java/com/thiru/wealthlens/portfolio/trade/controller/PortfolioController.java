@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.controller;
 
 import com.thiru.wealthlens.portfolio.holding.dto.AssetResponse;
+import com.thiru.wealthlens.portfolio.importing.dto.TemplateImportAnswer;
 import com.thiru.wealthlens.portfolio.profitloss.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.UserRecordCounts;
@@ -47,6 +48,13 @@ public class PortfolioController {
     public String uploadTransactions(@CallerEmail String email, @RequestParam("quarter") String quarter,
                                                      @RequestParam("file") MultipartFile file) {
         return tradeCollisionRetry.uploadTransactions(UserMail.from(email), quarter, file);
+    }
+
+    /** The filled-in template recorded, answered as counts (W-861). */
+    @PostMapping("/transactions/template-imports")
+    public TemplateImportAnswer importTemplate(@CallerEmail String email, @RequestParam("quarter") String quarter,
+                                               @RequestParam("file") MultipartFile file) {
+        return tradeCollisionRetry.importTemplate(UserMail.from(email), quarter, file);
     }
 
     @GetMapping("/profit-and-loss")

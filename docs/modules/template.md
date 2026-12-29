@@ -44,7 +44,8 @@ None.
   `POST /api/v1/me/portfolio/stocks/download` uses the same form, with the caller's column selection.
 - **A template from before W-372** begins with an EMAIL column and lacks the three order columns. It still uploads: the upload reads a
   heading it does not know as nothing (`AssetRequestParserImpl.getCellDetail`, `ExcelDataType.NULL`) and reads the order columns as
-  optional (`AssetRequestParser`, `getOrDefault`); `AssetRequestParserTest` uploads such a file.
+  optional (`AssetRequestParser`, `getOrDefault`); `AssetRequestParserTest` uploads such a file. The columns a
+  row cannot be read without are `NEEDED_COLUMNS`; a sheet lacking one is refused by its name (W-859).
 
 ## 6. Configuration
 

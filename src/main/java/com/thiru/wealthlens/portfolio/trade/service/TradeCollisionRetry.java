@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.service;
 
+import com.thiru.wealthlens.portfolio.importing.dto.TemplateImportAnswer;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.trade.entity.AssetRequestConverter;
@@ -73,6 +74,10 @@ public class TradeCollisionRetry {
             PendingTradeResolution resolution, String note, String correctionsJson) {
         return attempt(() -> portfolioService.recordPendingTrade(
                 userMail, held, copyOf(assetRequest), resolution, note, correctionsJson));
+    }
+
+    public TemplateImportAnswer importTemplate(UserMail userMail, String quarter, MultipartFile file) {
+        return attempt(() -> portfolioService.importTemplate(userMail, quarter, file));
     }
 
     public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {
