@@ -86,6 +86,12 @@ class PendingTradeServiceTest {
         assertThat(refusal(new PendingTradeResolutionRequest(corrected, 2.0, null, null, null, null), true)).isEqualTo(reason(Reason.CORRECTED_ONE_BY_ONE));
         assertThat(refusal(new PendingTradeResolutionRequest(PendingTradeResolution.TENDER, null, null, null, null, null), false))
                 .isEqualTo(reason(Reason.ACCEPTED_SHARES_MISSING));
+        assertThat(refusal(new PendingTradeResolutionRequest(PendingTradeResolution.NOT_A_TRADE, 5.0, null, null, null, null), false))
+                .isEqualTo(reason(Reason.CORRECTIONS_NOT_EXPECTED));
+        assertThat(refusal(new PendingTradeResolutionRequest(PendingTradeResolution.TENDER, 5.0, null, null, null, 2.0), false))
+                .isEqualTo(reason(Reason.CORRECTIONS_NOT_EXPECTED));
+        assertThat(refusal(new PendingTradeResolutionRequest(PendingTradeResolution.RECORD, null, null, null, null, 2.0), false))
+                .isEqualTo(reason(Reason.ACCEPTED_SHARES_NOT_EXPECTED));
     }
 
     @Test

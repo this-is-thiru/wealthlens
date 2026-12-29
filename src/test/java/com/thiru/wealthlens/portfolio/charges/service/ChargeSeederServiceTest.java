@@ -12,6 +12,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardClash;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal.Reason;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.SlabBandBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeInstrumentDrift;
@@ -33,6 +36,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.testsupport.LogCapture;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -1407,5 +1411,38 @@ class ChargeSeederServiceTest {
 
         // Then
         verify(chargeCatalogueRepository, never()).save(any(ChargeCatalogueEntity.class));
+    }
+
+    @Test
+    void applyShipped_whenItIsRefused_givesTheReasonAsACode() {
+        // When / Then — setUp stores nothing
+        LocalDate april = LocalDate.of(2025, 4, 1);
+        assertThat(RefusalFacts.of(() -> seeder.applyShipped("NOPE"))).isEqualTo(refusal(Reason.NOT_SHIPPED, "NOPE"));
+        assertThat(RefusalFacts.of(() -> seeder.applyShipped("ZERODHA_EQ_DELIVERY_2025_04"))).isEqualTo(refusal(Reason.NOT_ON_FILE, "ZERODHA_EQ_DELIVERY_2025_04"));
+        assertThat(RefusalFacts.of(() -> seeder.applyShippedInstrument("NOPE", april))).isEqualTo(refusal(Reason.NOT_SHIPPED, "NOPE"));
+        assertThat(RefusalFacts.of(() -> seeder.applyShippedInstrument("HDFCLIQUID", april))).isEqualTo(refusal(Reason.NOT_ON_FILE, "HDFCLIQUID"));
+    }
+
+    @Test
+    void applyShipped_whenTwoCardsWouldOverlap_namesThePair() {
+        // Given — the shipped card would run past the day its stored successor starts
+        ChargeScheduleEntity stored = shipped("ZERODHA_EQ_DELIVERY_2026_03").orElseThrow();
+        stored.setEndDate(LocalDate.of(2026, 4, 30));
+        ChargeScheduleEntity successor = shipped("ZERODHA_EQ_DELIVERY_2026_06").orElseThrow();
+        successor.setStartDate(LocalDate.of(2026, 5, 1));
+        when(chargeScheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2026_03")).thenReturn(Optional.of(stored));
+        when(chargeScheduleRepository.findAll()).thenReturn(List.of(stored, successor));
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> seederWith(mock(ChargeScheduleValidator.class)).applyShipped("ZERODHA_EQ_DELIVERY_2026_03")))
+                .isEqualTo(new RateCardRefusal(Reason.DAYS_OVERLAP, Optional.of("ZERODHA_EQ_DELIVERY_2026_03"), List.of(),
+                        List.of(new RateCardClash("ZERODHA_EQ_DELIVERY_2026_03", "ZERODHA_EQ_DELIVERY_2026_06"))));
+        assertThat(RefusalFacts.of(() -> ChargeScheduleWindows.requireNoOverlap(List.of(card("A", LocalDate.of(2025, 4, 1), null),
+                card("B", LocalDate.of(2026, 3, 1), null))))).isEqualTo(
+                        new RateCardRefusal(Reason.DAYS_OVERLAP, Optional.empty(), List.of(), List.of(new RateCardClash("A", "B"))));
+    }
+
+    private static RateCardRefusal refusal(Reason reason, String code) {
+        return new RateCardRefusal(reason, Optional.of(code), List.of(), List.of());
     }
 }

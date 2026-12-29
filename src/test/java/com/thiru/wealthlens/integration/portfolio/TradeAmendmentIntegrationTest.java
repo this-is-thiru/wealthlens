@@ -95,6 +95,23 @@ class TradeAmendmentIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void amend_whenTheCorrectionCannotBe_givesTheReasonAsACode() {
+        // Given
+        buy(EMAIL, 10, 100, "2024-05-01");
+        String id = transactionRepository.findByEmail(EMAIL).getFirst().getId();
+
+        // When / Then
+        assertThat(reason(amend(EMAIL, id, "AMEND", 0.0, null))).isEqualTo("QUANTITY_NOT_ABOVE_NIL");
+        assertThat(reason(amend(EMAIL, id, "AMEND", null, -1.0))).isEqualTo("PRICE_BELOW_NIL");
+        assertThat(reason(amend(OTHER, id, "VOID", null, null))).isEqualTo("NOT_ON_FILE");
+    }
+
+    private static String reason(ResponseEntity<String> refused) {
+        assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(400);
+        return JSON.readTree(refused.getBody()).get("refusal").get("reason").asString();
+    }
+
+    @Test
     void void_whenTheTradeIsVoided_isShownVoidedAndNoLongerOffsetsASale() {
         // Given — 10 held from 2024-05-01, and a buy of 5 at 100 on 2024-05-02 that is then voided
         buy(EMAIL, 10, 100, "2024-05-01");

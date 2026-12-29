@@ -1,9 +1,13 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardProblem.Kind;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AggregatorType;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeBasis;
@@ -23,11 +27,14 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -668,5 +675,97 @@ class ChargeScheduleValidatorTest {
         entry.setCode(code);
         entry.setStatus(EntityStatus.ACTIVE);
         return entry;
+    }
+
+    @Test
+    void validate_whenACardHasProblems_listsEachWithItsChargeAndField() {
+        // Given
+        ChargeScheduleEntity undated = schedule();
+        undated.setStartDate(null);
+        ChargeScheduleEntity backwards = schedule(brokerage());
+        backwards.setEndDate(LocalDate.of(2025, 3, 1));
+        ChargeScheduleEntity plan = statutory(flat("STT", 1.0, 10));
+        plan.setPlanCode("PLAN_A");
+        plan.setRequiresInstrumentProfile(true);
+        ChargeScheduleEntity kind = schedule(brokerage());
+        kind.setAssetType(AssetType.EQUITY);
+        kind.setInstrumentKind(InstrumentKind.MUTUAL_FUND);
+        ChargeRule entryLoad = exitLoad();
+        entryLoad.setEvents(Set.of(ChargeEvent.BUY));
+
+        // When / Then
+        assertThat(problems(() -> validator.validate(undated))).containsExactly(tuple(Kind.MISSING, null, "startDate"), tuple(Kind.MISSING, null, "rules"));
+        assertThat(problems(() -> validator.validate(backwards))).containsExactly(tuple(Kind.DATES_OUT_OF_ORDER, null, "endDate"));
+        assertThat(problems(() -> validator.validate(plan))).containsExactly(tuple(Kind.NOT_EXPECTED, null, "planCode"),
+                tuple(Kind.NOT_EXPECTED, null, "requiresInstrumentProfile"));
+        assertThat(problems(() -> validator.validate(kind))).containsExactly(tuple(Kind.KIND_DIFFERS, null, "instrumentKind"));
+        assertThat(problems(() -> validator.validate(profile(entryLoad)))).containsExactly(tuple(Kind.NOT_EXPECTED, "EXIT_LOAD", "events"));
+        assertThat(problems(() -> validator.validate(schedule(brokerage(), flat("BROKERAGE", 30.0, 20), flat("STAMPS", 1.0, 30)))))
+                .containsExactly(tuple(Kind.CODE_TWICE, "BROKERAGE", "code"), tuple(Kind.CODE_NOT_KNOWN, "STAMPS", "code"));
+    }
+
+    @Test
+    void validate_whenARuleHasProblems_listsEachWithItsField() {
+        // Given
+        ChargeRule negative = flat("DP", -1.0, 10);
+        negative.setMinAmount(-1.0);
+        negative.setMaxAmount(-1.0);
+        ChargeRule both = flat("DP", 20.0, 10);
+        both.setRate(1.0);
+        ChargeRule neither = flat("DP", 20.0, 10);
+        neither.setAggregator(AggregatorType.MIN);
+        ChargeRule gap = rule("DP", ChargeBasis.SLAB, 10);
+        gap.setSlabs(List.of(slab(5.0, 10.0, 1.0), slab(20.0, 30.0, 1.0)));
+        ChargeRule free = exitLoad();
+        free.setFreeUnitsPercent(100.0);
+        free.setPerLot(false);
+        ChargeRule unread = flat("DP", 1.0, 10);
+        unread.setEligibility("#(");
+        ChargeRule unknown = flat("DP", 1.0, 10);
+        unknown.setEligibility("#moonPhase > 1");
+
+        // When / Then
+        assertThat(ruleProblems(rule("DP", ChargeBasis.TURNOVER, 10))).containsExactly(tuple(Kind.MISSING, "DP", "rate"));
+        assertThat(ruleProblems(rule("DP", ChargeBasis.FLAT, 10))).containsExactly(tuple(Kind.MISSING, "DP", "flatAmount"));
+        assertThat(ruleProblems(rule("DP", ChargeBasis.PER_UNIT, 10))).containsExactly(tuple(Kind.MISSING, "DP", "perUnitAmount"));
+        assertThat(ruleProblems(rule("DP", ChargeBasis.SLAB, 10))).containsExactly(tuple(Kind.MISSING, "DP", "slabs"));
+        assertThat(ruleProblems(rule("DP", ChargeBasis.FORMULA, 10))).containsExactly(tuple(Kind.MISSING, "DP", "formula"));
+        assertThat(ruleProblems(negative)).containsExactly(tuple(Kind.BELOW_NIL, "DP", "flatAmount"), tuple(Kind.BELOW_NIL, "DP", "minAmount"),
+                tuple(Kind.BELOW_NIL, "DP", "maxAmount"));
+        assertThat(ruleProblems(both)).containsExactly(tuple(Kind.MISSING, "DP", "aggregator"));
+        assertThat(ruleProblems(neither)).containsExactly(tuple(Kind.NOT_EXPECTED, "DP", "aggregator"));
+        assertThat(ruleProblems(gap)).hasSize(3).containsOnly(tuple(Kind.BANDS_DO_NOT_FIT, "DP", "slabs"));
+        assertThat(ruleProblems(free)).containsExactly(tuple(Kind.FREE_UNITS_OUT_OF_RANGE, "EXIT_LOAD", "freeUnitsPercent"),
+                tuple(Kind.NOT_EXPECTED, "EXIT_LOAD", "freeUnitsPercent"));
+        assertThat(ruleProblems(unread)).containsExactly(tuple(Kind.NOT_READ, "DP", "eligibility"));
+        assertThat(ruleProblems(unknown)).containsExactly(tuple(Kind.NAME_NOT_KNOWN, "DP", "eligibility"));
+        assertThat(ruleProblems(derived("GST", 10, List.of()))).containsExactly(tuple(Kind.MISSING, "GST", "baseCodes"));
+        assertThat(ruleProblems(derived("GST", 10, List.of("STT")))).containsExactly(tuple(Kind.BASE_NOT_ON_THE_CARD, "GST", "baseCodes"));
+        assertThat(problems(() -> validator.validate(schedule(brokerage(), derived("GST", 5, List.of("BROKERAGE"))))))
+                .containsExactly(tuple(Kind.BASE_WORKED_OUT_LATER, "GST", "baseCodes"));
+    }
+
+    @Test
+    void validate_whenACardIsInvalid_namesItAndSaysEachProblemInTheSentence() {
+        // Given
+        ChargeScheduleEntity card = schedule(rule("STT", ChargeBasis.TURNOVER, 10), flat("DP", -1.0, 20));
+
+        // When / Then
+        assertThatThrownBy(() -> validator.validate(card)).hasMessage("Charge schedule ZERODHA_EQ_DELIVERY_2025_04 is invalid: "
+                + "rule STT is TURNOVER but declares no rate; rule DP has a negative flat amount");
+        assertThat(RefusalFacts.of(() -> validator.validate(card))).isInstanceOfSatisfying(RateCardRefusal.class, refusal -> {
+            assertThat(refusal.reason()).isEqualTo(RateCardRefusal.Reason.INVALID);
+            assertThat(refusal.code()).contains("ZERODHA_EQ_DELIVERY_2025_04");
+            assertThat(refusal.clashes()).isEmpty();
+        });
+    }
+
+    private List<Tuple> ruleProblems(ChargeRule rule) {
+        return problems(() -> validator.validate(schedule(rule)));
+    }
+
+    private static List<Tuple> problems(ThrowingCallable refused) {
+        return ((RateCardRefusal) RefusalFacts.of(refused)).problems().stream()
+                .map(problem -> tuple(problem.kind(), problem.chargeCode().orElse(null), problem.field())).toList();
     }
 }

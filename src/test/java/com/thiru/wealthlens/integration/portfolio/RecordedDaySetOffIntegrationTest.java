@@ -126,7 +126,7 @@ class RecordedDaySetOffIntegrationTest extends AbstractChargeAuditIntegrationTes
         corporateActionRepository.save(buyback);
 
         // When / Then
-        assertRefused(DAY, "INFY on 2026-06-10 not set off: a buyback or open offer was open that day");
+        assertRefused(DAY, "INFY on 2026-06-10 not set off: a buyback or open offer was open that day", "BUYBACK_OPEN");
     }
 
     @Test
@@ -137,7 +137,7 @@ class RecordedDaySetOffIntegrationTest extends AbstractChargeAuditIntegrationTes
         transactionRepository.saveAll(trades().stream().peek(trade -> trade.setTradeFlow(null)).toList());
 
         // When / Then
-        assertRefused(DAY, "INFY on 2026-06-10 not set off: ");
+        assertRefused(DAY, "INFY on 2026-06-10 not set off: ", "RECORDED_IN_FIRST_FLOW");
     }
 
     @Test
@@ -146,7 +146,19 @@ class RecordedDaySetOffIntegrationTest extends AbstractChargeAuditIntegrationTes
         delivery("BUY", 100, 1000, DAY);
 
         // When / Then
-        assertRefused("2026-06-11", "No trade of INFY on 2026-06-11 at ZERODHA on NSE for this holder");
+        assertRefused("2026-06-11", "No trade of INFY on 2026-06-11 at ZERODHA on NSE for this holder", "NO_TRADE_THAT_DAY");
+    }
+
+    @Test
+    void setOff_whenTheDayHoldsAnEntryThatIsNoTrade_refuses() {
+        // Given -- the sale of the day came of a company event
+        delivery("BUY", 100, 1000, DAY);
+        delivery("SELL", 60, 1080, DAY);
+        transactionRepository.saveAll(trades().stream().filter(trade -> trade.getTransactionType() == TransactionType.SELL)
+                .peek(trade -> trade.setCorporateActionType(CorporateActionType.BUYBACK)).toList());
+
+        // When / Then
+        assertRefused(DAY, "this day holds an entry that is not one", "NOT_ONLY_SHARES_TRADED");
     }
 
     private void delivery(String side, double quantity, double price, String date) {
@@ -166,11 +178,12 @@ class RecordedDaySetOffIntegrationTest extends AbstractChargeAuditIntegrationTes
         return json(answer);
     }
 
-    private void assertRefused(String date, String detail) {
+    private void assertRefused(String date, String detail, String reason) {
         List<String> before = described();
         ResponseEntity<String> answer = setOffOn(date);
         assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(400);
         assertThat(json(answer).get("detail").asString()).contains(detail);
+        assertThat(json(answer).get("refusal").get("reason").asString()).isEqualTo(reason);
         assertThat(described()).isEqualTo(before).noneMatch(trade -> trade.contains("INTRADAY"));
         assertThat(tradeAmendmentRepository.findAll()).isEmpty();
     }

@@ -10,6 +10,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardClash;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal.Reason;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeCategory;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
@@ -26,6 +29,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -417,5 +421,33 @@ class ChargeScheduleServiceTest {
         rule.setOrder(10);
         rule.setActive(true);
         return rule;
+    }
+
+    @Test
+    void publish_whenItIsRefused_givesTheReasonAndTheTwoCards() {
+        // Given — the open card starts in July
+        givenIncumbent(card("ZERODHA_EQ_2025_07", JULY));
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> service.publish(card("ZERODHA_EQ_2025_04", APRIL)))).isEqualTo(new RateCardRefusal(
+                Reason.STARTS_BEFORE_THE_OPEN_CARD, Optional.of("ZERODHA_EQ_2025_04"), List.of(),
+                List.of(new RateCardClash("ZERODHA_EQ_2025_04", "ZERODHA_EQ_2025_07"))));
+    }
+
+    @Test
+    void close_whenItIsRefused_givesTheReasonAsACode() {
+        // Given
+        ChargeScheduleEntity stored = card("ZERODHA_EQ_2025_04", APRIL);
+        when(chargeScheduleRepository.findByScheduleCode(anyString())).thenReturn(Optional.empty());
+        when(chargeScheduleRepository.findByScheduleCode("ZERODHA_EQ_2025_04")).thenReturn(Optional.of(stored));
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> service.close("ZERODHA_EQ_2025_04", APRIL.minusDays(1)))).isEqualTo(refusal(Reason.ENDS_BEFORE_IT_STARTS, "ZERODHA_EQ_2025_04"));
+        assertThat(RefusalFacts.of(() -> service.close("NOPE", APRIL))).isEqualTo(refusal(Reason.NOT_ON_FILE, "NOPE"));
+        assertThat(RefusalFacts.of(() -> service.publish(card("ZERODHA_EQ_2025_04", APRIL)))).isEqualTo(refusal(Reason.ALREADY_ON_FILE, "ZERODHA_EQ_2025_04"));
+    }
+
+    private static RateCardRefusal refusal(Reason reason, String code) {
+        return new RateCardRefusal(reason, Optional.of(code), List.of(), List.of());
     }
 }

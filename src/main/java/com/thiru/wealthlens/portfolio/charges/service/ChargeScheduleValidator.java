@@ -1,5 +1,8 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardProblem;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardProblem.Kind;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
@@ -23,6 +26,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -68,7 +72,7 @@ public class ChargeScheduleValidator {
      */
     public void validate(ChargeScheduleEntity schedule) {
         boolean statutory = schedule.getBrokerName() == null;
-        List<String> errors = validateCard(
+        List<RateCardProblem> errors = validateCard(
                 schedule.getStartDate(), schedule.getEndDate(), schedule.getRules(), statutory);
         if (statutory) {
             validateStatutoryScope(schedule, errors);
@@ -76,8 +80,8 @@ public class ChargeScheduleValidator {
         validateInstrumentKind(schedule, errors);
 
         if (!errors.isEmpty()) {
-            throw new BadRequestException("Charge schedule " + schedule.getScheduleCode()
-                    + " is invalid: " + String.join("; ", errors));
+            throw RateCardRefusal.ofProblems(schedule.getScheduleCode(), errors, "Charge schedule " + schedule.getScheduleCode()
+                    + " is invalid: " + RateCardProblem.joined(errors));
         }
     }
 
@@ -92,22 +96,22 @@ public class ChargeScheduleValidator {
      * @throws BadRequestException naming the scheme, because that is the file whoever fixes it opens
      */
     public void validate(ChargeInstrumentEntity instrument) {
-        List<String> errors = validateCard(
+        List<RateCardProblem> errors = validateCard(
                 instrument.getStartDate(), instrument.getEndDate(), instrument.getRules(), false);
         validateChargesNoPurchase(instrument, errors);
 
         if (!errors.isEmpty()) {
-            throw new BadRequestException("Charge instrument profile " + instrument.getStockCode()
-                    + " is invalid: " + String.join("; ", errors));
+            throw RateCardRefusal.ofProblems(instrument.getStockCode(), errors, "Charge instrument profile " + instrument.getStockCode()
+                    + " is invalid: " + RateCardProblem.joined(errors));
         }
     }
 
     /** The engine reports no missing profile on a purchase (W-666), so a load on entry would go uncharged and nothing would say so. */
-    private static void validateChargesNoPurchase(ChargeInstrumentEntity instrument, List<String> errors) {
+    private static void validateChargesNoPurchase(ChargeInstrumentEntity instrument, List<RateCardProblem> errors) {
         List<ChargeRule> rules = instrument.getRules() == null ? List.of() : instrument.getRules();
         rules.stream()
                 .filter(rule -> rule.getEvents() != null && rule.getEvents().contains(ChargeEvent.BUY))
-                .forEach(rule -> errors.add("rule " + rule.getCode() + " charges a purchase, and a profile may charge a sale alone"));
+                .forEach(rule -> errors.add(RateCardProblem.ofRule(Kind.NOT_EXPECTED, rule.getCode(), "events", "charges a purchase, and a profile may charge a sale alone")));
     }
 
     /**
@@ -115,23 +119,23 @@ public class ChargeScheduleValidator {
      * broker is. A plan code and an instrument-profile requirement are the broker's terms, so such a
      * card may carry neither.
      */
-    private static void validateStatutoryScope(ChargeScheduleEntity schedule, List<String> errors) {
+    private static void validateStatutoryScope(ChargeScheduleEntity schedule, List<RateCardProblem> errors) {
         if (schedule.getPlanCode() != null) {
-            errors.add("it names no broker, so it is a statutory card, and a statutory card cannot name plan "
-                    + schedule.getPlanCode());
+            errors.add(RateCardProblem.ofCard(Kind.NOT_EXPECTED, "planCode", "it names no broker, so it is a statutory card, and a statutory card cannot name plan "
+                    + schedule.getPlanCode()));
         }
         if (schedule.isRequiresInstrumentProfile()) {
-            errors.add("it names no broker, so it is a statutory card, and a statutory card cannot require an"
-                    + " instrument profile");
+            errors.add(RateCardProblem.ofCard(Kind.NOT_EXPECTED, "requiresInstrumentProfile", "it names no broker, so it is a statutory card, and a statutory card cannot require an"
+                    + " instrument profile"));
         }
     }
 
     /** A kind trades under one asset type, so a card naming it with another would never be chosen, and nothing would say so. */
-    private static void validateInstrumentKind(ChargeScheduleEntity schedule, List<String> errors) {
+    private static void validateInstrumentKind(ChargeScheduleEntity schedule, List<RateCardProblem> errors) {
         InstrumentKind kind = schedule.getInstrumentKind();
         if (kind != null && schedule.getAssetType() != kind.assetType()) {
-            errors.add("it names the kind " + kind + ", which trades as " + kind.assetType() + ", but its asset type is "
-                    + schedule.getAssetType());
+            errors.add(RateCardProblem.ofCard(Kind.KIND_DIFFERS, "instrumentKind", "it names the kind " + kind + ", which trades as " + kind.assetType() + ", but its asset type is "
+                    + schedule.getAssetType()));
         }
     }
 
@@ -140,13 +144,13 @@ public class ChargeScheduleValidator {
      *
      * @param statutory whether a derived rule's base may be declared on the broker's card instead
      */
-    private List<String> validateCard(
+    private List<RateCardProblem> validateCard(
             LocalDate startDate, LocalDate endDate, List<ChargeRule> declared, boolean statutory) {
         Set<String> catalogue = chargeCatalogueRepository.findByStatus(EntityStatus.ACTIVE).stream()
                 .map(ChargeCatalogueEntity::getCode)
                 .collect(Collectors.toSet());
 
-        List<String> errors = new ArrayList<>();
+        List<RateCardProblem> errors = new ArrayList<>();
         validateValidityWindow(startDate, endDate, errors);
 
         List<ChargeRule> rules = declared == null ? List.of() : declared;
@@ -154,27 +158,27 @@ public class ChargeScheduleValidator {
             // An empty card still resolves, and then prices every trade at zero — indistinguishable
             // from a broker that charges nothing. An empty profile is worse: it satisfies the card's
             // requiresInstrumentProfile flag, so the gap stops being reported as well.
-            errors.add("it declares no rules");
+            errors.add(RateCardProblem.ofCard(Kind.MISSING, "rules", "it declares no rules"));
         } else {
             validateRules(rules, catalogue, statutory, errors);
         }
         return errors;
     }
 
-    private static void validateValidityWindow(LocalDate startDate, LocalDate endDate, List<String> errors) {
+    private static void validateValidityWindow(LocalDate startDate, LocalDate endDate, List<RateCardProblem> errors) {
         if (startDate == null) {
             // Which card applies is decided by the window alone, so a card without one is never
             // selected for any trade.
-            errors.add("it has no start date");
+            errors.add(RateCardProblem.ofCard(Kind.MISSING, "startDate", "it has no start date"));
             return;
         }
         if (endDate != null && endDate.isBefore(startDate)) {
-            errors.add("its end date " + endDate + " precedes its start date " + startDate);
+            errors.add(RateCardProblem.ofCard(Kind.DATES_OUT_OF_ORDER, "endDate", "its end date " + endDate + " precedes its start date " + startDate));
         }
     }
 
     private void validateRules(
-            List<ChargeRule> rules, Set<String> catalogue, boolean statutory, List<String> errors) {
+            List<ChargeRule> rules, Set<String> catalogue, boolean statutory, List<RateCardProblem> errors) {
         validateCodesAreUnique(rules, errors);
 
         Map<String, ChargeRule> byCode = new HashMap<>();
@@ -193,63 +197,63 @@ public class ChargeScheduleValidator {
         }
     }
 
-    private static void validateCodesAreUnique(List<ChargeRule> rules, List<String> errors) {
+    private static void validateCodesAreUnique(List<ChargeRule> rules, List<RateCardProblem> errors) {
         Set<String> seen = new HashSet<>();
         rules.stream()
                 .map(ChargeRule::getCode)
                 .filter(code -> !seen.add(code))
                 .distinct()
                 // A derived rule naming the code would silently draw on both.
-                .forEach(code -> errors.add("code " + code + " is declared more than once"));
+                .forEach(code -> errors.add(new RateCardProblem(Kind.CODE_TWICE, Optional.of(code), "code", "code " + code + " is declared more than once")));
     }
 
-    private static void validateCatalogued(ChargeRule rule, Set<String> catalogue, List<String> errors) {
+    private static void validateCatalogued(ChargeRule rule, Set<String> catalogue, List<RateCardProblem> errors) {
         if (!catalogue.contains(rule.getCode())) {
-            errors.add("rule " + rule.getCode() + " is not in the charge catalogue");
+            errors.add(RateCardProblem.ofRule(Kind.CODE_NOT_KNOWN, rule.getCode(), "code", "is not in the charge catalogue"));
         }
     }
 
     /** Each basis is arithmetic over one parameter; without it there is nothing to compute. */
-    private static void validateBasisParameters(ChargeRule rule, List<String> errors) {
+    private static void validateBasisParameters(ChargeRule rule, List<RateCardProblem> errors) {
         switch (rule.getBasis()) {
-            case TURNOVER, DERIVED -> requirePresent(rule, rule.getRate(), "rate", errors);
-            case FLAT, SCOPED_FLAT -> requirePresent(rule, rule.getFlatAmount(), "flat amount", errors);
-            case PER_UNIT -> requirePresent(rule, rule.getPerUnitAmount(), "per unit amount", errors);
+            case TURNOVER, DERIVED -> requirePresent(rule, rule.getRate(), "rate", "rate", errors);
+            case FLAT, SCOPED_FLAT -> requirePresent(rule, rule.getFlatAmount(), "flatAmount", "flat amount", errors);
+            case PER_UNIT -> requirePresent(rule, rule.getPerUnitAmount(), "perUnitAmount", "per unit amount", errors);
             case SLAB -> requireBands(rule, errors);
             case FORMULA -> requireFormula(rule, errors);
         }
     }
 
-    private static void requirePresent(ChargeRule rule, Double value, String what, List<String> errors) {
+    private static void requirePresent(ChargeRule rule, Double value, String field, String what, List<RateCardProblem> errors) {
         if (value == null) {
-            errors.add("rule " + rule.getCode() + " is " + rule.getBasis() + " but declares no " + what);
+            errors.add(RateCardProblem.ofRule(Kind.MISSING, rule.getCode(), field, "is " + rule.getBasis() + " but declares no " + what));
         }
     }
 
-    private static void requireBands(ChargeRule rule, List<String> errors) {
+    private static void requireBands(ChargeRule rule, List<RateCardProblem> errors) {
         if (rule.getSlabs() == null || rule.getSlabs().isEmpty()) {
-            errors.add("rule " + rule.getCode() + " is SLAB but declares no bands");
+            errors.add(RateCardProblem.ofRule(Kind.MISSING, rule.getCode(), "slabs", "is SLAB but declares no bands"));
         }
     }
 
-    private static void requireFormula(ChargeRule rule, List<String> errors) {
+    private static void requireFormula(ChargeRule rule, List<RateCardProblem> errors) {
         if (rule.getFormula() == null || rule.getFormula().isBlank()) {
-            errors.add("rule " + rule.getCode() + " is FORMULA but declares no formula");
+            errors.add(RateCardProblem.ofRule(Kind.MISSING, rule.getCode(), "formula", "is FORMULA but declares no formula"));
         }
     }
 
-    private static void validateAmountsArePositive(ChargeRule rule, List<String> errors) {
-        rejectNegative(rule, rule.getRate(), "rate", errors);
-        rejectNegative(rule, rule.getFlatAmount(), "flat amount", errors);
-        rejectNegative(rule, rule.getPerUnitAmount(), "per unit amount", errors);
-        rejectNegative(rule, rule.getMinAmount(), "minimum amount", errors);
-        rejectNegative(rule, rule.getMaxAmount(), "maximum amount", errors);
+    private static void validateAmountsArePositive(ChargeRule rule, List<RateCardProblem> errors) {
+        rejectNegative(rule, rule.getRate(), "rate", "rate", errors);
+        rejectNegative(rule, rule.getFlatAmount(), "flatAmount", "flat amount", errors);
+        rejectNegative(rule, rule.getPerUnitAmount(), "perUnitAmount", "per unit amount", errors);
+        rejectNegative(rule, rule.getMinAmount(), "minAmount", "minimum amount", errors);
+        rejectNegative(rule, rule.getMaxAmount(), "maxAmount", "maximum amount", errors);
     }
 
-    private static void rejectNegative(ChargeRule rule, Double value, String what, List<String> errors) {
+    private static void rejectNegative(ChargeRule rule, Double value, String field, String what, List<RateCardProblem> errors) {
         if (value != null && value < 0) {
             // A charge that pays the user is a card error, not a discount.
-            errors.add("rule " + rule.getCode() + " has a negative " + what);
+            errors.add(RateCardProblem.ofRule(Kind.BELOW_NIL, rule.getCode(), field, "has a negative " + what));
         }
     }
 
@@ -257,16 +261,16 @@ public class ChargeScheduleValidator {
      * D7. A rule carrying both a rate and a flat amount has to say which wins; unresolved, a mispriced
      * card would look like a free trade.
      */
-    private static void validateAggregator(ChargeRule rule, List<String> errors) {
+    private static void validateAggregator(ChargeRule rule, List<RateCardProblem> errors) {
         boolean bothOperands = rule.getRate() != null && rule.getFlatAmount() != null;
 
         if (bothOperands && rule.getAggregator() == null) {
-            errors.add("rule " + rule.getCode() + " declares both a rate and a flat amount but no"
-                    + " aggregator, so which one applies is undefined");
+            errors.add(RateCardProblem.ofRule(Kind.MISSING, rule.getCode(), "aggregator", "declares both a rate and a flat amount but no"
+                    + " aggregator, so which one applies is undefined"));
         }
         if (!bothOperands && rule.getAggregator() != null) {
-            errors.add("rule " + rule.getCode() + " declares an aggregator but not both a rate and a"
-                    + " flat amount to choose between");
+            errors.add(RateCardProblem.ofRule(Kind.NOT_EXPECTED, rule.getCode(), "aggregator", "declares an aggregator but not both a rate and a"
+                    + " flat amount to choose between"));
         }
     }
 
@@ -275,7 +279,7 @@ public class ChargeScheduleValidator {
      * the basis's floor (open, or 0: turnover, quantity and holding days are never negative) and the top band is open (W-382b,
      * D-1090).
      */
-    private static void validateSlabs(ChargeRule rule, List<String> errors) {
+    private static void validateSlabs(ChargeRule rule, List<RateCardProblem> errors) {
         List<ChargeSlab> slabs = rule.getSlabs();
         if (slabs == null || slabs.isEmpty()) {
             return;
@@ -285,10 +289,10 @@ public class ChargeScheduleValidator {
                 .sorted(Comparator.comparingDouble(slab -> floor(slab.getFromValue())))
                 .toList();
         if (floor(ordered.getFirst().getFromValue()) > 0) {
-            errors.add("rule " + rule.getCode() + " has no band below " + ordered.getFirst().getFromValue());
+            errors.add(RateCardProblem.ofRule(Kind.BANDS_DO_NOT_FIT, rule.getCode(), "slabs", "has no band below " + ordered.getFirst().getFromValue()));
         }
         if (ordered.getLast().getToValue() != null) {
-            errors.add("rule " + rule.getCode() + " has no band from " + ordered.getLast().getToValue() + " upwards");
+            errors.add(RateCardProblem.ofRule(Kind.BANDS_DO_NOT_FIT, rule.getCode(), "slabs", "has no band from " + ordered.getLast().getToValue() + " upwards"));
         }
 
         for (int index = 1; index < ordered.size(); index++) {
@@ -296,26 +300,26 @@ public class ChargeScheduleValidator {
             double nextFloor = floor(ordered.get(index).getFromValue());
 
             if (nextFloor < previousCeiling) {
-                errors.add("rule " + rule.getCode() + " has bands that overlap at " + nextFloor);
+                errors.add(RateCardProblem.ofRule(Kind.BANDS_DO_NOT_FIT, rule.getCode(), "slabs", "has bands that overlap at " + nextFloor));
             } else if (nextFloor > previousCeiling) {
                 // A trade landing in the gap charges nothing, and looks exactly like a trade that
                 // genuinely attracts none.
-                errors.add("rule " + rule.getCode() + " has a gap between its bands at " + previousCeiling);
+                errors.add(RateCardProblem.ofRule(Kind.BANDS_DO_NOT_FIT, rule.getCode(), "slabs", "has a gap between its bands at " + previousCeiling));
             }
         }
     }
 
     /** Free units are a share of a lot's allotment, so a rule that never sees a lot cannot grant them. */
-    private static void validateFreeUnits(ChargeRule rule, List<String> errors) {
+    private static void validateFreeUnits(ChargeRule rule, List<RateCardProblem> errors) {
         Double percent = rule.getFreeUnitsPercent();
         if (percent == null) {
             return;
         }
         if (percent <= 0 || percent >= 100) {
-            errors.add("rule " + rule.getCode() + " has free units of " + percent + " %, which must be between 0 and 100");
+            errors.add(RateCardProblem.ofRule(Kind.FREE_UNITS_OUT_OF_RANGE, rule.getCode(), "freeUnitsPercent", "has free units of " + percent + " %, which must be between 0 and 100"));
         }
         if (!rule.isPerLot()) {
-            errors.add("rule " + rule.getCode() + " declares free units but is not priced per lot");
+            errors.add(RateCardProblem.ofRule(Kind.NOT_EXPECTED, rule.getCode(), "freeUnitsPercent", "declares free units but is not priced per lot"));
         }
     }
 
@@ -336,14 +340,14 @@ public class ChargeScheduleValidator {
      *                  order is checked by the engine, which sees both cards
      */
     private static void validateDerivedBase(
-            ChargeRule rule, Map<String, ChargeRule> byCode, Set<String> elsewhere, List<String> errors) {
+            ChargeRule rule, Map<String, ChargeRule> byCode, Set<String> elsewhere, List<RateCardProblem> errors) {
         if (rule.getBasis() != ChargeBasis.DERIVED) {
             return;
         }
 
         List<String> baseCodes = rule.getBaseCodes();
         if (baseCodes == null || baseCodes.isEmpty()) {
-            errors.add("rule " + rule.getCode() + " is DERIVED but names no base codes");
+            errors.add(RateCardProblem.ofRule(Kind.MISSING, rule.getCode(), "baseCodes", "is DERIVED but names no base codes"));
             return;
         }
 
@@ -353,16 +357,16 @@ public class ChargeScheduleValidator {
                 continue;
             }
             if (base == null) {
-                errors.add("rule " + rule.getCode() + " names base code " + baseCode
-                        + ", which the schedule does not declare");
+                errors.add(RateCardProblem.ofRule(Kind.BASE_NOT_ON_THE_CARD, rule.getCode(), "baseCodes", "names base code " + baseCode
+                        + ", which the schedule does not declare"));
             } else if (base.getOrder() >= rule.getOrder()) {
-                errors.add("rule " + rule.getCode() + " names base code " + baseCode + ", whose order "
-                        + base.getOrder() + " is not before its own order " + rule.getOrder());
+                errors.add(RateCardProblem.ofRule(Kind.BASE_WORKED_OUT_LATER, rule.getCode(), "baseCodes", "names base code " + baseCode + ", whose order "
+                        + base.getOrder() + " is not before its own order " + rule.getOrder()));
             }
         }
     }
 
-    private void validateExpression(ChargeRule rule, String what, String expression, List<String> errors) {
+    private void validateExpression(ChargeRule rule, String what, String expression, List<RateCardProblem> errors) {
         if (expression == null || expression.isBlank()) {
             return;
         }
@@ -370,7 +374,7 @@ public class ChargeScheduleValidator {
         try {
             formulaEvaluator.validate(expression);
         } catch (BadRequestException e) {
-            errors.add("rule " + rule.getCode() + " has an unparseable " + what + ": " + expression);
+            errors.add(RateCardProblem.ofRule(Kind.NOT_READ, rule.getCode(), what, "has an unparseable " + what + ": " + expression));
             return;
         }
 
@@ -379,8 +383,8 @@ public class ChargeScheduleValidator {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
         if (!unknown.isEmpty()) {
-            errors.add("rule " + rule.getCode() + " " + what + " refers to " + unknown
-                    + ", which the charge context does not carry");
+            errors.add(RateCardProblem.ofRule(Kind.NAME_NOT_KNOWN, rule.getCode(), what, what + " refers to " + unknown
+                    + ", which the charge context does not carry"));
         }
     }
 

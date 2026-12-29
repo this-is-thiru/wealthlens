@@ -7,6 +7,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.charges.dto.DematAccountRefusal;
+import com.thiru.wealthlens.portfolio.charges.dto.DematAccountRefusal.Reason;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmcChargeFrequency;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountChanges;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountRequest;
@@ -17,6 +19,7 @@ import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -157,5 +160,18 @@ class ChargeAccountServiceTest {
         account.setAmcFrequency(AmcChargeFrequency.ANNUALLY);
         account.setStatus(EntityStatus.ACTIVE);
         return account;
+    }
+
+    @Test
+    void registerAndChange_whenRefused_giveTheReasonAsACode() {
+        // Given
+        givenHolder("own-id", Optional.empty());
+        when(chargeAccountRepository.findByEmailAndBrokerNameAndDematAccountId(EMAIL, BrokerName.ZERODHA, DEMAT))
+                .thenReturn(Optional.of(account(DEMAT)));
+        when(chargeAccountRepository.findById("acct-9")).thenReturn(Optional.empty());
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> service.register(EMAIL, request()))).isEqualTo(new DematAccountRefusal(Reason.ALREADY_REGISTERED));
+        assertThat(RefusalFacts.of(() -> service.change(EMAIL, "acct-9", changes()))).isEqualTo(new DematAccountRefusal(Reason.NOT_ON_FILE));
     }
 }

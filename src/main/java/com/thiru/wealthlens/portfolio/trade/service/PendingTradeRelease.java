@@ -477,7 +477,7 @@ public class PendingTradeRelease {
             return null;
         }
         return corporateActionRepository.findById(corporateActionId)
-                .orElseThrow(() -> new BadRequestException("Corporate action " + corporateActionId + " not found"));
+                .orElseThrow(() -> PendingAnswerRefusal.of(Reason.EVENT_NOT_ON_FILE, "Corporate action " + corporateActionId + " not found"));
     }
 
     private void recordRow(UserMail userMail, PendingTradeEntity row, PendingTradeResolutionRequest request,

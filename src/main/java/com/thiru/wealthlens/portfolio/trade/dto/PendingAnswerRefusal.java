@@ -13,6 +13,14 @@ public record PendingAnswerRefusal(Reason reason, Optional<String> answerFirst, 
 
     /** What does not fit. */
     public enum Reason {
+        /** The user has no such waiting trade, or group of them. */
+        NOT_ON_FILE,
+        /** Something is corrected in an answer that records the trade as it is, or does not record it. */
+        CORRECTIONS_NOT_EXPECTED,
+        /** Accepted shares are given in an answer that is not of a buyback. */
+        ACCEPTED_SHARES_NOT_EXPECTED,
+        /** No company event has the id given. */
+        EVENT_NOT_ON_FILE,
         /** The trade, or one of its group, was answered before in another way. */
         ALREADY_ANSWERED,
         /** An earlier trade of the same stock, broker and person waits for its own answer. */

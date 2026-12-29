@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.service;
 
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
@@ -8,6 +9,8 @@ import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.trade.dto.SameDaySetOffRefusal;
+import com.thiru.wealthlens.portfolio.trade.dto.SameDaySetOffRefusal.Reason;
 import com.thiru.wealthlens.portfolio.trade.dto.SameDaySetOffRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.SameDaySetOffResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeAmendmentResponse;
@@ -74,7 +77,7 @@ public class RecordedDaySetOff {
         deliveryTradeCorrection.priceDayAgain(userMail, key, request.transactionDate(), becameIntraday);
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
-            throw new BadRequestException(named(request) + " not set off: " + result.reason());
+            throw EntryRefusal.of(result, named(request) + " not set off: " + result.reason());
         }
         changed.forEach(change -> intradayTradeCorrection.apply(userMail, change.intraday(), request.transactionDate(),
                 change.logged().getId()));
@@ -89,11 +92,11 @@ public class RecordedDaySetOff {
                         && request.transactionDate().equals(trade.getTransactionDate()) && trade.getVoidedAt() == null)
                 .toList();
         if (day.isEmpty()) {
-            throw new BadRequestException("No trade of " + named(request) + " at " + request.brokerName() + " on "
+            throw SameDaySetOffRefusal.of(Reason.NO_TRADE_THAT_DAY, "No trade of " + named(request) + " at " + request.brokerName() + " on "
                     + request.exchangeName() + " for this holder");
         }
         if (day.stream().anyMatch(trade -> trade.getAssetType() != AssetType.EQUITY || trade.getCorporateActionType() != null)) {
-            throw new BadRequestException(named(request) + " not set off: only bought and sold shares are, and this day holds an entry"
+            throw SameDaySetOffRefusal.of(Reason.NOT_ONLY_SHARES_TRADED, named(request) + " not set off: only bought and sold shares are, and this day holds an entry"
                     + " that is not one");
         }
         return day.stream().filter(trade -> trade.getTradeNature() != TradeNature.INTRADAY).toList();
@@ -103,7 +106,7 @@ public class RecordedDaySetOff {
     private void requireNoTender(SameDaySetOffRequest request) {
         if (importFileReads.actions(request.stockCode(), CorporateActionType.TENDER_ACTIONS).stream()
                 .anyMatch(action -> InsideTenderWindow.windowCovers(action, request.transactionDate()))) {
-            throw new BadRequestException(named(request) + " not set off: a buyback or open offer was open that day, so the sale may be"
+            throw SameDaySetOffRefusal.of(Reason.BUYBACK_OPEN, named(request) + " not set off: a buyback or open offer was open that day, so the sale may be"
                     + " into it");
         }
     }

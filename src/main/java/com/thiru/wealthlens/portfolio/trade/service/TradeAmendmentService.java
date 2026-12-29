@@ -17,7 +17,6 @@ import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.web.RequestIdFilter;
 import java.time.Clock;
@@ -57,7 +56,7 @@ public class TradeAmendmentService {
     public TradeAmendmentResponse amend(UserMail userMail, String transactionId, TradeAmendmentRequest request) {
         TransactionEntity trade = transactionRepository.findById(transactionId)
                 .filter(row -> userMail.getEmail().equals(row.getEmail()))
-                .orElseThrow(() -> new BadRequestException("No trade " + transactionId + " of yours"));
+                .orElseThrow(() -> EntryRefusal.of(EntryRefusalReason.NOT_ON_FILE, "No trade " + transactionId + " of yours"));
         if (trade.getCorporateActionType() != null) {
             throw EntryRefusal.of(EntryRefusalReason.MADE_BY_CORPORATE_ACTION, "Trade " + transactionId
                     + " was derived from a corporate action; correct it through its action");
@@ -125,13 +124,13 @@ public class TradeAmendmentService {
     private void applyAmendment(TransactionEntity trade, TradeAmendmentRequest request) {
         if (request.quantity() != null) {
             if (request.quantity() <= 0) {
-                throw new BadRequestException("An amended quantity must be above zero");
+                throw EntryRefusal.of(EntryRefusalReason.QUANTITY_NOT_ABOVE_NIL, "An amended quantity must be above zero");
             }
             trade.setQuantity(request.quantity());
         }
         if (request.price() != null) {
             if (request.price() < 0) {
-                throw new BadRequestException("An amended price cannot be negative");
+                throw EntryRefusal.of(EntryRefusalReason.PRICE_BELOW_NIL, "An amended price cannot be negative");
             }
             trade.setPrice(request.price());
         }
