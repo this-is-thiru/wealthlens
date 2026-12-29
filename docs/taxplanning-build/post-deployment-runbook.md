@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.103` (PR #229, merge 271fa57fd), at Flyway v86.
+hosted. The current release is `m1.104` (master 247ee6315), at Flyway v86; it needs no SQL and no migration.
 
 | § | What | When |
 |---|---|---|
@@ -174,18 +174,12 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `271fa57fd`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `247ee6315`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-808 to W-812: a used event keeps its order; the admin overview, past breaches, the Gazette start and an event's use can be read | A, `m1.117` | none | nothing |
-| W-837 to W-841 | B, `m1.75` | none | Nothing |
-| W-813 to W-817: rules by name, the pay choices of a year, and reason codes on gains and held lots | A, `m1.118` | none | nothing |
-| W-818 to W-822: names in the pay change's answer, and reason codes on a return's refusals | A, `m1.119` | none | nothing |
-| W-842 to W-846 | B, `m1.75` | none | Nothing |
-| W-823 to W-827: reason codes on refused broker files, imports, holdings openings, clearing a broker and a password change | A, `m1.120` | none | nothing |
-| W-828, W-829: reason codes on the privacy admin's refusals, and the waiting trades named when a trade is refused behind them | A, `m1.121` | none | nothing |
+| None yet | | | |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -929,3 +923,5 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-27 | staging | start `m1.103` (271fa57fd; PR #229: W-832 to W-836; no migration), `deploy-m1.103.sh` | session B, on the owner's word | dump `staging-pre-m1.103.dump` 942971 B; v86 → v86; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; entries: 272 with "e", 43 sold, 6 made by an event, 0 removed, as counted in the database; 186 days add up to the totals; rebuild differences 251, as before — OK |
 | 2026-12-27 | prod | start `m1.103` (271fa57fd; PR #229: W-832 to W-836; no migration), `deploy-m1.103.sh` | session B, on the owner's word | dump `prod-pre-m1.103.dump` 948196 B; v86 → v86; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; entries: 393 with "e", 66 sold, 6 made by an event, 0 removed, as counted in the database; 227 days add up to the totals; rebuild differences 272, as before — OK |
 | 2026-12-27 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.103` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2026-12-29 | dev | start `m1.104` (247ee6315; PRs #230 to #237: W-808 to W-829, W-837 to W-846; no migration, no SQL), `deploy-m1.104.sh` | session B, on the owner's word | dump `dev-pre-m1.104.dump` 1628449 B; v86 → v86; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before — OK |
+| 2026-12-29 | staging, prod | `m1.104` (247ee6315; PRs #230 to #237: W-808 to W-829, W-837 to W-846; no migration, no SQL), marked as released | session B, on the owner's word | Not started there: nothing in a database changes, so the owner had it marked as released. Rehearsed twice on a local copy of prod, OK. Staging's run was stopped before its start, after a dump (`staging-pre-m1.104.dump`, 949425 B) and reads; §1.92 not run |
