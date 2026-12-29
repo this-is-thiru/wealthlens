@@ -12,6 +12,8 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasesRegistered
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.instrument.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.PendingAnswerRefusal;
+import com.thiru.wealthlens.portfolio.trade.dto.PendingAnswerRefusal.Reason;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeFailure;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeReleaseResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionRequest;
@@ -93,7 +95,7 @@ public class PendingTradeRelease {
         }
 
         if (row.getReasonCode() == PendingReasonCode.UNKNOWN_INSTRUMENT && row.getInstrumentKind() != null) {
-            throw new BadRequestException("Pending trade " + row.getId() + " names an unknown " + row.getInstrumentKind()
+            throw PendingAnswerRefusal.of(Reason.STOCK_NOT_KNOWN, "Pending trade " + row.getId() + " names an unknown " + row.getInstrumentKind()
                     + " \"" + row.getStockCode() + "\"; confirm its instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE
                     + " first, or answer NOT_A_TRADE");
         }
@@ -120,7 +122,7 @@ public class PendingTradeRelease {
         }
         boolean anyResolved = rows.stream().anyMatch(row -> row.getStatus() != PendingTradeStatus.PENDING);
         if (anyResolved) {
-            throw new BadRequestException("Pending trade group " + groupId
+            throw PendingAnswerRefusal.of(Reason.ALREADY_ANSWERED, "Pending trade group " + groupId
                     + " already contains resolved rows and cannot be resolved as " + request.resolution());
         }
 
@@ -129,7 +131,8 @@ public class PendingTradeRelease {
         }
 
         if (request.resolution() == PendingTradeResolution.KEEP_RESIDUAL_OPENING) {
-            throw new BadRequestException("KEEP_RESIDUAL_OPENING is answered on a single BEFORE_OPENING pending trade");
+            throw PendingAnswerRefusal.of(Reason.NOT_BEFORE_THE_OPENING,
+                    "KEEP_RESIDUAL_OPENING is answered on a single BEFORE_OPENING pending trade");
         }
 
         if (isNonRecording(request.resolution())) {
@@ -363,7 +366,8 @@ public class PendingTradeRelease {
     private PendingTradeResolutionResponse keepResidualOpening(UserMail userMail, PendingTradeEntity row,
                                                                PendingTradeResolutionRequest request) {
         if (!OpeningBackfill.isCheckpointRow(row)) {
-            throw new BadRequestException("KEEP_RESIDUAL_OPENING is only accepted on a BEFORE_OPENING pending trade");
+            throw PendingAnswerRefusal.of(Reason.NOT_BEFORE_THE_OPENING,
+                    "KEEP_RESIDUAL_OPENING is only accepted on a BEFORE_OPENING pending trade");
         }
         List<String> recorded = openingBackfill.keepResidual(userMail, row, request.note());
         ReleaseOutcome released = releaseWaiting(userMail, row);
@@ -393,11 +397,13 @@ public class PendingTradeRelease {
     private PendingTradeResolutionResponse tender(UserMail userMail, List<PendingTradeEntity> rows,
                                                   PendingTradeResolutionRequest request) {
         PendingTradeEntity sale = rows.stream().filter(row -> row.getTransactionType() == TransactionType.SELL).findFirst()
-                .orElseThrow(() -> new BadRequestException("A TENDER resolution needs a sale row in the group"));
+                .orElseThrow(() -> PendingAnswerRefusal.of(Reason.NO_SALE_TENDERED,
+                        "A TENDER resolution needs a sale row in the group"));
         CorporateActionEntity action = tenderAction(sale);
         double accepted = request.acceptedQuantity();
         if (accepted > sale.getQuantity()) {
-            throw new BadRequestException("Accepted quantity " + accepted + " exceeds the tendered sale of " + sale.getQuantity()
+            throw PendingAnswerRefusal.moreThanTendered(sale.getQuantity(),
+                    "Accepted quantity " + accepted + " exceeds the tendered sale of " + sale.getQuantity()
                     + " " + sale.getStockCode());
         }
         if (accepted > 0) {
@@ -429,7 +435,7 @@ public class PendingTradeRelease {
                 .filter(action -> !sale.getTransactionDate().isBefore(action.getWindowOpens())
                         && !sale.getTransactionDate().isAfter(action.getWindowSettles()))
                 .findFirst()
-                .orElseThrow(() -> new BadRequestException("Pending trade " + sale.getId()
+                .orElseThrow(() -> PendingAnswerRefusal.of(Reason.NOT_IN_A_BUYBACK, "Pending trade " + sale.getId()
                         + " is not inside a buyback's window; TENDER does not apply"));
     }
 
@@ -444,13 +450,14 @@ public class PendingTradeRelease {
 
     private static double parseOfferPrice(CorporateActionEntity action) {
         if (action.getActionPrice() == null || action.getActionPrice().isBlank()) {
-            throw new BadRequestException("The buyback " + action.getId() + " of " + action.getStockCode()
+            throw PendingAnswerRefusal.of(Reason.BUYBACK_PRICE_MISSING, "The buyback " + action.getId() + " of " + action.getStockCode()
                     + " has no offer price (a CASH_PER_UNIT leg or actionPrice); add it before answering");
         }
         try {
             return Double.parseDouble(action.getActionPrice());
         } catch (NumberFormatException notANumber) {
-            throw new BadRequestException("The buyback " + action.getId() + " has an actionPrice '" + action.getActionPrice()
+            throw PendingAnswerRefusal.of(Reason.BUYBACK_PRICE_MISSING,
+                    "The buyback " + action.getId() + " has an actionPrice '" + action.getActionPrice()
                     + "' that is not a number; correct it before answering");
         }
     }
@@ -480,7 +487,8 @@ public class PendingTradeRelease {
             return;
         }
         if (row.getReasonCode() == PendingReasonCode.UNKNOWN_INSTRUMENT && row.getSettlement() == TradeSettlement.BUYBACK) {
-            throw pendingRefusal(row, "it is a buyback, so it is not recorded as a market sale; record the company's buyback and release"
+            throw pendingRefusal(row, Reason.BUYBACK_NOT_ON_FILE,
+                    "it is a buyback, so it is not recorded as a market sale; record the company's buyback and release"
                     + " it, or answer NOT_A_TRADE");
         }
         AssetRequest assetRequest = HeldTradeService.asRequest(row);
@@ -507,27 +515,30 @@ public class PendingTradeRelease {
             throw pendingRefusal(row, refused);
         }
         if (attempt.shortfall().isPresent()) {
-            throw pendingRefusal(row, attempt.answer());
+            throw pendingRefusal(row, Reason.SALE_SHORT_OF_SHARES, attempt.answer());
         }
         if (!attempt.recorded()) {
             throw new BadRequestException(attempt.answer());
         }
     }
 
-    private static BadRequestException pendingRefusal(PendingTradeEntity row, String detail) {
-        return new BadRequestException(capitalized(HeldTradeService.describe(row)) + " not recorded: " + detail + "; it stays pending");
+    private static BadRequestException pendingRefusal(PendingTradeEntity row, Reason reason, String detail) {
+        return PendingAnswerRefusal.of(reason, notRecorded(row, detail));
+    }
+
+    private static String notRecorded(PendingTradeEntity row, String detail) {
+        return capitalized(HeldTradeService.describe(row)) + " not recorded: " + detail + "; it stays pending";
     }
 
     /** The refusal in the row's words, still carrying the facts it rests on. */
     private static BadRequestException pendingRefusal(PendingTradeEntity row, IllegalArgumentException refused) {
-        BadRequestException stays = pendingRefusal(row, refused.getMessage());
-        return refused instanceof ExplainedRefusalException explained
-                ? new ExplainedRefusalException(stays.getMessage(), explained.getFacts()) : stays;
+        return ExplainedRefusalException.reworded(refused, notRecorded(row, refused.getMessage()));
     }
 
     private void recordCredit(UserMail userMail, PendingTradeEntity row, PendingTradeResolutionRequest request) {
         if (request.resolution() != PendingTradeResolution.RECORD) {
-            throw pendingRefusal(row, "shares credited without a trade are recorded as the file states them; answer RECORD or NOT_A_TRADE");
+            throw pendingRefusal(row, Reason.CREDIT_TAKEN_AS_STATED,
+                    "shares credited without a trade are recorded as the file states them; answer RECORD or NOT_A_TRADE");
         }
         try {
             recordUnchanged(userMail, row);

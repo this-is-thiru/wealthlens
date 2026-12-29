@@ -21,7 +21,9 @@ import com.thiru.wealthlens.tax.planning.workspace.DraftStatus;
 import com.thiru.wealthlens.tax.planning.workspace.DraftView;
 import com.thiru.wealthlens.tax.planning.workspace.FilingDraft;
 import com.thiru.wealthlens.tax.planning.workspace.WorkbookImport;
+import com.thiru.wealthlens.tax.planning.workspace.importing.SalaryImportRefusal.Reason;
 import com.thiru.wealthlens.testsupport.LogCapture;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -321,5 +323,43 @@ class SalaryImportServiceTest {
         assertThatThrownBy(() -> service().apply("owner@example.com", "draft-1", 7, CTC,
                 new SalaryImportDecisions(List.of(new SalaryImportDecisions.Mapping(3, "CONVEYANCE_ALLOWANCE")), List.of(4), withComponents)))
                 .hasMessage("The employment's pay lines are the workbook's: send it without components");
+    }
+
+    @Test
+    void preview_whenTheWorkbookIsNotRead_givesTheReasonAsACode() {
+        // When / Then
+        assertThat(previewRefusal(new byte[0])).isEqualTo(new SalaryImportRefusal(Reason.WORKBOOK_EMPTY, List.of()));
+        assertThat(previewRefusal(new byte[1_048_577])).isEqualTo(new SalaryImportRefusal(Reason.WORKBOOK_TOO_LARGE, List.of()));
+        assertThat(previewRefusal("label,amount".getBytes(StandardCharsets.US_ASCII)))
+                .isEqualTo(new SalaryImportRefusal(Reason.WORKBOOK_NOT_READ, List.of()));
+    }
+
+    /** By hand, from {@link #CTC}: row 2 is matched, rows 3 and 4 need a decision. */
+    @Test
+    void apply_whenRowsStandInTheWay_givesTheReasonAndTheRows() {
+        // Given — in the second sheet row 2 matches BONUS and row 3 has no figure; in the third nothing matches
+        SalaryImportDecisions.Mapping conveyance = new SalaryImportDecisions.Mapping(3, "CONVEYANCE_ALLOWANCE");
+        byte[] noFigure = Workbooks.sheet(new Object[] {"Component", "Annual Amount"}, new Object[] {"Bonus", 1000},
+                new Object[] {"Festival bonus", "as decided"});
+        byte[] onlyReturned = Workbooks.sheet(new Object[] {"Component", "Annual Amount"}, new Object[] {"Basic pay", 1000});
+
+        // When / Then
+        assertThat(applyRefusal(CTC, List.of(), List.of())).isEqualTo(new SalaryImportRefusal(Reason.ROWS_UNDECIDED, List.of(3, 4)));
+        assertThat(applyRefusal(CTC, List.of(conveyance), List.of(4, 3))).isEqualTo(new SalaryImportRefusal(Reason.ROWS_DECIDED_TWICE, List.of(3)));
+        assertThat(applyRefusal(CTC, List.of(conveyance), List.of(4, 2))).isEqualTo(new SalaryImportRefusal(Reason.ROWS_NOT_ASKED, List.of(2)));
+        assertThat(applyRefusal(CTC, List.of(new SalaryImportDecisions.Mapping(3, "TUITION_FEES")), List.of(4)))
+                .isEqualTo(new SalaryImportRefusal(Reason.NOT_A_PAY_COMPONENT, List.of(3)));
+        assertThat(applyRefusal(CTC, List.of(conveyance, new SalaryImportDecisions.Mapping(4, "CONVEYANCE_ALLOWANCE")), List.of()))
+                .isEqualTo(new SalaryImportRefusal(Reason.SAME_COMPONENT_TWICE, List.of(3, 4)));
+        assertThat(applyRefusal(noFigure, List.of(conveyance), List.of())).isEqualTo(new SalaryImportRefusal(Reason.ROW_WITHOUT_AMOUNT, List.of(3)));
+        assertThat(applyRefusal(onlyReturned, List.of(), List.of(2))).isEqualTo(new SalaryImportRefusal(Reason.EVERY_ROW_LEFT_OUT, List.of()));
+    }
+
+    private Object previewRefusal(byte[] workbook) {
+        return RefusalFacts.of(() -> service().preview("owner@example.com", "draft-1", workbook));
+    }
+
+    private Object applyRefusal(byte[] workbook, List<SalaryImportDecisions.Mapping> mappings, List<Integer> leftOut) {
+        return RefusalFacts.of(() -> service().apply("owner@example.com", "draft-1", 7, workbook, decisions(mappings, leftOut)));
     }
 }

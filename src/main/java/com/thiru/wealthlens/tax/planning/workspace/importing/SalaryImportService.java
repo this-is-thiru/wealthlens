@@ -13,6 +13,7 @@ import com.thiru.wealthlens.tax.planning.workspace.DraftSaveRetry;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.DraftView;
 import com.thiru.wealthlens.tax.planning.workspace.WorkbookImport;
+import com.thiru.wealthlens.tax.planning.workspace.importing.SalaryImportRefusal.Reason;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -74,10 +75,10 @@ public class SalaryImportService {
     public SalaryImportPreview preview(String email, String draftId, byte[] workbook) {
         TaxYearId year = TaxYearId.of(drafts.ownedDraft(email, draftId).draft().getTaxYearStart());
         if (workbook.length == 0) {
-            throw new BadRequestException("The workbook is empty");
+            throw SalaryImportRefusal.of(Reason.WORKBOOK_EMPTY, "The workbook is empty");
         }
         if (workbook.length > MAX_BYTES) {
-            throw new BadRequestException("A salary workbook is at most " + MAX_BYTES + " bytes");
+            throw SalaryImportRefusal.of(Reason.WORKBOOK_TOO_LARGE, "A salary workbook is at most " + MAX_BYTES + " bytes");
         }
         List<WorkbookRows.Row> rows = rowsOf(workbook);
         List<PayLineComponent> components = taxLaw.payLineComponents(year);
@@ -150,14 +151,16 @@ public class SalaryImportService {
         preview.matched().forEach(line -> addLine(lines, rowOfCode, line.row(), line.code(), line.annualAmount()));
         for (SalaryImportDecisions.Mapping mapping : decisions.mappings()) {
             if (!components.containsKey(mapping.code())) {
-                throw new BadRequestException("Row " + mapping.row() + ": " + mapping.code() + " is no pay-line component of " + preview.taxYear());
+                throw SalaryImportRefusal.ofRows(Reason.NOT_A_PAY_COMPONENT, List.of(mapping.row()),
+                        "Row " + mapping.row() + ": " + mapping.code() + " is no pay-line component of " + preview.taxYear());
             }
-            Money amount = returned.get(mapping.row()).annualAmount().orElseThrow(() -> new BadRequestException(
+            Money amount = returned.get(mapping.row()).annualAmount().orElseThrow(() -> SalaryImportRefusal.ofRows(
+                    Reason.ROW_WITHOUT_AMOUNT, List.of(mapping.row()),
                     "Row " + mapping.row() + " gives no amount: fill it in the sheet, or leave the row out"));
             addLine(lines, rowOfCode, mapping.row(), mapping.code(), amount);
         }
         if (lines.isEmpty()) {
-            throw new BadRequestException("Nothing to import: every row was left out");
+            throw SalaryImportRefusal.of(Reason.EVERY_ROW_LEFT_OUT, "Nothing to import: every row was left out");
         }
         if (decisions.employment().has("components")) {
             throw new BadRequestException("The employment's pay lines are the workbook's: send it without components");
@@ -182,15 +185,16 @@ public class SalaryImportService {
         decided.addAll(decisions.leftOut());
         Set<Integer> twice = decided.stream().filter(row -> decided.indexOf(row) != decided.lastIndexOf(row)).collect(Collectors.toCollection(TreeSet::new));
         if (!twice.isEmpty()) {
-            throw new BadRequestException("Rows decided more than once: " + twice);
+            throw SalaryImportRefusal.ofRows(Reason.ROWS_DECIDED_TWICE, twice, "Rows decided more than once: " + twice);
         }
         Set<Integer> stray = decided.stream().filter(row -> !returned.contains(row)).collect(Collectors.toCollection(TreeSet::new));
         if (!stray.isEmpty()) {
-            throw new BadRequestException("Rows not returned for a decision: " + stray);
+            throw SalaryImportRefusal.ofRows(Reason.ROWS_NOT_ASKED, stray, "Rows not returned for a decision: " + stray);
         }
         Set<Integer> undecided = returned.stream().filter(row -> !decided.contains(row)).collect(Collectors.toCollection(TreeSet::new));
         if (!undecided.isEmpty()) {
-            throw new BadRequestException("Rows " + undecided + " need a decision: map each to a component, or leave it out");
+            throw SalaryImportRefusal.ofRows(Reason.ROWS_UNDECIDED, undecided,
+                    "Rows " + undecided + " need a decision: map each to a component, or leave it out");
         }
     }
 
@@ -198,7 +202,8 @@ public class SalaryImportService {
     private static void addLine(ArrayNode lines, Map<String, Integer> rowOfCode, int row, String code, Money amount) {
         Integer earlier = rowOfCode.putIfAbsent(code, row);
         if (earlier != null) {
-            throw new BadRequestException("Rows " + Math.min(earlier, row) + " and " + Math.max(earlier, row) + " are both " + code
+            throw SalaryImportRefusal.ofRows(Reason.SAME_COMPONENT_TWICE, List.of(earlier, row),
+                    "Rows " + Math.min(earlier, row) + " and " + Math.max(earlier, row) + " are both " + code
                     + ": merge them in the sheet");
         }
         ObjectNode line = lines.addObject();
@@ -209,10 +214,11 @@ public class SalaryImportService {
     private List<WorkbookRows.Row> rowsOf(byte[] workbook) {
         WorkbookRows read = switch (reader.run("SALARY_STRUCTURE", workbook, settings.isolation().uploadReadBudget())) {
             case ChildReply.Answered answered -> understood(answered.bytes());
-            case ChildReply.Failed failed -> throw new BadRequestException("The workbook could not be read: " + failed.reason());
+            case ChildReply.Failed failed -> throw SalaryImportRefusal.of(Reason.WORKBOOK_NOT_READ,
+                    "The workbook could not be read: " + failed.reason());
         };
         if (read.outcome() == WorkbookRows.Outcome.UNREADABLE) {
-            throw new BadRequestException(read.reason());
+            throw SalaryImportRefusal.of(Reason.WORKBOOK_NOT_READ, read.reason());
         }
         return read.rows();
     }
@@ -221,7 +227,7 @@ public class SalaryImportService {
         try {
             return STRICT.readValue(reply, WorkbookRows.class);
         } catch (JacksonException e) {
-            throw new BadRequestException("The workbook could not be read: the reader's reply was not understood");
+            throw SalaryImportRefusal.of(Reason.WORKBOOK_NOT_READ, "The workbook could not be read: the reader's reply was not understood");
         }
     }
 

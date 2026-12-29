@@ -10,6 +10,19 @@ public enum TradeRefusalReason {
     SAME_DAY_SALE_WITHOUT_BUY,
     /** The shares credited are already recorded as a buy entered by hand. */
     ENTERED_BY_HAND,
+    /** The trade does not say something it must; the refusal names the field (W-855). */
+    FIELD_MISSING,
+    QUANTITY_NOT_ABOVE_NIL,
+    PRICE_BELOW_NIL,
+    /** The stock's code has a space before or after it, so it would name another stock. */
+    STOCK_CODE_HAS_SPACES,
+    DATED_IN_THE_FUTURE,
+    /** Land or a building is entered as a property sale. */
+    NOT_A_BROKER_TRADE,
+    /** The exchange is not one this kind trades on; the refusal names those that are. */
+    EXCHANGE_NOT_ACCEPTED,
+    /** A deposit or a policy names an ISIN, which it has none of. */
+    ISIN_NOT_EXPECTED,
     /** Another reason, which only the sentence gives. */
     OTHER
 }
