@@ -119,7 +119,7 @@ public class ChargeSimulationService {
                 : buyingCharges(context);
         Optional<Double> breakEven = context.event() == ChargeEvent.BUY
                 ? selling.flatMap(sale -> breakEvenPrice(context, costOfPurchase(context, charges.total()), sale, context::soldAtOnce))
-                : buying.flatMap(bought -> breakEvenPrice(context, costOfLots(context, bought), charges.total(), context::soldAt));
+                : buying.flatMap(bought -> breakEvenPrice(context, costOfLots(context, bought), 0, context::soldAt));
         return new BrokerComparison(context.brokerName(), ChargeBreakdownResponse.from(charges), selling, buying, breakEven);
     }
 
@@ -159,7 +159,8 @@ public class ChargeSimulationService {
     }
 
     /**
-     * The lowest price found at which a sale brings back what the units cost and its own charges. A stated premium or settlement
+     * The price from which a sale brings back what the units cost and its own charges, searched upwards from the cost and {@code selling},
+     * the first guess at those charges. A guess above them would stop the search at a price higher than needed. A stated premium or settlement
      * amount does not say how it changes with price. Never replace it with turnover.
      */
     private Optional<Double> breakEvenPrice(ChargeContext trade, BigDecimal cost, double selling, DoubleFunction<ChargeContext> soldAt) {
