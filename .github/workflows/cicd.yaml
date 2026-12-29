@@ -19,9 +19,14 @@ env:
 
 jobs:
   # The test jobs ignore test failures so their reports and coverage always upload; the gate job fails the pipeline.
+  # Each tier runs in parts, side by side (W-869): the integration classes share one database, so within a part they run one by one.
   unit:
     runs-on: [ubuntu-latest]
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
@@ -34,36 +39,55 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
           cache: 'maven'
+          cache-read-only: ${{ matrix.part != 1 }}
 
-      - name: Check formatting, run the unit tier, build the jar
-        run: ./mvnw -B clean package -Punit -Dmaven.test.failure.ignore=true
+      - name: Choose this part's test classes
+        run: .github/scripts/test-part.sh ${{ matrix.part }} ${{ strategy.job-total }} > "$RUNNER_TEMP/test-part.txt"
+
+      # The first part alone checks format and Checkstyle and builds the jar.
+      - name: Check formatting, run the first part, build the jar
+        if: matrix.part == 1
+        run: ./mvnw -B clean package -Punit "-Dsurefire.includesFile=$RUNNER_TEMP/test-part.txt" -Dmaven.test.failure.ignore=true
+
+      - name: Run the part
+        if: matrix.part != 1
+        run: >-
+          ./mvnw -B clean test -Punit "-Dsurefire.includesFile=$RUNNER_TEMP/test-part.txt" -Dmaven.test.failure.ignore=true
+          -Dcheckstyle.skip -Dspotless.check.skip=true
+
+      - name: Name the part's coverage data
+        if: ${{ !cancelled() }}
+        run: cp target/jacoco.exec target/jacoco-unit-${{ matrix.part }}.exec
 
       # Classes go up as one tar: upload-artifact transfers file by file.
-      - name: Name the unit tier's coverage data and pack its classes
-        if: ${{ !cancelled() }}
-        run: |
-          cp target/jacoco.exec target/jacoco-unit.exec
-          tar -cf target/classes.tar -C target classes
+      - name: Pack the classes
+        if: ${{ !cancelled() && matrix.part == 1 }}
+        run: tar -cf target/classes.tar -C target classes
 
-      - name: Upload the unit tier's results
+      - name: Upload the part's results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: unit-results
+          name: results-unit-${{ matrix.part }}
           path: |
             target/surefire-reports/TEST-*.xml
-            target/jacoco-unit.exec
+            target/jacoco-unit-${{ matrix.part }}.exec
             target/classes.tar
             target/wealthlens.jar
 
-      # The jobs share one Maven cache, saved by the first to finish, normally this one. Running the gate's report here puts its plugin in
-      # that cache; the gate fetched it on every run and failed when Central refused it (W-614).
+      # The jobs share one Maven cache, which only this part saves. Running the gate's report here puts its plugin in that cache; the gate
+      # fetched it on every run and failed when Central refused it (W-614).
       - name: Fetch what the gate's report needs into the cache
+        if: matrix.part == 1
         run: ./mvnw -B org.apache.maven.plugins:maven-surefire-report-plugin:3.7.0:report-only@html-report
 
   integration:
     runs-on: [ubuntu-latest]
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
@@ -77,22 +101,29 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
           cache: 'maven'
+          cache-read-only: true
 
-      - name: Run the integration tier
-        run: ./mvnw -B clean test -Pintegration -Dmaven.test.failure.ignore=true
+      - name: Choose this part's test classes
+        run: .github/scripts/test-part.sh ${{ matrix.part }} ${{ strategy.job-total }} > "$RUNNER_TEMP/test-part.txt"
 
-      - name: Name the integration tier's coverage data
+      # Format and Checkstyle are the first unit part's.
+      - name: Run the part
+        run: >-
+          ./mvnw -B clean test -Pintegration "-Dsurefire.includesFile=$RUNNER_TEMP/test-part.txt" -Dmaven.test.failure.ignore=true
+          -Dcheckstyle.skip -Dspotless.check.skip=true
+
+      - name: Name the part's coverage data
         if: ${{ !cancelled() }}
-        run: cp target/jacoco.exec target/jacoco-integration.exec
+        run: cp target/jacoco.exec target/jacoco-integration-${{ matrix.part }}.exec
 
-      - name: Upload the integration tier's results
+      - name: Upload the part's results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: integration-results
+          name: results-integration-${{ matrix.part }}
           path: |
             target/surefire-reports/TEST-*.xml
-            target/jacoco-integration.exec
+            target/jacoco-integration-${{ matrix.part }}.exec
 
   gate:
     needs: [unit, integration]
@@ -109,18 +140,14 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
           cache: 'maven'
+          cache-read-only: true
 
-      # An artifact keeps paths relative to its files' common folder, target/ for both tiers.
-      - name: Download the unit tier's results
+      # An artifact keeps paths relative to its files' common folder, target/ for every part.
+      - name: Download every part's results
         uses: actions/download-artifact@v8
         with:
-          name: unit-results
-          path: target
-
-      - name: Download the integration tier's results
-        uses: actions/download-artifact@v8
-        with:
-          name: integration-results
+          pattern: results-*
+          merge-multiple: true
           path: target
 
       - name: Unpack the classes
@@ -135,18 +162,14 @@ jobs:
           jacoco:check@check-charges-engine jacoco:check@check-trade-ledger
           jacoco:check@check-taxengine jacoco:check@check-taxengine-rules
 
+      # Absent evidence is not a pass.
+      - name: Check that every test class ran
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check-every-test-class-ran.py
+
       - name: Check for test failures
         if: ${{ !cancelled() }}
         run: |
-          # Too few reports means the suite did not run; absent evidence is not a pass.
-          MIN_REPORTS=25
-          REPORT_COUNT=$(ls target/surefire-reports/TEST-*.xml 2>/dev/null | wc -l | tr -d ' ')
-          echo "Found $REPORT_COUNT surefire report(s)."
-          if [ "$REPORT_COUNT" -lt "$MIN_REPORTS" ]; then
-            echo "Expected at least $MIN_REPORTS reports. The test suite did not run to completion."
-            exit 1
-          fi
-
           FAILED=0
           for f in target/surefire-reports/TEST-*.xml; do
             [ -f "$f" ] || continue
