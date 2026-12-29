@@ -44,13 +44,14 @@ public class DraftFirstFigureService {
 
     private static void requireComplete(DraftFirstFigureRequest request) {
         if (request == null || request.label() == null || request.label().isBlank()) {
-            throw new BadRequestException("A first figure needs /label, the draft's label");
+            throw FirstFigureRefusal.of(FirstFigureRefusal.Reason.FIELD_MISSING, "label", "A first figure needs /label, the draft's label");
         }
         if (request.grossPay() == null || !request.grossPay().isGreaterThan(Money.ZERO)) {
-            throw new BadRequestException("A first figure needs /grossPay, the year's gross pay, above nil");
+            throw FirstFigureRefusal.of(request.grossPay() == null ? FirstFigureRefusal.Reason.FIELD_MISSING : FirstFigureRefusal.Reason.PAY_NOT_ABOVE_NIL,
+                    "grossPay", "A first figure needs /grossPay, the year's gross pay, above nil");
         }
         if (request.dueDate() == null) {
-            throw new BadRequestException("A first figure needs /dueDate, the day the return is due");
+            throw FirstFigureRefusal.of(FirstFigureRefusal.Reason.FIELD_MISSING, "dueDate", "A first figure needs /dueDate, the day the return is due");
         }
     }
 

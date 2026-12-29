@@ -9,9 +9,10 @@ import java.util.List;
  *
  * @param holders whose shares it fell on there, by name (W-758)
  * @param appliedAt when it was applied to the holding there; absent while it is not
+ * @param stillToCome whether the day it takes effect, its ex-date or else its record date, is after today (W-888)
  */
 public record HeldCorporateActionResponse(CorporateActionResponse action, BrokerName brokerName, List<Holder> holders,
-        LocalDateTime appliedAt) {
+        LocalDateTime appliedAt, boolean stillToCome) {
 
     public HeldCorporateActionResponse {
         holders = List.copyOf(holders);

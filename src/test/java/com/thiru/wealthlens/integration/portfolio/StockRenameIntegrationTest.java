@@ -510,6 +510,7 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(detail(response)).isEqualTo("The recorded renames of BARBEQUE form a loop (BARBEQUE → UFBL → BARBEQUE); correct them"
                 + " before entering a trade");
+        assertThat(JSON.readTree(response.getBody()).at("/refusal/reason").asString()).isEqualTo("RENAME_NOT_USABLE");
     }
 
     @Test
@@ -540,5 +541,6 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(detail(response)).isEqualTo("A recorded rename of BARBEQUE names no new code; correct it before entering a trade");
+        assertThat(JSON.readTree(response.getBody()).at("/refusal/reason").asString()).isEqualTo("RENAME_NOT_USABLE");
     }
 }

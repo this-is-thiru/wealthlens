@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.shared.entity.query;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.dto.FilterRefusal;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -33,15 +33,15 @@ public record SearchableField(String property, Class<?> type) {
             return readDate(filterKey, text);
         }
         if (isConstant()) {
-            return constantsNamed(text::equals).stream().findFirst().orElseThrow(() -> new BadRequestException(
-                    filterKey + " must be one of " + Arrays.toString(type.getEnumConstants()) + "; got '" + text + "'"));
+            return constantsNamed(text::equals).stream().findFirst().orElseThrow(() -> FilterRefusal.notAccepted(filterKey,
+                    constantsNamed(_ -> true).stream().map(constant -> ((Enum<?>) constant).name()).toList(), filterKey + " must be one of " + Arrays.toString(type.getEnumConstants()) + "; got '" + text + "'"));
         }
         return text;
     }
 
     String textOf(String filterKey, Object value) {
         if (value == null) {
-            throw new BadRequestException("A filter on " + filterKey + " needs a value");
+            throw FilterRefusal.inField(FilterRefusal.Reason.VALUE_MISSING, filterKey, "A filter on " + filterKey + " needs a value");
         }
         return value.toString();
     }
@@ -61,10 +61,10 @@ public record SearchableField(String property, Class<?> type) {
     private static LocalDate readDate(String filterKey, String text) {
         try {
             return TLocalDate.convertToDate(text);
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException notADate) {
             // The caller's value, so a 400 naming it (W-415), not the parser's 500
-            throw new IllegalArgumentException("A date filter's value must be a date as yyyy-MM-dd; got '" + text + "' for "
-                    + filterKey, e);
+            throw FilterRefusal.inField(FilterRefusal.Reason.NOT_A_DATE, filterKey, "A date filter's value must be a date as yyyy-MM-dd; got '"
+                    + text + "' for " + filterKey);
         }
     }
 }

@@ -233,6 +233,8 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
         assertTrue(response.getBody().contains("Not enough DELIVERY holdings of " + TEST_STOCK_CODE + " to sell"), response.getBody());
+        // W-887: 5 bought, 10 sold
+        assertThat(response.getBody()).contains("\"reason\":\"NOT_ENOUGH_SHARES\"", "\"held\":5.0", "\"sold\":10.0");
     }
 
     // ============================================================

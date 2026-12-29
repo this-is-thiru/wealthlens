@@ -12,7 +12,7 @@ public record Pan(String value) {
 
     public Pan {
         if (value == null || !FORMAT.matcher(value).matches()) {
-            throw new IllegalArgumentException("A PAN is five capital letters, four digits and a capital letter");
+            throw ProfileRefusal.inField(value == null ? ProfileRefusal.Reason.FIELD_MISSING : ProfileRefusal.Reason.PAN_NOT_VALID, "pan", "A PAN is five capital letters, four digits and a capital letter");
         }
     }
 

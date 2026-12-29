@@ -340,7 +340,8 @@ class AssetRequestParserTest {
         assertThat(refusal(sheet(HEADERS, INFY, changed(CHARGES, " ")))).isEqualTo(atCell(Reason.CELL_MISSING, "BROKER CHARGES", List.of()));
         assertThat(refusal(sheet(HEADERS, INFY, changed(TYPE, "GOLD_BOND")))).isEqualTo(atCell(Reason.CELL_MISSING, "MATURITY DATE", List.of()));
         assertThat(refusal(sheet(HEADERS, INFY, changed(TYPE, "LAND_OR_BUILDING")))).isEqualTo(new SheetRefusal(Reason.TRADE_REFUSED, Optional.of(3),
-                Optional.empty(), List.of(), Optional.of(new TradeRefusal(TradeRefusalReason.NOT_A_BROKER_TRADE, Optional.of("assetType"), List.of()))));
+                Optional.empty(), List.of(), Optional.of(new TradeRefusal(TradeRefusalReason.NOT_A_BROKER_TRADE, Optional.of("assetType"), List.of(),
+                Optional.empty(), Optional.empty()))));
         assertThat(refusal(sheet(HEADERS.subList(0, HEADERS.size() - 1), INFY.subList(0, INFY.size() - 1))))
                 .as("MISC CHARGES has no header").isEqualTo(new SheetRefusal(Reason.COLUMN_MISSING, Optional.empty(), Optional.of("MISC CHARGES"),
                         List.of(), Optional.empty()));

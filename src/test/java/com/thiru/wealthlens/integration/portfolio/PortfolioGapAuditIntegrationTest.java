@@ -931,6 +931,8 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertEquals(List.of(400, 400), List.of(none.getStatusCode().value(), noEnd.getStatusCode().value()));
         assertTrue(none.getBody().contains("A date range is required"), none.getBody());
         assertTrue(noEnd.getBody().contains("A date range is required"), noEnd.getBody());
+        assertTrue(none.getBody().contains("\"field\":\"startDate\""), none.getBody());
+        assertTrue(noEnd.getBody().contains("\"field\":\"endDate\""), noEnd.getBody());
     }
 
     @Test

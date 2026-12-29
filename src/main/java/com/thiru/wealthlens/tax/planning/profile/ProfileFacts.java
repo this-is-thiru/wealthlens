@@ -1,7 +1,5 @@
 package com.thiru.wealthlens.tax.planning.profile;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
-
 /** The checks a profile's requests share, each one sentence and none repeating an identifier. */
 final class ProfileFacts {
 
@@ -9,8 +7,13 @@ final class ProfileFacts {
     }
 
     static void requireName(String name) {
+        requireName(name, "name");
+    }
+
+    /** @param field what the request calls the name */
+    static void requireName(String name, String field) {
         if (name == null || name.isBlank()) {
-            throw new BadRequestException("A name is required");
+            throw ProfileRefusal.inField(ProfileRefusal.Reason.FIELD_MISSING, field, "A name is required");
         }
     }
 
@@ -18,7 +21,7 @@ final class ProfileFacts {
      * The PAN to store where one is optional (W-740): the one sent, else the one on file, which is only ever shown masked, so a form
      * cannot send it back. It goes only where {@code removePan} says so.
      *
-     * @throws BadRequestException if a PAN is sent with its removal, or is not one
+     * @throws com.thiru.wealthlens.shared.exception.BadRequestException if a PAN is sent with its removal, or is not one
      */
     static String panToStore(String sent, Boolean removePan, String onFile) {
         boolean removes = Boolean.TRUE.equals(removePan);
@@ -26,14 +29,14 @@ final class ProfileFacts {
             return removes ? null : onFile;
         }
         if (removes) {
-            throw new BadRequestException("Send a PAN or removePan, not both");
+            throw ProfileRefusal.inField(ProfileRefusal.Reason.PAN_SENT_WITH_REMOVAL, "pan", "Send a PAN or removePan, not both");
         }
         return new Pan(sent).value();
     }
 
-    static void require(Object fact, String sentence) {
+    static void require(Object fact, String field, String sentence) {
         if (fact == null) {
-            throw new BadRequestException(sentence);
+            throw ProfileRefusal.inField(ProfileRefusal.Reason.FIELD_MISSING, field, sentence);
         }
     }
 }

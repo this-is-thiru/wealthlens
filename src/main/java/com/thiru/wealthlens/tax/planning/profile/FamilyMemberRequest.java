@@ -17,8 +17,8 @@ public record FamilyMemberRequest(String name, FamilySnapshot.Relationship relat
     @Override
     public FamilyMember applyTo(FamilyMember record) {
         ProfileFacts.requireName(name);
-        ProfileFacts.require(relationship, "A family member needs a relationship");
-        ProfileFacts.require(dateOfBirth, "A family member needs a date of birth");
+        ProfileFacts.require(relationship, "relationship", "A family member needs a relationship");
+        ProfileFacts.require(dateOfBirth, "dateOfBirth", "A family member needs a date of birth");
         record.setName(name);
         record.setRelationship(relationship);
         record.setDateOfBirth(dateOfBirth);

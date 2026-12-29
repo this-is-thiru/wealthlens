@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.compute.FirstFigureRefusal.Reason;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -29,6 +31,19 @@ class DraftFirstFigureServiceTest {
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("/dueDate");
         assertThatThrownBy(() -> SERVICE.firstFigure("a@b.c", "p", 2026, null))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("/label");
+    }
+
+    @Test
+    void firstFigure_whenAFieldIsMissingOrThePayIsNil_givesTheReasonAndTheField() {
+        // When / Then
+        assertThat(refusal(new DraftFirstFigureRequest(" ", Money.of("1"), DUE))).isEqualTo(new FirstFigureRefusal(Reason.FIELD_MISSING, "label"));
+        assertThat(refusal(new DraftFirstFigureRequest("L", null, DUE))).isEqualTo(new FirstFigureRefusal(Reason.FIELD_MISSING, "grossPay"));
+        assertThat(refusal(new DraftFirstFigureRequest("L", Money.ZERO, DUE))).isEqualTo(new FirstFigureRefusal(Reason.PAY_NOT_ABOVE_NIL, "grossPay"));
+        assertThat(refusal(new DraftFirstFigureRequest("L", Money.of("1"), null))).isEqualTo(new FirstFigureRefusal(Reason.FIELD_MISSING, "dueDate"));
+    }
+
+    private static Object refusal(DraftFirstFigureRequest request) {
+        return RefusalFacts.of(() -> SERVICE.firstFigure("a@b.c", "p", 2026, request));
     }
 
     @Test

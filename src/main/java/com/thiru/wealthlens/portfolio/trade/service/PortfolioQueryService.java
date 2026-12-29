@@ -20,10 +20,10 @@ import com.thiru.wealthlens.portfolio.profitloss.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.dto.DateRangeFilter;
+import com.thiru.wealthlens.shared.dto.FilterRefusal;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.entity.query.QueryBuilder;
 import com.thiru.wealthlens.shared.entity.query.QueryFilter;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
@@ -160,7 +160,8 @@ public class PortfolioQueryService {
 
     public List<AssetResponse> getStocksWithDateRange(UserMail userMail, DateRangeFilter dateRange) {
         if (dateRange == null || dateRange.getStartDate() == null || dateRange.getEndDate() == null) {
-            throw new BadRequestException("A date range is required: dateRange with startDate and endDate");
+            boolean startsNowhere = dateRange == null || dateRange.getStartDate() == null;
+            throw FilterRefusal.inField(FilterRefusal.Reason.DAY_MISSING, startsNowhere ? "startDate" : "endDate", "A date range is required: dateRange with startDate and endDate");
         }
         LocalDate startDate = dateRange.getStartDate();
         LocalDate endDate = dateRange.getEndDate();

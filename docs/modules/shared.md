@@ -48,6 +48,8 @@
 - **429** `TooManyAttemptsException`, with `Retry-After`; **503** `ServiceUnavailableException`; **409** `TradeCollisionException`.
 - **500** anything else, answered "Something went wrong. Quote X-Request-Id … when you report it" and logged with its stack trace.
 - A refusal is logged at WARN with its message only.
+- A list that cannot be narrowed as asked gives `refusal` (`FilterRefusal`, W-910): a `reason`, the `field` as the caller names it, and `accepted`, the
+  values a field takes where it takes only some. It covers `from` and `to` (`DatePeriod`) and `queryFilters` (`QueryBuilder`).
 
 **Field protection:** none since W-428c (D-1039) — personal data is stored plain (D-1036); the logs still mask every email and PAN
 (`logback-spring.xml`, `EmailLogMaskTest`, `PanLogMaskTest`). Encryption again, with key rotation, was W-429, removed as not needed (D-1194).

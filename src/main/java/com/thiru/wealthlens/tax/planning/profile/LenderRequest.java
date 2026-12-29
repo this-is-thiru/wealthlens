@@ -11,7 +11,7 @@ public record LenderRequest(String name, String address, String pan, LenderKind 
     @Override
     public Lender applyTo(Lender record) {
         ProfileFacts.requireName(name);
-        ProfileFacts.require(kind, "A lender needs a kind");
+        ProfileFacts.require(kind, "kind", "A lender needs a kind");
         record.setName(name);
         record.setAddress(address);
         record.setPan(ProfileFacts.panToStore(pan, removePan, record.getPan()));

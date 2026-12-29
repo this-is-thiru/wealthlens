@@ -56,7 +56,7 @@ class DueCorporateActionsTest {
         assertThat(TradeRefusal.reasonOf(refused)).isEqualTo(TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED);
         assertThat(TradeRefusal.reasonOf(new IllegalArgumentException("another"))).isEqualTo(TradeRefusalReason.OTHER);
         assertThat(InstrumentRefusal.Reason.values()).allSatisfy(reason -> assertThat(TradeRefusal.reasonOf(
-                InstrumentRefusal.missing(reason, "INFY", "not as on file")).name()).isEqualTo(reason.name()));
+                InstrumentRefusal.of(reason, "INFY", "not as on file")).name()).isEqualTo(reason.name()));
         assertThat(TradeRefusal.reasonOf(CorporateActionApplyRefusal.ofEvent(CorporateActionApplyRefusal.Reason.ALLOTMENT_DATE_MISSING,
                 split, "no allotment date"))).isEqualTo(TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED);
     }

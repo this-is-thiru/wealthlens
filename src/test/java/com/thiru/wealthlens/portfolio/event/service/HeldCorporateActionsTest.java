@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.event.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
@@ -19,8 +20,13 @@ import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
+import com.thiru.wealthlens.shared.dto.FilterRefusal;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 
@@ -51,6 +58,10 @@ class HeldCorporateActionsTest {
     private CorporateActionService corporateActionService;
     @Mock
     private AccountHolders accountHolders;
+
+    /** Today is 1 June 2025 in India, where it is already past midnight. */
+    @Spy
+    private final Clock clock = Clock.fixed(Instant.parse("2025-05-31T19:00:00Z"), ZoneId.of("Asia/Kolkata"));
 
     @InjectMocks
     private HeldCorporateActions heldCorporateActions;
@@ -143,13 +154,56 @@ class HeldCorporateActionsTest {
 
         // When / Then: one row for each broker, its people by name
         assertThat(list(Optional.empty())).hasSize(2);
-        assertThat(list(new HeldCorporateActionFilter(null, null, BrokerName.ZERODHA, null))).singleElement()
+        assertThat(list(new HeldCorporateActionFilter(null, null, BrokerName.ZERODHA, null, null, null, null))).singleElement()
                 .extracting(HeldCorporateActionResponse::holders).isEqualTo(List.of(
                         new HeldCorporateActionResponse.Holder("ravi", "Ravi"), new HeldCorporateActionResponse.Holder("self", "Self")));
-        assertThat(list(new HeldCorporateActionFilter(null, null, null, "self"))).singleElement()
+        assertThat(list(new HeldCorporateActionFilter(null, null, null, "self", null, null, null))).singleElement()
                 .extracting(HeldCorporateActionResponse::brokerName).isEqualTo(BrokerName.ZERODHA);
-        assertThat(list(new HeldCorporateActionFilter(null, "ACME", null, "ravi"))).hasSize(2);
-        assertThat(list(new HeldCorporateActionFilter(null, "OTHER", null, null))).isEmpty();
+        assertThat(list(new HeldCorporateActionFilter(null, "ACME", null, "ravi", null, null, null))).hasSize(2);
+        assertThat(list(new HeldCorporateActionFilter(null, "OTHER", null, null, null, null, null))).isEmpty();
+    }
+
+    @Test
+    void list_whenAnActionTakesEffectAfterToday_saysItIsStillToCome() {
+        // Given: one takes effect today and one tomorrow; a third gives only its record date, tomorrow
+        CorporateActionEntity withoutExDate = split("record", JUNE_1.plusDays(1));
+        withoutExDate.setExDate(null);
+        recorded(split("today", JUNE_1), split("tomorrow", JUNE_1.plusDays(1)), withoutExDate);
+        entries(trade(TransactionType.BUY, 10, JUNE_1.minusDays(9), BrokerName.ZERODHA));
+
+        // When / Then
+        assertThat(list(Optional.empty())).extracting(held -> held.action().id(), HeldCorporateActionResponse::stillToCome)
+                .containsExactlyInAnyOrder(tuple("today", false), tuple("tomorrow", true), tuple("record", true));
+    }
+
+    @Test
+    void list_whenNarrowedByWordsOrDays_keepsTheActionsThatHoldThem() {
+        // Given: Acme Motors split on 1 June; Acme Foods became Bestco on 9 June
+        CorporateActionEntity motors = split("motors", JUNE_1);
+        motors.setStockName("Acme Motors");
+        CorporateActionEntity foods = split("foods", JUNE_1.plusDays(8));
+        foods.setStockName("Acme Foods");
+        foods.setToStockCode("BESTCO");
+        foods.setToStockName("Bestco Limited");
+        recorded(motors, foods);
+        entries(trade(TransactionType.BUY, 10, JUNE_1.minusDays(9), BrokerName.ZERODHA));
+
+        // When / Then: every word, in any case, in any of the four names
+        assertThat(idsOf(" motors  ACME ", null, null)).containsExactly("motors");
+        assertThat(idsOf("bestco", null, null)).containsExactly("foods");
+        assertThat(idsOf("limited", null, null)).containsExactly("foods");
+        assertThat(idsOf("motors foods", null, null)).isEmpty();
+        assertThat(idsOf(" ", null, null)).containsExactly("foods", "motors");
+        // Both ends of the range count
+        assertThat(idsOf(null, JUNE_1, JUNE_1.plusDays(7))).containsExactly("motors");
+        assertThat(idsOf(null, JUNE_1.plusDays(1), JUNE_1.plusDays(8))).containsExactly("foods");
+    }
+
+    @Test
+    void list_whenOnlyOneDayIsGiven_refusesNamingTheOther() {
+        // When / Then
+        assertThat(RefusalFacts.of(() -> idsOf(null, JUNE_1, null)))
+                .isEqualTo(new FilterRefusal(FilterRefusal.Reason.DAY_MISSING, Optional.of("to"), List.of()));
     }
 
     @Test
@@ -162,11 +216,15 @@ class HeldCorporateActionsTest {
     }
 
     private List<HeldCorporateActionResponse> list(Optional<Boolean> applied) {
-        return list(new HeldCorporateActionFilter(applied.orElse(null), null, null, null));
+        return list(new HeldCorporateActionFilter(applied.orElse(null), null, null, null, null, null, null));
     }
 
     private List<HeldCorporateActionResponse> list(HeldCorporateActionFilter filter) {
         return heldCorporateActions.list(USER, filter, PageRequest.of(0, 50)).getContent();
+    }
+
+    private List<String> idsOf(String search, LocalDate from, LocalDate to) {
+        return list(new HeldCorporateActionFilter(null, null, null, null, search, from, to)).stream().map(held -> held.action().id()).toList();
     }
 
     private void entries(HoldingEntry... entries) {

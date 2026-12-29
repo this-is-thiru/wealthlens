@@ -1,11 +1,16 @@
 package com.thiru.wealthlens.tax.planning.profile;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import java.util.Optional;
 
-/** Why a taxpayer's details could not be saved, as a fact beside the sentence (W-821, W-866). */
-public record ProfileRefusal(Reason reason) {
+/**
+ * Why a taxpayer's details could not be saved, as facts beside the sentence (W-821, W-866). It never repeats what was sent.
+ *
+ * @param field the request's field to correct (W-889); empty where the reason is not one field's
+ */
+public record ProfileRefusal(Reason reason, Optional<String> field) {
 
-    /** What is on file already, or is not. */
+    /** What is on file already or is not, or what the form left out or got wrong. */
     public enum Reason {
         /** A taxpayer has this PAN. Whose it is stays unsaid. */
         PAN_ON_FILE,
@@ -16,10 +21,21 @@ public record ProfileRefusal(Reason reason) {
         /** A draft names a landlord the taxpayer does not have. */
         LANDLORD_NOT_ON_FILE,
         /** A draft names a lender the taxpayer does not have. */
-        LENDER_NOT_ON_FILE
+        LENDER_NOT_ON_FILE,
+        FIELD_MISSING,
+        /** Not five capital letters, four digits and a capital letter. */
+        PAN_NOT_VALID,
+        /** A PAN is sent with the request to remove it. */
+        PAN_SENT_WITH_REMOVAL,
+        /** The bank account's number shows more than its last four digits, or is not masked as asked. */
+        ACCOUNT_NUMBER_NOT_MASKED
     }
 
     static ExplainedRefusalException of(Reason reason, String message) {
-        return new ExplainedRefusalException(message, new ProfileRefusal(reason));
+        return new ExplainedRefusalException(message, new ProfileRefusal(reason, Optional.empty()));
+    }
+
+    static ExplainedRefusalException inField(Reason reason, String field, String message) {
+        return new ExplainedRefusalException(message, new ProfileRefusal(reason, Optional.of(field)));
     }
 }

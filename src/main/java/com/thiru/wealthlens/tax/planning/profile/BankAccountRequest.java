@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.tax.planning.profile;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.regex.Pattern;
 
 /** What a client sends to create or replace a {@link BankAccount}. */
@@ -11,11 +10,11 @@ public record BankAccountRequest(String bankName, String ifsc, String maskedNumb
 
     @Override
     public BankAccount applyTo(BankAccount record) {
-        ProfileFacts.requireName(bankName);
-        ProfileFacts.require(kind, "A bank account needs a kind");
+        ProfileFacts.requireName(bankName, "bankName");
+        ProfileFacts.require(kind, "kind", "A bank account needs a kind");
         // The refusal never quotes what was sent: a 400's message is logged, and the log masks no account number
         if (maskedNumber != null && !MASKED.matcher(maskedNumber).matches()) {
-            throw new BadRequestException("A bank account's number is held masked: send four or more X, x or * and then at most its last four digits, as XXXX1234");
+            throw ProfileRefusal.inField(ProfileRefusal.Reason.ACCOUNT_NUMBER_NOT_MASKED, "maskedNumber", "A bank account's number is held masked: send four or more X, x or * and then at most its last four digits, as XXXX1234");
         }
         record.setBankName(bankName);
         record.setIfsc(ifsc);

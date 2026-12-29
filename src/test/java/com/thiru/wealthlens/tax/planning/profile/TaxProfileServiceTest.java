@@ -15,6 +15,7 @@ import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -60,7 +61,7 @@ class TaxProfileServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Another profile of this account already names this account holder")
                 .extracting(refused -> ((ExplainedRefusalException) refused).getFacts())
-                .isEqualTo(new ProfileRefusal(ProfileRefusal.Reason.HOLDER_TAKEN));
+                .isEqualTo(new ProfileRefusal(ProfileRefusal.Reason.HOLDER_TAKEN, Optional.empty()));
     }
 
     @Test
@@ -74,7 +75,7 @@ class TaxProfileServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("A profile already holds the PAN ABCXXXXX4F")
                 .extracting(refused -> ((ExplainedRefusalException) refused).getFacts())
-                .isEqualTo(new ProfileRefusal(ProfileRefusal.Reason.PAN_ON_FILE));
+                .isEqualTo(new ProfileRefusal(ProfileRefusal.Reason.PAN_ON_FILE, Optional.empty()));
     }
 
     @Test

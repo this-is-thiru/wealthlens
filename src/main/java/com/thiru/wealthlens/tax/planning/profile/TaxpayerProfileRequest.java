@@ -26,10 +26,10 @@ public record TaxpayerProfileRequest(String name, String pan, AssesseeKind kind,
         ProfileFacts.requireName(name);
         String panToStore = ProfileFacts.panToStore(pan, false, profile.getPan());
         new Pan(panToStore);
-        ProfileFacts.require(kind, "A profile needs a kind");
-        ProfileFacts.require(residentialStatus, "A profile needs a residential status");
+        ProfileFacts.require(kind, "kind", "A profile needs a kind");
+        ProfileFacts.require(residentialStatus, "residentialStatus", "A profile needs a residential status");
         if (kind == AssesseeKind.INDIVIDUAL) {
-            ProfileFacts.require(dateOfBirth, "An individual needs a date of birth");
+            ProfileFacts.require(dateOfBirth, "dateOfBirth", "An individual needs a date of birth");
         }
         profile.setName(name);
         profile.setPan(panToStore);

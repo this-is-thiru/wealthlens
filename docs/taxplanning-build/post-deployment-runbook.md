@@ -180,6 +180,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
 | W-869: the pipeline runs the tests in parts | A, `m1.126` | none | nothing: no change to the app |
+| W-887 to W-889, W-910, W-911 | B, `m1.75` | none | nothing: no SQL, no setting |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
