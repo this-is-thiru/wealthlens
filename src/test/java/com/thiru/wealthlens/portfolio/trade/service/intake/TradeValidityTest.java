@@ -82,7 +82,7 @@ class TradeValidityTest {
 
         // When / Then
         assertThat(RefusalFacts.of(() -> validity().validate(USER, trade)))
-                .isEqualTo(new TradeRefusal(reason, Optional.of(field), List.of()));
+                .isEqualTo(new TradeRefusal(reason, Optional.of(field), List.of(), Optional.empty(), Optional.empty()));
     }
 
     @Test
@@ -95,9 +95,9 @@ class TradeValidityTest {
 
         // When / Then
         assertThat(RefusalFacts.of(() -> validity().validate(USER, none)))
-                .isEqualTo(new TradeRefusal(TradeRefusalReason.FIELD_MISSING, Optional.of("exchangeName"), SHARES));
+                .isEqualTo(new TradeRefusal(TradeRefusalReason.FIELD_MISSING, Optional.of("exchangeName"), SHARES, Optional.empty(), Optional.empty()));
         assertThat(RefusalFacts.of(() -> validity().validate(USER, other)))
-                .isEqualTo(new TradeRefusal(TradeRefusalReason.EXCHANGE_NOT_ACCEPTED, Optional.of("exchangeName"), SHARES));
+                .isEqualTo(new TradeRefusal(TradeRefusalReason.EXCHANGE_NOT_ACCEPTED, Optional.of("exchangeName"), SHARES, Optional.empty(), Optional.empty()));
     }
 
     @Test

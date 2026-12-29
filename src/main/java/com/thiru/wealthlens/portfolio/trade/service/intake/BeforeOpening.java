@@ -4,9 +4,9 @@ import com.thiru.wealthlens.portfolio.holding.service.OpeningPositions;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioService;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.annotation.Order;
@@ -42,7 +42,7 @@ public class BeforeOpening implements IntakeCheck {
 
     private IntakeVerdict stop(IncomingTrade trade, OpeningPositions.Checkpoint opening) {
         if (trade.route() != IntakeRoute.BROKER_IMPORT) {
-            throw new BadRequestException("The " + opening.description() + "; void it, or upload the broker file");
+            throw TradeRefusal.beforeOpening(opening.date(), "The " + opening.description() + "; void it, or upload the broker file");
         }
         tradeValidity.validate(trade.userMail(), trade.request());
         heldTradeService.holdBeforeOpening(trade.userMail(), trade.request(), trade.fileRow(),

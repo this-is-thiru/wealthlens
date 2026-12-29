@@ -9,6 +9,7 @@ import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.tax.planning.enums.EmployerType;
 import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
 import java.sql.SQLException;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -56,7 +57,7 @@ class TaxProfileReferenceServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("This profile already holds an employer with that TAN")
                 .extracting(refused -> ((ExplainedRefusalException) refused).getFacts())
-                .isEqualTo(new ProfileRefusal(ProfileRefusal.Reason.EMPLOYER_ON_FILE));
+                .isEqualTo(new ProfileRefusal(ProfileRefusal.Reason.EMPLOYER_ON_FILE, Optional.empty()));
     }
 
     @Test

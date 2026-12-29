@@ -15,6 +15,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasesRegistered;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentEntryRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentEntryRefusal.Reason;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
@@ -99,6 +100,8 @@ class InstrumentAliasServiceTest {
         // When / Then
         assertThatThrownBy(() -> instrumentAliasService.isinOn(CODE, LocalDate.of(2024, 6, 1)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining(OLD + ", " + NEW).hasMessageContaining("instruments/confirmations");
+        assertThat(RefusalFacts.of(() -> instrumentAliasService.isinOn(CODE, LocalDate.of(2024, 6, 1)))).isEqualTo(new InstrumentRefusal(
+                InstrumentRefusal.Reason.TWO_ISINS_ON_DAY, CODE, Optional.empty(), Optional.empty(), Optional.empty()));
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.shared.entity.query;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.dto.FilterRefusal;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
@@ -30,7 +30,7 @@ public enum FilterOperation {
     /** The field is one of the listed values. */
     CONTAINS((field, filter) -> {
         if (filter.getValues() == null) {
-            throw new BadRequestException("CONTAINS on " + filter.getFilterKey() + " needs its values as a list in 'values'");
+            throw FilterRefusal.inField(FilterRefusal.Reason.VALUE_MISSING, filter.getFilterKey(), "CONTAINS on " + filter.getFilterKey() + " needs its values as a list in 'values'");
         }
         List<Object> values = filter.getValues().stream().map(value -> field.read(filter.getFilterKey(), value)).toList();
         return (criteria, column) -> oneOf(criteria, column, values);
@@ -72,7 +72,7 @@ public enum FilterOperation {
     private static Rule withText(BiPredicate<String, String> nameMatches, Comparison comparison) {
         return (field, filter) -> {
             if (field.isDate()) {
-                throw new BadRequestException(filter.getOperation() + " needs a text field; " + filter.getFilterKey() + " is a date");
+                throw FilterRefusal.inField(FilterRefusal.Reason.TEXT_ASKED_OF_DATE, filter.getFilterKey(), filter.getOperation() + " needs a text field; " + filter.getFilterKey() + " is a date");
             }
             String text = field.textOf(filter.getFilterKey(), filter.getValue());
             if (field.isConstant()) {

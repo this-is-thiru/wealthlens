@@ -102,7 +102,7 @@ public class InstrumentService {
         Optional<InstrumentEntity> onFile = instrumentRepository.findById(stockCode);
         if (onFile.isEmpty()) {
             if (assetType.hasIsin()) {
-                throw InstrumentRefusal.missing(InstrumentRefusal.Reason.STOCK_NOT_ON_FILE, stockCode,
+                throw InstrumentRefusal.of(InstrumentRefusal.Reason.STOCK_NOT_ON_FILE, stockCode,
                         stockCode + " is not on file; confirm the instrument at " + InstrumentAliasService.CONFIRMATION_ROUTE);
             }
             InstrumentEntity instrument = InstrumentEntity.of(stockCode);
@@ -191,7 +191,7 @@ public class InstrumentService {
     public Optional<LocalDate> maturityOf(String stockCode, Optional<LocalDate> recorded) {
         Optional<LocalDate> onFile = maturityOnFile(stockCode);
         if (onFile.isPresent() && recorded.isPresent() && !onFile.equals(recorded)) {
-            throw new BadRequestException(stockCode + " is on file as maturing on " + onFile.get() + ", but a trade of it says "
+            throw InstrumentRefusal.maturityDiffers(stockCode, onFile.get(), stockCode + " is on file as maturing on " + onFile.get() + ", but a trade of it says "
                     + recorded.get() + "; correct the one that is wrong");
         }
         return onFile.or(() -> recorded);

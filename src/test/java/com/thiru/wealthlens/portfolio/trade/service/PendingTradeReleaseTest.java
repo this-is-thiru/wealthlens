@@ -138,7 +138,7 @@ class PendingTradeReleaseTest {
         // When / Then
         assertThat(answered(PendingTradeResolution.RECORD, null)).isEqualTo(reason(Reason.SALE_SHORT_OF_SHARES));
         assertThat(answered(PendingTradeResolution.RECORD, null))
-                .isEqualTo(new TradeRefusal(TradeRefusalReason.STOCK_RENAMED, Optional.empty(), List.of()));
+                .isEqualTo(new TradeRefusal(TradeRefusalReason.STOCK_RENAMED, Optional.empty(), List.of(), Optional.empty(), Optional.empty()));
     }
 
     @Test

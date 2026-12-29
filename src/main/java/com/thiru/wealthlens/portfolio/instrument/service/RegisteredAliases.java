@@ -1,8 +1,8 @@
 package com.thiru.wealthlens.portfolio.instrument.service;
 
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +43,7 @@ public final class RegisteredAliases {
     public Optional<String> isinOn(String stockCode, LocalDate day) {
         List<String> inForce = isinsOn(stockCode, day);
         if (inForce.size() > 1) {
-            throw new BadRequestException("ISINs " + String.join(", ", inForce) + " are each " + stockCode + "'s on " + day
+            throw InstrumentRefusal.of(InstrumentRefusal.Reason.TWO_ISINS_ON_DAY, stockCode, "ISINs " + String.join(", ", inForce) + " are each " + stockCode + "'s on " + day
                     + "; state their days at " + InstrumentAliasService.CONFIRMATION_ROUTE);
         }
         return inForce.stream().findFirst();

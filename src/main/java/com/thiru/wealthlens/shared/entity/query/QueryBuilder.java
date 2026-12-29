@@ -1,8 +1,8 @@
 package com.thiru.wealthlens.shared.entity.query;
 
+import com.thiru.wealthlens.shared.dto.FilterRefusal;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.entity.query.QueryFilter.LogicalOperation;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -35,27 +35,27 @@ public final class QueryBuilder {
 
     private static <T> Specification<T> toSpecification(Map<String, SearchableField> fields, QueryFilter filter) {
         if (filter.getLogicalOperation() == LogicalOperation.OR || filter.getExpressionLogicalOperation() == LogicalOperation.OR) {
-            throw new BadRequestException("Filters are joined by AND; put the ones of which any may hold in a group: {\"anyOf\": [...]}");
+            throw FilterRefusal.of(FilterRefusal.Reason.GROUP_NOT_VALID, "Filters are joined by AND; put the ones of which any may hold in a group: {\"anyOf\": [...]}");
         }
         if (filter.getAnyOf() == null) {
             return condition(fields, filter);
         }
         if (filter.getFilterKey() != null || filter.getAnyOf().isEmpty()) {
-            throw new BadRequestException("An anyOf group holds at least one filter and names no filterKey of its own");
+            throw FilterRefusal.of(FilterRefusal.Reason.GROUP_NOT_VALID, "An anyOf group holds at least one filter and names no filterKey of its own");
         }
         return Specification.anyOf(filter.getAnyOf().stream().map(member -> QueryBuilder.<T>condition(fields, member)).toList());
     }
 
     private static <T> Specification<T> condition(Map<String, SearchableField> fields, QueryFilter filter) {
         if (filter.getAnyOf() != null) {
-            throw new BadRequestException("An anyOf group cannot hold another group");
+            throw FilterRefusal.of(FilterRefusal.Reason.GROUP_NOT_VALID, "An anyOf group cannot hold another group");
         }
         String filterKey = filter.getFilterKey();
         if (filterKey == null || !fields.containsKey(filterKey)) {
-            throw new BadRequestException("These fields are not allowed for filtering: [" + filterKey + "]");
+            throw FilterRefusal.inField(FilterRefusal.Reason.FIELD_NOT_FILTERED, filterKey, "These fields are not allowed for filtering: [" + filterKey + "]");
         }
         if (filter.getOperation() == null) {
-            throw new BadRequestException("A filter on " + filterKey + " needs an operation");
+            throw FilterRefusal.inField(FilterRefusal.Reason.OPERATION_MISSING, filterKey, "A filter on " + filterKey + " needs an operation");
         }
         SearchableField field = fields.get(filterKey);
         FilterOperation.Condition condition = filter.getOperation().on(field, filter);

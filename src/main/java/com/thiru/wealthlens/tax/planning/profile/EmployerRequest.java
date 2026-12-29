@@ -16,7 +16,7 @@ public record EmployerRequest(String name, String tan, String pan, EmployerType 
         ProfileFacts.requireName(name);
         String tanToStore = tan == null || tan.isBlank() ? record.getTan() : tan;
         new Tan(tanToStore);
-        ProfileFacts.require(type, "An employer needs a type");
+        ProfileFacts.require(type, "type", "An employer needs a type");
         record.setName(name);
         record.setTan(tanToStore);
         record.setPan(ProfileFacts.panToStore(pan, removePan, record.getPan()));

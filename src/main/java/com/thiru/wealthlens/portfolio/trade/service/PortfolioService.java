@@ -487,7 +487,7 @@ public class PortfolioService {
     private void sellStockV2(UserMail userMail, String transactionId, AssetRequest assetRequest, List<AssetEntity> stockEntities,
                              Optional<Range> gap) {
         shortfallOf(assetRequest, stockEntities, gap).ifPresent(shortage -> {
-            throw new IllegalArgumentException("Not enough " + assetRequest.getSegment() + " holdings of " + assetRequest.getStockCode()
+            throw TradeRefusal.shortOfShares(shortage.facts(), "Not enough " + assetRequest.getSegment() + " holdings of " + assetRequest.getStockCode()
                     + " to sell: " + (gap.isPresent() ? shortage.heldReason()
                             : SaleShortfall.wholeOrDecimal(shortage.held()) + " held, "
                                     + SaleShortfall.wholeOrDecimal(shortage.sold()) + " sold"));

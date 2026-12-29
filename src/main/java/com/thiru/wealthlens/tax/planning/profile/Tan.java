@@ -8,7 +8,7 @@ public record Tan(String value) {
 
     public Tan {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("An employer needs its TAN");
+            throw ProfileRefusal.inField(ProfileRefusal.Reason.FIELD_MISSING, "tan", "An employer needs its TAN");
         }
     }
 

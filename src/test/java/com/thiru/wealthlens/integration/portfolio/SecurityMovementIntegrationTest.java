@@ -101,6 +101,10 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(400);
         assertThat(response.getBody()).contains("2025-12-10", "void it, or upload the broker file");
+        JsonNode refusal = JSON.readTree(response.getBody()).get("refusal");
+        assertThat(refusal.get("reason").asString()).isEqualTo("COUNTED_IN_OPENING");
+        assertThat(refusal.get("field").asString()).isEqualTo("transactionDate");
+        assertThat(refusal.get("openingDate").asString()).isEqualTo("2025-12-10");
         assertThat(portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(OWNER, "MEESHO"))
                 .extracting(AssetEntity::getQuantity).containsExactly(10.0);
     }

@@ -23,11 +23,19 @@ public enum TradeRefusalReason {
     EXCHANGE_NOT_ACCEPTED,
     /** A deposit or a policy names an ISIN, which it has none of. */
     ISIN_NOT_EXPECTED,
-    /** The next four are {@code InstrumentRefusal}'s: the trade does not agree with what is on file of its stock (W-862). */
+    /** More shares are sold than are held on the day; the refusal gives both (W-887). */
+    NOT_ENOUGH_SHARES,
+    /** The trade is of a day the opening position already counts; the refusal gives the opening's day. */
+    COUNTED_IN_OPENING,
+    /** A recorded rename of the stock names no new code, or its renames lead back to the first. */
+    RENAME_NOT_USABLE,
+    /** The next six are {@code InstrumentRefusal}'s: the trade does not agree with what is on file of its stock (W-862). */
     STOCK_NOT_ON_FILE,
     ASSET_TYPE_DIFFERS,
     ISIN_NOT_ON_FILE,
     ISIN_DIFFERS,
+    TWO_ISINS_ON_DAY,
+    MATURITY_DIFFERS,
     /** Another reason, which only the sentence gives. */
     OTHER
 }

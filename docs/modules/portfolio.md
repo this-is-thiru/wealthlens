@@ -101,6 +101,12 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 (`EntryRefusal`); a waiting trade, group or event not on file, and corrections or accepted shares sent with an answer that takes none
 (`PendingAnswerRefusal`); a day not set off (`SameDaySetOffRefusal`, or `EntryRefusal` when the holding cannot be worked out again).
 
+**Selling more than is held, and four more** (W-887), as `TradeRefusal`: `NOT_ENOUGH_SHARES` with the `shortage` (`held`, `sold`, and the days no file
+covers, `missingFrom` and `missingTo`); `COUNTED_IN_OPENING` with the `openingDate`; `RENAME_NOT_USABLE`. A stock with two ISINs on the day or another
+maturity date on file is an `InstrumentRefusal` (`TWO_ISINS_ON_DAY`; `MATURITY_DIFFERS` with `maturityOnFile`). A waiting trade tried again answers these
+codes in `failures`, where it answered `OTHER`; the sentence kept on it is unchanged. **A year's intraday profit without complete charges** (W-911) is an
+`IntradayChargesRefusal`: `CHARGES_NOT_COMPLETE` with every such trade in `trades`; the sentence names the first.
+
 The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
 **Refusals (400 unless said)**, all in `PortfolioService.validateAssetRequest` unless named (`PortfolioService.java:189` – `:269`), so the JSON routes, every
@@ -119,7 +125,7 @@ upload row and an answered held trade all meet them:
 | No asset type; no exchange; an exchange its type does not list | "A trade must name its asset type"; "A trade of type … must name its exchange, one of …"; "Exchange \"…\" is not accepted for a trade of type …" | `:255` – `:269` |
 | A sale with no lot, or more than is held on its date, of its segment (W-385b) | "Not enough DELIVERY holdings of INFY to sell: 5 held, 10 sold" (the sale's segment, held and sold) | `PortfolioService.java:630` – `:643` |
 | An upload row the rules refuse | "Row n: …", a bad cell "Row n, …: …", n the spreadsheet's own number, its header being row 1 (W-859); no row is logged (W-860). Each value is read under the heading of its own column; a value under an empty heading is refused, and a column headed by a word or number we do not know is not read (W-868) | `importing/dto/SheetRefusal.java`; `importing/service/parser/AssetRequestParser.java` |
-| A date range missing a bound (`/stocks/search`) | "A date range is required: dateRange with startDate and endDate" | `PortfolioQueryService.java:90` – `:92` |
+| A date range missing a bound (`/stocks/search`) | "A date range is required: dateRange with startDate and endDate"; `refusal` names the day missing (`FilterRefusal`, W-910) | `PortfolioQueryService.java:90` – `:92` |
 | `/stocks/{stockCode}` for a stock with no lot | "Stock not found" | `PortfolioQueryService.java:50` – `:52` |
 | A P&L year not written as stored (`2025-26`) | the form `2025-2026` named (`FinancialYear.parse`) | `ProfitAndLossService.java:243` |
 | A V2 sale whose rows do not match its lots; a sale neither side of which records an asset type | "The sale of … has n trade-outcome rows for m lots"; "Neither the sale of … nor the lot it was sold from records an asset type, …" | `ProfitAndLossService.java:366` – `:369`, `:442` – `:446` |

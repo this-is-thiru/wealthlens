@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.profitloss.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.trade.dto.IntradayChargesRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.IntradayDayProfit;
 import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
@@ -54,7 +55,7 @@ public class IntradayTradesService {
                 year.startsOn(), year.endsOn());
         Map<String, UserChargeEntity> charges = userChargeService.findForTransactions(email,
                 trades.stream().map(TransactionEntity::getId).toList());
-        trades.forEach(trade -> requirePriced(trade, charges.get(trade.getId())));
+        requirePriced(trades, charges);
         return trades.stream()
                 .collect(Collectors.groupingBy(DayKey::of, LinkedHashMap::new, Collectors.toList()))
                 .entrySet().stream()
@@ -130,13 +131,25 @@ public class IntradayTradesService {
     }
 
     /** A charge read as nil because no card priced it would overstate the profit silently, so the year is refused (W-615 C1a). */
-    private static void requirePriced(TransactionEntity trade, UserChargeEntity charge) {
-        if (charge == null || charge.getResolution() == null || charge.getResolution().isUnresolved()) {
-            throw new IllegalArgumentException("The intraday " + trade.getTransactionType() + " of " + trade.getStockCode() + " on "
+    private static void requirePriced(List<TransactionEntity> trades, Map<String, UserChargeEntity> charges) {
+        List<TransactionEntity> unpriced = trades.stream().filter(trade -> !isPriced(charges.get(trade.getId()))).toList();
+        if (!unpriced.isEmpty()) {
+            TransactionEntity trade = unpriced.getFirst();
+            UserChargeEntity charge = charges.get(trade.getId());
+            throw IntradayChargesRefusal.of(unpriced.stream().map(IntradayTradesService::named).toList(), "The intraday " + trade.getTransactionType() + " of " + trade.getStockCode() + " on "
                     + trade.getTransactionDate() + " at " + trade.getBrokerName() + " has no complete charges ("
                     + (charge == null ? "none recorded" : charge.getResolution())
                     + "), so its profit for the year cannot be computed");
         }
+    }
+
+    private static boolean isPriced(UserChargeEntity charge) {
+        return charge != null && charge.getResolution() != null && !charge.getResolution().isUnresolved();
+    }
+
+    private static IntradayChargesRefusal.UnpricedTrade named(TransactionEntity trade) {
+        return new IntradayChargesRefusal.UnpricedTrade(trade.getId(), trade.getStockCode(), trade.getTransactionDate(), trade.getBrokerName(),
+                trade.getTransactionType());
     }
 
     private static IntradayTradeDay dayOf(DayKey key, List<TransactionEntity> trades, Map<String, UserChargeEntity> charges) {

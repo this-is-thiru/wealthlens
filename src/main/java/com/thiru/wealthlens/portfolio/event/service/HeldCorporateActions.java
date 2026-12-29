@@ -15,6 +15,7 @@ import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -57,18 +59,21 @@ public class HeldCorporateActions {
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final CorporateActionService corporateActionService;
     private final AccountHolders accountHolders;
+    private final Clock clock;
 
     public Page<HeldCorporateActionResponse> list(String email, HeldCorporateActionFilter filter, Pageable pageable) {
+        Predicate<CorporateActionEntity> asked = filter.matchingAction();
         Map<HoldingKey, List<HoldingEntry>> histories = historiesOf(holdingLedger.entriesOf(email));
         Map<Application, LocalDateTime> applications = applicationsOf(email);
         List<HeldAction> matching = heldActions(histories, applications).stream()
-                .filter(held -> held.matches(filter))
+                .filter(held -> asked.test(held.action()) && held.matches(filter))
                 .sorted(LATEST_RECORD_FIRST).toList();
         List<HeldAction> page = matching.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList();
         Map<String, List<CorporateActionLegEntity>> legs = corporateActionService.legsByActionIds(
                 page.stream().map(action -> action.action().getId()).distinct().toList());
         Map<String, String> names = accountHolders.names(page.stream().flatMap(action -> action.holderIds().stream()).toList());
-        return new PageImpl<>(page.stream().map(action -> action.toResponse(legs, names)).toList(), pageable, matching.size());
+        LocalDate today = LocalDate.now(clock);
+        return new PageImpl<>(page.stream().map(action -> action.toResponse(legs, names, today)).toList(), pageable, matching.size());
     }
 
     private List<HeldAction> heldActions(Map<HoldingKey, List<HoldingEntry>> histories, Map<Application, LocalDateTime> applications) {
@@ -142,17 +147,17 @@ public class HeldCorporateActions {
     private record HeldAction(CorporateActionEntity action, BrokerName broker, Set<String> holderIds, Optional<LocalDateTime> appliedAt) {
 
         private boolean matches(HeldCorporateActionFilter filter) {
-            return filter.matches(action.getStockCode(), broker, holderIds, appliedAt.isPresent());
+            return filter.matchesHolding(broker, holderIds, appliedAt.isPresent());
         }
 
-        private HeldCorporateActionResponse toResponse(Map<String, List<CorporateActionLegEntity>> legs, Map<String, String> names) {
+        private HeldCorporateActionResponse toResponse(Map<String, List<CorporateActionLegEntity>> legs, Map<String, String> names, LocalDate today) {
             List<HeldCorporateActionResponse.Holder> holders = holderIds.stream()
                     .map(id -> new HeldCorporateActionResponse.Holder(id, names.get(id)))
                     .sorted(Comparator.comparing(HeldCorporateActionResponse.Holder::accountHolderName,
                             Comparator.nullsLast(Comparator.naturalOrder())))
                     .toList();
             return new HeldCorporateActionResponse(CorporateActionResponse.from(action, legs.getOrDefault(action.getId(), List.of())),
-                    broker, holders, appliedAt.orElse(null));
+                    broker, holders, appliedAt.orElse(null), TradeCorporateActions.boundaryOf(action).isAfter(today));
         }
     }
 }

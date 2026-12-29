@@ -293,6 +293,10 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(left.get("maturesOn").asString()).isEqualTo("2032-02-28");
         assertThat(corrected.at("/bondFacts/listed").asBoolean()).isTrue();
         assertThat(corrected.get("maturesOn").asString()).isEqualTo("2032-02-21");
+        // W-887: a trade that names another day is told the one on file
+        assertThat(RefusalFacts.of(() -> instrumentService.maturityOf("NCD", Optional.of(LocalDate.of(2032, 2, 28))))).isEqualTo(
+                new InstrumentRefusal(InstrumentRefusal.Reason.MATURITY_DIFFERS, "NCD", Optional.empty(), Optional.empty(),
+                        Optional.of(LocalDate.of(2032, 2, 21))));
     }
 
     private static String bond(String facts) {
@@ -465,9 +469,9 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         assertThatThrownBy(() -> instrumentService.requireType("NOWHERE", AssetType.EQUITY)).isInstanceOf(BadRequestException.class)
                 .hasMessageStartingWith("NOWHERE is not on file");
         assertThat(RefusalFacts.of(() -> instrumentService.requireType("ACME", AssetType.MUTUAL_FUND))).isEqualTo(new InstrumentRefusal(
-                InstrumentRefusal.Reason.ASSET_TYPE_DIFFERS, "ACME", Optional.empty(), Optional.of(AssetType.EQUITY)));
+                InstrumentRefusal.Reason.ASSET_TYPE_DIFFERS, "ACME", Optional.empty(), Optional.of(AssetType.EQUITY), Optional.empty()));
         assertThat(RefusalFacts.of(() -> instrumentService.requireType("NOWHERE", AssetType.EQUITY))).isEqualTo(new InstrumentRefusal(
-                InstrumentRefusal.Reason.STOCK_NOT_ON_FILE, "NOWHERE", Optional.empty(), Optional.empty()));
+                InstrumentRefusal.Reason.STOCK_NOT_ON_FILE, "NOWHERE", Optional.empty(), Optional.empty(), Optional.empty()));
     }
 
     @Test

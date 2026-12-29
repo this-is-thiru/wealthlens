@@ -6,11 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.input.FamilySnapshot;
 import com.thiru.wealthlens.tax.engine.rules.condition.ResidentialStatus;
+import com.thiru.wealthlens.tax.planning.profile.ProfileRefusal.Reason;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.LocalDate;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -107,6 +113,46 @@ class ProfileRequestRefusalsTest {
     @Test
     void applyTo_whenALandlordLacksAName_refusesNamingIt() {
         assertRefused(() -> new LandlordRequest(null, null, null, null, null).applyTo(new Landlord()), "A name is required");
+    }
+
+    /** W-889: beside the sentence, the code and the request's own name for the field; never what was sent. */
+    @ParameterizedTest
+    @MethodSource("refusedForms")
+    void applyTo_whenAFieldIsMissingOrWrong_givesTheReasonAndTheField(ThrowingCallable form, Reason reason, String field) {
+        // When / Then
+        assertThat(RefusalFacts.of(form)).isEqualTo(new ProfileRefusal(reason, Optional.of(field)));
+    }
+
+    static Stream<Arguments> refusedForms() {
+        return Stream.of(
+                refused(() -> profile(" ", "ABCDE1234F", AssesseeKind.INDIVIDUAL, BORN, ResidentialStatus.RESIDENT), Reason.FIELD_MISSING, "name"),
+                refused(() -> profile("Self", null, AssesseeKind.INDIVIDUAL, BORN, ResidentialStatus.RESIDENT), Reason.FIELD_MISSING, "pan"),
+                refused(() -> profile("Self", "abcde1234f", AssesseeKind.INDIVIDUAL, BORN, ResidentialStatus.RESIDENT), Reason.PAN_NOT_VALID, "pan"),
+                refused(() -> profile("Self", "ABCDE1234F", null, BORN, ResidentialStatus.RESIDENT), Reason.FIELD_MISSING, "kind"),
+                refused(() -> profile("Self", "ABCDE1234F", AssesseeKind.INDIVIDUAL, BORN, null), Reason.FIELD_MISSING, "residentialStatus"),
+                refused(() -> profile("Self", "ABCDE1234F", AssesseeKind.INDIVIDUAL, null, ResidentialStatus.RESIDENT), Reason.FIELD_MISSING,
+                        "dateOfBirth"),
+                refused(() -> new FamilyMemberRequest("Asha", null, BORN, null, null, null, null, null, null, null).applyTo(new FamilyMember()),
+                        Reason.FIELD_MISSING, "relationship"),
+                refused(() -> new FamilyMemberRequest("Asha", FamilySnapshot.Relationship.SPOUSE, null, null, null, null, null, null, null, null)
+                        .applyTo(new FamilyMember()), Reason.FIELD_MISSING, "dateOfBirth"),
+                refused(() -> new EmployerRequest("Acme", " ", null, null, null, null).applyTo(new Employer()), Reason.FIELD_MISSING, "tan"),
+                refused(() -> new EmployerRequest("Acme", "BLRA12345B", null, null, null, null).applyTo(new Employer()), Reason.FIELD_MISSING, "type"),
+                refused(() -> new LenderRequest("A bank", null, null, null, null).applyTo(new Lender()), Reason.FIELD_MISSING, "kind"),
+                refused(() -> new BankAccountRequest(null, null, null, AccountKind.SAVINGS, null).applyTo(new BankAccount()), Reason.FIELD_MISSING,
+                        "bankName"),
+                refused(() -> new BankAccountRequest("A bank", null, null, null, null).applyTo(new BankAccount()), Reason.FIELD_MISSING, "kind"),
+                refused(() -> new BankAccountRequest("A bank", null, "12345678901234", AccountKind.SAVINGS, null).applyTo(new BankAccount()),
+                        Reason.ACCOUNT_NUMBER_NOT_MASKED, "maskedNumber"),
+                refused(() -> new LandlordRequest("Ravi", null, "PQRST5678K", null, true).applyTo(new Landlord()), Reason.PAN_SENT_WITH_REMOVAL, "pan"));
+    }
+
+    private static Arguments refused(ThrowingCallable form, Reason reason, String field) {
+        return Arguments.of(form, reason, field);
+    }
+
+    private static void profile(String name, String pan, AssesseeKind kind, LocalDate born, ResidentialStatus status) {
+        new TaxpayerProfileRequest(name, pan, kind, born, status, null, null, null).applyTo(new TaxpayerProfile());
     }
 
     @Test

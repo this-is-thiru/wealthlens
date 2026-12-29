@@ -126,7 +126,7 @@ public class StockRenameService {
             CorporateActionEntity rename = next.get();
             renames.add(rename);
             if (!codes.add(rename.getToStockCode())) {
-                throw new IllegalArgumentException("The recorded renames of " + stockCode + " form a loop (" + String.join(" → ", codes)
+                throw TradeRefusal.of(TradeRefusalReason.RENAME_NOT_USABLE, "The recorded renames of " + stockCode + " form a loop (" + String.join(" → ", codes)
                         + " → " + rename.getToStockCode() + "); correct them before entering a trade");
             }
             next = renameOf(rename.getToStockCode());
@@ -144,7 +144,7 @@ public class StockRenameService {
         List<CorporateActionEntity> renames = importFileReads.actions(stockCode,
                 List.of(CorporateActionType.NAME_OR_SYMBOL_CHANGE));
         if (renames.stream().anyMatch(rename -> rename.getToStockCode() == null || rename.getToStockCode().isBlank())) {
-            throw new IllegalArgumentException("A recorded rename of " + stockCode + " names no new code; correct it before entering a"
+            throw TradeRefusal.of(TradeRefusalReason.RENAME_NOT_USABLE, "A recorded rename of " + stockCode + " names no new code; correct it before entering a"
                     + " trade");
         }
         return renames.stream().filter(rename -> !stockCode.equals(rename.getToStockCode()))

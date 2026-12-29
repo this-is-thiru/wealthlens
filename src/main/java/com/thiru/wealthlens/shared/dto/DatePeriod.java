@@ -15,13 +15,13 @@ public record DatePeriod(LocalDate from, LocalDate to) {
      */
     public static Optional<DatePeriod> of(LocalDate from, LocalDate to) {
         if ((from == null) != (to == null)) {
-            throw new BadRequestException("A date range needs both from and to, or neither");
+            throw FilterRefusal.inField(FilterRefusal.Reason.DAY_MISSING, from == null ? "from" : "to", "A date range needs both from and to, or neither");
         }
         if (from == null) {
             return Optional.empty();
         }
         if (from.isAfter(to)) {
-            throw new BadRequestException("Date range starts after it ends: " + from + " is after " + to);
+            throw FilterRefusal.inField(FilterRefusal.Reason.DAYS_REVERSED, "to", "Date range starts after it ends: " + from + " is after " + to);
         }
         return Optional.of(new DatePeriod(from, to));
     }

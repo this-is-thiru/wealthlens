@@ -4,15 +4,20 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertBreakdown;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.integration.AbstractChargeAuditIntegrationTest;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.trade.dto.IntradayChargesRefusal;
+import com.thiru.wealthlens.portfolio.trade.dto.IntradayChargesRefusal.UnpricedTrade;
 import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.service.IntradayTradesService;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -112,6 +117,27 @@ class IntradayChargesIntegrationTest extends AbstractChargeAuditIntegrationTest 
         // When / Then
         assertThatThrownBy(this::days).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("intraday BUY of INFY on 2026-08-03 at ZERODHA").hasMessageContaining("NO_SCHEDULE");
+    }
+
+    @Test
+    void tradesFor_whenNoCardPricesSeveralTrades_namesEveryOneOfThem() {
+        // Given -- a pair in June that is priced, and one in August, after the card closed on 1 Jul 2026, that is not
+        assertThat(call(HttpMethod.PATCH, "/api/v1/admin/charges/charge-schedules/ZERODHA_EQ_INTRADAY_2026_03/close?endDate=2026-07-01",
+                admin(), null).getStatusCode().value()).isEqualTo(200);
+        intraday("BUY", 100, 1000, DAY);
+        intraday("SELL", 100, 1080, DAY);
+        intraday("BUY", 100, 1000, "2026-08-03");
+        intraday("SELL", 100, 1080, "2026-08-03");
+
+        // When
+        IntradayChargesRefusal refusal = (IntradayChargesRefusal) RefusalFacts.of(this::days);
+
+        // Then
+        assertThat(refusal.reason()).isEqualTo(IntradayChargesRefusal.Reason.CHARGES_NOT_COMPLETE);
+        assertThat(refusal.trades()).extracting(UnpricedTrade::stockCode, UnpricedTrade::tradedOn, UnpricedTrade::brokerName, UnpricedTrade::side)
+                .containsExactlyInAnyOrder(tuple("INFY", LocalDate.of(2026, 8, 3), BrokerName.ZERODHA, TransactionType.BUY),
+                        tuple("INFY", LocalDate.of(2026, 8, 3), BrokerName.ZERODHA, TransactionType.SELL));
+        assertThat(refusal.trades()).allSatisfy(trade -> assertThat(transactionRepository.findById(trade.transactionId())).isPresent());
     }
 
     @Test

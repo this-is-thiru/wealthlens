@@ -158,7 +158,7 @@ public class InstrumentAliasService {
      */
     @Transactional(readOnly = true)
     public String tradedIsin(String stockCode, LocalDate day, Optional<String> named) {
-        String inForce = isinOn(stockCode, day).orElseThrow(() -> InstrumentRefusal.missing(
+        String inForce = isinOn(stockCode, day).orElseThrow(() -> InstrumentRefusal.of(
                 InstrumentRefusal.Reason.ISIN_NOT_ON_FILE, stockCode, stockCode + " has no ISIN registered for "
                 + day + "; confirm the instrument at " + CONFIRMATION_ROUTE));
         if (named.isPresent() && !named.get().equals(inForce)) {
