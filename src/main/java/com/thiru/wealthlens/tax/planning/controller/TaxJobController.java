@@ -5,6 +5,8 @@ import com.thiru.wealthlens.tax.planning.jobs.JobFailureResponse;
 import com.thiru.wealthlens.tax.planning.jobs.JobFailureService;
 import com.thiru.wealthlens.tax.planning.jobs.JobRunReceipt;
 import com.thiru.wealthlens.tax.planning.jobs.TaxJobDirectory;
+import com.thiru.wealthlens.tax.planning.jobs.TaxJobListing;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
@@ -24,6 +26,13 @@ public class TaxJobController {
 
     private final TaxJobDirectory jobs;
     private final JobFailureService failures;
+
+    /** The jobs there are, and which can be run now (W-852). */
+    @GetMapping("/jobs")
+    @PreAuthorize("hasRole('SUPER_USER')")
+    public ResponseEntity<List<TaxJobListing>> list() {
+        return ResponseEntity.ok(jobs.list());
+    }
 
     @PostMapping("/jobs/{name}/run")
     @PreAuthorize("hasRole('SUPER_USER')")

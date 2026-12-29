@@ -6,6 +6,8 @@ import static java.math.BigDecimal.valueOf;
 import static java.math.MathContext.DECIMAL128;
 import static java.math.RoundingMode.HALF_UP;
 
+import com.thiru.wealthlens.portfolio.calculator.dto.LoanRefusal;
+import com.thiru.wealthlens.portfolio.calculator.dto.LoanRefusal.Reason;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanRequest;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanRequest.Question;
 import com.thiru.wealthlens.shared.util.money.RupeeAmount;
@@ -28,14 +30,16 @@ record LoanTerms(BigDecimal principal, BigDecimal annualPercent, int months, Big
             return forLength(principal, rate, request.months());
         }
         if ((request.monthlyPayment() == null) == (request.totalRepaid() == null)) {
-            throw new IllegalArgumentException("Give exactly one of 'monthlyPayment' and 'totalRepaid'");
+            throw LoanRefusal.of(Reason.PAYMENT_OR_TOTAL_NEEDED, "Give exactly one of 'monthlyPayment' and 'totalRepaid'");
         }
         if (question == Question.TIME_PERIOD) {
             if (request.totalRepaid() != null) {
                 return forLength(principal, rate, monthsForTotal(principal, rate, request.totalRepaid()));
             }
-            if (request.monthlyPayment().compareTo(principal.multiply(monthlyRate(rate), DECIMAL128)) <= 0) {
-                throw new IllegalArgumentException("monthlyPayment must exceed the first month's interest");
+            BigDecimal firstInterest = principal.multiply(monthlyRate(rate), DECIMAL128);
+            if (request.monthlyPayment().compareTo(firstInterest) <= 0) {
+                throw LoanRefusal.notAbove(Reason.PAYMENT_WITHIN_INTEREST, RupeeAmount.rounded(firstInterest).amount(),
+                        "monthlyPayment must exceed the first month's interest");
             }
             return new LoanTerms(principal, rate, MAX_MONTHS, RupeeAmount.roundedUpToRupee(request.monthlyPayment()).amount());
         }
@@ -52,13 +56,13 @@ record LoanTerms(BigDecimal principal, BigDecimal annualPercent, int months, Big
 
     private static void requireKnownFacts(LoanRequest request, Question question) {
         if (question != Question.PRINCIPAL_AMOUNT && request.principalAmount() == null) {
-            throw new IllegalArgumentException("Field 'principalAmount' is required");
+            throw LoanRefusal.missing("principalAmount");
         }
         if (question != Question.RATE_OF_INTEREST && request.rateOfInterest() == null) {
-            throw new IllegalArgumentException("Field 'rateOfInterest' is required");
+            throw LoanRefusal.missing("rateOfInterest");
         }
         if (question != Question.TIME_PERIOD && request.months() == null) {
-            throw new IllegalArgumentException("Field 'months' is required");
+            throw LoanRefusal.missing("months");
         }
     }
 
@@ -100,7 +104,7 @@ record LoanTerms(BigDecimal principal, BigDecimal annualPercent, int months, Big
         }
         int comparison = payment.compareTo(principal.divide(valueOf(months), DECIMAL128));
         if (comparison < 0) {
-            throw new IllegalArgumentException("The payments add up to less than principalAmount");
+            throw LoanRefusal.of(Reason.PAYMENTS_BELOW_PRINCIPAL, "The payments add up to less than principalAmount");
         }
         if (comparison == 0) {
             return ZERO;
@@ -108,7 +112,7 @@ record LoanTerms(BigDecimal principal, BigDecimal annualPercent, int months, Big
         BigDecimal low = ZERO;
         BigDecimal high = ONE;
         if (payment.multiply(presentValueFactor(high, months), DECIMAL128).compareTo(principal) > 0) {
-            throw new IllegalArgumentException("The rateOfInterest exceeds 100% a month");
+            throw LoanRefusal.of(Reason.RATE_TOO_HIGH, "The rateOfInterest exceeds 100% a month");
         }
         for (int step = 0; step < 128; step++) {
             BigDecimal middle = low.add(high).divide(valueOf(2), DECIMAL128);
@@ -128,12 +132,12 @@ record LoanTerms(BigDecimal principal, BigDecimal annualPercent, int months, Big
     private static int monthsForTotal(BigDecimal principal, BigDecimal rate, BigDecimal total) {
         if (rate.signum() == 0) {
             if (total.compareTo(principal) != 0) {
-                throw new IllegalArgumentException("Without interest, totalRepaid must equal principalAmount");
+                throw LoanRefusal.of(Reason.TOTAL_NOT_THE_PRINCIPAL, "Without interest, totalRepaid must equal principalAmount");
             }
             return 1;
         }
         if (total.compareTo(principal) <= 0) {
-            throw new IllegalArgumentException("With interest, totalRepaid must exceed principalAmount");
+            throw LoanRefusal.notAbove(Reason.TOTAL_WITHOUT_INTEREST, principal, "With interest, totalRepaid must exceed principalAmount");
         }
         BigDecimal monthly = monthlyRate(rate);
         int low = 1;
@@ -148,7 +152,7 @@ record LoanTerms(BigDecimal principal, BigDecimal annualPercent, int months, Big
             }
         }
         if (low > MAX_MONTHS) {
-            throw new IllegalArgumentException("The loan would exceed 1200 months");
+            throw LoanRefusal.of(Reason.LOAN_TOO_LONG, "The loan would exceed 1200 months");
         }
         return low;
     }

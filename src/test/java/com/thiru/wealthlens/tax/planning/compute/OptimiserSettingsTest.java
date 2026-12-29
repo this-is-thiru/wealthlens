@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.tax.engine.api.PayChangeRefusal;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +37,8 @@ class OptimiserSettingsTest {
         // Given / When / Then
         assertThatThrownBy(() -> SIX.breadthFor(Optional.of(7))).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("at most 6").hasMessageContaining("not 7");
+        assertThat(RefusalFacts.of(() -> SIX.breadthFor(Optional.of(7)))).isEqualTo(new PayChangeRefusal(
+                PayChangeRefusal.Reason.CHECK_BREADTH_OUT_OF_RANGE, Optional.empty(), Optional.empty()));
     }
 
     @Test

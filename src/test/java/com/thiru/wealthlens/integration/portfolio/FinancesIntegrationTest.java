@@ -233,6 +233,21 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         // Then
         response.expectStatus().isEqualTo(400).expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
                 .expectBody().jsonPath("$.status").isEqualTo(400)
-                .jsonPath("$.detail").isEqualTo("Field 'rateOfInterest' is required");
+                .jsonPath("$.detail").isEqualTo("Field 'rateOfInterest' is required")
+                .jsonPath("$.refusal.reason").isEqualTo("FIELD_MISSING").jsonPath("$.refusal.field").isEqualTo("rateOfInterest");
+    }
+
+    @Test
+    void calculateLoan_whenThePaymentNeverEndsIt_givesTheAmountItMustExceed() {
+        // Given — 10,00,000 × 12 / 1,200 = 10,000 of interest in the first month
+        String body = """
+                {"calculationType":"TIME_PERIOD","principalAmount":1000000,"rateOfInterest":12,"monthlyPayment":9000}
+                """;
+        // When
+        ResponseSpec response = client.post().uri("/api/v1/public/finances/loans")
+                .contentType(MediaType.APPLICATION_JSON).body(body).exchange();
+        // Then
+        response.expectStatus().isEqualTo(400).expectBody().jsonPath("$.refusal.reason").isEqualTo("PAYMENT_WITHIN_INTEREST")
+                .jsonPath("$.refusal.mustExceed").isEqualTo(10000.0);
     }
 }

@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -101,6 +102,35 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals("netProfit", difference.get("field").asString());
         assertEquals(row.getSourceSellTransactionId(), difference.get("id").asString());
         assertFalse(difference.get("hasV1OrFlowlessTrade").asBoolean());
+    }
+
+    @Test
+    void differences_whenListed_nameTheStockAndThePersonBesideTheirCodes() {
+        // Given: a lot of the spouse's altered in each of two stocks, one of which has no name on file
+        for (String stock : List.of("HDFCBANK", "INFY")) {
+            Map<String, Object> buy = trade(stock, "DELIVERY", "BUY", 10, 1000, "2025-06-10");
+            buy.put("accountHolderId", holderId(EMAIL, "Spouse"));
+            record(buy);
+        }
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        jdbc.update("UPDATE portfolio.instruments SET name = 'HDFC Bank Limited' WHERE stock_code = 'HDFCBANK'");
+        jdbc.update("UPDATE portfolio.instruments SET name = NULL WHERE stock_code = 'INFY'");
+        portfolioRepository.findByEmail(EMAIL).forEach(lot -> {
+            lot.setQuantity(9.0);
+            portfolioRepository.save(onFile(lot));
+        });
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(2, content.size(), content::toString);
+        assertEquals("HDFCBANK", content.get(0).get("stockCode").asString());
+        assertEquals("HDFC Bank Limited", content.get(0).get("stockName").asString());
+        assertEquals("Spouse", content.get(0).get("accountHolderName").asString());
+        assertEquals(holderId(EMAIL, "Spouse"), content.get(0).get("accountHolderId").asString());
+        assertEquals("INFY", content.get(1).get("stockCode").asString());
+        assertTrue(content.get(1).path("stockName").isNull() || content.get(1).path("stockName").isMissingNode(), content::toString);
     }
 
     @Test

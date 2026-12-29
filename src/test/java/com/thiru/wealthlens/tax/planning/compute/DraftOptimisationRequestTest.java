@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.api.AllocationSpace;
+import com.thiru.wealthlens.tax.engine.api.PayChangeRefusal;
 import com.thiru.wealthlens.tax.engine.api.ProvidentFundTerms;
 import com.thiru.wealthlens.tax.engine.input.EmployerFund;
 import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import java.util.List;
@@ -54,6 +56,8 @@ class DraftOptimisationRequestTest {
         // When / Then
         assertThatThrownBy(request::movableFundNames).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("\"NPS\"").hasMessageContaining("NOTIFIED_PENSION_SCHEME");
+        assertThat(RefusalFacts.of(request::movableFundNames)).isEqualTo(new PayChangeRefusal(PayChangeRefusal.Reason.NOT_KNOWN,
+                Optional.of("NPS"), Optional.empty()));
     }
 
     @Test
@@ -66,6 +70,8 @@ class DraftOptimisationRequestTest {
         // When / Then
         assertThatThrownBy(request::cashFloorRupees).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("\"lots\"");
+        assertThat(RefusalFacts.of(request::cashFloorRupees)).isEqualTo(new PayChangeRefusal(PayChangeRefusal.Reason.CASH_FLOOR_NOT_AN_AMOUNT,
+                Optional.empty(), Optional.empty()));
     }
 
     @Test

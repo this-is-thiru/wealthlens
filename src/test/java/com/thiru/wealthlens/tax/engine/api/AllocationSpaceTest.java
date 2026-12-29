@@ -3,10 +3,14 @@ package com.thiru.wealthlens.tax.engine.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.tax.engine.api.PayChangeRefusal.Reason;
 import com.thiru.wealthlens.tax.engine.input.EmployerFund;
 import com.thiru.wealthlens.tax.engine.rules.generated.ComponentCodes;
+import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.engine.test.NodeHarness;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -74,6 +78,30 @@ class AllocationSpaceTest {
     void providentFundTerms_whenTheBaseIsNull_isRefused() {
         assertThatThrownBy(() -> new ProvidentFundTerms(true, true, null)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Optional.empty()");
+    }
+
+    @Test
+    void constructor_whenTheRequestDoesNotFit_givesTheReasonAsACode() {
+        // Given
+        AllocationSpace.Moves hra = new AllocationSpace.Moves(Set.of(ComponentCodes.HRA), Set.of(), Set.of());
+        AllocationSpace.Moves fund = new AllocationSpace.Moves(Set.of(), Set.of(EmployerFund.RECOGNISED_PROVIDENT_FUND), Set.of());
+
+        // When / Then
+        assertThat(RefusalFacts.of(() -> new AllocationSpace.Moves(Set.of(), Set.of(), Set.of())))
+                .isEqualTo(new PayChangeRefusal(Reason.NOTHING_MAY_MOVE, Optional.empty(), Optional.empty()));
+        assertThat(refusal(hra, ComponentCodes.HRA, "0", 6))
+                .isEqualTo(new PayChangeRefusal(Reason.FUNDS_THE_MOVES, Optional.of("HRA"), Optional.empty()));
+        assertThat(refusal(fund, ComponentCodes.SPECIAL_ALLOWANCE, "0", 6))
+                .isEqualTo(new PayChangeRefusal(Reason.FOLLOWS_BASIC_PAY, Optional.of("RECOGNISED_PROVIDENT_FUND"), Optional.empty()));
+        assertThat(refusal(hra, ComponentCodes.SPECIAL_ALLOWANCE, "-1", 6))
+                .isEqualTo(new PayChangeRefusal(Reason.CASH_FLOOR_NOT_AN_AMOUNT, Optional.empty(), Optional.empty()));
+        assertThat(refusal(hra, ComponentCodes.SPECIAL_ALLOWANCE, "0", 0))
+                .isEqualTo(new PayChangeRefusal(Reason.CHECK_BREADTH_OUT_OF_RANGE, Optional.empty(), Optional.empty()));
+    }
+
+    private static Object refusal(AllocationSpace.Moves moves, ComponentCode residual, String floor, int breadth) {
+        return RefusalFacts.of(() -> new AllocationSpace(NodeHarness.plainTaxpayer(), moves, residual, Money.of(floor), breadth,
+                ProvidentFundTerms.FOLLOW_BASIC));
     }
 
     @Test

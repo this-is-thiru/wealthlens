@@ -2,6 +2,8 @@ package com.thiru.wealthlens.tax.engine.optimise;
 
 import com.thiru.wealthlens.tax.engine.api.AllocationSpace;
 import com.thiru.wealthlens.tax.engine.api.Optimisation;
+import com.thiru.wealthlens.tax.engine.api.PayChangeRefusal;
+import com.thiru.wealthlens.tax.engine.api.PayChangeRefusal.Reason;
 import com.thiru.wealthlens.tax.engine.api.ProvidentFundTerms;
 import com.thiru.wealthlens.tax.engine.election.ElectionOutcome;
 import com.thiru.wealthlens.tax.engine.election.ElectionResolver;
@@ -89,11 +91,13 @@ final class AllocationPricing {
         codes.add(space.residual());
         for (ComponentCode code : codes) {
             if (!pack.components().containsKey(code)) {
-                throw new IllegalArgumentException(pack.taxYear().label() + " defines no component " + code.value());
+                throw PayChangeRefusal.naming(Reason.NOT_KNOWN, code.value(),
+                        pack.taxYear().label() + " defines no component " + code.value());
             }
             ComponentKind kind = pack.components().get(code).kind();
             if (kind != ComponentKind.SALARY) {
-                throw new IllegalArgumentException(code.value() + " is " + kind.name() + " in " + pack.taxYear().label()
+                throw PayChangeRefusal.naming(Reason.NOT_PAY, code.value(),
+                        code.value() + " is " + kind.name() + " in " + pack.taxYear().label()
                         + ", not pay: only a SALARY component is drawn from the cost to company, so only one can move"
                         + " or fund the moves (A2.1)" + (kind == ComponentKind.EMPLOYEE_CONTRIBUTION
                                 ? "; name it under contributions, paid from take-home (W-238k)" : ""));
@@ -103,18 +107,19 @@ final class AllocationPricing {
         List<Integer> holding = IntStream.range(0, employments.size())
                 .filter(i -> count(employments.get(i), space.residual()) > 0).boxed().toList();
         if (holding.size() != 1) {
-            throw new IllegalArgumentException("The residual component " + space.residual().value()
+            throw PayChangeRefusal.naming(Reason.NOT_IN_ONE_JOB, space.residual().value(),
+                    "The residual component " + space.residual().value()
                     + " must be in exactly one employment, not " + holding.size());
         }
         Employment held = employments.get(holding.get(0));
         codes.addAll(space.moves().contributions());
         codes.stream().filter(code -> count(held, code) > 1).findFirst().ifPresent(code -> {
-            throw new IllegalArgumentException(code.value() + " appears more than once in the employment");
+            throw PayChangeRefusal.naming(Reason.ENTERED_TWICE, code.value(), code.value() + " appears more than once in the employment");
         });
         int employment = holding.get(0);
         space.moves().movableFunds().stream().filter(fund -> contributions(space.base(), employment, fund) > 1).findFirst()
                 .ifPresent(fund -> {
-                    throw new IllegalArgumentException("The employer's contribution to " + fund.name()
+                    throw PayChangeRefusal.naming(Reason.ENTERED_TWICE, fund.name(), "The employer's contribution to " + fund.name()
                             + " is entered more than once for the employment the residual is in");
                 });
         Following following = following(space, held, employment);
@@ -130,11 +135,13 @@ final class AllocationPricing {
     private static void requireContributions(RulePack pack, Set<ComponentCode> contributions) {
         for (ComponentCode code : contributions) {
             if (!pack.components().containsKey(code)) {
-                throw new IllegalArgumentException(pack.taxYear().label() + " defines no component " + code.value());
+                throw PayChangeRefusal.naming(Reason.NOT_KNOWN, code.value(),
+                        pack.taxYear().label() + " defines no component " + code.value());
             }
             ComponentKind kind = pack.components().get(code).kind();
             if (kind != ComponentKind.EMPLOYEE_CONTRIBUTION) {
-                throw new IllegalArgumentException(code.value() + " is " + kind.name() + " in " + pack.taxYear().label()
+                throw PayChangeRefusal.naming(Reason.NOT_AN_OWN_CONTRIBUTION, code.value(),
+                        code.value() + " is " + kind.name() + " in " + pack.taxYear().label()
                         + ", not an employee's own contribution, so it cannot be added to from take-home (W-238k)");
             }
         }
@@ -167,14 +174,16 @@ final class AllocationPricing {
         if (!anyLeads) {
             return Following.none();
         }
-        if (count(held, ComponentCodes.EMPLOYEE_PF) > 1
-                || contributions(space.base(), employment, EmployerFund.RECOGNISED_PROVIDENT_FUND) > 1) {
-            throw new IllegalArgumentException("A provident fund contribution that follows BASIC is entered more than"
+        boolean ownShareTwice = count(held, ComponentCodes.EMPLOYEE_PF) > 1;
+        if (ownShareTwice || contributions(space.base(), employment, EmployerFund.RECOGNISED_PROVIDENT_FUND) > 1) {
+            throw PayChangeRefusal.naming(Reason.ENTERED_TWICE, ownShareTwice ? ComponentCodes.EMPLOYEE_PF.value()
+                    : EmployerFund.RECOGNISED_PROVIDENT_FUND.name(), "A provident fund contribution that follows BASIC is entered more than"
                     + " once for the employment, so it has no one ratio to basic (A2.2 C8)");
         }
         if (!followers.isEmpty() && dearnessAllowanceInBase && terms.baseIncludesDearnessAllowance().isEmpty()) {
             String moving = movable.contains(ComponentCodes.DEARNESS_ALLOWANCE) ? "DEARNESS_ALLOWANCE" : "BASIC";
-            throw new IllegalArgumentException(moving + " cannot move here: the employment's dearness allowance counts"
+            throw PayChangeRefusal.naming(Reason.PROVIDENT_FUND_BASE_NOT_STATED, moving,
+                    moving + " cannot move here: the employment's dearness allowance counts"
                     + " for retirement, and whether the provident fund follows it too is not entered (A2.2 C8)");
         }
         return new Following(leaders(movable, held, dearnessAllowanceInBase), fixed(movable, held,
@@ -212,7 +221,8 @@ final class AllocationPricing {
         if (anyFollows && space.moves().movable().contains(ComponentCodes.DEARNESS_ALLOWANCE)
                 && !dearnessAllowance.isGreaterThan(Money.ZERO) && held.dearnessAllowanceCountsForRetirement()
                 && space.providentFundTerms().baseIncludesDearnessAllowance().isEmpty()) {
-            throw new IllegalArgumentException("DEARNESS_ALLOWANCE is not entered, so whether the provident fund follows"
+            throw PayChangeRefusal.naming(Reason.NOT_ENTERED, ComponentCodes.DEARNESS_ALLOWANCE.value(),
+                    "DEARNESS_ALLOWANCE is not entered, so whether the provident fund follows"
                     + " it cannot be told: it counts for retirement, and whether the fund's base includes it is not"
                     + " entered (A2.2 C8; W-238j1)");
         }
@@ -250,7 +260,8 @@ final class AllocationPricing {
                 : !anyFollows ? "no provident fund share follows basic"
                 : !dearnessAllowanceEntered ? "no dearness allowance is entered for the employment" : "";
         if (!reason.isEmpty()) {
-            throw new IllegalArgumentException("baseIncludesDearnessAllowance is stated, but " + reason
+            throw PayChangeRefusal.naming(Reason.PROVIDENT_FUND_TERM_CHANGES_NOTHING,
+                    "baseIncludesDearnessAllowance", "baseIncludesDearnessAllowance is stated, but " + reason
                     + ", so the base changes nothing");
         }
     }
@@ -261,11 +272,13 @@ final class AllocationPricing {
             return;
         }
         if (!anyLeads) {
-            throw new IllegalArgumentException(term + " is false, but BASIC is not movable, nor dearness allowance in the"
+            throw PayChangeRefusal.naming(Reason.PROVIDENT_FUND_TERM_CHANGES_NOTHING, term,
+                    term + " is false, but BASIC is not movable, nor dearness allowance in the"
                     + " provident fund's base, so nothing follows it to hold");
         }
         if (!entered) {
-            throw new IllegalArgumentException(term + " is false, but that provident fund share is not entered for the"
+            throw PayChangeRefusal.naming(Reason.PROVIDENT_FUND_TERM_CHANGES_NOTHING, term,
+                    term + " is false, but that provident fund share is not entered for the"
                     + " employment the residual is in, so there is nothing to hold");
         }
     }

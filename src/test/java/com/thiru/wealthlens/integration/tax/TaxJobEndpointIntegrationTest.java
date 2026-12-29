@@ -40,6 +40,21 @@ class TaxJobEndpointIntegrationTest extends AbstractIntegrationTest {
         assertThat(leases.count()).isZero();
     }
 
+    /** The seven the application has; the Gazette watch ships off. */
+    @Test
+    void list_whenReadByTheOwner_namesEveryJobAndWhichCanRun() throws IOException, InterruptedException {
+        // When
+        HttpResponse<String> listed = send(get("/api/v1/admin/tax/jobs", "SUPER_USER"));
+
+        // Then
+        assertThat(listed.statusCode()).isEqualTo(200);
+        assertThat(listed.body()).isEqualTo("[{\"name\":\"account-erasure\",\"canRun\":true},{\"name\":\"auto-archive\",\"canRun\":true},"
+                + "{\"name\":\"gazette-watch\",\"canRun\":false},{\"name\":\"log-retention\",\"canRun\":true},"
+                + "{\"name\":\"parse-documents\",\"canRun\":true},{\"name\":\"retention-purge\",\"canRun\":true},"
+                + "{\"name\":\"staleness-sweep\",\"canRun\":true}]");
+        assertThat(send(get("/api/v1/admin/tax/jobs", "USER")).statusCode()).isEqualTo(403);
+    }
+
     @Test
     void run_whenAskedByAUser_isForbidden() throws IOException, InterruptedException {
         // When

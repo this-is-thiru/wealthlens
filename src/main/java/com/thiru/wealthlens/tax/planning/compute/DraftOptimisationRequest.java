@@ -2,6 +2,7 @@ package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.api.AllocationSpace;
+import com.thiru.wealthlens.tax.engine.api.PayChangeRefusal;
 import com.thiru.wealthlens.tax.engine.api.ProvidentFundTerms;
 import com.thiru.wealthlens.tax.engine.input.EmployerFund;
 import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
@@ -69,7 +70,8 @@ public record DraftOptimisationRequest(@NotNull List<String> movable, Optional<L
 
     private static EmployerFund fund(String name) {
         return Arrays.stream(EmployerFund.values()).filter(fund -> fund.name().equals(name)).findFirst()
-                .orElseThrow(() -> new BadRequestException("movableFunds names no fund \"" + name + "\"; the funds are "
+                .orElseThrow(() -> PayChangeRefusal.naming(PayChangeRefusal.Reason.NOT_KNOWN, name,
+                        "movableFunds names no fund \"" + name + "\"; the funds are "
                         + Arrays.toString(EmployerFund.values())));
     }
 
@@ -86,7 +88,8 @@ public record DraftOptimisationRequest(@NotNull List<String> movable, Optional<L
         try {
             return Money.of(cashFloor);
         } catch (NumberFormatException notAnAmount) {
-            throw new BadRequestException("cashFloor must be an amount in rupees, such as \"0\", not \"" + cashFloor + "\"");
+            throw PayChangeRefusal.of(PayChangeRefusal.Reason.CASH_FLOOR_NOT_AN_AMOUNT,
+                    "cashFloor must be an amount in rupees, such as \"0\", not \"" + cashFloor + "\"");
         }
     }
 }

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.instrument.service;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentConfirmationRequest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentConfirmationRequest.Identifier;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals.OnFile;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals.Unsettled;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
@@ -55,7 +56,8 @@ public class InstrumentProposalService {
                 .collect(Collectors.groupingBy(InstrumentAliasEntity::getStockCode));
         Answer answer = new Answer();
         Set<String> stockCodes = new HashSet<>();
-        for (InstrumentEntity instrument : instrumentRepository.findAll(Sort.by("stockCode"))) {
+        List<InstrumentEntity> instruments = instrumentRepository.findAll(Sort.by("stockCode"));
+        for (InstrumentEntity instrument : instruments) {
             stockCodes.add(instrument.getStockCode());
             List<InstrumentAliasEntity> onFile = aliases.getOrDefault(instrument.getStockCode(), List.of());
             List<ListedInstrument> listed = onFile.stream().filter(alias -> alias.getKind() == InstrumentAliasKind.ISIN)
@@ -64,7 +66,10 @@ public class InstrumentProposalService {
         }
         pendingTradeRepository.findUnknownInstruments(PendingTradeStatus.PENDING, InstrumentAliasKind.ISIN).forEach(isin ->
                 proposeNew(isin, listedByIsin.getOrDefault(isin, List.of()), stockCodes, answer));
-        return new InstrumentProposals(answer.proposals, answer.unsettled, answer.unchanged);
+        Set<String> proposed = answer.proposals.stream().map(InstrumentConfirmationRequest::stockCode).collect(Collectors.toSet());
+        return new InstrumentProposals(answer.proposals, answer.unsettled, answer.unchanged, instruments.stream()
+                .filter(instrument -> proposed.contains(instrument.getStockCode()))
+                .collect(Collectors.toMap(InstrumentEntity::getStockCode, OnFile::of)));
     }
 
     /** A stock only held trades name yet: under NSE's symbol, or a fund's name, which is what the app keeps its funds by (W-650d). */

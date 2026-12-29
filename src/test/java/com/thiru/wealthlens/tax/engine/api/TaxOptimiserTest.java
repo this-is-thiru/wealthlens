@@ -3,6 +3,7 @@ package com.thiru.wealthlens.tax.engine.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.tax.engine.api.PayChangeRefusal.Reason;
 import com.thiru.wealthlens.tax.engine.input.AllowanceUse;
 import com.thiru.wealthlens.tax.engine.input.EmployerFund;
 import com.thiru.wealthlens.tax.engine.input.EmployerFundContribution;
@@ -16,6 +17,7 @@ import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.engine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.tax.engine.test.Fixtures;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -170,6 +172,8 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("2107500").hasMessageContaining("2107501");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(new PayChangeRefusal(Reason.CASH_BELOW_FLOOR, Optional.empty(),
+                Optional.of(Money.of("2107500"))));
     }
 
     @Test
@@ -181,6 +185,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("CONVEYANCE_ALLOWANCE").hasMessageContaining("exactly one employment, not 0");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.NOT_IN_ONE_JOB, "CONVEYANCE_ALLOWANCE"));
     }
 
     @Test
@@ -191,6 +196,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("defines no component MEAL_COUPON");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.NOT_KNOWN, "MEAL_COUPON"));
     }
 
     /** {@code components/EMPLOYEE_NPS.json}: EMPLOYEE_CONTRIBUTION, paid from take-home, never from the cost to company. */
@@ -214,6 +220,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("PROFESSIONAL_TAX").hasMessageContaining("STATUTORY_DEDUCTION");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.NOT_PAY, "PROFESSIONAL_TAX"));
     }
 
     /** {@code components/LIFE_INSURANCE_PREMIUM.json}: QUALIFYING_PAYMENT, so it cannot fund a move (W-238g C2a). */
@@ -413,6 +420,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("NOTIFIED_PENSION_SCHEME is entered more than once");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.ENTERED_TWICE, "NOTIFIED_PENSION_SCHEME"));
     }
 
     private static final ComponentCode BASIC = ComponentCodes.BASIC;
@@ -517,6 +525,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("BASIC must be entered above nil");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.NOT_ENTERED, "BASIC"));
     }
 
     @Test
@@ -529,6 +538,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("dearness allowance counts for retirement");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.PROVIDENT_FUND_BASE_NOT_STATED, "BASIC"));
     }
 
     @Test
@@ -540,6 +550,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no one ratio to basic");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.ENTERED_TWICE, "RECOGNISED_PROVIDENT_FUND"));
     }
 
     @Test
@@ -623,6 +634,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("employeeShareFollowsBasic is false").hasMessageContaining("not entered");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.PROVIDENT_FUND_TERM_CHANGES_NOTHING, "employeeShareFollowsBasic"));
     }
 
     @Test
@@ -633,6 +645,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("employerShareFollowsBasic is false").hasMessageContaining("BASIC is not movable");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.PROVIDENT_FUND_TERM_CHANGES_NOTHING, "employerShareFollowsBasic"));
     }
 
     private static final SalaryComponent DEARNESS_ALLOWANCE_200000 = new SalaryComponent(
@@ -705,6 +718,7 @@ class TaxOptimiserTest {
         assertThatThrownBy(() -> OPTIMISER.optimise(alone)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("DEARNESS_ALLOWANCE cannot move here")
                 .hasMessageContaining("whether the provident fund follows it too is not entered");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(alone))).isEqualTo(refusal(Reason.PROVIDENT_FUND_BASE_NOT_STATED, "DEARNESS_ALLOWANCE"));
     }
 
     /** The dearness allowance's pack row ({@code components/DEARNESS_ALLOWANCE.json}): SALARY, CASH, one rule fed. */
@@ -751,6 +765,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("DEARNESS_ALLOWANCE is not entered");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.NOT_ENTERED, "DEARNESS_ALLOWANCE"));
     }
 
     @Test
@@ -788,6 +803,7 @@ class TaxOptimiserTest {
                 .hasMessageContaining("no provident fund share follows basic");
         assertThatThrownBy(() -> OPTIMISER.optimise(noAllowance)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no dearness allowance is entered");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(noAllowance))).isEqualTo(refusal(Reason.PROVIDENT_FUND_TERM_CHANGES_NOTHING, "baseIncludesDearnessAllowance"));
     }
 
     // W-238k — an employee's own contribution, added on top of what is entered and paid from take-home. Figures: slabs
@@ -909,6 +925,7 @@ class TaxOptimiserTest {
                 .hasMessageContaining("HRA is SALARY").hasMessageContaining("not an employee's own contribution");
         assertThatThrownBy(() -> OPTIMISER.optimise(premium)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("LIFE_INSURANCE_PREMIUM is QUALIFYING_PAYMENT");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(premium))).isEqualTo(refusal(Reason.NOT_AN_OWN_CONTRIBUTION, "LIFE_INSURANCE_PREMIUM"));
     }
 
     @Test
@@ -919,6 +936,7 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("defines no component NO_SUCH_CODE");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.NOT_KNOWN, "NO_SUCH_CODE"));
     }
 
     @Test
@@ -931,6 +949,11 @@ class TaxOptimiserTest {
         // When / Then
         assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("EMPLOYEE_NPS appears more than once");
+        assertThat(RefusalFacts.of(() -> OPTIMISER.optimise(space))).isEqualTo(refusal(Reason.ENTERED_TWICE, "EMPLOYEE_NPS"));
+    }
+
+    private static PayChangeRefusal refusal(Reason reason, String code) {
+        return new PayChangeRefusal(reason, Optional.of(code), Optional.empty());
     }
 
     /**

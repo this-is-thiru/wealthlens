@@ -23,7 +23,7 @@ body is `@Valid` (`FinancesController.java:37–60`). Errors are `ProblemDetail`
 
 | Method and path | Request → answer | Where |
 |---|---|---|
-| `POST /api/v1/public/finances/loans` | `LoanRequest` → `LoanResponse` | `FinancesController.java:37–40` |
+| `POST /api/v1/public/finances/loans` | `LoanRequest` → `LoanResponse`; a loan that cannot be worked out is a 400 with `refusal` (`LoanRefusal`: the reason, the missing field, the amount to exceed; W-850) | `FinancesController.java:37–40` |
 | `POST /api/v1/public/finances/sips` | `SIPRequest` → `SIPResponse` | `FinancesController.java:42–45` |
 | `POST /api/v1/public/finances/calculate` | `FinanceRequest` → `FinanceResponse` | `FinancesController.java:47–50` |
 | `POST /api/v1/public/finances/interest-rate` | `StepUpSIPRequest` → `InterestRateResponse` | `FinancesController.java:52–55` |
