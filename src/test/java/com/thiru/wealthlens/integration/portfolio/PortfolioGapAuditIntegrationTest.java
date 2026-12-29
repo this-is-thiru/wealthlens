@@ -751,9 +751,9 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // When
         ResponseEntity<String> uploaded = upload(OWNER, sheet, "Q1");
 
-        // Then — 400 naming row 1 and PRICE; nothing stored
+        // Then — 400 naming row 2 and PRICE; nothing stored
         assertEquals(400, uploaded.getStatusCode().value(), uploaded.getBody());
-        assertTrue(uploaded.getBody().contains("Row 1, PRICE"), uploaded.getBody());
+        assertTrue(uploaded.getBody().contains("Row 2, PRICE"), uploaded.getBody());
         assertEquals(0, lotsOf(OWNER).size());
     }
 
@@ -767,7 +767,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then -- refused with what is missing, not a 500; nothing stored
         assertEquals(400, uploaded.getStatusCode().value(), uploaded.getBody());
-        assertTrue(uploaded.getBody().contains("Row 1, BROKER NAME: blank; one of [UPSTOX, FYERS, ZERODHA] is needed"),
+        assertTrue(uploaded.getBody().contains("Row 2, BROKER NAME: blank; one of [UPSTOX, FYERS, ZERODHA] is needed"),
                 uploaded.getBody());
         assertEquals(0, lotsOf(OWNER).size());
     }
@@ -804,8 +804,9 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then -- 400 naming the row, and nothing recorded from the file
         assertEquals(400, uploaded.getStatusCode().value(), uploaded.getBody());
-        assertTrue(uploaded.getBody().contains("Trade 2 names an account holder this account has not registered"),
+        assertTrue(uploaded.getBody().contains("Row 3 names an account holder this account has not registered"),
                 uploaded.getBody());
+        assertThat(uploaded.getBody()).contains("\"PERSON_NOT_REGISTERED\"").contains("\"row\":3");
         assertFalse(uploaded.getBody().contains("Lakshmii"), uploaded.getBody());
         assertEquals(0, transactionsOf(OWNER).size());
     }
@@ -855,7 +856,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertEquals(400, uploaded.getStatusCode().value(), uploaded.getBody());
-        assertTrue(uploaded.getBody().contains("Row 1") && uploaded.getBody().contains("column 15"), uploaded.getBody());
+        assertTrue(uploaded.getBody().contains("Row 2") && uploaded.getBody().contains("column 15"), uploaded.getBody());
         assertEquals(0, lotsOf(OWNER).size());
     }
 
@@ -896,9 +897,9 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // Then — each refused, naming trade 1 and the rule; nothing stored
         assertEquals(List.of(400, 400, 400), List.of(zero.getStatusCode().value(), negative.getStatusCode().value(),
                 future.getStatusCode().value()));
-        assertTrue(zero.getBody().contains("Trade 1: Quantity must be greater than zero"), zero.getBody());
-        assertTrue(negative.getBody().contains("Trade 1: Price must not be negative"), negative.getBody());
-        assertTrue(future.getBody().contains("Trade 1: A trade cannot be dated in the future"), future.getBody());
+        assertTrue(zero.getBody().contains("Row 2: Quantity must be greater than zero"), zero.getBody());
+        assertTrue(negative.getBody().contains("Row 2: Price must not be negative"), negative.getBody());
+        assertTrue(future.getBody().contains("Row 2: A trade cannot be dated in the future"), future.getBody());
         assertEquals(0, lotsOf(OWNER).size());
         assertEquals(0, transactionsOf(OWNER).size());
     }

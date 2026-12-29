@@ -1,16 +1,19 @@
 package com.thiru.wealthlens.portfolio.importing.service.parser;
 
+import com.thiru.wealthlens.portfolio.importing.dto.SheetRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.SheetRefusal.Reason;
 import com.thiru.wealthlens.portfolio.importing.service.parser.model.AbstractRequestParser;
 import com.thiru.wealthlens.portfolio.importing.service.parser.model.AssetRequestParserImpl;
 import com.thiru.wealthlens.portfolio.importing.service.parser.model.ExcelParser;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.dto.InputRecord;
 import com.thiru.wealthlens.shared.dto.enums.ExcelDataType;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TOptional;
 import com.thiru.wealthlens.shared.util.parser.CellDetail;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
@@ -26,6 +29,10 @@ import java.util.Optional;
 public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
 
     private static final Map<String, ExcelDataType> COLUMN_TYPES = columnTypes();
+
+    private static final List<String> NEEDED_COLUMNS = List.of(ExcelHeaders.STOCK_CODE, ExcelHeaders.STOCK_NAME, ExcelHeaders.EXCHANGE_NAME,
+            ExcelHeaders.BROKER_NAME, ExcelHeaders.ASSET_TYPE, ExcelHeaders.PRICE, ExcelHeaders.QUANTITY, ExcelHeaders.TRANSACTION_TYPE,
+            ExcelHeaders.TRANSACTION_DATE, ExcelHeaders.BROKER_CHARGES, ExcelHeaders.MISC_CHARGES);
 
     private final String quarter;
     public AssetRequestParser(String quarter) {
@@ -67,12 +74,18 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
     }
 
     @Override
+    protected List<String> neededColumns() {
+        return NEEDED_COLUMNS;
+    }
+
+    @Override
     protected AssetRequest toRequest(InputRecord inputRecord) {
 
         Map<String, CellDetail> record = inputRecord.getRecord();
         // A sheet from before W-505b sorted its rows by it; read as nothing, an OUTSOURCED row would land on its holder unseen (C1a)
         if (record.containsKey(ExcelHeaders.ACCOUNT_TYPE)) {
-            throw new BadRequestException("The ACCOUNT TYPE column is no longer read: a row's ACCOUNT HOLDER names whose trade it is;"
+            throw SheetRefusal.ofColumn(Reason.COLUMN_NO_LONGER_READ, ExcelHeaders.ACCOUNT_TYPE,
+                    "The ACCOUNT TYPE column is no longer read: a row's ACCOUNT HOLDER names whose trade it is;"
                     + " remove the column");
         }
 
@@ -93,8 +106,8 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
                 inputRecord.getRecordNumber()));
         setTransactionDate(assetRequest, record);
         setMaturityDate(assetRequest, record, inputRecord.getRecordNumber());
-        setBrokerCharges(assetRequest, record);
-        setMiscCharges(assetRequest, record);
+        setBrokerCharges(assetRequest, record, inputRecord.getRecordNumber());
+        setMiscCharges(assetRequest, record, inputRecord.getRecordNumber());
         setBrokerOrderId(assetRequest, record);
         setBrokerOrderTime(assetRequest, record);
         setTimezoneId(assetRequest, record);
@@ -151,7 +164,8 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
         try {
             return Optional.of(Enum.valueOf(type, word));
         } catch (IllegalArgumentException notAConstant) {
-            throw new BadRequestException("Row " + recordNumber + ", " + header + ": \"" + word + "\" is not one of "
+            throw SheetRefusal.ofWord(Reason.WORD_NOT_KNOWN, recordNumber, header, wordsOf(type),
+                    "Row " + recordNumber + ", " + header + ": \"" + word + "\" is not one of "
                     + Arrays.toString(type.getEnumConstants()));
         }
     }
@@ -162,9 +176,14 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
      */
     private static <E extends Enum<E>> E requiredConstantOf(Class<E> type, Map<String, CellDetail> record,
                                                             String header, Integer recordNumber) {
-        return constantOf(type, record, header, recordNumber).orElseThrow(() -> new BadRequestException("Row "
+        return constantOf(type, record, header, recordNumber).orElseThrow(() -> SheetRefusal.ofWord(Reason.CELL_MISSING, recordNumber,
+                header, wordsOf(type), "Row "
                 + recordNumber + ", " + header + ": blank; one of " + Arrays.toString(type.getEnumConstants())
                 + " is needed"));
+    }
+
+    private static <E extends Enum<E>> List<String> wordsOf(Class<E> type) {
+        return Arrays.stream(type.getEnumConstants()).map(Enum::name).toList();
     }
 
     /** The row's asset type; a land or building is refused with its row, as the JSON paths refuse it (W-088g5). */
@@ -172,7 +191,8 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
 
         AssetType assetType = requiredConstantOf(AssetType.class, record, ExcelHeaders.ASSET_TYPE, recordNumber);
         if (assetType == AssetType.LAND_OR_BUILDING) {
-            throw new BadRequestException("Row " + recordNumber + ": " + AssetType.NOT_A_BROKER_TRADE);
+            throw SheetRefusal.ofTrade(recordNumber,
+                    TradeRefusal.inField(TradeRefusalReason.NOT_A_BROKER_TRADE, "assetType", AssetType.NOT_A_BROKER_TRADE));
         }
         assetRequest.setAssetType(assetType);
     }
@@ -186,7 +206,8 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
         CellDetail cellDetail = record.getOrDefault(ExcelHeaders.MATURITY_DATE, CellDetail.def());
         LocalDate maturityDate = (LocalDate) cellDetail.getCellValue();
         if (maturityDate == null && assetRequest.getAssetType() == AssetType.GOLD_BOND) {
-            throw new BadRequestException("Row " + recordNumber + ": a GOLD_BOND row needs its " + ExcelHeaders.MATURITY_DATE + "; it is not assumed");
+            throw SheetRefusal.atCell(Reason.CELL_MISSING, recordNumber, ExcelHeaders.MATURITY_DATE,
+                    "Row " + recordNumber + ": a GOLD_BOND row needs its " + ExcelHeaders.MATURITY_DATE + "; it is not assumed");
         }
         assetRequest.setMaturityDate(maturityDate);
     }
@@ -209,16 +230,25 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
         assetRequest.setTransactionDate((LocalDate) cellDetail.getCellValue());
     }
 
-    private static void setBrokerCharges(AssetRequest assetRequest, Map<String, CellDetail> record) {
+    private static void setBrokerCharges(AssetRequest assetRequest, Map<String, CellDetail> record, Integer recordNumber) {
 
         CellDetail cellDetail = record.get(ExcelHeaders.BROKER_CHARGES);
-        assetRequest.setBrokerCharges((Double) cellDetail.getCellValue());
+        assetRequest.setBrokerCharges(charge(cellDetail, ExcelHeaders.BROKER_CHARGES, recordNumber));
     }
 
-    private static void setMiscCharges(AssetRequest assetRequest, Map<String, CellDetail> record) {
+    private static void setMiscCharges(AssetRequest assetRequest, Map<String, CellDetail> record, Integer recordNumber) {
 
         CellDetail cellDetail = record.get(ExcelHeaders.MISC_CHARGES);
-        assetRequest.setMiscCharges((Double) cellDetail.getCellValue());
+        assetRequest.setMiscCharges(charge(cellDetail, ExcelHeaders.MISC_CHARGES, recordNumber));
+    }
+
+    /** A blank charge is not taken as nil: whether there was none, only the owner knows. */
+    private static double charge(CellDetail cellDetail, String header, Integer recordNumber) {
+        if (cellDetail.getCellValue() == null) {
+            throw SheetRefusal.atCell(Reason.CELL_MISSING, recordNumber, header,
+                    "Row " + recordNumber + ", " + header + ": blank; write 0 where there was none");
+        }
+        return (Double) cellDetail.getCellValue();
     }
 
     private static void setBrokerOrderId(AssetRequest assetRequest, Map<String, CellDetail> record) {

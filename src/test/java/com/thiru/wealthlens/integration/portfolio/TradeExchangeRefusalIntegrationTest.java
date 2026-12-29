@@ -145,7 +145,7 @@ class TradeExchangeRefusalIntegrationTest extends AbstractIntegrationTest {
                 HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
 
         // Then — the JSON body escapes the quotes around the value, so the value and the rule are matched apart
-        assertRefusedBeforeAnyWrite(response, "Trade 1: Exchange ");
+        assertRefusedBeforeAnyWrite(response, "Row 2: Exchange ");
         assertRefusedBeforeAnyWrite(response, "BMF");
         assertRefusedBeforeAnyWrite(response,
                 "is not accepted for a trade of type MUTUAL_FUND; name one of [NSE, BSE]");

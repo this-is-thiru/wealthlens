@@ -1,23 +1,35 @@
 package com.thiru.wealthlens.portfolio.importing.service.parser;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.thiru.wealthlens.portfolio.importing.dto.SheetRefusal;
+import com.thiru.wealthlens.portfolio.importing.dto.SheetRefusal.Reason;
+import com.thiru.wealthlens.portfolio.importing.service.parser.model.AssetRequestParserImpl;
+import com.thiru.wealthlens.portfolio.importing.service.parser.model.SheetRow;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.InputRecord;
 import com.thiru.wealthlens.shared.dto.enums.ExcelDataType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.parser.CellDetail;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
+import com.thiru.wealthlens.testsupport.LogCapture;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -265,11 +277,11 @@ class AssetRequestParserTest {
                         LocalDate.of(2026, 6, 10), 0.0, 0.0));
 
         // When
-        List<AssetRequest> trades = new AssetRequestParser("Q1").parse(upload);
+        List<SheetRow<AssetRequest>> trades = new AssetRequestParser("Q1").parse(upload);
 
         // Then
         assertEquals(1, trades.size());
-        assertEquals("INFY", trades.getFirst().getStockCode());
+        assertEquals("INFY", trades.getFirst().request().getStockCode());
     }
 
     @Test
@@ -291,21 +303,148 @@ class AssetRequestParserTest {
     private static MockMultipartFile workbook(List<String> headers, List<Object> values) throws IOException {
         try (XSSFWorkbook book = new XSSFWorkbook(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
             Sheet sheet = book.createSheet();
-            Row header = sheet.createRow(0);
-            Row trade = sheet.createRow(1);
-            for (int column = 0; column < headers.size(); column++) {
-                header.createCell(column).setCellValue(headers.get(column));
-                Cell cell = trade.createCell(column);
-                switch (values.get(column)) {
-                    case String text -> cell.setCellValue(text);
-                    case Double number -> cell.setCellValue(number);
-                    case LocalDate date -> cell.setCellValue(date);
-                    default -> throw new IllegalArgumentException("No cell for " + values.get(column));
-                }
-            }
+            fill(sheet.createRow(0), headers);
+            fill(sheet.createRow(1), values);
             book.write(bytes);
             return new MockMultipartFile("file", "old-template.xlsx",
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes.toByteArray());
+        }
+    }
+
+    /** The header is the spreadsheet's row 1; row 3 is left empty, so the second trade is its row 4. */
+    @Test
+    void parse_whenARowIsLeftEmpty_numbersEachTradeAsTheSpreadsheetDoes() throws IOException {
+        // Given
+        MockMultipartFile upload = sheet(HEADERS, INFY, List.of(), changed(PRICE, 1600.0));
+
+        // When
+        List<SheetRow<AssetRequest>> trades = parser.parse(upload);
+
+        // Then
+        assertThat(trades).extracting(SheetRow::row).containsExactly(2, 4);
+    }
+
+    @Test
+    void parse_whenTheSheetDoesNotFit_givesTheReasonTheRowAndTheColumn() throws IOException {
+        // Given — the header without PRICE, and a second trade in the spreadsheet's row 3 with a fault
+        List<String> withoutPrice = HEADERS.stream().filter(header -> !header.equals("PRICE")).toList();
+        List<Object> older = new ArrayList<>(INFY);
+        older.remove(PRICE);
+
+        // When / Then
+        assertThat(refusal(sheet(withoutPrice, older))).isEqualTo(new SheetRefusal(Reason.COLUMN_MISSING, Optional.empty(), Optional.of("PRICE"),
+                List.of(), Optional.empty()));
+        assertThat(refusal(sheet(HEADERS, INFY, changed(PRICE, "ten")))).isEqualTo(atCell(Reason.CELL_NOT_READ, "PRICE", List.of()));
+        assertThat(refusal(sheet(HEADERS, INFY, changed(BROKER, "Zerodha")))).isEqualTo(atCell(Reason.WORD_NOT_KNOWN, "BROKER NAME", BROKERS));
+        assertThat(refusal(sheet(HEADERS, INFY, changed(BROKER, " ")))).isEqualTo(atCell(Reason.CELL_MISSING, "BROKER NAME", BROKERS));
+        assertThat(refusal(sheet(HEADERS, INFY, changed(CHARGES, " ")))).isEqualTo(atCell(Reason.CELL_MISSING, "BROKER CHARGES", List.of()));
+        assertThat(refusal(sheet(HEADERS, INFY, changed(TYPE, "GOLD_BOND")))).isEqualTo(atCell(Reason.CELL_MISSING, "MATURITY DATE", List.of()));
+        assertThat(refusal(sheet(HEADERS, INFY, changed(TYPE, "LAND_OR_BUILDING")))).isEqualTo(new SheetRefusal(Reason.TRADE_REFUSED, Optional.of(3),
+                Optional.empty(), List.of(), Optional.of(new TradeRefusal(TradeRefusalReason.NOT_A_BROKER_TRADE, Optional.of("assetType"), List.of()))));
+        assertThat(refusal(sheet(HEADERS.subList(0, HEADERS.size() - 1), INFY.subList(0, INFY.size() - 1))))
+                .as("MISC CHARGES has no header").isEqualTo(new SheetRefusal(Reason.COLUMN_MISSING, Optional.empty(), Optional.of("MISC CHARGES"),
+                        List.of(), Optional.empty()));
+    }
+
+    @Test
+    void parse_whenAValueHasNoHeader_namesTheColumnByItsLetter() throws IOException {
+        // Given — 11 headers, A to K, and a twelfth value in row 2
+        List<Object> stray = new ArrayList<>(INFY);
+        stray.add("stray");
+
+        // When / Then
+        assertThat(refusal(sheet(HEADERS, stray))).isEqualTo(new SheetRefusal(Reason.VALUE_WITHOUT_HEADER, Optional.of(2), Optional.of("L"),
+                List.of(), Optional.empty()));
+    }
+
+    @Test
+    void parse_whenTheFileOrTheQuarterDoesNotFit_saysWhich() throws IOException {
+        // Given — a workbook of one sheet, Q1's
+        MockMultipartFile good = sheet(HEADERS, INFY);
+        String xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+        // When / Then
+        assertThat(refusal(new MockMultipartFile("file", "a.csv", "text/csv", new byte[] {1}))).isEqualTo(whole(Reason.NOT_A_WORKBOOK));
+        assertThat(refusal(new MockMultipartFile("file", "a.xlsx", xlsx, "a,b".getBytes(StandardCharsets.US_ASCII)))).isEqualTo(whole(Reason.NOT_A_WORKBOOK));
+        assertThat(RefusalFacts.of(() -> new AssetRequestParser("Q2").parse(good))).isEqualTo(whole(Reason.QUARTER_SHEET_MISSING));
+        assertThat(RefusalFacts.of(() -> new AssetRequestParser("Q5").parse(good))).isEqualTo(whole(Reason.QUARTER_NOT_KNOWN));
+    }
+
+    /** What a person's trades are is never in the log: not of a sheet that is read, nor of one with a cell that does not fit (W-860). */
+    @Test
+    void parse_whenRowsAreRead_logsHowManyAndNothingOfThem() throws IOException {
+        // Given
+        MockMultipartFile good = sheet(HEADERS, INFY, INFY);
+        List<String> withTime = new ArrayList<>(HEADERS);
+        withTime.add("ORDER EXECUTION TIME");
+        List<Object> badTime = new ArrayList<>(INFY);
+        badTime.add("ten past nine");
+
+        // When
+        try (LogCapture logs = LogCapture.on(AssetRequestParserImpl.class)) {
+            parser.parse(good);
+            refusal(sheet(withTime, badTime));
+
+            // Then
+            assertThat(logs.messages()).contains("INFO Read 2 rows of a template's Q1 sheet")
+                    .noneMatch(line -> line.contains("INFY") || line.contains("Infosys") || line.contains("1500") || line.contains("ten past nine"));
+        }
+    }
+
+    private static final List<String> HEADERS = List.of("STOCK CODE", "STOCK NAME", "EXCHANGE NAME", "BROKER NAME", "ASSET TYPE", "PRICE",
+            "QUANTITY", "TRANSACTION TYPE", "TRANSACTION DATE", "BROKER CHARGES", "MISC CHARGES");
+    private static final List<Object> INFY = List.of("INFY", "Infosys", "NSE", "ZERODHA", "EQUITY", 1500.0, 2.0, "BUY", LocalDate.of(2026, 6, 10),
+            0.0, 0.0);
+    private static final int BROKER = 3;
+    private static final int TYPE = 4;
+    private static final int PRICE = 5;
+    private static final int CHARGES = 9;
+    private static final List<String> BROKERS = List.of("UPSTOX", "FYERS", "ZERODHA");
+
+    private static List<Object> changed(int column, Object value) {
+        List<Object> row = new ArrayList<>(INFY);
+        row.set(column, value);
+        return row;
+    }
+
+    private Object refusal(MockMultipartFile upload) {
+        return RefusalFacts.of(() -> parser.parse(upload));
+    }
+
+    private static SheetRefusal whole(Reason reason) {
+        return new SheetRefusal(reason, Optional.empty(), Optional.empty(), List.of(), Optional.empty());
+    }
+
+    private static SheetRefusal atCell(Reason reason, String column, List<String> accepted) {
+        return new SheetRefusal(reason, Optional.of(3), Optional.of(column), accepted, Optional.empty());
+    }
+
+    /** A sheet with the header in its row 1 and each trade in the next; a trade with no values leaves its row unwritten. */
+    @SafeVarargs
+    private static MockMultipartFile sheet(List<String> headers, List<Object>... trades) throws IOException {
+        try (XSSFWorkbook book = new XSSFWorkbook(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            Sheet sheet = book.createSheet();
+            fill(sheet.createRow(0), headers);
+            for (int place = 0; place < trades.length; place++) {
+                if (!trades[place].isEmpty()) {
+                    fill(sheet.createRow(place + 1), trades[place]);
+                }
+            }
+            book.write(bytes);
+            return new MockMultipartFile("file", "template.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    bytes.toByteArray());
+        }
+    }
+
+    private static void fill(Row row, List<?> values) {
+        for (int column = 0; column < values.size(); column++) {
+            Cell cell = row.createCell(column);
+            switch (values.get(column)) {
+                case String text -> cell.setCellValue(text);
+                case Double number -> cell.setCellValue(number);
+                case LocalDate date -> cell.setCellValue(date);
+                default -> throw new IllegalArgumentException("No cell for " + values.get(column));
+            }
         }
     }
 }

@@ -50,6 +50,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 /**
@@ -636,7 +637,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
                 .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("LSE"));
         byte[] sheet = upload(new Object[] {"BETA", 50.03, 3.0, "BUY", "2025-05-02"});
         uploadFile(edited(sheet)).expectStatus().isEqualTo(400)
-                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("Trade 1"))
+                .expectBody().jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("Row 2"))
                 .jsonPath("$.detail").value(String.class, found -> assertThat(found).contains("LSE"));
         assertThat(heldOf(USER)).isEmpty();
     }
@@ -653,6 +654,42 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         corporateActionRepository.save(rename.getAsEntity());
     }
 
+    /** By hand: BETA (the sheet's row 2) is new; ACME (row 3) is 0.05 from the trade a broker's file gave, so it waits. */
+    @Test
+    void importTemplate_whenATradeResemblesAnImportedOne_countsEachAndKeepsTheSpreadsheetsRow() {
+        // Given
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).expectStatus().isEqualTo(200);
+        byte[] sheet = upload(new Object[] {"BETA", 50.0, 3.0, "BUY", "2025-05-02"}, new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"});
+
+        // When
+        importTemplate(sheet).expectStatus().isEqualTo(200)
+                .expectBody().json("{\"recorded\": 1, \"alreadyRecorded\": 0, \"held\": 1}", JsonCompareMode.STRICT);
+
+        // Then
+        assertThat(heldOf(USER)).extracting(PendingTradeEntity::getFileRow).containsExactly(3);
+        importTemplate(upload(new Object[] {"BETA", 50.0, 3.0, "BUY", "2025-05-02"})).expectStatus().isEqualTo(200)
+                .expectBody().json("{\"recorded\": 0, \"alreadyRecorded\": 1, \"held\": 0}", JsonCompareMode.STRICT);
+    }
+
+    @Test
+    void importTemplate_whenATradeIsRefused_givesItsRowAndTheTradesOwnReason() {
+        // Given — ACME was renamed; it is the sheet's row 3
+        recordAcmeRename();
+        byte[] sheet = upload(new Object[] {"BETA", 50.0, 3.0, "BUY", "2025-05-02"}, new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"});
+
+        // When / Then
+        importTemplate(sheet).expectStatus().isEqualTo(400).expectBody()
+                .jsonPath("$.refusal.reason").isEqualTo("TRADE_REFUSED").jsonPath("$.refusal.row").isEqualTo(3)
+                .jsonPath("$.refusal.trade.reason").isEqualTo("STOCK_RENAMED");
+        assertThat(transactionsOf(USER)).isEmpty();
+    }
+
+    private ResponseSpec importTemplate(byte[] sheet) {
+        return client.post().uri("/api/v1/me/portfolio/transactions/template-imports?quarter=Q1")
+                .header("Authorization", "Bearer " + generateToken(USER)).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(UploadForm.ofWorkbook("trades.xlsx", sheet).parts()).exchange();
+    }
+
     @Test
     void uploadTransactions_whenARowNamesARetiredCode_answers400NamingTheNewCode() {
         // Given (W-356b) -- ACME → ACMEX recorded
@@ -660,7 +697,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         uploadFile(upload(new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"})).expectStatus().isEqualTo(400)
-                .expectBody().jsonPath("$.detail").isEqualTo("Trade 1: ACME was renamed ACMEX (ex-date 2025-04-15); enter the trade under ACMEX");
+                .expectBody().jsonPath("$.detail").isEqualTo("Row 2: ACME was renamed ACMEX (ex-date 2025-04-15); enter the trade under ACMEX");
         assertThat(transactionsOf(USER)).isEmpty();
     }
 
