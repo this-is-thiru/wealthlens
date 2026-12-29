@@ -52,6 +52,7 @@ class CustodyTransferRebuildIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheTradedIsins() {
+        haveAccounts(OWNER);
         registerIsins("ACME", "NEWCO", "ESOPCO");
     }
 

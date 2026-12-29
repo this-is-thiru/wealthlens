@@ -57,6 +57,7 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheTradedIsins() {
+        haveAccounts(OWNER, "someone-else@example.com");
         registerIsins("BOUGHT");
         ACCEPTED.forEach(reason -> registerIsins(reason.name()));
     }

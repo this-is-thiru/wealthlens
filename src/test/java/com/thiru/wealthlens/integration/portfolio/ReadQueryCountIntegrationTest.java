@@ -51,6 +51,7 @@ class ReadQueryCountIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
     @BeforeEach
     void registerTheStocksAndAProfile() {
+        haveAccounts(EMAIL);
         registerIsins("INFY");
         registerIsins(STOCKS.toArray(String[]::new));
         Map<String, Object> profile = Map.of("name", "Self", "pan", "ABCDE1234F", "kind", "INDIVIDUAL", "dateOfBirth", "1985-06-01",

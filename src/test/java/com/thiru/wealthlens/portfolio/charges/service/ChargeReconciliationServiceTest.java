@@ -10,13 +10,18 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.ReconciliationRowKind;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeReconciliationResponse;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.UserChargeRepository;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -43,6 +48,9 @@ class ChargeReconciliationServiceTest {
 
     @Mock
     private TransactionRepository transactionRepository;
+
+    @Mock
+    private InstrumentService instrumentService;
 
     @InjectMocks
     private ChargeReconciliationService chargeReconciliationService;
@@ -191,6 +199,62 @@ class ChargeReconciliationServiceTest {
         assertThat(row.note()).contains("NO_SCHEDULE");
         assertThat(response.unresolvedCount()).isEqualTo(1);
         assertThat(response.totalDelta()).isZero();
+    }
+
+    /** By hand: 23.45 against 20.00 differs by 3.45; the second trade is priced at 12.00 and its file brought no charge (W-872). */
+    @Test
+    void reconcile_whenNoChargeWasEntered_leavesTheTradeOutOfTheTotalsAndCountsIt() {
+        // Given
+        when(userChargeRepository.findByEmailOrderByTransactionDateDescIdAsc(EMAIL)).thenReturn(List.of(
+                computed("typed", 23.45, ChargeResolution.RESOLVED), computed("imported", 12.00, ChargeResolution.RESOLVED)));
+        when(transactionRepository.findByEmail(EMAIL)).thenReturn(List.of(entered("typed", 20.00), entered("imported", 0)));
+
+        // When
+        ChargeReconciliationResponse response = chargeReconciliationService.reconcile(EMAIL);
+
+        // Then
+        ChargeReconciliationResponse.Row imported = response.rows().get(1);
+        assertThat(imported.entered()).isNull();
+        assertThat(imported.delta()).isNull();
+        assertThat(imported.comparable()).isFalse();
+        assertThat(imported.note()).isEqualTo("not compared: no charge was entered for this trade");
+        assertMoney(23.45, response.totalComputed());
+        assertMoney(20.00, response.totalEntered());
+        assertMoney(3.45, response.totalDelta());
+        assertThat(response.comparableCount()).isEqualTo(1);
+        assertThat(response.notEnteredCount()).isEqualTo(1);
+        assertThat(idsOf(Optional.of(ReconciliationRowKind.DIFFERENT), PageRequest.of(0, 5))).containsExactly("typed");
+    }
+
+    /** A trade is counted once: one with no rate card and no charge is unresolved, and one that is gone is neither. */
+    @Test
+    void reconcile_whenATradeWithNoChargeIsUnresolvedOrGone_doesNotCountItAsNotEntered() {
+        // Given
+        when(userChargeRepository.findByEmailOrderByTransactionDateDescIdAsc(EMAIL)).thenReturn(List.of(
+                computed("no-card", 0.0, ChargeResolution.NO_SCHEDULE), computed("gone", 12.00, ChargeResolution.RESOLVED)));
+        when(transactionRepository.findByEmail(EMAIL)).thenReturn(List.of(entered("no-card", 0)));
+
+        // When
+        ChargeReconciliationResponse response = chargeReconciliationService.reconcile(EMAIL);
+
+        // Then
+        assertThat(response.notEnteredCount()).isZero();
+        assertThat(response.unresolvedCount()).isEqualTo(1);
+        assertThat(response.rows().getFirst().entered()).isNull();
+        assertThat(response.rows().getFirst().note()).contains("NO_SCHEDULE");
+    }
+
+    @Test
+    void reconcile_whenTheStockIsNamedOnFile_namesItInTheRow() {
+        // Given
+        when(userChargeRepository.findByEmailOrderByTransactionDateDescIdAsc(EMAIL))
+                .thenReturn(List.of(computed("txn-1", 23.45, ChargeResolution.RESOLVED)));
+        when(transactionRepository.findByEmail(EMAIL)).thenReturn(List.of(entered("txn-1", 20.00)));
+        when(instrumentService.labelsOf(Set.of("RELIANCE")))
+                .thenReturn(Map.of("RELIANCE", new InstrumentLabel("Reliance Industries Ltd", InstrumentKind.COMPANY_SHARE)));
+
+        // When / Then
+        assertThat(chargeReconciliationService.reconcile(EMAIL).rows().getFirst().stockName()).isEqualTo("Reliance Industries Ltd");
     }
 
     @Test

@@ -1,11 +1,12 @@
 package com.thiru.wealthlens.portfolio.event.service.parser;
 
+import com.thiru.wealthlens.portfolio.event.dto.ExchangeFileRefusal;
+import com.thiru.wealthlens.portfolio.event.dto.ExchangeFileRefusal.Reason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActionParser.Column;
 import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActionParser.ParsedCsv;
 import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActionParser.ParsedRow;
 import com.thiru.wealthlens.portfolio.event.service.parser.ExchangeCorporateActionParser.Proposal;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import java.io.IOException;
 import java.io.InputStream;
@@ -75,7 +76,7 @@ final class CorporateActionCsvReader {
         String[] lines = text(exchange, csv).replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
         int headerIndex = firstNonBlank(lines);
         if (headerIndex < 0) {
-            throw new BadRequestException("The " + exchange + " corporate-action CSV is empty: no header row");
+            throw ExchangeFileRefusal.of(Reason.NOTHING_IN_FILE, "The " + exchange + " corporate-action CSV is empty: no header row");
         }
         List<String> header = fields(lines[headerIndex], headerIndex + 1);
         Map<Column, Integer> columns = columns(exchange, header, aliases);
@@ -92,7 +93,8 @@ final class CorporateActionCsvReader {
                 fields = fields(lines[index - 1] + lines[index], rowNumber);
             }
             if (fields.size() != header.size()) {
-                throw new BadRequestException("Row " + rowNumber + ": " + fields.size() + " fields; the header has " + header.size());
+                throw ExchangeFileRefusal.atRow(rowNumber,
+                        "Row " + rowNumber + ": " + fields.size() + " fields; the header has " + header.size());
             }
             String purpose = required(fields, columns, Column.PURPOSE, rowNumber, aliases);
             String upperPurpose = purpose.toUpperCase(Locale.ROOT);
@@ -140,14 +142,15 @@ final class CorporateActionCsvReader {
         for (int index = 0; index < header.size(); index++) {
             Column column = byAlias.get(normalize(header.get(index)));
             if (column != null && columns.putIfAbsent(column, index) != null) {
-                throw new BadRequestException("The " + exchange + " corporate-action CSV header names " + display(aliases, column)
-                        + " more than once");
+                throw ExchangeFileRefusal.of(Reason.NOT_THIS_EXCHANGES_FILE,
+                        "The " + exchange + " corporate-action CSV header names " + display(aliases, column) + " more than once");
             }
         }
         List<String> missing = REQUIRED.stream().filter(column -> !columns.containsKey(column))
                 .map(column -> display(aliases, column)).toList();
         if (!missing.isEmpty()) {
-            throw new BadRequestException("The " + exchange + " corporate-action CSV is missing required column(s): "
+            throw ExchangeFileRefusal.of(Reason.NOT_THIS_EXCHANGES_FILE, "The " + exchange
+                    + " corporate-action CSV is missing required column(s): "
                     + String.join(", ", missing) + "; header reads: " + String.join(", ", header));
         }
         return columns;
@@ -157,7 +160,8 @@ final class CorporateActionCsvReader {
                                    Map<Column, List<String>> aliases) {
         String value = optional(fields, columns, column);
         if (value == null) {
-            throw new BadRequestException("Row " + rowNumber + ", " + display(aliases, column) + ": blank; every row carries it");
+            throw ExchangeFileRefusal.atCell(rowNumber, display(aliases, column),
+                    "Row " + rowNumber + ", " + display(aliases, column) + ": blank; every row carries it");
         }
         return value;
     }
@@ -177,7 +181,7 @@ final class CorporateActionCsvReader {
 
     private static void requireIsinShape(String isin, int rowNumber, String column) {
         if (isin != null && !ISIN.matcher(isin).matches()) {
-            throw new BadRequestException("Row " + rowNumber + ", " + column + ": \"" + isin
+            throw ExchangeFileRefusal.atCell(rowNumber, column, "Row " + rowNumber + ", " + column + ": \"" + isin
                     + "\" — an ISIN is 12 characters: 2 letters, 9 letters or digits, a digit");
         }
     }
@@ -246,7 +250,7 @@ final class CorporateActionCsvReader {
                 return parsed;
             }
         }
-        throw new BadRequestException("Row " + rowNumber + ", " + column + ": \"" + value
+        throw ExchangeFileRefusal.atCell(rowNumber, column, "Row " + rowNumber + ", " + column + ": \"" + value
                 + "\" — not a date (yyyy-MM-dd, dd-MM-yyyy, dd/MM/yyyy, dd-MMM-yyyy or dd MMM yyyy)");
     }
 
@@ -278,7 +282,7 @@ final class CorporateActionCsvReader {
                     .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(csv.readAllBytes())).toString();
             return decoded.startsWith("\uFEFF") ? decoded.substring(1) : decoded;
         } catch (CharacterCodingException notUtf8) {
-            throw new BadRequestException("The " + exchange + " corporate-action CSV is not UTF-8 text");
+            throw ExchangeFileRefusal.of(Reason.NOT_THIS_EXCHANGES_FILE, "The " + exchange + " corporate-action CSV is not UTF-8 text");
         } catch (IOException unreadable) {
             throw new UncheckedIOException("The uploaded file could not be read", unreadable);
         }
@@ -295,7 +299,7 @@ final class CorporateActionCsvReader {
             } else {
                 while (index < line.length() && line.charAt(index) != ',') {
                     if (line.charAt(index) == '"') {
-                        throw new BadRequestException("Row " + rowNumber + ": a quote inside an unquoted field");
+                        throw ExchangeFileRefusal.atRow(rowNumber, "Row " + rowNumber + ": a quote inside an unquoted field");
                     }
                     field.append(line.charAt(index++));
                 }
@@ -306,7 +310,7 @@ final class CorporateActionCsvReader {
                 return fields;
             }
             if (line.charAt(index) != ',') {
-                throw new BadRequestException("Row " + rowNumber + ": text after a quoted field's closing quote");
+                throw ExchangeFileRefusal.atRow(rowNumber, "Row " + rowNumber + ": text after a quoted field's closing quote");
             }
             index++;
         }
@@ -326,6 +330,6 @@ final class CorporateActionCsvReader {
                 return index + 1;
             }
         }
-        throw new BadRequestException("Row " + rowNumber + ": a quoted field is not closed");
+        throw ExchangeFileRefusal.atRow(rowNumber, "Row " + rowNumber + ": a quoted field is not closed");
     }
 }

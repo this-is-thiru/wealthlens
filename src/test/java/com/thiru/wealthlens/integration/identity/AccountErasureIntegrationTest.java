@@ -334,6 +334,17 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
         return JsonMapper.builder().build().readTree(answer.body()).get("content");
     }
 
+    /** W-873: the login is kept until the hold ends, so an admin still reads the person's holdings till then. */
+    @Test
+    void waiting_whenAnAdminReadsThePersonsHoldings_answersUntilTheAccountIsErased() {
+        // Given
+        requestErasure().expectStatus().isEqualTo(202);
+
+        // When / Then
+        client.get().uri("/api/v1/admin/portfolio/users/" + ANU + "/stocks").header("Authorization", "Bearer " + generateToken(OWNER, "SUPER_USER"))
+                .exchange().expectStatus().isEqualTo(200);
+    }
+
     @Test
     void request_whenAskedTwice_keepsTheFirstRequest() {
         // Given
