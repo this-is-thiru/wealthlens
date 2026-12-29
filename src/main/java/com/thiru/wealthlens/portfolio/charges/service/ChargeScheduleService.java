@@ -1,5 +1,8 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardClash;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal.Reason;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeSchedulePreview;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeScheduleResponse;
 import com.thiru.wealthlens.portfolio.charges.engine.ChargeScheduleResolver;
@@ -100,14 +103,14 @@ public class ChargeScheduleService {
         chargeScheduleValidator.validate(schedule);
         String code = schedule.getScheduleCode();
         if (chargeScheduleRepository.findByScheduleCode(code).isPresent()) {
-            throw new BadRequestException("Rate card " + code + " is already on file; a correction ships in its file"
+            throw RateCardRefusal.of(Reason.ALREADY_ON_FILE, code, "Rate card " + code + " is already on file; a correction ships in its file"
                     + " and is applied by PUT /api/v1/admin/charges/charge-schedules/" + code + "/shipped");
         }
     }
 
     public ChargeScheduleEntity findByCode(String scheduleCode) {
         return chargeScheduleRepository.findByScheduleCode(scheduleCode)
-                .orElseThrow(() -> new BadRequestException("No charge schedule with code " + scheduleCode));
+                .orElseThrow(() -> RateCardRefusal.of(Reason.NOT_ON_FILE, scheduleCode, "No charge schedule with code " + scheduleCode));
     }
 
     /** Withdraws a card without replacing it. The window closes; the record stays usable for past dates. */
@@ -115,7 +118,7 @@ public class ChargeScheduleService {
         ChargeScheduleEntity schedule = findByCode(scheduleCode);
 
         if (endDate.isBefore(schedule.getStartDate())) {
-            throw new BadRequestException("Cannot close charge schedule " + scheduleCode + " on " + endDate
+            throw RateCardRefusal.of(Reason.ENDS_BEFORE_IT_STARTS, scheduleCode, "Cannot close charge schedule " + scheduleCode + " on " + endDate
                     + ": that end date precedes its start date of " + schedule.getStartDate());
         }
 
@@ -164,7 +167,9 @@ public class ChargeScheduleService {
                 schedule.getPlanCode(),
                 name(schedule.getInstrumentKind()));
         found.filter(incumbent -> lastDayBefore(schedule).isBefore(incumbent.getStartDate())).ifPresent(incumbent -> {
-            throw new BadRequestException("Charge schedule " + schedule.getScheduleCode() + " starts on "
+            throw RateCardRefusal.ofClashes(Reason.STARTS_BEFORE_THE_OPEN_CARD, Optional.of(schedule.getScheduleCode()),
+                    List.of(new RateCardClash(schedule.getScheduleCode(), incumbent.getScheduleCode())),
+                    "Charge schedule " + schedule.getScheduleCode() + " starts on "
                     + schedule.getStartDate() + ", which is not after the open schedule "
                     + incumbent.getScheduleCode() + " starting on " + incumbent.getStartDate()
                     + ". Publishing it would end that card before it began.");

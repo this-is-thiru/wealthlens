@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import com.thiru.wealthlens.portfolio.charges.dto.FeeCalculationRefusal;
+import com.thiru.wealthlens.portfolio.charges.dto.FeeCalculationRefusal.Reason;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.dto.context.LotSlice;
@@ -85,7 +87,7 @@ public class ChargeSimulationService {
 
     private ChargeContext singleBrokerTrade(String email, ChargeSimulationRequest request) {
         validate(request);
-        require(request.getBrokerName() != null, "brokerName is required to pick a rate card");
+        require(request.getBrokerName() != null, Reason.MISSING, "brokerName", "brokerName is required to pick a rate card");
         requireOwnHolder(email, request);
 
         return toContext(email, request, request.getBrokerName());
@@ -106,7 +108,7 @@ public class ChargeSimulationService {
     public List<BrokerComparison> compareBrokers(String email, BrokerComparisonRequest request) {
         ChargeSimulationRequest trade = request.trade();
         validate(trade);
-        require(trade.getBrokerName() == null, "Name the brokers in brokerNames alone, not on the trade");
+        require(trade.getBrokerName() == null, Reason.NOT_EXPECTED, "brokerName", "Name the brokers in brokerNames alone, not on the trade");
         requireOwnHolder(email, trade);
         return request.brokerNames().stream().distinct().map(broker -> compared(toContext(email, trade, broker))).toList();
     }
@@ -197,14 +199,14 @@ public class ChargeSimulationService {
         if (request == null) {
             throw new BadRequestException("A trade to simulate must be supplied");
         }
-        require(request.getAssetType() != null, "assetType is required to pick a rate card");
-        require(request.getEvent() != null, "event is required: a charge applies to a buy or a sell, not to both");
-        require(request.getTransactionDate() != null,
+        require(request.getAssetType() != null, Reason.MISSING, "assetType", "assetType is required to pick a rate card");
+        require(request.getEvent() != null, Reason.MISSING, "event", "event is required: a charge applies to a buy or a sell, not to both");
+        require(request.getTransactionDate() != null, Reason.MISSING, "transactionDate",
                 "transactionDate is required: it selects the rate card in force, and defaulting it "
                         + "would price a backfilled trade against today's rates");
-        require(request.getQuantity() > 0, "quantity must be greater than zero");
-        require(request.getPrice() != null, "price is required; it may be 0 for a free allotment");
-        require(request.getPrice() >= 0, "price must not be negative");
+        require(request.getQuantity() > 0, Reason.NOT_ABOVE_NIL, "quantity", "quantity must be greater than zero");
+        require(request.getPrice() != null, Reason.MISSING, "price", "price is required; it may be 0 for a free allotment");
+        require(request.getPrice() >= 0, Reason.BELOW_NIL, "price", "price must not be negative");
         requireStockOnATrade(request);
         validateLots(request);
     }
@@ -217,7 +219,7 @@ public class ChargeSimulationService {
     private static void requireStockOnATrade(ChargeSimulationRequest request) {
         boolean isTrade = request.getEvent() == ChargeEvent.BUY || request.getEvent() == ChargeEvent.SELL;
         boolean namesStock = request.getStockCode() != null && !request.getStockCode().isBlank();
-        require(!isTrade || namesStock || request.getAssetType() == AssetType.EQUITY,
+        require(!isTrade || namesStock || request.getAssetType() == AssetType.EQUITY, Reason.MISSING, "stockCode",
                 "stockCode is required on a BUY or a SELL of anything but a share: it finds the scheme's own charges, such as an exit load");
     }
 
@@ -236,17 +238,19 @@ public class ChargeSimulationService {
         }
 
         BigDecimal accounted = BigDecimal.ZERO;
-        for (LotSlice lot : lots) {
-            require(lot != null, "a lot must not be null");
-            require(lot.acquisitionDate() != null,
+        for (int index = 0; index < lots.size(); index++) {
+            LotSlice lot = lots.get(index);
+            requireOfLot(lot != null, Reason.MISSING, "lots", index, "a lot must not be null");
+            requireOfLot(lot.acquisitionDate() != null, Reason.MISSING, "acquisitionDate", index,
                     "every lot needs an acquisitionDate: it is what a holding-period charge is measured from");
-            require(!lot.acquisitionDate().isAfter(request.getTransactionDate()),
+            requireOfLot(!lot.acquisitionDate().isAfter(request.getTransactionDate()), Reason.BOUGHT_AFTER_THE_SALE, "acquisitionDate", index,
                     "a lot acquired on " + lot.acquisitionDate() + " cannot be disposed of on "
                             + request.getTransactionDate());
-            require(lot.quantity() > 0, "every lot needs a quantity greater than zero");
-            require(lot.price() >= 0, "a lot price must not be negative");
-            require(lot.unitsSoldBefore() >= 0, "a lot's unitsSoldBefore must not be negative");
-            require(lot.unitsAllotted() + LOT_QUANTITY_TOLERANCE.doubleValue() >= lot.unitsSoldBefore() + lot.quantity(),
+            requireOfLot(lot.quantity() > 0, Reason.NOT_ABOVE_NIL, "quantity", index, "every lot needs a quantity greater than zero");
+            requireOfLot(lot.price() >= 0, Reason.BELOW_NIL, "price", index, "a lot price must not be negative");
+            requireOfLot(lot.unitsSoldBefore() >= 0, Reason.BELOW_NIL, "unitsSoldBefore", index, "a lot's unitsSoldBefore must not be negative");
+            requireOfLot(lot.unitsAllotted() + LOT_QUANTITY_TOLERANCE.doubleValue() >= lot.unitsSoldBefore() + lot.quantity(),
+                    Reason.MORE_SOLD_THAN_ALLOTTED, "unitsAllotted", index,
                     "a lot's unitsAllotted must cover its unitsSoldBefore and its quantity");
             accounted = accounted.add(BigDecimal.valueOf(lot.quantity()));
         }
@@ -254,7 +258,7 @@ public class ChargeSimulationService {
         // Fractional units are the norm for the asset class exit load belongs to, so this compares
         // within a unit's rounding rather than exactly.
         BigDecimal declared = BigDecimal.valueOf(request.getQuantity());
-        require(accounted.subtract(declared).abs().compareTo(LOT_QUANTITY_TOLERANCE) <= 0,
+        require(accounted.subtract(declared).abs().compareTo(LOT_QUANTITY_TOLERANCE) <= 0, Reason.LOTS_DO_NOT_ADD_UP, "lots",
                 "the lots supplied account for " + trim(accounted) + " units but the trade disposes of "
                         + trim(declared) + "; the difference would be priced at nothing");
     }
@@ -264,9 +268,15 @@ public class ChargeSimulationService {
         return quantity.stripTrailingZeros().toPlainString();
     }
 
-    private static void require(boolean condition, String message) {
+    private static void require(boolean condition, Reason reason, String field, String message) {
         if (!condition) {
-            throw new BadRequestException(message);
+            throw FeeCalculationRefusal.of(reason, field, message);
+        }
+    }
+
+    private static void requireOfLot(boolean condition, Reason reason, String field, int lot, String message) {
+        if (!condition) {
+            throw FeeCalculationRefusal.ofLot(reason, field, lot, message);
         }
     }
 

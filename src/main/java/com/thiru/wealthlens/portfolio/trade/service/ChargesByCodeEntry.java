@@ -6,6 +6,8 @@ import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrected;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.profitloss.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.trade.dto.ChargesByCodeRefusal;
+import com.thiru.wealthlens.portfolio.trade.dto.ChargesByCodeRefusal.Reason;
 import com.thiru.wealthlens.portfolio.trade.dto.ChargesByCodeRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeAmendmentResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.AmendmentKind;
@@ -55,9 +57,9 @@ public class ChargesByCodeEntry {
     public TradeAmendmentResponse enter(UserMail userMail, String saleId, ChargesByCodeRequest request) {
         TransactionEntity sale = transactionRepository.findById(saleId)
                 .filter(trade -> userMail.getEmail().equals(trade.getEmail()) && trade.getTransactionType() == TransactionType.SELL)
-                .orElseThrow(() -> new BadRequestException("No sale " + saleId + " of yours"));
+                .orElseThrow(() -> ChargesByCodeRefusal.ofSale(Reason.SALE_NOT_ON_FILE, "No sale " + saleId + " of yours"));
         if (sale.getTradeFlow() == TradeFlow.V2) {
-            throw new BadRequestException("The sale " + saleId + " is priced by its broker's rate card; add the card for its date and"
+            throw ChargesByCodeRefusal.ofSale(Reason.PRICED_BY_RATE_CARD, "The sale " + saleId + " is priced by its broker's rate card; add the card for its date and"
                     + " record the sale again");
         }
         holdingKeyLock.holdFor(HoldingKey.of(sale));
@@ -68,7 +70,7 @@ public class ChargesByCodeEntry {
         List<TradeOutcomeEntity> bought = openRows(Side.BUY, rows, enteredBefore);
         List<TradeOutcomeEntity> sold = openRows(Side.SELL, rows, enteredBefore);
         if (bought.isEmpty() && sold.isEmpty()) {
-            throw new BadRequestException("The sale " + saleId + " has no charges without a breakdown");
+            throw ChargesByCodeRefusal.ofSale(Reason.NOTHING_TO_BREAK_DOWN, "The sale " + saleId + " has no charges without a breakdown");
         }
 
         String before = TJsonMapper.writeValueAsString(fieldsOf(rows));
@@ -90,10 +92,10 @@ public class ChargesByCodeEntry {
     private void breakDown(Side side, List<TradeOutcomeEntity> open, Map<String, Double> entered) {
         long recorded = open.stream().mapToLong(row -> paise(side.charge(row))).sum();
         Map<String, Long> left = new TreeMap<>();
-        entered.forEach((code, amount) -> left.put(requireActive(code), paise(requireAmount(code, amount))));
+        entered.forEach((code, amount) -> left.put(requireActive(side, code), paise(requireAmount(side, code, amount))));
         long named = left.values().stream().mapToLong(Long::longValue).sum();
         if (named != recorded) {
-            throw new BadRequestException("The " + side.label + " charges entered add up to ₹" + rupees(named) + " and those recorded"
+            throw ChargesByCodeRefusal.ofTotal(side.trade, rupees(named), rupees(recorded), "The " + side.label + " charges entered add up to ₹" + rupees(named) + " and those recorded"
                     + " without a breakdown to ₹" + rupees(recorded) + "; they must be equal");
         }
         if (!open.isEmpty() && !left.containsKey(CapitalGainsSummaryService.STT)) {
@@ -111,7 +113,7 @@ public class ChargesByCodeEntry {
 
     private static void requireVenue(Side side, List<TradeOutcomeEntity> open) {
         if (open.stream().anyMatch(row -> !side.venueRecorded(row))) {
-            throw new BadRequestException("The exchange or segment of the " + side.label + " is not recorded, so state its STT too, 0"
+            throw ChargesByCodeRefusal.ofCode(Reason.STT_NEEDED, side.trade, CapitalGainsSummaryService.STT, "The exchange or segment of the " + side.label + " is not recorded, so state its STT too, 0"
                     + " where none was charged");
         }
     }
@@ -135,16 +137,16 @@ public class ChargesByCodeEntry {
         return breakup;
     }
 
-    private String requireActive(String code) {
+    private String requireActive(Side side, String code) {
         return chargeCatalogueRepository.findByCode(code).filter(charge -> charge.getStatus() == EntityStatus.ACTIVE)
                 .map(ChargeCatalogueEntity::getCode)
-                .orElseThrow(() -> new BadRequestException(code + " is not a charge code; the codes are at GET"
+                .orElseThrow(() -> ChargesByCodeRefusal.ofCode(Reason.CODE_NOT_KNOWN, side.trade, code, code + " is not a charge code; the codes are at GET"
                         + " /api/v1/me/charges/charge-catalogue"));
     }
 
-    private static double requireAmount(String code, double amount) {
+    private static double requireAmount(Side side, String code, double amount) {
         if (amount < 0 || BigDecimal.valueOf(amount).stripTrailingZeros().scale() > 2) {
-            throw new BadRequestException("The amount of " + code + " must be nil or more, in rupees and paise");
+            throw ChargesByCodeRefusal.ofCode(Reason.AMOUNT_NOT_IN_PAISE, side.trade, code, "The amount of " + code + " must be nil or more, in rupees and paise");
         }
         return amount;
     }
@@ -164,12 +166,14 @@ public class ChargesByCodeEntry {
 
     /** The two sides of a sale row, each with its own charge and breakdown. */
     private enum Side {
-        BUY("purchase"),
-        SELL("sale");
+        BUY(TransactionType.BUY, "purchase"),
+        SELL(TransactionType.SELL, "sale");
 
+        private final TransactionType trade;
         private final String label;
 
-        Side(String label) {
+        Side(TransactionType trade, String label) {
+            this.trade = trade;
             this.label = label;
         }
 

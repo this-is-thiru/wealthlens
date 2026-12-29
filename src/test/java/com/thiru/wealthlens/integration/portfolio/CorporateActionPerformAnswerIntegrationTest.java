@@ -180,6 +180,55 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
     }
 
     @Test
+    void performOne_whenTheEventCannotBeApplied_givesTheReasonAndTheEvent() {
+        // Given
+        trade("INFY", "BUY", 10, 1000, "2024-01-01");
+        CorporateActionEntity event = split("INFY", LocalDate.of(2024, 2, 1));
+        String mine = ACTIONS + "/" + event.getId() + "/perform?brokerName=ZERODHA";
+        String everyones = "/api/v1/admin/corporate-actions/" + event.getId() + "/perform";
+
+        // When / Then
+        assertRefused(call(HttpMethod.PUT, everyones, "SUPER_USER", null), "APPLIED_BY_EACH_USER", event);
+        event.setRatio("two for one");
+        corporateActionRepository.save(event);
+        assertRefused(call(HttpMethod.PUT, mine, "USER", null), "RATIO_NOT_READ", event);
+        event.setRatio("1:1");
+        event.setType(CorporateActionType.BONUS);
+        corporateActionRepository.save(event);
+        assertRefused(call(HttpMethod.PUT, mine, "USER", null), "ALLOTMENT_DATE_MISSING", event);
+        event.setType(CorporateActionType.RIGHTS_ISSUANCE);
+        corporateActionRepository.save(event);
+        assertRefused(call(HttpMethod.PUT, mine, "USER", null), "RECORDED_ONLY", event);
+        assertRefused(call(HttpMethod.PUT, everyones, "SUPER_USER", null), "RECORDED_ONLY", event);
+    }
+
+    @Test
+    void perform_whenTheRequestDoesNotSayWhatToApply_givesTheReasonAndNoEvent() {
+        // Given
+        Map<String, Object> noBroker = Map.of("month", "JANUARY", "year", 2024);
+        Map<String, Object> noQuarter = Map.of("month", "FEBRUARY", "year", 2024, "brokerName", "ZERODHA");
+
+        // When / Then
+        assertThat(refusal(call(HttpMethod.PUT, PERFORM, "USER", noBroker)).get("reason").asString()).isEqualTo("BROKER_MISSING");
+        JsonNode month = refusal(call(HttpMethod.PUT, PERFORM, "USER", noQuarter));
+        assertThat(month.get("reason").asString()).isEqualTo("NOT_A_QUARTERS_START");
+        assertThat(month.hasNonNull("event")).isFalse();
+    }
+
+    private static void assertRefused(ResponseEntity<String> answered, String reason, CorporateActionEntity event) {
+        JsonNode refusal = refusal(answered);
+        assertThat(refusal.get("reason").asString()).isEqualTo(reason);
+        assertThat(refusal.get("event").get("id").asString()).isEqualTo(event.getId());
+        assertThat(refusal.get("event").get("type").asString()).isEqualTo(event.getType().name());
+        assertThat(refusal.get("event").get("stockCode").asString()).isEqualTo("INFY");
+    }
+
+    private static JsonNode refusal(ResponseEntity<String> answered) {
+        assertThat(answered.getStatusCode().value()).as(answered.getBody()).isEqualTo(400);
+        return JSON.readTree(answered.getBody()).get("refusal");
+    }
+
+    @Test
     void corporateActions_whenSearched_answersThoseMatchingEveryPartAlone() {
         // Given
         String inFebruary = split("INFY", LocalDate.of(2024, 2, 1)).getId();

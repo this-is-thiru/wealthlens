@@ -41,6 +41,10 @@ performed rebuilds its holding to take it, or is refused naming it (`portfolio`)
 | `POST /api/v1/admin/corporate-actions/staged/{id}/promote` | admin | reviewed `CorporateActionDto` → `StagedCorporateActionResponse` with status `PROMOTED` and `promotedActionId`; records the action, never performs it (W-540q1); refused while the row's stock is not on file, or for another stock than the row's (W-650e); `refusal.reason` is `NOT_ON_FILE`, `ALREADY_DECIDED`, `STOCK_NOT_ON_FILE` or `ANOTHER_STOCK` (W-870) | `StagedCorporateActionController.java:49` – `:53`; `StagedCorporateActionService.java:96` – `:110` |
 | `POST /api/v1/admin/corporate-actions/staged/{id}/reject` | admin | `StagedCorporateActionRejectRequest` (`reviewNote`) → `StagedCorporateActionResponse` with status `REJECTED` (W-540q1); `refusal.reason` is `NOT_ON_FILE` or `ALREADY_DECIDED` (W-870) | `StagedCorporateActionController.java:55` – `:60`; `StagedCorporateActionService.java:112` – `:120` |
 
+**An event refused while it is applied** (W-883) gives `refusal` (`CorporateActionApplyRefusal`): a `reason` and, unless the request itself is at fault,
+the `event` (`id`, `type`, `stockCode`). A trade that needs the event applied first is refused with the same facts, and a waiting trade tried again
+answers `CORPORATE_ACTION_NOT_APPLIED` in `failures`, where it answered `OTHER`; the sentence kept on the waiting trade is unchanged.
+
 The admin routes also carry `@PreAuthorize` for `SUPER_USER`, on top of the zone's rule (`CorporateActionAdminController.java:27`, `:35`,
 `:43`, `:49`; `StagedCorporateActionController.java:33`, `:42`, `:49`, `:55`).
 

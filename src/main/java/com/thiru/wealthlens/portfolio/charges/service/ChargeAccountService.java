@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import com.thiru.wealthlens.portfolio.charges.dto.DematAccountRefusal;
+import com.thiru.wealthlens.portfolio.charges.dto.DematAccountRefusal.Reason;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountChanges;
 import com.thiru.wealthlens.portfolio.charges.dto.request.ChargeAccountRequest;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
@@ -42,7 +44,7 @@ public class ChargeAccountService {
         }
         if (chargeAccountRepository.findByEmailAndBrokerNameAndDematAccountId(email, account.getBrokerName(), account.getDematAccountId())
                 .isPresent()) {
-            throw new BadRequestException("This demat account is already registered; change it instead of adding it again");
+            throw DematAccountRefusal.of(Reason.ALREADY_REGISTERED, "This demat account is already registered; change it instead of adding it again");
         }
         return chargeAccountRepository.save(account);
     }
@@ -55,7 +57,7 @@ public class ChargeAccountService {
      */
     public ChargeAccountEntity change(String email, String accountId, ChargeAccountChanges changes) {
         ChargeAccountEntity account = chargeAccountRepository.findById(accountId).filter(found -> found.getEmail().equals(email))
-                .orElseThrow(() -> new BadRequestException("You have no such demat account"));
+                .orElseThrow(() -> DematAccountRefusal.of(Reason.NOT_ON_FILE, "You have no such demat account"));
         account.setAccountHolderId(accountHolders.resolve(email, Optional.of(changes.accountHolderId())).getId());
         account.setPlanCode(changes.planCode());
         account.setOpenedOn(changes.openedOn());

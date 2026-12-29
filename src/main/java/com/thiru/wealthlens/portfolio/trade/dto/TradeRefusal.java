@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionApplyRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
@@ -31,6 +32,7 @@ public record TradeRefusal(TradeRefusalReason reason, Optional<String> field, Li
         return switch (refused instanceof ExplainedRefusalException explained ? explained.getFacts() : null) {
             case TradeRefusal refusal -> refusal.reason();
             case InstrumentRefusal refusal -> ofInstrument(refusal.reason());
+            case CorporateActionApplyRefusal _ -> TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED;
             case null, default -> TradeRefusalReason.OTHER;
         };
     }

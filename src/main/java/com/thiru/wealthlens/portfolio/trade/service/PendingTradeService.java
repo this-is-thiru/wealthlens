@@ -67,7 +67,7 @@ public class PendingTradeService {
     @Transactional(readOnly = true)
     public PendingTradeEntity findOwned(UserMail userMail, String id) {
         return pendingTradeRepository.findByIdAndEmail(id, userMail.getEmail())
-                .orElseThrow(() -> new BadRequestException("No pending trade " + id + " of yours"));
+                .orElseThrow(() -> PendingAnswerRefusal.of(Reason.NOT_ON_FILE, "No pending trade " + id + " of yours"));
     }
 
     /** The caller's pending trades of these ids as they are stored now, in the order asked (W-733). */
@@ -83,7 +83,7 @@ public class PendingTradeService {
         List<PendingTradeEntity> rows = pendingTradeRepository.findByEmailAndGroupIdOrderByExecutedAtAscFileRowAsc(
                 userMail.getEmail(), groupId);
         if (rows.isEmpty()) {
-            throw new BadRequestException("No pending trade group " + groupId + " of yours");
+            throw PendingAnswerRefusal.of(Reason.NOT_ON_FILE, "No pending trade group " + groupId + " of yours");
         }
         return rows;
     }
@@ -112,7 +112,7 @@ public class PendingTradeService {
             return;
         }
         if (request.acceptedQuantity() != null) {
-            throw new BadRequestException("acceptedQuantity is only accepted with TENDER");
+            throw PendingAnswerRefusal.of(Reason.ACCEPTED_SHARES_NOT_EXPECTED, "acceptedQuantity is only accepted with TENDER");
         }
         boolean hasQtyOrPrice = request.quantity() != null || request.price() != null;
         boolean hasAction = request.corporateActionId() != null && !request.corporateActionId().isBlank();
@@ -122,7 +122,7 @@ public class PendingTradeService {
                     "RECORD_CORRECTED requires at least one correction (quantity, price or corporateActionId)");
         }
         if (request.resolution() != PendingTradeResolution.RECORD_CORRECTED && hasCorrections) {
-            throw new BadRequestException("Corrections are only accepted with RECORD_CORRECTED");
+            throw PendingAnswerRefusal.of(Reason.CORRECTIONS_NOT_EXPECTED, "Corrections are only accepted with RECORD_CORRECTED");
         }
         validateCorrectedValues(request, multiRowGroup && hasQtyOrPrice);
     }
@@ -131,7 +131,7 @@ public class PendingTradeService {
         boolean hasQtyOrPrice = request.quantity() != null || request.price() != null;
         boolean hasAction = request.corporateActionId() != null && !request.corporateActionId().isBlank();
         if (hasQtyOrPrice || hasAction) {
-            throw new BadRequestException("Corrections are only accepted with RECORD_CORRECTED");
+            throw PendingAnswerRefusal.of(Reason.CORRECTIONS_NOT_EXPECTED, "Corrections are only accepted with RECORD_CORRECTED");
         }
         if (request.acceptedQuantity() == null || request.acceptedQuantity() < 0) {
             throw PendingAnswerRefusal.of(Reason.ACCEPTED_SHARES_MISSING, "A TENDER resolution needs an acceptedQuantity of zero or more");

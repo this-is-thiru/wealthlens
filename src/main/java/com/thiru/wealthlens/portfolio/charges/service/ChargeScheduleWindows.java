@@ -1,13 +1,16 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardClash;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal.Reason;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeScheduleEntity;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -32,21 +35,26 @@ final class ChargeScheduleWindows {
     }
 
     static void requireNoOverlap(List<ChargeScheduleEntity> schedules) {
-        List<String> clashes = clashes(schedules);
+        List<RateCardClash> clashes = clashes(schedules);
         if (!clashes.isEmpty()) {
-            throw new BadRequestException(
+            throw RateCardRefusal.ofClashes(Reason.DAYS_OVERLAP, Optional.empty(), clashes,
                     "Rate cards with the same scope have overlapping validity windows, so a trade in the "
                             + "overlap would be priced by whichever the resolver happened to prefer: "
-                            + String.join("; ", clashes));
+                            + named(clashes));
         }
     }
 
-    /** Each pair of same-scope cards whose windows overlap, as "earlier and later", earlier by start date. */
-    static List<String> clashes(List<ChargeScheduleEntity> schedules) {
+    /** The pairs, as a refusal's sentence lists them. */
+    static String named(List<RateCardClash> clashes) {
+        return clashes.stream().map(RateCardClash::named).collect(Collectors.joining("; "));
+    }
+
+    /** Each pair of same-scope cards whose windows overlap, earlier by start date. */
+    static List<RateCardClash> clashes(List<ChargeScheduleEntity> schedules) {
         Map<String, List<ChargeScheduleEntity>> byScope = schedules.stream()
                 .collect(Collectors.groupingBy(ChargeScheduleWindows::scope));
 
-        List<String> clashes = new ArrayList<>();
+        List<RateCardClash> clashes = new ArrayList<>();
         byScope.values().forEach(scoped -> {
             List<ChargeScheduleEntity> inOrder = scoped.stream()
                     .sorted(Comparator.comparing(ChargeScheduleEntity::getStartDate,
@@ -57,7 +65,7 @@ final class ChargeScheduleWindows {
                 ChargeScheduleEntity earlier = inOrder.get(i);
                 ChargeScheduleEntity later = inOrder.get(i + 1);
                 if (overlaps(earlier, later)) {
-                    clashes.add(earlier.getScheduleCode() + " and " + later.getScheduleCode());
+                    clashes.add(new RateCardClash(earlier.getScheduleCode(), later.getScheduleCode()));
                 }
             }
         });

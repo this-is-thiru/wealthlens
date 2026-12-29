@@ -8,6 +8,8 @@ import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.charges.dto.FeeCalculationRefusal;
+import com.thiru.wealthlens.portfolio.charges.dto.FeeCalculationRefusal.Reason;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.dto.context.LotSlice;
@@ -31,12 +33,15 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.lang.reflect.Field;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -799,4 +804,56 @@ class ChargeSimulationServiceTest {
                 ChargeRuleSource.SCHEDULE, null, 0.0, amount, true);
     }
 
+
+    @Test
+    void simulate_whenAFieldIsMissingOrWrong_givesTheReasonAndTheField() {
+        // When / Then
+        assertThat(refused(trade -> trade.setBrokerName(null))).isEqualTo(refusal(Reason.MISSING, "brokerName"));
+        assertThat(refused(trade -> trade.setAssetType(null))).isEqualTo(refusal(Reason.MISSING, "assetType"));
+        assertThat(refused(trade -> trade.setEvent(null))).isEqualTo(refusal(Reason.MISSING, "event"));
+        assertThat(refused(trade -> trade.setTransactionDate(null))).isEqualTo(refusal(Reason.MISSING, "transactionDate"));
+        assertThat(refused(trade -> trade.setQuantity(0))).isEqualTo(refusal(Reason.NOT_ABOVE_NIL, "quantity"));
+        assertThat(refused(trade -> trade.setPrice(null))).isEqualTo(refusal(Reason.MISSING, "price"));
+        assertThat(refused(trade -> trade.setPrice(-1.0))).isEqualTo(refusal(Reason.BELOW_NIL, "price"));
+        assertThat(refused(trade -> {
+            trade.setAssetType(AssetType.MUTUAL_FUND);
+            trade.setStockCode(null);
+        })).isEqualTo(refusal(Reason.MISSING, "stockCode"));
+        assertThat(RefusalFacts.of(() -> chargeSimulationService.compareBrokers(CALLER,
+                new BrokerComparisonRequest(List.of(BrokerName.UPSTOX), sellRequest())))).isEqualTo(refusal(Reason.NOT_EXPECTED, "brokerName"));
+    }
+
+    @Test
+    void simulate_whenAPurchaseOfTheSaleIsWrong_givesItsPlaceToo() {
+        // Given
+        LocalDate bought = LocalDate.of(2025, 1, 1);
+
+        // When / Then — the first purchase of 60 is sound, the second is not
+        assertThat(secondLot(null)).isEqualTo(ofSecond(Reason.MISSING, "lots"));
+        assertThat(secondLot(new LotSlice(40, null, 100, null, null))).isEqualTo(ofSecond(Reason.MISSING, "acquisitionDate"));
+        assertThat(secondLot(new LotSlice(40, LocalDate.of(2025, 6, 3), 100, null, null))).isEqualTo(ofSecond(Reason.BOUGHT_AFTER_THE_SALE, "acquisitionDate"));
+        assertThat(secondLot(new LotSlice(0, bought, 100, null, null))).isEqualTo(ofSecond(Reason.NOT_ABOVE_NIL, "quantity"));
+        assertThat(secondLot(new LotSlice(40, bought, -1, null, null))).isEqualTo(ofSecond(Reason.BELOW_NIL, "price"));
+        assertThat(secondLot(new LotSlice(40, bought, 100, 50.0, -1.0))).isEqualTo(ofSecond(Reason.BELOW_NIL, "unitsSoldBefore"));
+        assertThat(secondLot(new LotSlice(40, bought, 100, 50.0, 20.0))).isEqualTo(ofSecond(Reason.MORE_SOLD_THAN_ALLOTTED, "unitsAllotted"));
+        assertThat(secondLot(new LotSlice(30, bought, 100, null, null))).isEqualTo(refusal(Reason.LOTS_DO_NOT_ADD_UP, "lots"));
+    }
+
+    private Object secondLot(LotSlice second) {
+        return refused(trade -> trade.setLots(Arrays.asList(new LotSlice(60, LocalDate.of(2025, 1, 1), 100, null, null), second)));
+    }
+
+    private Object refused(Consumer<ChargeSimulationRequest> mistake) {
+        ChargeSimulationRequest request = sellRequest();
+        mistake.accept(request);
+        return RefusalFacts.of(() -> chargeSimulationService.simulate(CALLER, request));
+    }
+
+    private static FeeCalculationRefusal refusal(Reason reason, String field) {
+        return new FeeCalculationRefusal(reason, field, Optional.empty());
+    }
+
+    private static FeeCalculationRefusal ofSecond(Reason reason, String field) {
+        return new FeeCalculationRefusal(reason, field, Optional.of(1));
+    }
 }

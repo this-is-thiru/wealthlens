@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionApplyRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.PerformedAction;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutcome;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionSkipReason;
@@ -56,5 +57,7 @@ class DueCorporateActionsTest {
         assertThat(TradeRefusal.reasonOf(new IllegalArgumentException("another"))).isEqualTo(TradeRefusalReason.OTHER);
         assertThat(InstrumentRefusal.Reason.values()).allSatisfy(reason -> assertThat(TradeRefusal.reasonOf(
                 InstrumentRefusal.missing(reason, "INFY", "not as on file")).name()).isEqualTo(reason.name()));
+        assertThat(TradeRefusal.reasonOf(CorporateActionApplyRefusal.ofEvent(CorporateActionApplyRefusal.Reason.ALLOTMENT_DATE_MISSING,
+                split, "no allotment date"))).isEqualTo(TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED);
     }
 }

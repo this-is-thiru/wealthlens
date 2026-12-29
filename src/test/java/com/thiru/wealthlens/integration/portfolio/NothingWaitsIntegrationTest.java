@@ -173,6 +173,8 @@ class NothingWaitsIntegrationTest extends AbstractIntegrationTest {
         // Then — refused with the perform's own reason; the 10 untouched, nothing pending
         assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(400);
         assertThat(refused.getBody()).contains("has no allotment date");
+        assertThat(JSON.readTree(refused.getBody()).get("refusal").get("reason").asString()).isEqualTo("ALLOTMENT_DATE_MISSING");
+        assertThat(JSON.readTree(refused.getBody()).get("refusal").get("event").get("id").asString()).isEqualTo(bonus.getId());
         assertThat(held(ownHolderId(EMAIL))).isEqualTo(10.0);
         assertThat(pendingTradeRepository.findAll()).isEmpty();
     }
