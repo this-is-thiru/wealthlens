@@ -1,9 +1,10 @@
 package com.thiru.wealthlens.portfolio.event.service;
 
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionLegDto;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionRefusal;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionRefusalReason;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionLegEntity;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -42,7 +43,7 @@ class CorporateActionCorrection {
 
     static void refuseAnotherEvent(CorporateActionEntity recorded, CorporateActionEntity corrected) {
         if (!Objects.equals(recorded.getStockCode(), corrected.getStockCode()) || recorded.getType() != corrected.getType()) {
-            throw new BadRequestException("Corporate action " + recorded.getId() + " is a " + recorded.getType() + " on "
+            throw CorporateActionRefusal.of(CorporateActionRefusalReason.ANOTHER_STOCK_OR_TYPE, "Corporate action " + recorded.getId() + " is a " + recorded.getType() + " on "
                     + recorded.getStockCode() + "; a correction keeps its stock and type, so delete it and record the other one");
         }
     }
@@ -59,7 +60,7 @@ class CorporateActionCorrection {
             changed.add("legs");
         }
         if (!changed.isEmpty()) {
-            throw new BadRequestException("The " + recorded.getType() + " on " + recorded.getStockCode()
+            throw CorporateActionRefusal.ofUsedFields(changed, "The " + recorded.getType() + " on " + recorded.getStockCode()
                     + " has been performed or is on a recorded trade, so only its stock name, description and announcement date can be"
                     + " corrected; this changes " + String.join(", ", changed));
         }
@@ -71,7 +72,7 @@ class CorporateActionCorrection {
         List<IssuedIsin> named = IssuedIsin.of(corrected);
         List<IssuedIsin> lost = onFile.stream().filter(issued -> !named.contains(issued)).toList();
         if (!lost.isEmpty()) {
-            throw new BadRequestException("Recording the " + recorded.getType() + " on " + recorded.getStockCode() + " put on file "
+            throw CorporateActionRefusal.ofIsins(lost.stream().map(IssuedIsin::putOnFile).toList(), "Recording the " + recorded.getType() + " on " + recorded.getStockCode() + " put on file "
                     + lost.stream().map(IssuedIsin::describe).collect(Collectors.joining(", "))
                     + "; a correction keeps that ISIN, its stock and its day");
         }

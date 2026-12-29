@@ -40,6 +40,7 @@ import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.PortfolioSummaryR
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.UnderlyingAllocation;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrResponse;
+import com.thiru.wealthlens.portfolio.profitloss.dto.enums.NoReturnReason;
 import com.thiru.wealthlens.portfolio.profitloss.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.profitloss.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.profitloss.entity.model.RealisedProfits;
@@ -634,6 +635,49 @@ class AnalyticsServiceTest {
         assertFalse(result.getConverged());
         assertThat(result.getXirr()).isEqualTo(0.0);
         assertEquals(0, result.getCashFlowsCount());
+        assertThat(result.getNoReturnReason()).isEqualTo(NoReturnReason.TOO_FEW_CASH_FLOWS);
+    }
+
+    /** Two purchases and no sale: money only went in, and INFY is left out for want of a price. */
+    @Test
+    void calculateXirr_whenMoneyOnlyWentIn_saysSoAndStillNamesTheStockLeftOut() {
+        // Given
+        String email = "test@example.com";
+        TransactionEntity first = trade("B1", TransactionType.BUY, 100.0, LocalDate.of(2025, 1, 1), 0.0, 0.0);
+        TransactionEntity second = trade("B2", TransactionType.BUY, 110.0, LocalDate.of(2025, 6, 1), 0.0, 0.0);
+        AssetEntity infy = new AssetEntity();
+        infy.setStockCode("INFY");
+        infy.setQuantity(10.0);
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(first, second));
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of(infy));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), new XirrRequest());
+
+        // Then
+        assertFalse(result.getConverged());
+        assertThat(result.getNoReturnReason()).isEqualTo(NoReturnReason.ONE_WAY_CASH_FLOWS);
+        assertThat(result.getMessage()).startsWith("XIRR requires at least one positive and one negative cash flow. ").contains("INFY");
+    }
+
+    /** Bought and sold on one day at a profit: it was answered as 1,000% a year (W-871). */
+    @Test
+    void calculateXirr_whenBoughtAndSoldOnOneDay_givesNoFigureAndSaysWhy() {
+        // Given
+        String email = "test@example.com";
+        TransactionEntity buy = trade("B1", TransactionType.BUY, 100.0, LocalDate.of(2025, 1, 1), 0.0, 0.0);
+        TransactionEntity sell = trade("S1", TransactionType.SELL, 101.0, LocalDate.of(2025, 1, 1), 0.0, 0.0);
+        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(buy, sell));
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), Optional.empty(), new XirrRequest());
+
+        // Then
+        assertFalse(result.getConverged());
+        assertThat(result.getXirr()).isEqualTo(0.0);
+        assertThat(result.getNoReturnReason()).isEqualTo(NoReturnReason.NO_RATE_FOUND);
+        assertThat(result.getMessage()).isEqualTo("No yearly rate fits these cash flows");
     }
 
     @Test
@@ -957,6 +1001,7 @@ class AnalyticsServiceTest {
 
         // Then — INFY left out and named; X computes as before (10%)
         assertTrue(result.getConverged());
+        assertThat(result.getNoReturnReason()).isNull();
         assertFalse(result.getIncludesOpenPositions());
         assertEquals(2, result.getCashFlowsCount());
         assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));

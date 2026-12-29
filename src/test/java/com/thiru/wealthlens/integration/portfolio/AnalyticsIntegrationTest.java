@@ -520,6 +520,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("\"converged\":false"));
+        assertTrue(response.getBody().contains("\"noReturnReason\":\"TOO_FEW_CASH_FLOWS\""), response.getBody());
     }
 
     @Test

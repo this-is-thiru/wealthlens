@@ -5,6 +5,8 @@ import com.thiru.wealthlens.tax.engine.input.HouseProperty;
 import com.thiru.wealthlens.tax.engine.input.HousingLoan;
 import com.thiru.wealthlens.tax.engine.input.Tenancy;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.LandlordGap;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.UnsupportedTenancy;
 import com.thiru.wealthlens.tax.planning.workspace.DraftEntryIds;
 import com.thiru.wealthlens.tax.planning.workspace.DraftInputs;
 import java.time.LocalDate;
@@ -109,22 +111,32 @@ record ThirdPartyParticulars(DraftInputs.ThirdParties links, DraftEntryIds.Entry
     }
 
     /**
-     * A sentence for each tenancy, not the assessee's own, lacking its landlords' particulars, in entry order; none when
-     * every one has them. A tenancy is named by its period, one with no end running to the year's end.
+     * Each tenancy, not the assessee's own, lacking its landlords' particulars, in entry order; one with no end runs to the
+     * year's end (W-847).
+     */
+    List<UnsupportedTenancy> unsupportedTenancies(EnteredFacts facts, LocalDate yearEndsOn) {
+        List<UnsupportedTenancy> unsupported = new ArrayList<>();
+        for (int i = 0; i < facts.tenancies().size(); i++) {
+            Tenancy tenancy = facts.tenancies().get(i);
+            if (!tenancy.ownedByAssessee() && !isTenancySupported(i)) {
+                unsupported.add(new UnsupportedTenancy(entryIds.tenancyId(i), tenancy.occupiedFrom(),
+                        tenancy.occupiedUntil().orElse(yearEndsOn), links.landlordsOf(entryIds.tenancyId(i)).isEmpty()
+                                ? LandlordGap.NOT_LINKED : LandlordGap.PARTICULARS_NOT_ON_FILE));
+            }
+        }
+        return unsupported;
+    }
+
+    /**
+     * A sentence for each of {@link #unsupportedTenancies}, the tenancy named by its period; none when every one has them.
      *
      * @param sentence the year's evidence sentence for a code
      */
     List<String> landlordsLacking(EnteredFacts facts, LocalDate yearEndsOn, UnaryOperator<String> sentence) {
-        List<String> says = new ArrayList<>();
-        for (int i = 0; i < facts.tenancies().size(); i++) {
-            Tenancy tenancy = facts.tenancies().get(i);
-            if (!tenancy.ownedByAssessee() && !isTenancySupported(i)) {
-                String code = links.landlordsOf(entryIds.tenancyId(i)).isEmpty() ? "LANDLORD_NOT_LINKED" : "LANDLORD_NOT_ON_FILE_FOR";
-                says.add(sentence.apply(code).replace("{from}", DAY_MONTH_YEAR.format(tenancy.occupiedFrom()))
-                        .replace("{to}", DAY_MONTH_YEAR.format(tenancy.occupiedUntil().orElse(yearEndsOn))));
-            }
-        }
-        return says;
+        return unsupportedTenancies(facts, yearEndsOn).stream().map(tenancy -> sentence.apply(switch (tenancy.gap()) {
+            case NOT_LINKED -> "LANDLORD_NOT_LINKED";
+            case PARTICULARS_NOT_ON_FILE -> "LANDLORD_NOT_ON_FILE_FOR";
+        }).replace("{from}", DAY_MONTH_YEAR.format(tenancy.from())).replace("{to}", DAY_MONTH_YEAR.format(tenancy.to()))).toList();
     }
 
     /**

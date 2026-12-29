@@ -7,12 +7,15 @@ import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.input.EnteredFacts;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.planning.assemble.EngineInputsAssembler;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.MissingProof;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.Standing;
+import com.thiru.wealthlens.tax.planning.compute.DraftClaimIntegrity.UnsupportedTenancy;
+import com.thiru.wealthlens.tax.planning.compute.DraftDocumentChecklist.Outstanding;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.EvidenceHeld;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -86,43 +89,61 @@ public class DraftClaimIntegrityService {
         Sentences sentences = new Sentences(taxLaw.evidenceSentences(inputs.taxYear()));
         List<String> lacking = particulars.landlordsLacking(inputs.entered(), inputs.taxYear().endsOn(), sentences::of);
         List<String> landlordsSay = lacking.isEmpty() ? List.of(sentences.of("LANDLORD_ON_FILE")) : lacking;
+        List<UnsupportedTenancy> unsupported = particulars.unsupportedTenancies(inputs.entered(), inputs.taxYear().endsOn());
         List<DraftClaimIntegrity.Row> rows = new ArrayList<>();
         bearsOn.forEach((rule, kinds) -> {
             Money allowed = amount(asItStands, rule);
             Money supportedAmount = amount(evidenced, rule);
             Money gap = allowed.minus(supportedAmount);
+            boolean asksLandlord = asked.contains(rule) && kinds.contains(EvidenceKind.RENT_RECEIPTS);
             rows.add(new DraftClaimIntegrity.Row(rule, taxLaw.ruleName(inputs.taxYear(), rule), allowed, supportedAmount, gap, limitedBy(supported, rule),
-                    says(gap, kinds, facts, asked.contains(rule) ? Optional.of(landlordsSay) : Optional.empty(),
-                            sentences)));
+                    standing(gap), missing(gap, kinds, facts), asksLandlord ? unsupported : List.of(),
+                    says(gap, kinds, facts, asksLandlord ? landlordsSay : List.of(), sentences)));
         });
         return List.copyOf(rows);
     }
 
+    private static Standing standing(Money gap) {
+        if (gap.equals(Money.ZERO)) {
+            return Standing.FULLY_EVIDENCED;
+        }
+        return gap.isGreaterThan(Money.ZERO) ? Standing.NOT_YET_EVIDENCED : Standing.RISES_WITH_LESS_EVIDENCE;
+    }
+
+    /** The kinds that bear on the row and are not held in full, where the row is not yet evidenced (W-847). */
+    private static List<MissingProof> missing(Money gap, Set<EvidenceKind> kinds, EvidencedFacts facts) {
+        return standing(gap) != Standing.NOT_YET_EVIDENCED ? List.of()
+                : kinds.stream().map(kind -> new MissingProof(kind, outstanding(kind, facts)))
+                        .filter(proof -> proof.outstanding().months().orElse(0L) > 0
+                                || proof.outstanding().amount().orElse(Money.ZERO).isGreaterThan(Money.ZERO)).toList();
+    }
+
+    private static Outstanding outstanding(EvidenceKind kind, EvidencedFacts facts) {
+        return switch (kind) {
+            case RENT_RECEIPTS -> new Outstanding(Optional.empty(), Optional.of(facts.monthsNotReceipted()));
+            case JOURNEY_EXPENDITURE -> new Outstanding(Optional.of(facts.travelNotEvidenced()), Optional.empty());
+            case QUALIFYING_PAYMENT -> new Outstanding(Optional.of(facts.paymentsNotEvidenced()), Optional.empty());
+            default -> new Outstanding(Optional.of(facts.chapterViiiNotEvidenced(kind)), Optional.empty());
+        };
+    }
+
     /**
-     * @param landlordsSay whether each tenancy's own landlords' particulars are on file (W-464), where the engine asked for
-     *     something on the row's rule (r.205(2) asks only above its threshold, which the engine knows and this does not)
+     * @param landlordsSay whether each tenancy's own landlords' particulars are on file (W-464); empty unless the engine asked
+     *     for something on the row's rule (r.205(2) asks only above its threshold, which the engine knows and this does not)
      */
     private static List<String> says(Money gap, Set<EvidenceKind> kinds, EvidencedFacts facts,
-            Optional<List<String>> landlordsSay, Sentences sentences) {
+            List<String> landlordsSay, Sentences sentences) {
         List<String> says = new ArrayList<>();
-        if (gap.equals(Money.ZERO)) {
-            says.add(sentences.of("FULLY_EVIDENCED"));
-        } else if (gap.isGreaterThan(Money.ZERO)) {
-            says.add(sentences.of("NOT_YET_EVIDENCED").replace("{amount}", gap.inIndianNotation()));
-            Map<EvidenceKind, String> closes = new EnumMap<>(EvidenceKind.class);
-            closes.put(EvidenceKind.RENT_RECEIPTS, Long.toString(facts.monthsNotReceipted()));
-            closes.put(EvidenceKind.JOURNEY_EXPENDITURE, facts.travelNotEvidenced().inIndianNotation());
-            closes.put(EvidenceKind.QUALIFYING_PAYMENT, facts.paymentsNotEvidenced().inIndianNotation());
-            kinds.stream().filter(ChapterViiiCuts::isChapterViii).forEach(kind ->
-                    closes.put(kind, facts.chapterViiiNotEvidenced(kind).inIndianNotation()));
-            kinds.forEach(kind -> says.add(sentences.of(kind.name()).replace("{months}", closes.get(kind))
-                    .replace("{amount}", closes.get(kind))));
-        } else {
-            says.add(sentences.of("RISES_WITH_LESS_EVIDENCE"));
+        says.add(sentences.of(standing(gap).name()).replace("{amount}", gap.inIndianNotation()));
+        if (standing(gap) == Standing.NOT_YET_EVIDENCED) {
+            kinds.forEach(kind -> {
+                Outstanding outstanding = outstanding(kind, facts);
+                says.add(sentences.of(kind.name())
+                        .replace("{months}", outstanding.months().map(String::valueOf).orElse(""))
+                        .replace("{amount}", outstanding.amount().map(Money::inIndianNotation).orElse("")));
+            });
         }
-        if (kinds.contains(EvidenceKind.RENT_RECEIPTS)) {
-            landlordsSay.ifPresent(says::addAll);
-        }
+        says.addAll(landlordsSay);
         return says;
     }
 

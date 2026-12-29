@@ -10,9 +10,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionResponse;
 import com.thiru.wealthlens.portfolio.event.dto.StagedSourceKey;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionRefusalReason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.dto.enums.StagedCorporateActionStatus;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
@@ -28,6 +30,7 @@ import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.instrument.service.RegisteredAliases;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
@@ -119,6 +122,10 @@ class StagedCorporateActionServiceTest {
         return row;
     }
 
+    private static CorporateActionRefusal refusal(CorporateActionRefusalReason reason) {
+        return new CorporateActionRefusal(reason, List.of(), List.of(), List.of());
+    }
+
     private static CorporateActionDto bonus() {
         CorporateActionDto dto = new CorporateActionDto();
         dto.setStockCode("ACME");
@@ -192,6 +199,7 @@ class StagedCorporateActionServiceTest {
         assertThatThrownBy(() -> service.promote(STAGED_ID, bonus()))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Staged corporate action staged-1 is PROMOTED, not PENDING_REVIEW");
+        assertThat(RefusalFacts.of(() -> service.promote(STAGED_ID, bonus()))).isEqualTo(refusal(CorporateActionRefusalReason.ALREADY_DECIDED));
         verifyNoInteractions(corporateActionService, corporateActionRepository);
         verify(stagedCorporateActionRepository, never()).save(any());
     }
@@ -205,6 +213,7 @@ class StagedCorporateActionServiceTest {
         assertThatThrownBy(() -> service.promote(STAGED_ID, bonus()))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("No staged corporate action found with id: staged-1");
+        assertThat(RefusalFacts.of(() -> service.promote(STAGED_ID, bonus()))).isEqualTo(refusal(CorporateActionRefusalReason.NOT_ON_FILE));
         verifyNoInteractions(corporateActionService, corporateActionRepository);
     }
 
@@ -238,6 +247,7 @@ class StagedCorporateActionServiceTest {
         assertThatThrownBy(() -> service.reject(STAGED_ID, "Second review"))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Staged corporate action staged-1 is REJECTED, not PENDING_REVIEW");
+        assertThat(RefusalFacts.of(() -> service.reject(STAGED_ID, "Second review"))).isEqualTo(refusal(CorporateActionRefusalReason.ALREADY_DECIDED));
         assertThat(staged.getStatus()).isEqualTo(StagedCorporateActionStatus.REJECTED);
         assertThat(staged.getReviewNote()).isEqualTo("First review");
         verify(stagedCorporateActionRepository, never()).save(any());
@@ -431,9 +441,11 @@ class StagedCorporateActionServiceTest {
         registered();
         assertThatThrownBy(() -> service.promote(STAGED_ID, bonus())).isInstanceOf(BadRequestException.class)
                 .hasMessage("BSE's 500100 (Acme Ltd) is not on file; confirm the instrument with the exchange's list first");
+        assertThat(RefusalFacts.of(() -> service.promote(STAGED_ID, bonus()))).isEqualTo(refusal(CorporateActionRefusalReason.STOCK_NOT_ON_FILE));
         registered(bseNumber("500100", "BETA"), nseSymbol("500100", "ACME"));
         assertThatThrownBy(() -> service.promote(STAGED_ID, bonus())).isInstanceOf(BadRequestException.class)
                 .hasMessage("BSE's 500100 (Acme Ltd) is BETA, not ACME");
+        assertThat(RefusalFacts.of(() -> service.promote(STAGED_ID, bonus()))).isEqualTo(refusal(CorporateActionRefusalReason.ANOTHER_STOCK));
         verifyNoInteractions(corporateActionService, corporateActionRepository);
     }
 

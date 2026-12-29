@@ -180,6 +180,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
 | W-855 to W-858: reasons as codes for a refused trade, answer to a waiting trade, unlisted share history and salary sheet | A, `m1.123` | none | nothing |
+| W-847 to W-849, W-870, W-871: facts on missing proof, reasons as codes, a wrong yearly return corrected | B, `m1.75` | none | nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

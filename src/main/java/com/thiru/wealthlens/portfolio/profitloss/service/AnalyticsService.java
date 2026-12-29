@@ -22,6 +22,7 @@ import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.UnderlyingAllocat
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrCoverage;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.XirrResponse;
+import com.thiru.wealthlens.portfolio.profitloss.dto.enums.NoReturnReason;
 import com.thiru.wealthlens.portfolio.profitloss.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.profitloss.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.profitloss.repository.ProfitAndLossRepository;
@@ -43,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -400,15 +402,23 @@ public class AnalyticsService {
                 .cashFlowsCount(cashFlows.size())
                 .includesOpenPositions(includesOpenPositions);
         if (cashFlows.size() < 2) {
-            return response.xirr(0.0).xirrPercentage(0.0).converged(false)
-                    .message(message == null ? "Insufficient cash flows for XIRR calculation"
-                            : "Insufficient cash flows for XIRR calculation. " + message).build();
+            return noReturn(response, NoReturnReason.TOO_FEW_CASH_FLOWS, "Insufficient cash flows for XIRR calculation", message);
         }
-        try {
-            double xirr = XirrCalculator.calculate(cashFlows);
-            return response.xirr(xirr).xirrPercentage(xirr * 100).converged(true).message(message).build();
-        } catch (IllegalArgumentException e) {
-            return response.xirr(0.0).xirrPercentage(0.0).converged(false).message(e.getMessage()).build();
+        if (!XirrCalculator.flowsBothWays(cashFlows)) {
+            return noReturn(response, NoReturnReason.ONE_WAY_CASH_FLOWS,
+                    "XIRR requires at least one positive and one negative cash flow", message);
         }
+        OptionalDouble xirr = XirrCalculator.calculate(cashFlows);
+        if (xirr.isEmpty()) {
+            return noReturn(response, NoReturnReason.NO_RATE_FOUND, "No yearly rate fits these cash flows", message);
+        }
+        return response.xirr(xirr.getAsDouble()).xirrPercentage(xirr.getAsDouble() * 100).converged(true).message(message).build();
+    }
+
+    /** Says why beside what was left out, since a stock left out can be the reason (W-848). */
+    private static XirrResponse noReturn(XirrResponse.XirrResponseBuilder response, NoReturnReason reason, String sentence,
+            String leftOut) {
+        return response.xirr(0.0).xirrPercentage(0.0).converged(false).noReturnReason(reason)
+                .message(leftOut == null ? sentence : sentence + ". " + leftOut).build();
     }
 }

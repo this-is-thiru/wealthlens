@@ -1,9 +1,11 @@
 package com.thiru.wealthlens.portfolio.event.service;
 
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionResponse;
 import com.thiru.wealthlens.portfolio.event.dto.StagedSourceKey;
+import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionRefusalReason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.StagedCorporateActionStatus;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.StagedCorporateActionEntity;
@@ -161,10 +163,11 @@ public class StagedCorporateActionService {
 
     private void requireSameStock(StagedCorporateActionEntity staged, String reviewedCode, RegisteredAliases aliases) {
         String named = staged.getSourceExchange() + "'s " + staged.getExchangeCode() + " (" + staged.getCompanyName() + ")";
-        String stockCode = stockCodeOf(staged, aliases).orElseThrow(() -> new BadRequestException(named
+        String stockCode = stockCodeOf(staged, aliases).orElseThrow(() -> CorporateActionRefusal.of(
+                CorporateActionRefusalReason.STOCK_NOT_ON_FILE, named
                 + " is not on file; confirm the instrument with the exchange's list first"));
         if (!stockCode.equals(reviewedCode)) {
-            throw new BadRequestException(named + " is " + stockCode + ", not " + reviewedCode);
+            throw CorporateActionRefusal.of(CorporateActionRefusalReason.ANOTHER_STOCK, named + " is " + stockCode + ", not " + reviewedCode);
         }
     }
 
@@ -204,9 +207,10 @@ public class StagedCorporateActionService {
 
     private StagedCorporateActionEntity requirePending(String id) {
         StagedCorporateActionEntity staged = stagedCorporateActionRepository.findForDecision(id)
-                .orElseThrow(() -> new BadRequestException("No staged corporate action found with id: " + id));
+                .orElseThrow(() -> CorporateActionRefusal.of(CorporateActionRefusalReason.NOT_ON_FILE,
+                        "No staged corporate action found with id: " + id));
         if (staged.getStatus() != StagedCorporateActionStatus.PENDING_REVIEW) {
-            throw new BadRequestException("Staged corporate action " + id + " is " + staged.getStatus()
+            throw CorporateActionRefusal.of(CorporateActionRefusalReason.ALREADY_DECIDED, "Staged corporate action " + id + " is " + staged.getStatus()
                     + ", not PENDING_REVIEW");
         }
         return staged;

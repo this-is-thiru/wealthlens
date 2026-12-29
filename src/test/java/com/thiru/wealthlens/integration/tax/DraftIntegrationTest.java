@@ -972,6 +972,11 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(panel.at("/rows/0/evidenced/amountInRupees").decimalValue()).isEqualByComparingTo("320000");
         assertThat(panel.at("/rows/0/gap/amountInRupees").decimalValue()).isEqualByComparingTo("160000");
         assertThat(panel.at("/rows/0/says").toString()).contains("6 months not yet receipted", "No landlord is linked to the tenancy");
+        assertThat(panel.at("/rows/0/standing").asString()).isEqualTo("NOT_YET_EVIDENCED");
+        assertThat(panel.at("/rows/0/missing/0/kind").asString()).isEqualTo("RENT_RECEIPTS");
+        assertThat(panel.at("/rows/0/missing/0/outstanding/months").asInt()).isEqualTo(6);
+        assertThat(panel.at("/rows/0/unsupportedTenancies/0/gap").asString()).isEqualTo("NOT_LINKED");
+        assertThat(panel.at("/rows/0/unsupportedTenancies/0/to").asString()).isEqualTo("2027-03-31");
         assertThat(panel.get("notIncluded").toString()).doesNotContain("landlords together").doesNotContain("W-119b1");
         assertThat(computations.count()).isEqualTo(stored);
         assertThat(computed().get("inputsFingerprint").asString()).isEqualTo(fingerprint);
