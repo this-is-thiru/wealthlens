@@ -43,7 +43,8 @@ public record AllocationSpace(EngineInputs base, Moves moves, ComponentCode resi
                         + " an empty set where none may move");
             }
             if (movable.isEmpty() && movableFunds.isEmpty() && contributions.isEmpty()) {
-                throw new IllegalArgumentException("Name at least one component, fund or contribution the optimiser may"
+                throw PayChangeRefusal.of(PayChangeRefusal.Reason.NOTHING_MAY_MOVE,
+                        "Name at least one component, fund or contribution the optimiser may"
                         + " move");
             }
             movable = Set.copyOf(movable);
@@ -58,18 +59,21 @@ public record AllocationSpace(EngineInputs base, Moves moves, ComponentCode resi
                     + " and a cash floor");
         }
         if (!moves.movableFunds().stream().allMatch(AllocationSpace::canMove)) {
-            throw new IllegalArgumentException("The employer's provident fund contribution follows basic pay (A2.2 C8):"
+            throw PayChangeRefusal.naming(PayChangeRefusal.Reason.FOLLOWS_BASIC_PAY, EmployerFund.RECOGNISED_PROVIDENT_FUND.name(),
+                    "The employer's provident fund contribution follows basic pay (A2.2 C8):"
                     + " name BASIC movable, and the contribution follows it");
         }
         if (moves.movable().contains(residual)) {
-            throw new IllegalArgumentException("The residual component " + residual.value()
+            throw PayChangeRefusal.naming(PayChangeRefusal.Reason.FUNDS_THE_MOVES, residual.value(),
+                    "The residual component " + residual.value()
                     + " funds the moves, so it cannot also be one of them");
         }
         if (cashFloor.isLessThan(Money.ZERO)) {
-            throw new IllegalArgumentException("A cash floor cannot be negative: " + cashFloor);
+            throw PayChangeRefusal.of(PayChangeRefusal.Reason.CASH_FLOOR_NOT_AN_AMOUNT, "A cash floor cannot be negative: " + cashFloor);
         }
         if (verificationBreadth < 1) {
-            throw new IllegalArgumentException("The exhaustive check must cover at least one component, not "
+            throw PayChangeRefusal.of(PayChangeRefusal.Reason.CHECK_BREADTH_OUT_OF_RANGE,
+                    "The exhaustive check must cover at least one component, not "
                     + verificationBreadth);
         }
         requireTerms(providentFundTerms);

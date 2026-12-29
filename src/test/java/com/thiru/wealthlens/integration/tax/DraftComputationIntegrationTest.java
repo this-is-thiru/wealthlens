@@ -934,6 +934,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(refused.getBody()).contains("below the floor");
+        assertThat(JSON.readTree(refused.getBody()).get("refusal").toString()).contains("\"CASH_BELOW_FLOOR\"", "2107500");
     }
 
     @Test

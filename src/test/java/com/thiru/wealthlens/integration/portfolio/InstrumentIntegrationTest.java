@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentConfirmationRequest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentConfirmationRequest.Identifier;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals.OnFile;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals.Unsettled;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
@@ -27,6 +28,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -387,12 +389,19 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
                 new Unsettled("GONE", "None of its ISINs is in the lists sent"),
                 new Unsettled(isinFor("NOWHERE"), "A held trade names this ISIN, and neither NSE's nor AMFI's lists sent do"));
 
+        assertThat(first.onFile()).containsOnlyKeys("FUND", "GBOND", "ONLYBSE", "SHARE", "SILVER")
+                .containsEntry("GBOND", new OnFile(Optional.of("My gold bond"), Optional.of(InstrumentKind.GOLD_BOND), Optional.empty(),
+                        Optional.of(Underlying.GOLD)))
+                .containsEntry("ONLYBSE", new OnFile(Optional.empty(), Optional.of(InstrumentKind.COMPANY_SHARE), Optional.empty(),
+                        Optional.of(Underlying.SHARES)));
+
         // When — the owner confirms them all, and sends the lists again
         instrumentConfirmationService.confirm(first.proposals());
         InstrumentProposals second = instrumentProposalService.propose(lists);
 
         // Then
         assertThat(second.proposals()).isEmpty();
+        assertThat(second.onFile()).isEmpty();
         assertThat(second.unchanged()).isEqualTo(6);
     }
 

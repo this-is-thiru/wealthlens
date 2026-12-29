@@ -1,11 +1,11 @@
 package com.thiru.wealthlens.portfolio.holding.controller;
 
-import com.thiru.wealthlens.portfolio.holding.dto.HoldingDifference;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
+import com.thiru.wealthlens.portfolio.holding.dto.NamedHoldingDifference;
+import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingDifferences;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuild;
-import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuildDryRun;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import jakarta.validation.Valid;
@@ -30,13 +30,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class HoldingRebuildAdminController {
 
-    private final HoldingRebuildDryRun holdingRebuildDryRun;
+    private final HoldingDifferences holdingDifferences;
     private final HoldingRebuild holdingRebuild;
 
     @PreAuthorize("hasRole('SUPER_USER')")
     @GetMapping("/differences")
-    public PagedModel<HoldingDifference> differences(@PathVariable String email, Pageable pageable) {
-        return new PagedModel<>(holdingRebuildDryRun.differences(UserMail.from(email), pageable));
+    public PagedModel<NamedHoldingDifference> differences(@PathVariable String email, Pageable pageable) {
+        return new PagedModel<>(holdingDifferences.named(UserMail.from(email), pageable));
     }
 
     @PreAuthorize("hasRole('SUPER_USER')")

@@ -9,20 +9,28 @@ import static java.math.BigDecimal.ZERO;
 import static java.math.BigDecimal.valueOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import com.thiru.wealthlens.portfolio.calculator.dto.LoanRefusal;
+import com.thiru.wealthlens.portfolio.calculator.dto.LoanRefusal.Reason;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanRequest;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanRequest.Changes;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanRequest.Extra;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanRequest.Frequency;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanResponse;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanResponse.Payment;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import jakarta.validation.Validation;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** Independent reference amounts from plans/W-791.md. */
 class LoanCalculatorTest {
@@ -200,6 +208,39 @@ class LoanCalculatorTest {
         var request = new LoanRequest(RATE_OF_INTEREST, valueOf(100), null, 1, valueOf(201), null, null);
         // When / Then
         assertThatIllegalArgumentException().isThrownBy(() -> calculator.calculate(request)).withMessageContaining("100% a month");
+    }
+
+    /**
+     * By hand: 10,00,000 at 12% a year owes 10,00,000 × 12 / 1,200 = 10,000 in its first month; 12 × 9,999 = 1,19,988 is below 1,20,000;
+     * 1,20,100 at 100 a month is 1,201 payments; 100 borrowed for a month at 100% is 200, below 201.
+     */
+    static Stream<Arguments> refusedLoans() {
+        Changes onceInMonth13 = new Changes(new Extra(valueOf(1000), Frequency.ONCE, 13), null, null);
+        return Stream.of(
+                arguments(new LoanRequest(EMI, null, valueOf(12), 12, null, null, null), Reason.FIELD_MISSING, "principalAmount", null),
+                arguments(new LoanRequest(EMI, valueOf(100), null, 12, null, null, null), Reason.FIELD_MISSING, "rateOfInterest", null),
+                arguments(new LoanRequest(EMI, valueOf(100), valueOf(12), null, null, null, null), Reason.FIELD_MISSING, "months", null),
+                arguments(new LoanRequest(TIME_PERIOD, valueOf(100), valueOf(12), null, null, null, null), Reason.PAYMENT_OR_TOTAL_NEEDED, null, null),
+                arguments(new LoanRequest(TIME_PERIOD, valueOf(1000000), valueOf(12), null, valueOf(9000), null, null),
+                        Reason.PAYMENT_WITHIN_INTEREST, null, "10000.00"),
+                arguments(new LoanRequest(RATE_OF_INTEREST, valueOf(120000), null, 12, valueOf(9999), null, null),
+                        Reason.PAYMENTS_BELOW_PRINCIPAL, null, null),
+                arguments(new LoanRequest(TIME_PERIOD, valueOf(100000), valueOf(12), null, null, valueOf(100000), null),
+                        Reason.TOTAL_WITHOUT_INTEREST, null, "100000"),
+                arguments(new LoanRequest(TIME_PERIOD, valueOf(100000), ZERO, null, null, valueOf(100001), null),
+                        Reason.TOTAL_NOT_THE_PRINCIPAL, null, null),
+                arguments(new LoanRequest(RATE_OF_INTEREST, valueOf(100), null, 1, valueOf(201), null, null), Reason.RATE_TOO_HIGH, null, null),
+                arguments(new LoanRequest(TIME_PERIOD, valueOf(120100), ZERO, null, valueOf(100), null, null), Reason.LOAN_TOO_LONG, null, null),
+                arguments(new LoanRequest(EMI, valueOf(100000), valueOf(12), 12, null, null, onceInMonth13),
+                        Reason.EXTRA_PAYMENT_OUTSIDE_LOAN, null, null));
+    }
+
+    @ParameterizedTest
+    @MethodSource("refusedLoans")
+    void calculate_whenTheLoanCannotBeWorkedOut_givesTheReasonAsACode(LoanRequest request, Reason reason, String field, BigDecimal mustExceed) {
+        // When / Then
+        assertThat(RefusalFacts.of(() -> calculator.calculate(request)))
+                .isEqualTo(new LoanRefusal(reason, Optional.ofNullable(field), Optional.ofNullable(mustExceed)));
     }
 
     @Test

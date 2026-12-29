@@ -97,6 +97,17 @@ class TaxJobDirectoryTest {
         assertThat(receipt).isEqualTo(new JobRunReceipt("gazette-watch", true));
     }
 
+    @Test
+    void list_whenTheGazetteWatchIsOff_saysItCannotRunAndTheOthersCan() {
+        // Given
+        when(logRetention.name()).thenReturn("log-retention");
+        when(gazetteWatch.name()).thenReturn("gazette-watch");
+
+        // When / Then
+        assertThat(directory(false).list()).containsExactly(new TaxJobListing("gazette-watch", false), new TaxJobListing("log-retention", true));
+        assertThat(directory(true).list()).containsExactly(new TaxJobListing("gazette-watch", true), new TaxJobListing("log-retention", true));
+    }
+
     private TaxJobDirectory directory(boolean gazetteWatchOn) {
         GazetteWatchSettings settings = new GazetteWatchSettings(gazetteWatchOn, "https://example.invalid", "test",
                 Duration.ofSeconds(1), Duration.ZERO, 1, 1, DataSize.ofMegabytes(1), List.of(), List.of(),

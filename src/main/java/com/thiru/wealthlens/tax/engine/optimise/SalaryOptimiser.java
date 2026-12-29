@@ -2,6 +2,7 @@ package com.thiru.wealthlens.tax.engine.optimise;
 
 import com.thiru.wealthlens.tax.engine.api.AllocationSpace;
 import com.thiru.wealthlens.tax.engine.api.Optimisation;
+import com.thiru.wealthlens.tax.engine.api.PayChangeRefusal;
 import com.thiru.wealthlens.tax.engine.pipeline.NodeRegistry;
 import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
@@ -47,7 +48,7 @@ public final class SalaryOptimiser {
         Allocation entered = pricing.entered(space);
         Money takeHome = pricing.takeHome(entered);
         if (takeHome.isLessThan(space.cashFloor())) {
-            throw new IllegalArgumentException("The pay as entered already leaves " + takeHome + " in cash after tax,"
+            throw PayChangeRefusal.cashBelowFloor(takeHome, "The pay as entered already leaves " + takeHome + " in cash after tax,"
                     + " below the floor of " + space.cashFloor() + "; no reallocation of it can raise cash");
         }
         SortedMap<Movable, SortedSet<Money>> candidates = candidates(pricing, entered);

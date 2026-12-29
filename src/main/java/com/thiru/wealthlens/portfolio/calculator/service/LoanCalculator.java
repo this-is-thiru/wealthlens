@@ -3,6 +3,8 @@ package com.thiru.wealthlens.portfolio.calculator.service;
 import static java.math.BigDecimal.ZERO;
 import static java.math.MathContext.DECIMAL128;
 
+import com.thiru.wealthlens.portfolio.calculator.dto.LoanRefusal;
+import com.thiru.wealthlens.portfolio.calculator.dto.LoanRefusal.Reason;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanRequest;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanRequest.Extra;
 import com.thiru.wealthlens.portfolio.calculator.dto.LoanRequest.Frequency;
@@ -28,7 +30,7 @@ public class LoanCalculator {
         var changes = request.changes();
         Optional<Comparison> extra = Optional.ofNullable(changes.extra()).map(change -> {
             if (change.frequency() == Frequency.ONCE && (change.month() == null || change.month() > loan.months())) {
-                throw new IllegalArgumentException("Give an extra.month within the loan for a one-time payment");
+                throw LoanRefusal.of(Reason.EXTRA_PAYMENT_OUTSIDE_LOAN, "Give an extra.month within the loan for a one-time payment");
             }
             return compare(loan, terms, Optional.of(change));
         });
@@ -64,7 +66,7 @@ public class LoanCalculator {
             boolean fixedEnd = month == terms.months();
             if (fixedEnd && paise(due).compareTo(payment) > 0) {
                 if (month == LoanTerms.MAX_MONTHS) {
-                    throw new IllegalArgumentException("The loan would exceed 1200 months");
+                    throw LoanRefusal.of(Reason.LOAN_TOO_LONG, "The loan would exceed 1200 months");
                 }
                 throw new IllegalArgumentException("The closing payment did not settle");
             }

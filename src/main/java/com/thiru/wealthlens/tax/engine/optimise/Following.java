@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.engine.optimise;
 
+import com.thiru.wealthlens.tax.engine.api.PayChangeRefusal;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import java.util.Collections;
 import java.util.Map;
@@ -26,7 +27,8 @@ record Following(SortedMap<Movable, Money> leaders, Money fixed, SortedMap<Movab
     Following {
         if (!followers.isEmpty() && !baseOf(leaders, fixed).isGreaterThan(Money.ZERO)) {
             String leading = String.join(" and ", leaders.keySet().stream().map(Movable::name).toList());
-            throw new IllegalArgumentException(followers.keySet().iterator().next().name() + " follows " + leading
+            throw PayChangeRefusal.naming(PayChangeRefusal.Reason.NOT_ENTERED, leaders.firstKey().name(),
+                    followers.keySet().iterator().next().name() + " follows " + leading
                     + " at the ratio entered, so " + leading + " must be entered above nil to move (A2.2 C8)");
         }
         leaders = Collections.unmodifiableSortedMap(copyOf(leaders));

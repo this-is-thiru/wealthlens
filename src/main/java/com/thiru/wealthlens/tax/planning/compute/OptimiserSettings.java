@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.tax.engine.api.PayChangeRefusal;
 import java.util.Optional;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -29,7 +30,8 @@ public record OptimiserSettings(int exhaustiveBreadth) {
     public int breadthFor(Optional<Integer> asked) {
         int breadth = asked.orElse(exhaustiveBreadth);
         if (breadth > exhaustiveBreadth) {
-            throw new BadRequestException("The exhaustive check can cover at most " + exhaustiveBreadth
+            throw PayChangeRefusal.of(PayChangeRefusal.Reason.CHECK_BREADTH_OUT_OF_RANGE,
+                    "The exhaustive check can cover at most " + exhaustiveBreadth
                     + " components here, not " + breadth);
         }
         return breadth;
