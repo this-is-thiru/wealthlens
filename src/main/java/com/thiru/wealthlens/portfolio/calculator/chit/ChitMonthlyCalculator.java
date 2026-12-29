@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.calculator.chit.ChitMonthlyRequest.Offset;
 import com.thiru.wealthlens.portfolio.calculator.chit.ChitMonthlyRequest.Payout;
 import com.thiru.wealthlens.portfolio.calculator.chit.ChitMonthlyResponse.Receipt;
 import com.thiru.wealthlens.portfolio.calculator.chit.ChitMonthlyResponse.XnpvStatus;
+import com.thiru.wealthlens.portfolio.calculator.chit.ChitRefusal.Reason;
 import com.thiru.wealthlens.shared.util.money.RupeeAmount;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -56,7 +57,8 @@ public class ChitMonthlyCalculator {
             throw new IllegalArgumentException("The auction discount must be non-negative");
         }
         if (deferred != null && !deferred.date().isAfter(payoutDate)) {
-            throw new IllegalArgumentException("A deferred receipt must be dated after the primary payout");
+            throw ChitRefusal.of(Reason.DEFERRED_NOT_AFTER_PAYOUT, "difference.deferred.date",
+                    "A deferred receipt must be dated after the primary payout");
         }
         requireWithinPrize(gross, payoutAmount, auctionDiscount, deferredAmount, offsets);
 
@@ -96,18 +98,20 @@ public class ChitMonthlyCalculator {
         long fromDuration = (request.durationYears() == null ? 0L : request.durationYears().longValue()) * 12L
                 + (request.durationMonths() == null ? 0L : request.durationMonths().longValue());
         if (count == null && !hasDuration) {
-            throw new IllegalArgumentException("Give the chit's length as an instalment count, or as years and months");
+            throw ChitRefusal.of(Reason.LENGTH_MISSING, "instalmentCount",
+                    "Give the chit's length as an instalment count, or as years and months");
         }
         if (count != null && hasDuration && count.longValue() != fromDuration) {
-            throw new IllegalArgumentException("The instalment count " + count + " does not agree with the duration "
+            throw ChitRefusal.of(Reason.LENGTHS_DIFFER, "instalmentCount", "The instalment count " + count + " does not agree with the duration "
                     + fromDuration + " months");
         }
         long length = count == null ? fromDuration : count.longValue();
         if (length < 1) {
-            throw new IllegalArgumentException("A chit needs at least one instalment, but the length is " + length);
+            throw ChitRefusal.of(Reason.LENGTH_OUT_OF_RANGE, "instalmentCount",
+                    "A chit needs at least one instalment, but the length is " + length);
         }
         if (length > MAX_INSTALMENTS) {
-            throw new IllegalArgumentException("A chit has at most " + MAX_INSTALMENTS + " instalments, but the"
+            throw ChitRefusal.of(Reason.LENGTH_OUT_OF_RANGE, "instalmentCount", "A chit has at most " + MAX_INSTALMENTS + " instalments, but the"
                     + " length is " + length);
         }
         return (int) length;
@@ -132,9 +136,10 @@ public class ChitMonthlyCalculator {
         }
         Set<Integer> seen = new HashSet<>();
         for (MonthlyOverride override : request.overrides()) {
-            requireInstalment(override.instalmentNumber(), count, "An override");
+            requireInstalment(override.instalmentNumber(), count, "overrides.instalmentNumber", "An override");
             if (!seen.add(override.instalmentNumber())) {
-                throw new IllegalArgumentException("Instalment " + override.instalmentNumber()
+                throw ChitRefusal.ofInstalment(Reason.INSTALMENT_LISTED_TWICE, "overrides.instalmentNumber", override.instalmentNumber(),
+                        "Instalment " + override.instalmentNumber()
                         + " has two overrides; keep one per instalment");
             }
             planned.set(override.instalmentNumber() - 1, RupeeAmount.of(override.amount()));
@@ -146,10 +151,11 @@ public class ChitMonthlyCalculator {
         boolean hasMonth = payout.monthNumber() != null;
         boolean hasDate = payout.date() != null;
         if (hasMonth == hasDate) {
-            throw new IllegalArgumentException("The payout needs exactly one of a month number or an explicit date");
+            throw ChitRefusal.of(Reason.PAYOUT_DAY_NEEDED, "payout",
+                    "The payout needs exactly one of a month number or an explicit date");
         }
         if (hasMonth) {
-            requireInstalment(payout.monthNumber(), count, "The payout month");
+            requireInstalment(payout.monthNumber(), count, "payout.monthNumber", "The payout month");
             return dates.get(payout.monthNumber() - 1);
         }
         return payout.date();
@@ -162,7 +168,7 @@ public class ChitMonthlyCalculator {
                 .plus(offsets.stream().map(offset -> RupeeAmount.of(offset.amount())).reduce(RupeeAmount.ZERO,
                         RupeeAmount::plus));
         if (explained.isGreaterThan(gross)) {
-            throw new IllegalArgumentException("The payout and its components (" + explained
+            throw ChitRefusal.moreThanThePrize(gross, "The payout and its components (" + explained
                     + ") exceed the prize basis " + gross);
         }
     }
@@ -171,10 +177,11 @@ public class ChitMonthlyCalculator {
         if (credit == null) {
             return;
         }
-        requireInstalment(credit.month(), count, "The credit month");
+        requireInstalment(credit.month(), count, "difference.subscriberCredit.month", "The credit month");
         RupeeAmount amount = RupeeAmount.of(credit.amount());
         if (amount.isGreaterThan(planned.get(credit.month() - 1))) {
-            throw new IllegalArgumentException("The credit " + amount + " on instalment " + credit.month()
+            throw ChitRefusal.moreThanTheInstalment("difference.subscriberCredit.amount", credit.month(),
+                    planned.get(credit.month() - 1), "The credit " + amount + " on instalment " + credit.month()
                     + " exceeds its planned amount " + planned.get(credit.month() - 1));
         }
         credits.set(credit.month() - 1, amount);
@@ -184,18 +191,21 @@ public class ChitMonthlyCalculator {
             List<RupeeAmount> credits, List<LocalDate> dates, LocalDate payoutDate) {
         Set<Integer> seen = new HashSet<>();
         for (Offset offset : offsets) {
-            requireInstalment(offset.month(), dates.size(), "An offset month");
+            requireInstalment(offset.month(), dates.size(), "difference.offsets.month", "An offset month");
             if (dates.get(offset.month() - 1).isBefore(payoutDate)) {
-                throw new IllegalArgumentException("A prize offset cannot cover an instalment due before the primary payout");
+                throw ChitRefusal.ofInstalment(Reason.OFFSET_BEFORE_PAYOUT, "difference.offsets.month", offset.month(),
+                        "A prize offset cannot cover an instalment due before the primary payout");
             }
             if (!seen.add(offset.month())) {
-                throw new IllegalArgumentException("Instalment " + offset.month()
+                throw ChitRefusal.ofInstalment(Reason.INSTALMENT_LISTED_TWICE, "difference.offsets.month", offset.month(),
+                        "Instalment " + offset.month()
                         + " has two offsets; keep one per instalment");
             }
             RupeeAmount amount = RupeeAmount.of(offset.amount());
             RupeeAmount stillDue = planned.get(offset.month() - 1).minus(credits.get(offset.month() - 1));
             if (amount.isGreaterThan(stillDue)) {
-                throw new IllegalArgumentException("The offset " + amount + " on instalment " + offset.month()
+                throw ChitRefusal.moreThanTheInstalment("difference.offsets.amount", offset.month(), stillDue,
+                        "The offset " + amount + " on instalment " + offset.month()
                         + " exceeds what is still due there (" + stillDue + ")");
             }
             offsetsByMonth.set(offset.month() - 1, amount);
@@ -275,7 +285,7 @@ public class ChitMonthlyCalculator {
             return new PresentValue(Optional.empty(), XnpvStatus.NOT_REQUESTED);
         }
         if (benchmark.compareTo(BigDecimal.ONE.negate()) <= 0) {
-            throw new IllegalArgumentException("The benchmark must be above -100%, but was " + benchmark);
+            throw ChitRefusal.of(Reason.BENCHMARK_TOO_LOW, "benchmark", "The benchmark must be above -100%, but was " + benchmark);
         }
         if (benchmark.signum() == 0) {
             return new PresentValue(Optional.of(nominalNet), XnpvStatus.AVAILABLE);
@@ -317,9 +327,10 @@ public class ChitMonthlyCalculator {
         return new ArrayList<>(Collections.nCopies(count, RupeeAmount.ZERO));
     }
 
-    private static void requireInstalment(int number, int count, String what) {
+    private static void requireInstalment(int number, int count, String field, String what) {
         if (number < 1 || number > count) {
-            throw new IllegalArgumentException(what + " names instalment " + number + ", which is outside 1.." + count);
+            throw ChitRefusal.ofInstalment(Reason.INSTALMENT_OUTSIDE_CHIT, field, number,
+                    what + " names instalment " + number + ", which is outside 1.." + count);
         }
     }
 }

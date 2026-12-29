@@ -2,13 +2,14 @@ package com.thiru.wealthlens.portfolio.event.service;
 
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto.DemergerStockDto;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionEntryRefusal;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionEntryRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentConfirmationRequest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentConfirmationRequest.Identifier;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentConfirmationService;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,7 @@ class DemergedStocks {
      * A stock allotted with no ISIN and no kind is left for the owner to confirm before the action is performed.
      *
      * @param issued what the action puts on file, by which each new stock's ISIN is dated
-     * @throws BadRequestException where a new stock states only one of the two, or a stock on file is of another kind
+     * @throws IllegalArgumentException where a new stock states only one of the two, or a stock on file is of another kind
      */
     void putOnFile(CorporateActionDto action, List<IssuedIsin> issued) {
         if (action.getDemergerDetail() == null) {
@@ -52,14 +53,17 @@ class DemergedStocks {
     private void requireSameKind(DemergerStockDto stock) {
         Optional<InstrumentKind> onFile = instrumentService.kindOf(stock.stockCode());
         if (stock.instrumentKind() != null && !onFile.equals(Optional.of(stock.instrumentKind()))) {
-            throw new BadRequestException("Demerged stock " + stock.stockCode() + " is on file as " + onFile.map(InstrumentKind::name)
+            throw CorporateActionEntryRefusal.of(Reason.KIND_DIFFERS, "demergerDetail.demergerStocks.instrumentKind",
+                    "Demerged stock " + stock.stockCode() + " is on file as " + onFile.map(InstrumentKind::name)
                     .orElse("having no kind") + ", not " + stock.instrumentKind());
         }
     }
 
     private static void requireDescribed(DemergerStockDto stock) {
+        String missing = stock.isin() == null ? "isin" : stock.instrumentKind() == null ? "instrumentKind" : "stockName";
         if (stock.isin() == null || stock.instrumentKind() == null || !StringUtils.hasText(stock.stockName())) {
-            throw new BadRequestException("Demerged stock " + stock.stockCode() + " is not on file, so it needs its stockName, isin and"
+            throw CorporateActionEntryRefusal.of(Reason.MISSING, "demergerDetail.demergerStocks." + missing,
+                    "Demerged stock " + stock.stockCode() + " is not on file, so it needs its stockName, isin and"
                     + " instrumentKind, such as COMPANY_SHARE");
         }
     }

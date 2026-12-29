@@ -3,12 +3,13 @@ package com.thiru.wealthlens.portfolio.instrument.service;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasesRegistered;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentEntryRefusal;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentEntryRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -64,10 +65,12 @@ public class InstrumentAliasService {
                 toWrite.add(new InstrumentAliasEntity(null, alias.kind(), alias.brokerName(), alias.value(), alias.stockCode(),
                         alias.validFrom(), alias.validTo(), null));
             } else if (!onFile.getStockCode().equals(alias.stockCode())) {
-                throw new BadRequestException(alias.kind() + " " + alias.value() + " already names " + onFile.getStockCode()
+                throw InstrumentEntryRefusal.ofIdentifiers(Reason.NAMES_ANOTHER_STOCK, List.of(alias.stockCode(), onFile.getStockCode()),
+                        List.of(alias.value()), alias.kind() + " " + alias.value() + " already names " + onFile.getStockCode()
                         + ", so it cannot name " + alias.stockCode() + "; nothing was registered.");
             } else if (!IsinDays.of(onFile).equals(IsinDays.of(alias))) {
-                throw new BadRequestException(alias.describe() + " is on file " + IsinDays.of(onFile).describe() + ", not "
+                throw InstrumentEntryRefusal.ofIdentifiers(Reason.DAYS_DIFFER, List.of(alias.stockCode()), List.of(alias.value()),
+                        alias.describe() + " is on file " + IsinDays.of(onFile).describe() + ", not "
                         + IsinDays.of(alias).describe() + "; nothing was registered.");
             }
         }
@@ -172,7 +175,8 @@ public class InstrumentAliasService {
     public void requireValidIsin(String isin) {
         requireAsWritten("isin", isin);
         if (!ISIN.matcher(isin).matches()) {
-            throw new BadRequestException("Not an ISIN (two capital letters, nine capital letters or digits, a digit): " + isin);
+            throw InstrumentEntryRefusal.ofIdentifier(Reason.NOT_AN_ISIN, isin,
+                    "Not an ISIN (two capital letters, nine capital letters or digits, a digit): " + isin);
         }
     }
 
@@ -190,11 +194,13 @@ public class InstrumentAliasService {
         InstrumentAliasEntity existing = instrumentAliasRepository.findAlias(InstrumentAliasKind.ISIN, null, toIsin).orElse(null);
         if (existing != null) {
             if (!existing.getStockCode().equals(stockCode)) {
-                throw new BadRequestException("ISIN " + toIsin + " already names " + existing.getStockCode()
+                throw InstrumentEntryRefusal.ofIdentifiers(Reason.NAMES_ANOTHER_STOCK, List.of(stockCode, existing.getStockCode()), List.of(toIsin),
+                        "ISIN " + toIsin + " already names " + existing.getStockCode()
                         + ", so it cannot name " + stockCode + "; nothing was changed.");
             }
             if (!IsinDays.of(existing).equals(targetDays)) {
-                throw new BadRequestException("ISIN " + toIsin + " is on file " + IsinDays.of(existing).describe() + ", not "
+                throw InstrumentEntryRefusal.ofIdentifiers(Reason.DAYS_DIFFER, List.of(stockCode), List.of(toIsin),
+                        "ISIN " + toIsin + " is on file " + IsinDays.of(existing).describe() + ", not "
                         + targetDays.describe() + "; state its days at " + CONFIRMATION_ROUTE
                         + "; nothing was changed.");
             }
@@ -206,7 +212,8 @@ public class InstrumentAliasService {
         List<InstrumentAliasEntity> prior = onFile.stream().filter(alias -> IsinDays.of(alias).contains(previousDay)).toList();
         if (prior.size() > 1) {
             List<String> names = prior.stream().map(InstrumentAliasEntity::getValue).sorted().toList();
-            throw new BadRequestException("ISINs " + String.join(", ", names) + " are each " + stockCode + "'s on " + previousDay
+            throw InstrumentEntryRefusal.ofIdentifiers(Reason.ISINS_SHARE_A_DAY, List.of(stockCode), names,
+                    "ISINs " + String.join(", ", names) + " are each " + stockCode + "'s on " + previousDay
                     + "; state their days at " + CONFIRMATION_ROUTE);
         }
 
@@ -238,29 +245,35 @@ public class InstrumentAliasService {
         requireAsWritten("value", alias.value());
         requireAsWritten("stockCode", alias.stockCode());
         if (alias.kind().isBrokersOwn() && alias.brokerName() == null) {
-            throw new BadRequestException("A " + alias.kind() + " is the broker's own, so it needs a broker: " + alias.value());
+            throw InstrumentEntryRefusal.ofIdentifier(Reason.BROKER_NEEDED, alias.value(),
+                    "A " + alias.kind() + " is the broker's own, so it needs a broker: " + alias.value());
         }
         if (!alias.kind().isBrokersOwn() && alias.brokerName() != null) {
-            throw new BadRequestException("An " + alias.kind() + " is the instrument's at every broker, so it names no broker: " + alias.value());
+            throw InstrumentEntryRefusal.ofIdentifier(Reason.BROKER_NOT_EXPECTED, alias.value(),
+                    "An " + alias.kind() + " is the instrument's at every broker, so it names no broker: " + alias.value());
         }
         if (alias.kind() == InstrumentAliasKind.ISIN && !ISIN.matcher(alias.value()).matches()) {
-            throw new BadRequestException("Not an ISIN (two capital letters, nine capital letters or digits, a digit): " + alias.value());
+            throw InstrumentEntryRefusal.ofIdentifier(Reason.NOT_AN_ISIN, alias.value(),
+                    "Not an ISIN (two capital letters, nine capital letters or digits, a digit): " + alias.value());
         }
         if (alias.kind() != InstrumentAliasKind.ISIN && (alias.validFrom() != null || alias.validTo() != null)) {
-            throw new BadRequestException("Only an ISIN has days; a " + alias.kind() + " is the instrument's for as long as it is written: "
+            throw InstrumentEntryRefusal.ofIdentifier(Reason.DAYS_NOT_EXPECTED, alias.value(),
+                    "Only an ISIN has days; a " + alias.kind() + " is the instrument's for as long as it is written: "
                     + alias.value());
         }
         IsinDays.of(alias).requireInOrder(alias.value());
         String earlier = inThisList.putIfAbsent(new AliasKey(alias), alias.stockCode());
         if (earlier != null && !earlier.equals(alias.stockCode())) {
-            throw new BadRequestException(alias.kind() + " " + alias.value() + " is listed for both " + earlier + " and "
+            throw InstrumentEntryRefusal.ofIdentifiers(Reason.NAMES_ANOTHER_STOCK, List.of(alias.stockCode(), earlier), List.of(alias.value()),
+                    alias.kind() + " " + alias.value() + " is listed for both " + earlier + " and "
                     + alias.stockCode() + "; nothing was registered.");
         }
     }
 
     private static void requireAsWritten(String field, String text) {
         if (!text.equals(text.strip())) {
-            throw new BadRequestException(field + " has a space before or after it, which no broker's file writes: '" + text + "'");
+            throw InstrumentEntryRefusal.ofIdentifier(Reason.OUTER_SPACE, text,
+                    field + " has a space before or after it, which no broker's file writes: '" + text + "'");
         }
     }
 
@@ -286,7 +299,8 @@ public class InstrumentAliasService {
                 .filter(other -> days.overlaps(IsinDays.of(other)))
                 .findFirst()
                 .ifPresent(other -> {
-                    throw new BadRequestException("ISIN " + isin + " (" + days.describe() + ") and ISIN " + other.getValue() + " ("
+                    throw InstrumentEntryRefusal.ofIdentifiers(Reason.ISINS_SHARE_A_DAY, List.of(stockCode), List.of(isin, other.getValue()),
+                            "ISIN " + isin + " (" + days.describe() + ") and ISIN " + other.getValue() + " ("
                             + IsinDays.of(other).describe() + ") would both be " + stockCode + "'s on the same day; " + outcome + ".");
                 });
     }
@@ -313,7 +327,7 @@ public class InstrumentAliasService {
 
         void requireInOrder(String isin) {
             if (from != null && to != null && from.isAfter(to)) {
-                throw new BadRequestException(isin + ": validFrom " + from + " is after validTo " + to);
+                throw InstrumentEntryRefusal.ofIdentifier(Reason.DAYS_OUT_OF_ORDER, isin, isin + ": validFrom " + from + " is after validTo " + to);
             }
         }
 

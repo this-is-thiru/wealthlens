@@ -3,9 +3,11 @@ package com.thiru.wealthlens.portfolio.instrument.service;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentChoice;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentEntryRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentResponse;
+import com.thiru.wealthlens.portfolio.instrument.dto.StockMoveRefusal;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
@@ -118,7 +120,7 @@ public class InstrumentService {
         Set<String> unknown = new TreeSet<>(stockCodes);
         instrumentRepository.findAllById(stockCodes).forEach(instrument -> unknown.remove(instrument.getStockCode()));
         if (!unknown.isEmpty()) {
-            throw new BadRequestException("Not on file: " + String.join(", ", unknown) + "; confirm each at "
+            throw InstrumentEntryRefusal.ofStocks(InstrumentEntryRefusal.Reason.STOCK_NOT_ON_FILE, List.copyOf(unknown), "Not on file: " + String.join(", ", unknown) + "; confirm each at "
                     + InstrumentAliasService.CONFIRMATION_ROUTE + ". Nothing was registered.");
         }
     }
@@ -232,7 +234,8 @@ public class InstrumentService {
         if (kept == null) {
             setter.accept(to, old);
         } else if (old != null && !old.equals(kept)) {
-            throw new IllegalArgumentException(from.getStockCode() + " cannot become " + to.getStockCode() + ": one is on file as " + old
+            throw StockMoveRefusal.of(StockMoveRefusal.Reason.FACTS_DIFFER, from.getStockCode(), to.getStockCode(),
+                    from.getStockCode() + " cannot become " + to.getStockCode() + ": one is on file as " + old
                     + ", the other as " + kept + ", and one would be lost; correct the wrong one first");
         }
     }

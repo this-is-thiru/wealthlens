@@ -3,12 +3,16 @@ package com.thiru.wealthlens.portfolio.instrument.service.parser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentListRefusal;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentListRefusal.Reason;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /** The lists as NSE, BSE and AMFI wrote them on 2026-12-23: their headers, spacing and closing notes, with made-up instruments (W-650c). */
@@ -131,5 +135,21 @@ class InstrumentListReaderTest {
 
     private static ListedInstrument amfi(String isin, String name, InstrumentKind kind, String category, Underlying underlying) {
         return new ListedInstrument(InstrumentList.AMFI, isin, name, kind, category, underlying, null, null);
+    }
+
+    /** W-880. */
+    @Test
+    void read_whenRefused_givesTheReasonTheFileAndTheRow() {
+        // When / Then
+        assertThat(facts("holdings.csv", "Symbol,Quantity\nACME,1\n"))
+                .isEqualTo(new InstrumentListRefusal(Reason.NOT_A_KNOWN_LIST, "holdings.csv", Optional.empty()));
+        assertThat(facts("nse.csv", NSE_HEADER + "ACME,Acme Limited,EQ,INE000A01011\n"))
+                .isEqualTo(new InstrumentListRefusal(Reason.ROW_NOT_READ, "nse.csv", Optional.of(2)));
+        assertThat(facts("prices.csv", BSE_HEADER + "2026-12-23,NSE,11,INE000A01011,ACME,EQ,ACME LIMITED\n"))
+                .isEqualTo(new InstrumentListRefusal(Reason.ANOTHER_EXCHANGES_PRICES, "prices.csv", Optional.empty()));
+    }
+
+    private static Object facts(String fileName, String text) {
+        return RefusalFacts.of(() -> InstrumentListReader.read(fileName, text));
     }
 }

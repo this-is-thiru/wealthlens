@@ -24,10 +24,10 @@ body is `@Valid` (`FinancesController.java:37–60`). Errors are `ProblemDetail`
 | Method and path | Request → answer | Where |
 |---|---|---|
 | `POST /api/v1/public/finances/loans` | `LoanRequest` → `LoanResponse`; a loan that cannot be worked out is a 400 with `refusal` (`LoanRefusal`: the reason, the missing field, the amount to exceed; W-850) | `FinancesController.java:37–40` |
-| `POST /api/v1/public/finances/sips` | `SIPRequest` → `SIPResponse` | `FinancesController.java:42–45` |
+| `POST /api/v1/public/finances/sips` | `SIPRequest` → `SIPResponse`; one that cannot be worked out is a 400 with `refusal` (`SIPRefusal`: the reason and the field; W-878) | `FinancesController.java:42–45` |
 | `POST /api/v1/public/finances/calculate` | `FinanceRequest` → `FinanceResponse` | `FinancesController.java:47–50` |
 | `POST /api/v1/public/finances/interest-rate` | `StepUpSIPRequest` → `InterestRateResponse` | `FinancesController.java:52–55` |
-| `POST /api/v1/public/finances/chits/monthly` | `ChitMonthlyRequest` → `ChitMonthlyResponse` | `FinancesController.java:58–61` |
+| `POST /api/v1/public/finances/chits/monthly` | `ChitMonthlyRequest` → `ChitMonthlyResponse`; one that cannot be worked out is a 400 with `refusal` (`ChitRefusal`: the reason, the field, the instalment, the most an amount may be; W-878). An amount finer than a paisa is still a sentence alone | `FinancesController.java:58–61` |
 
 ### Loan payments and comparisons
 
