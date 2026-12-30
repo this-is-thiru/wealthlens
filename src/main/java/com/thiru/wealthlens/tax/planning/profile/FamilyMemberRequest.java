@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.planning.profile;
 
+import com.thiru.wealthlens.shared.dto.NameLength;
 import com.thiru.wealthlens.tax.engine.input.FamilySnapshot;
 import com.thiru.wealthlens.tax.engine.rules.condition.DisabilitySeverity;
 import java.time.LocalDate;
@@ -10,7 +11,7 @@ import java.time.LocalDate;
  * @param pan left out or blank, the PAN on file stays (W-740)
  * @param removePan true to remove the PAN on file
  */
-public record FamilyMemberRequest(String name, FamilySnapshot.Relationship relationship, LocalDate dateOfBirth, Boolean dependant,
+public record FamilyMemberRequest(@NameLength String name, FamilySnapshot.Relationship relationship, LocalDate dateOfBirth, Boolean dependant,
         DisabilitySeverity disability, LocalDate dateOfDeath, Boolean multipleBirthAfterFirstChild, Boolean residentInIndia,
         String pan, Boolean removePan) implements ProfileReferenceRequest<FamilyMember> {
 

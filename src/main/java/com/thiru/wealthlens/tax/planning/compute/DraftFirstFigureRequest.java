@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
+import com.thiru.wealthlens.shared.dto.NameLength;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import java.time.LocalDate;
 
@@ -11,5 +12,5 @@ import java.time.LocalDate;
  * @param dueDate the day the return is due, as the person states it, since it is often extended; the computation says where the
  *     law gives another (W-628)
  */
-public record DraftFirstFigureRequest(String label, Money grossPay, LocalDate dueDate) {
+public record DraftFirstFigureRequest(@NameLength String label, Money grossPay, LocalDate dueDate) {
 }

@@ -45,6 +45,7 @@
 - **401** our message (a refresh token), or Spring's sign-in refusal as "The email or password is not correct"; **403** our message,
   or Spring's as "This account may not do this"; **404** "No route answers this path"; **405** "This route does not accept DELETE; it
   accepts GET"; **415** "This route does not read application/pdf; send application/json" (the route's concrete types).
+- **406** "This route does not answer in the format asked for; it answers in application/json" (the route's concrete types, W-907).
 - **429** `TooManyAttemptsException`, with `Retry-After`; **503** `ServiceUnavailableException`; **409** `TradeCollisionException`.
 - **500** anything else, answered "Something went wrong. Quote X-Request-Id … when you report it" and logged with its stack trace.
 - A refusal is logged at WARN: by its kind and code alone where it has one, such as `TradeRefusal NOT_ENOUGH_SHARES`, since its sentence can
@@ -55,6 +56,13 @@
   One warning keeps the stock: a scheme whose charge profile is missing (`ChargeEngine`), since that is what has to be added.
 - A failed database write is logged with its SQL state and the rule it broke, never the row: `logServerErrorDetail: false` on the data source
   (`application.yaml`, W-890).
+- A request refused before the route runs gives `refusal` (`RequestRefusal`, W-908): the `reason`, `FIELDS_NOT_VALID`, `BODY_MISSING` or
+  `BODY_NOT_READABLE`, and in `fields` each field or parameter to correct as a `FieldFault`: its name, its own `reason`, what it `needs` in
+  words, and the values `accepted` where it takes only some. It never holds what was sent. A list's filter of the wrong type is told the same way (W-905).
+- Text holding a zero character, which PostgreSQL cannot store, is a 400 naming the field (`web/ZeroCharacterGuard`, W-906). It reads every JSON body
+  and parameter; an uploaded file is not read there.
+- A `page` past the last one the database can count to, 10737418 at 200 rows a page, is a 400 (`web/PageNumberGuard`, W-907).
+- A name a person types for a person, taxpayer, family member, employer, landlord, lender or draft is at most 200 characters (`dto/NameLength`, W-909).
 - A list that cannot be narrowed as asked gives `refusal` (`FilterRefusal`, W-910): a `reason`, the `field` as the caller names it, and `accepted`, the
   values a field takes where it takes only some. It covers `from` and `to` (`DatePeriod`) and `queryFilters` (`QueryBuilder`).
 

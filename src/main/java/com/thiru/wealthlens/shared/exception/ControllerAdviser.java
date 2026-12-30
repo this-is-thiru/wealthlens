@@ -1,13 +1,14 @@
 package com.thiru.wealthlens.shared.exception;
 
+import com.thiru.wealthlens.shared.exception.RequestRefusal.Reason;
 import com.thiru.wealthlens.shared.web.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.extern.log4j.Log4j2;
@@ -22,6 +23,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -84,32 +86,39 @@ public class ControllerAdviser {
         if (ex.getCause() != null && ex.getCause().getCause() instanceof ExplainedRefusalException explained) {
             return handleExplainedRefusal(explained, request);
         }
-        String needed = unreadable(ex);
+        if (ex.getCause() != null && ex.getCause().getCause() instanceof BadRequestException refusal) {
+            return handleBadRequest(refusal, request);
+        }
+        Optional<FieldFault> fault = unreadableField(ex.getCause());
+        String needed = fault.map(field -> field.sentence("Field")).orElseGet(() -> unreadable(ex.getCause()));
+        RequestRefusal facts = fault.map(field -> RequestRefusal.of(List.of(field)))
+                .orElseGet(() -> RequestRefusal.of(ex.getCause() == null ? Reason.BODY_MISSING : Reason.BODY_NOT_READABLE));
         refused(needed);
-        return problem(HttpStatus.BAD_REQUEST.value(), needed + butWas(ex), request);
+        return problem(needed + butWas(ex), facts, request);
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ProblemDetail> handleMissingServletRequestParameterException(MissingServletRequestParameterException ex, HttpServletRequest request) {
         refused(ex);
         String message = "Required request parameter '" + ex.getParameterName() + "' is not present";
-        return problem(HttpStatus.BAD_REQUEST.value(), message, request);
+        return problem(message, missing(ex.getParameterName()), request);
     }
 
     /** A value that is not of its parameter's type is the caller's to correct, so the answer names what is accepted (W-263). */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ProblemDetail> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
         Class<?> type = ex.getParameter().nestedIfOptional().getNestedParameterType();
-        String needed = "Parameter '" + ex.getName() + "' must be " + accepted(type);
+        FieldFault fault = FieldFault.notOfType(ex.getName(), type);
+        String needed = fault.sentence("Parameter");
         refused(needed);
-        return problem(HttpStatus.BAD_REQUEST.value(), needed + butWas(ex.getValue()), request);
+        return problem(needed + butWas(ex.getValue()), RequestRefusal.of(List.of(fault)), request);
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)
     public ResponseEntity<ProblemDetail> handleMissingPart(MissingServletRequestPartException ex, HttpServletRequest request) {
         refused(ex);
         String message = "Required part '" + ex.getRequestPartName() + "' is not present";
-        return problem(HttpStatus.BAD_REQUEST.value(), message, request);
+        return problem(message, missing(ex.getRequestPartName()), request);
     }
 
     /** Told from the request and the route, not in Spring's words, and naming what the route does accept (W-388b). */
@@ -127,10 +136,21 @@ public class ControllerAdviser {
     public ResponseEntity<ProblemDetail> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
         refused(ex);
         String sent = ex.getContentType() == null ? "a body without a content type" : ex.getContentType().getType() + "/" + ex.getContentType().getSubtype();
-        String accepted = ex.getSupportedMediaTypes().stream().filter(MediaType::isConcrete).map(MediaType::toString).distinct()
-                .collect(Collectors.joining(" or "));
+        String accepted = concrete(ex.getSupportedMediaTypes());
         String message = "This route does not read " + sent + (accepted.isEmpty() ? "" : "; send " + accepted);
         return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), message, request);
+    }
+
+    /**
+     * An answer asked for in a format the route does not write (W-907): the caller's to change, so 406, not a 500. What was asked for is
+     * not repeated, since the header may be no format at all.
+     */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<ProblemDetail> handleNotAcceptable(HttpMediaTypeNotAcceptableException ex, HttpServletRequest request) {
+        String written = concrete(ex.getSupportedMediaTypes());
+        String message = "This route does not answer in the format asked for" + (written.isEmpty() ? "" : "; it answers in " + written);
+        refused(message);
+        return problem(HttpStatus.NOT_ACCEPTABLE.value(), message, request);
     }
 
     /** A file past {@code spring.servlet.multipart.max-file-size}: the caller's to fix, so 400, not a 500 (W-131d1). */
@@ -159,19 +179,24 @@ public class ControllerAdviser {
     }
 
     /**
-     * A body missing what its type requires (W-358d4): 400 naming each field, in field order, then each constraint on the whole
-     * body by its message; a refusal naming neither still answers 400, not a 500 (W-388b).
+     * A body missing what its type requires (W-358d4), or a list's filter of the wrong type (W-905): 400 naming each field, in field
+     * order, then each constraint on the whole body by its message; a refusal naming neither still answers 400, not a 500 (W-388b).
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleInvalidBody(MethodArgumentNotValidException ex, HttpServletRequest request) {
-        Stream<String> fields = ex.getBindingResult().getFieldErrors().stream()
-                .sorted(Comparator.comparing(FieldError::getField))
-                .map(error -> "field '" + error.getField() + "' " + error.getDefaultMessage());
-        Stream<String> wholeBody = ex.getBindingResult().getGlobalErrors().stream().map(ObjectError::getDefaultMessage);
-        String errors = Stream.concat(fields, wholeBody).collect(Collectors.joining("; "));
-        String message = errors.isEmpty() ? "The request body is not valid" : Character.toUpperCase(errors.charAt(0)) + errors.substring(1);
-        refused(message);
-        return problem(HttpStatus.BAD_REQUEST.value(), message, request);
+        List<FieldError> fields = ex.getBindingResult().getFieldErrors().stream().sorted(Comparator.comparing(FieldError::getField)).toList();
+        List<ObjectError> wholeBody = ex.getBindingResult().getGlobalErrors();
+        refused(invalid(fields, wholeBody, error -> ""));
+        String message = invalid(fields, wholeBody, error -> FieldFault.isOfAnotherType(error) ? butWas(error.getRejectedValue()) : "");
+        return problem(message, RequestRefusal.of(fields.stream().map(FieldFault::of).toList()), request);
+    }
+
+    /** @param sent what is said of the value sent, which the log leaves out */
+    private static String invalid(List<FieldError> fields, List<ObjectError> wholeBody, Function<FieldError, String> sent) {
+        String errors = Stream.concat(
+                fields.stream().map(error -> FieldFault.of(error).sentence(FieldFault.isOfAnotherType(error) ? "parameter" : "field") + sent.apply(error)),
+                wholeBody.stream().map(ObjectError::getDefaultMessage)).collect(Collectors.joining("; "));
+        return errors.isEmpty() ? "The request body is not valid" : Character.toUpperCase(errors.charAt(0)) + errors.substring(1);
     }
 
     /** Over a limit on attempts (W-358d2): 429, with how long to wait. */
@@ -248,31 +273,43 @@ public class ControllerAdviser {
         return ResponseEntity.status(status).body(problem);
     }
 
-    /** What the body needs, without the value sent: this sentence is logged too. */
-    private static String unreadable(HttpMessageNotReadableException ex) {
-        if (ex.getCause() == null) {
-            return "The request body is missing";
-        }
-        Throwable cause = ex.getCause();
-        if (cause.getCause() instanceof BadRequestException refusal) {
-            return refusal.getMessage();
-        }
-        if (cause instanceof UnrecognizedPropertyException unknown) {
-            return "Field '" + path(unknown) + "' is not one this request accepts";
-        }
-        if (cause instanceof InvalidFormatException format) {
-            return "Field '" + path(format) + "' must be " + accepted(format.getTargetType());
-        }
-        if (cause instanceof MismatchedInputException mismatch && mismatch.getTargetType() != null) {
-            return mismatch.getPath().isEmpty()
-                    ? "The request body must be a JSON " + (isList(mismatch.getTargetType()) ? "array" : "object")
-                    : "Field '" + path(mismatch) + "' must be " + accepted(mismatch.getTargetType());
-        }
-        if (cause instanceof StreamReadException malformed && malformed.getLocation() != null) {
-            return "The request body is not valid JSON (line " + malformed.getLocation().getLineNr() + ", column "
-                    + malformed.getLocation().getColumnNr() + ")";
-        }
-        return "The request body could not be read";
+    /** A request refused for what it holds: the sentence, and which fields to correct (W-908). */
+    private static ResponseEntity<ProblemDetail> problem(String message, RequestRefusal facts, HttpServletRequest request) {
+        ResponseEntity<ProblemDetail> answer = problem(HttpStatus.BAD_REQUEST.value(), message, request);
+        answer.getBody().setProperty("refusal", facts);
+        return answer;
+    }
+
+    private static RequestRefusal missing(String field) {
+        return RequestRefusal.of(List.of(FieldFault.of(field, FieldFault.Reason.MISSING, "is not present")));
+    }
+
+    private static String concrete(List<MediaType> types) {
+        return types.stream().filter(MediaType::isConcrete).map(MediaType::toString).distinct().collect(Collectors.joining(" or "));
+    }
+
+    /** The one field the body could not be read at, where it is one field's fault. */
+    private static Optional<FieldFault> unreadableField(Throwable cause) {
+        return switch (cause) {
+            case UnrecognizedPropertyException unknown -> Optional.of(
+                    FieldFault.of(path(unknown), FieldFault.Reason.FIELD_NOT_KNOWN, "is not one this request accepts"));
+            case InvalidFormatException format -> Optional.of(FieldFault.notOfType(path(format), format.getTargetType()));
+            case MismatchedInputException mismatch when mismatch.getTargetType() != null && !mismatch.getPath().isEmpty() ->
+                    Optional.of(FieldFault.notOfType(path(mismatch), mismatch.getTargetType()));
+            case null, default -> Optional.empty();
+        };
+    }
+
+    /** What the body needs where no one field is at fault. */
+    private static String unreadable(Throwable cause) {
+        return switch (cause) {
+            case null -> "The request body is missing";
+            case MismatchedInputException mismatch when mismatch.getTargetType() != null ->
+                    "The request body must be a JSON " + (isList(mismatch.getTargetType()) ? "array" : "object");
+            case StreamReadException malformed when malformed.getLocation() != null -> "The request body is not valid JSON (line "
+                    + malformed.getLocation().getLineNr() + ", column " + malformed.getLocation().getColumnNr() + ")";
+            default -> "The request body could not be read";
+        };
     }
 
     private static String butWas(HttpMessageNotReadableException ex) {
@@ -299,29 +336,6 @@ public class ControllerAdviser {
             }
         }
         return path.toString();
-    }
-
-    /** What a parameter of {@code type} accepts, in the caller's words; the formats are the ones the controllers bind. */
-    private static String accepted(Class<?> type) {
-        if (type.isEnum()) {
-            return "one of " + Arrays.toString(type.getEnumConstants());
-        }
-        if (type == double.class || type == Double.class) {
-            return "a number";
-        }
-        if (type == int.class) {
-            return "a whole number";
-        }
-        if (type == boolean.class) {
-            return "true or false";
-        }
-        if (type == LocalDate.class) {
-            return "a date as yyyy-MM-dd";
-        }
-        if (type == LocalDateTime.class) {
-            return "a date and time as yyyy-MM-dd'T'HH:mm:ss";
-        }
-        return "a " + type.getSimpleName();
     }
 
     /**

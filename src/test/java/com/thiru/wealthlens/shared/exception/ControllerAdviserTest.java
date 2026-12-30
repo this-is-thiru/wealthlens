@@ -27,10 +27,14 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.http.converter.json.ProblemDetailJacksonMixin;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
@@ -149,6 +153,22 @@ class ControllerAdviserTest {
             return "bound";
         }
 
+        /** A list's filter, bound whole from the parameters (W-905). */
+        @GetMapping("/filtered")
+        String filtered(Filter filter) {
+            return "filtered";
+        }
+
+        @GetMapping("/named")
+        String named(@RequestParam String name) {
+            return "named";
+        }
+
+        @GetMapping(value = "/sheet", produces = MediaType.APPLICATION_PDF_VALUE)
+        byte[] sheet() {
+            return new byte[0];
+        }
+
         @PostMapping("/upload")
         String upload(@RequestParam("file") MultipartFile file) {
             return "upload";
@@ -192,6 +212,9 @@ class ControllerAdviserTest {
     record Rule(String code, boolean perLot) {
     }
 
+    record Filter(Frequency frequency, @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, Boolean sold, Integer year) {
+    }
+
     record Order(double price, Frequency frequency, LocalDate tradeDate, List<Rule> rules) {
     }
 
@@ -202,10 +225,11 @@ class ControllerAdviserTest {
         return ex;
     }
 
-    /** Bound as the application binds a body: an unknown field and a null primitive are refused, not defaulted. */
+    /** Bound as the application binds a body: an unknown field and a null primitive are refused, not defaulted; an error's facts are its own members. */
     private static final JsonMapper STRICT = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+            .addMixIn(ProblemDetail.class, ProblemDetailJacksonMixin.class)
             .build();
 
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new Stub()).setControllerAdvice(new ControllerAdviser())
@@ -299,6 +323,69 @@ class ControllerAdviserTest {
     void handleTypeMismatch_whenEveryValueFits_isNotReached() throws Exception {
         mvc.perform(get("/bound?dryRun=false&billedThrough=2026-11-01&asOf=2026-11-11"
                 + "&recordedBefore=2026-11-01T10:15:30&frequency=QUARTERLY&offset=3")).andExpect(status().isOk());
+    }
+
+    @Test
+    void handleInvalidBody_whenAFilterIsOfTheWrongType_answers400NamingWhatItAccepts() throws Exception {
+        // When / Then — W-905: "Failed to convert value of type 'java.lang.String' to required type …" until then
+        expectRefusal("/filtered?frequency=WEEKLY", "Parameter 'frequency' must be one of [ANNUALLY, QUARTERLY], but was 'WEEKLY'");
+        expectRefusal("/filtered?from=31-12-2026", "Parameter 'from' must be a date as yyyy-MM-dd, but was '31-12-2026'");
+        expectRefusal("/filtered?sold=perhaps&year=soon",
+                "Parameter 'sold' must be true or false, but was 'perhaps'; parameter 'year' must be a whole number, but was 'soon'");
+    }
+
+    @Test
+    void handleInvalidBody_whenAFilterIsOfTheWrongType_logsWithoutTheValueSent() throws Exception {
+        try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
+            // When
+            mvc.perform(get("/filtered?from=hunter2")).andExpect(status().isBadRequest());
+
+            // Then
+            assertThat(logs.messages()).containsExactly("WARN Parameter 'from' must be a date as yyyy-MM-dd");
+        }
+    }
+
+    @Test
+    void refusal_whenAFieldOrParameterIsWrong_namesItWithItsCode() throws Exception {
+        // When / Then — W-908: one request for each way a field is found wrong before the route runs
+        expectFault(get("/filtered?frequency=WEEKLY"), "frequency", "VALUE_NOT_ACCEPTED")
+                .andExpect(jsonPath("$.refusal.fields[0].accepted[1]").value("QUARTERLY"))
+                .andExpect(jsonPath("$.refusal.fields[0].needs").value("must be one of [ANNUALLY, QUARTERLY]"));
+        expectFault(get("/bound?billedThrough=June"), "billedThrough", "WRONG_FORMAT");
+        expectFault(get("/named"), "name", "MISSING");
+        expectFault(multipart("/upload"), "file", "MISSING");
+        expectFault(json("/order", "{\"price\":\"abc\"}"), "price", "WRONG_FORMAT");
+        expectFault(json("/order", "{\"price\":1,\"nope\":1}"), "nope", "FIELD_NOT_KNOWN");
+        expectFault(json("/order", "{\"rules\":[{\"code\":\"STT\"}]}"), "rules[0].perLot", "WRONG_FORMAT");
+    }
+
+    @Test
+    void refusal_whenTheWholeBodyIsWrong_givesACodeAndNoField() throws Exception {
+        mvc.perform(post("/order").contentType(MediaType.APPLICATION_JSON)).andExpect(jsonPath("$.refusal.reason").value("BODY_MISSING"))
+                .andExpect(jsonPath("$.refusal.fields").isEmpty());
+        mvc.perform(json("/order", "{\"price\": }")).andExpect(jsonPath("$.refusal.reason").value("BODY_NOT_READABLE"));
+        mvc.perform(json("/order", "[]")).andExpect(jsonPath("$.refusal.reason").value("BODY_NOT_READABLE"));
+    }
+
+    private static MockHttpServletRequestBuilder json(String uri, String body) {
+        return post(uri).contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private ResultActions expectFault(RequestBuilder request, String field, String code) throws Exception {
+        return mvc.perform(request).andExpect(status().isBadRequest()).andExpect(jsonPath("$.refusal.reason").value("FIELDS_NOT_VALID"))
+                .andExpect(jsonPath("$.refusal.fields.length()").value(1)).andExpect(jsonPath("$.refusal.fields[0].field").value(field))
+                .andExpect(jsonPath("$.refusal.fields[0].reason").value(code));
+    }
+
+    @Test
+    void handleNotAcceptable_whenTheRouteDoesNotWriteTheFormat_answers406NamingWhatItWrites() throws Exception {
+        // Given — W-907: a 500 with a stack trace until then
+        try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
+            // When / Then
+            mvc.perform(get("/sheet").accept(MediaType.TEXT_XML)).andExpect(status().isNotAcceptable())
+                    .andExpect(jsonPath("$.detail").value("This route does not answer in the format asked for; it answers in application/pdf"));
+            assertThat(logs.errors()).isEmpty();
+        }
     }
 
     @Test
