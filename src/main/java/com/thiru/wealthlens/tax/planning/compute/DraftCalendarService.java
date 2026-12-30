@@ -70,7 +70,7 @@ public class DraftCalendarService {
             entries.add(new DraftCalendar.Entry(instalment.dueOn(), DraftCalendar.Kind.ADVANCE_TAX_INSTALMENT,
                     "ADV-INSTALMENTS", taxLaw.ruleName(inputs.taxYear(), "ADV-INSTALMENTS"), Optional.of(instalment.stillOwed()), Optional.of(instalment.paidByThen()),
                     Optional.empty(), costOfNotPaying(inputs, measuredAsOf, instalment.dueOn(), instalment.stillOwed(), baseOwed),
-                    Optional.empty()));
+                    Optional.empty(), Optional.empty()));
         }
         base.dues().advanceTax().reliefPaidBy().ifPresent(paidBy -> entries.add(reliefEntry(inputs, measuredAsOf, base, paidBy)));
         deductionEntries(inputs).forEach(entries::add);
@@ -86,7 +86,7 @@ public class DraftCalendarService {
                 .filter(room -> room.taxSaved().isGreaterThan(Money.ZERO))
                 .map(room -> new DraftCalendar.Entry(inputs.temporal().taxYearEnd(), DraftCalendar.Kind.DEDUCTION_PAID_BY,
                         room.rule(), taxLaw.ruleName(inputs.taxYear(), room.rule()), Optional.of(room.room()), Optional.of(room.counted()), Optional.empty(), room.taxSaved(),
-                        Optional.empty()))
+                        Optional.empty(), Optional.empty()))
                 .toList();
     }
 
@@ -102,7 +102,9 @@ public class DraftCalendarService {
                         due.regime() + due.withdraws().map(earlier -> " · withdraws " + earlier).orElse("")
                                 + due.form().map(form -> " · Form No. " + form).orElse(""),
                         taxLaw.regimeName(inputs.taxYear(), due.regime()), Optional.empty(),
-                        Optional.empty(), Optional.empty(), due.standingBill().minus(due.bill()), Optional.empty()))
+                        Optional.empty(), Optional.empty(), due.standingBill().minus(due.bill()), Optional.empty(),
+                        Optional.of(new DraftCalendar.RegimeChange(due.regime(), due.withdraws(),
+                                due.withdraws().map(earlier -> taxLaw.regimeName(inputs.taxYear(), earlier)), due.form()))))
                 .toList();
     }
 
@@ -114,7 +116,7 @@ public class DraftCalendarService {
         return new DraftCalendar.Entry(paidBy, DraftCalendar.Kind.DEFERMENT_RELIEF_PAID_BY, "INT-DEFERMENT",
                 taxLaw.ruleName(inputs.taxYear(), "INT-DEFERMENT"),
                 Optional.of(stillOwed), Optional.of(inputs.filing().advanceTaxPaidBy(paidBy)), Optional.empty(),
-                costOfNotPaying(inputs, measuredAsOf, paidBy, stillOwed, owed(base)), Optional.empty());
+                costOfNotPaying(inputs, measuredAsOf, paidBy, stillOwed, owed(base)), Optional.empty(), Optional.empty());
     }
 
     /**
@@ -135,7 +137,7 @@ public class DraftCalendarService {
         Optional<Money> payable = Optional.of(base.figures().finalAmount()).filter(amount -> amount.isGreaterThan(Money.ZERO));
         return new DraftCalendar.Entry(due, DraftCalendar.Kind.RETURN_DUE, "INT-LATE-RETURN",
                 taxLaw.ruleName(inputs.taxYear(), "INT-LATE-RETURN"), payable, Optional.empty(),
-                filing.furnishedOn(), cost.floorAtZero(), dueDateNotice(base));
+                filing.furnishedOn(), cost.floorAtZero(), dueDateNotice(base), Optional.empty());
     }
 
     /** What the computation says of a stated due date the law does not give (W-628). */

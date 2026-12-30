@@ -42,9 +42,21 @@ public record DraftCalendar(LocalDate asOf, LocalDate measuredAsOf, String regim
      * @param costOfMissing the interest and fees missing it adds, or added, or for a deduction the tax its room would save; nil
      *     where nothing is left to miss
      * @param note for the return, how the date stated differs from the law's (W-628); empty where it does not, and otherwise
+     * @param regimeChange for a change of regime, what {@code rule} joins in one text, each apart (W-900); empty for every other kind
      */
     public record Entry(LocalDate on, Kind kind, String rule, String plainName, Optional<Money> amountToPay, Optional<Money> paidByThen,
-            Optional<LocalDate> furnishedOn, Money costOfMissing, Optional<String> note) {
+            Optional<LocalDate> furnishedOn, Money costOfMissing, Optional<String> note, Optional<RegimeChange> regimeChange) {
+    }
+
+    /**
+     * A change of regime the person may still make.
+     *
+     * @param movesTo the regime moved to, by code; the entry's {@code plainName} names it
+     * @param withdraws the regime whose earlier choice the change withdraws, by code; empty where it opts out of the default
+     * @param withdrawsName what a page calls the regime withdrawn
+     * @param form the prescribed form's number, where the choice is made in one
+     */
+    public record RegimeChange(String movesTo, Optional<String> withdraws, Optional<String> withdrawsName, Optional<String> form) {
     }
 
     /** The kinds of entry (W-114 C1a, W-114a – W-114d). */

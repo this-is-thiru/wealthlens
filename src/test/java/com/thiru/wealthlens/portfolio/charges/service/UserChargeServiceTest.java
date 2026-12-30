@@ -17,6 +17,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.charges.dto.ChargeRecordRefusal;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeBasis;
@@ -34,6 +35,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -270,6 +272,8 @@ class UserChargeServiceTest {
         assertThatThrownBy(() -> service.findForTransaction(EMAIL, "txn-9"))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("txn-9");
+        assertThat(RefusalFacts.of(() -> service.findForTransaction(EMAIL, "txn-9")))
+                .isEqualTo(new ChargeRecordRefusal(ChargeRecordRefusal.Reason.NO_CHARGES_RECORDED));
     }
 
     @Test

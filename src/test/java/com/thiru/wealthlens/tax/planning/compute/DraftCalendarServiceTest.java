@@ -277,6 +277,10 @@ class DraftCalendarServiceTest {
         DraftCalendar.Entry election = entry(entries, DUE, DraftCalendar.Kind.REGIME_ELECTION);
         assertThat(election.rule()).isEqualTo("FIRST_SCHEDULE_RATES");
         assertThat(election.plainName()).isEqualTo("the old regime");
+        assertThat(election.regimeChange()).contains(new DraftCalendar.RegimeChange("FIRST_SCHEDULE_RATES", Optional.empty(), Optional.empty(),
+                Optional.empty()));
+        assertThat(entries).filteredOn(other -> other.kind() != DraftCalendar.Kind.REGIME_ELECTION)
+                .isNotEmpty().allMatch(other -> other.regimeChange().isEmpty());
         assertThat(election.amountToPay()).isEmpty();
         assertThat(election.costOfMissing()).isEqualTo(Money.of("7800"));
     }
@@ -307,6 +311,8 @@ class DraftCalendarServiceTest {
 
         // Then — RegimeElectionTest: 2,80,800 against 1,09,200
         assertThat(election.rule()).isEqualTo("NEW_TAX_REGIME · withdraws FIRST_SCHEDULE_RATES");
+        assertThat(election.regimeChange()).contains(new DraftCalendar.RegimeChange("NEW_TAX_REGIME", Optional.of("FIRST_SCHEDULE_RATES"),
+                Optional.of("the old regime"), Optional.empty()));
         assertThat(election.costOfMissing()).isEqualTo(Money.of("171600"));
     }
 

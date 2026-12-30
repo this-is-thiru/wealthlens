@@ -12,12 +12,15 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardClash;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeInstrumentEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasesRegistered;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -100,6 +103,8 @@ class ChargeInstrumentResolverTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("first")
                 .hasMessageContaining("second");
+        assertThat(RefusalFacts.of(() -> resolver.resolve(trade()))).isEqualTo(new RateCardRefusal(RateCardRefusal.Reason.DAYS_OVERLAP, Optional.of(STOCK_CODE), List.of(),
+                List.of(new RateCardClash("first", "second"))));
     }
 
     @Test

@@ -1,11 +1,11 @@
 package com.thiru.wealthlens.portfolio.charges.engine;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeInstrumentEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasesRegistered;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -13,7 +13,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Component;
@@ -98,9 +97,9 @@ public class ChargeInstrumentResolver {
                 .toList();
 
         if (newest.size() > 1) {
-            String ids = newest.stream().map(ChargeInstrumentEntity::getId).collect(Collectors.joining(", "));
-            throw new BadRequestException("More than one instrument profile is in force for "
-                    + key.stockCode() + " on " + key.transactionDate() + ": " + ids
+            List<String> ids = newest.stream().map(ChargeInstrumentEntity::getId).toList();
+            throw RateCardRefusal.ofAlike(Optional.of(key.stockCode()), ids, "More than one instrument profile is in force for "
+                    + key.stockCode() + " on " + key.transactionDate() + ": " + String.join(", ", ids)
                     + ". Close one of their validity windows.");
         }
         return Optional.of(newest.getFirst());

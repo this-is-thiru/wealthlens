@@ -9,6 +9,12 @@ import com.thiru.wealthlens.portfolio.importing.service.parser.model.SheetRow;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioQueryService;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
+import com.thiru.wealthlens.shared.dto.EntityExportRequest;
+import com.thiru.wealthlens.shared.dto.ExportRefusal;
+import com.thiru.wealthlens.shared.dto.ExportRefusal.Reason;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.entity.query.QueryFilter;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
@@ -46,5 +52,41 @@ class EntityExportServiceTest {
         assertThat(trade.getOrderId()).isEqualTo("ORDER_ID");
         assertThat(trade.getOrderExecutionDateTime()).isEqualTo(LocalDateTime.of(2026, 6, 10, 10, 0, 0));
         assertThat(trade.getTimezoneId()).isEqualTo("Asia/Kolkata");
+    }
+
+    @Test
+    void export_whenTheListIsMissingOrUnknown_givesTheListsThereAre() {
+        // Given
+        List<String> lists = List.of("assets", "transactions", "holding-entries", "transactions-template");
+
+        // When / Then
+        assertThat(refusalOf(null, List.of(), List.of())).isEqualTo(new ExportRefusal(Reason.LIST_MISSING, List.of(), lists));
+        assertThat(refusalOf("shares", List.of(), List.of())).isEqualTo(new ExportRefusal(Reason.LIST_NOT_KNOWN, List.of("shares"), lists));
+    }
+
+    @Test
+    void export_whenAColumnIsUnknown_givesItAndTheColumnsThereAre() {
+        // When
+        ExportRefusal refusal = (ExportRefusal) refusalOf("transactions-template", List.of("stockCode", "colour"), List.of());
+
+        // Then
+        assertThat(refusal.reason()).isEqualTo(Reason.COLUMN_NOT_KNOWN);
+        assertThat(refusal.unknown()).containsExactly("colour");
+        assertThat(refusal.accepted()).contains("stockCode").doesNotContain("colour");
+    }
+
+    @Test
+    void export_whenHoldingEntriesAreFiltered_saysTheyTakeNoFilters() {
+        // When / Then
+        assertThat(refusalOf("holding-entries", List.of(), List.of(new QueryFilter())))
+                .isEqualTo(new ExportRefusal(Reason.FILTERS_NOT_TAKEN, List.of(), List.of()));
+    }
+
+    private Object refusalOf(String list, List<String> columns, List<QueryFilter> filters) {
+        EntityExportRequest request = new EntityExportRequest();
+        request.setEntityName(list);
+        request.setSelectedColumns(columns);
+        request.setQueryFilters(filters);
+        return RefusalFacts.of(() -> service.export(UserMail.from("owner@example.com"), request));
     }
 }

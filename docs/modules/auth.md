@@ -61,7 +61,7 @@ server, configured here.
 | 30 calls from one client to `/api/v1/public/auth/**` within 15 minutes | 429 with `Retry-After` | `SignInAttempts.java:31` – `:40`; `config/SignInLimitInterceptor.java:25` – `:33` |
 | An admin's route names an email nobody has (`{email}` in its path; the erasure record excepted) | 400 "No account is registered with this email", `refusal.reason` `NO_SUCH_ACCOUNT` (W-873) | `config/NamedAccountInterceptor.java` |
 | A notice version that is not current, at registration | 400, checked first | `AuthService.java:47` |
-| A taken or held address, at registration | 400 `This email cannot be registered`, the same for both | `AuthService.java:49` – `:51` |
+| A taken or held address, at registration | 400 `This email cannot be registered`, with `refusal.reason` `EMAIL_NOT_ACCEPTED` (W-903); both the same for either | `AuthService.java:49` – `:51` |
 | A password of fewer than 15 or more than 64 characters (Unicode code points), at registration or as `newPassword` | 400 "Field 'password' must be from 15 to 64 characters long" (or `newPassword`); NIST SP 800-63B Sec. 3.1.1.2 items 1, 2, 4 (W-380f). Sign-in and the current password are not checked | `dto/AcceptablePasswordValidator.java:20`; `dto/AcceptablePassword.java` |
 | A refresh token that is unknown, spent, ended or expired | 401 `The refresh token is not valid; sign in again`, the same for each | `service/RefreshTokens.java:58` – `:74`, `:99` – `:101` |
 | No refresh token | 400 `refresh_token is required` | `dto/RefreshRequest.java:8` – `:12` |

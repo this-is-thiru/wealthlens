@@ -1,11 +1,11 @@
 package com.thiru.wealthlens.portfolio.charges.engine;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.portfolio.charges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -13,7 +13,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Component;
@@ -152,11 +151,9 @@ public class ChargeScheduleResolver {
                 .toList();
 
         if (newest.size() > 1) {
-            String codes = newest.stream()
-                    .map(ChargeScheduleEntity::getScheduleCode)
-                    .collect(Collectors.joining(", "));
-            throw new BadRequestException("More than one charge schedule is equally specific for "
-                    + whose + " on " + context.transactionDate() + ": " + codes
+            List<String> codes = newest.stream().map(ChargeScheduleEntity::getScheduleCode).toList();
+            throw RateCardRefusal.ofAlike(Optional.empty(), codes, "More than one charge schedule is equally specific for "
+                    + whose + " on " + context.transactionDate() + ": " + String.join(", ", codes)
                     + ". Close one of their validity windows.");
         }
         return newest.getFirst();

@@ -13,6 +13,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardClash;
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeBasis;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
@@ -25,6 +27,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.testsupport.LogCapture;
+import com.thiru.wealthlens.testsupport.RefusalFacts;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -161,6 +164,8 @@ class ChargeScheduleResolverTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("FIRST")
                 .hasMessageContaining("SECOND");
+        assertThat(RefusalFacts.of(() -> resolver.resolve(trade()))).isEqualTo(new RateCardRefusal(RateCardRefusal.Reason.DAYS_OVERLAP, Optional.empty(), List.of(),
+                List.of(new RateCardClash("FIRST", "SECOND"))));
     }
 
     @Test
@@ -353,6 +358,8 @@ class ChargeScheduleResolverTest {
                 .hasMessageContaining("statutory")
                 .hasMessageContaining("FIRST")
                 .hasMessageContaining("SECOND");
+        assertThat(RefusalFacts.of(() -> resolver.resolveStatutory(trade()))).isEqualTo(new RateCardRefusal(RateCardRefusal.Reason.DAYS_OVERLAP, Optional.empty(), List.of(),
+                List.of(new RateCardClash("FIRST", "SECOND"))));
     }
 
     @Test

@@ -76,13 +76,13 @@ Every admin route also carries `@PreAuthorize("hasRole('SUPER_USER')")` on top o
 | A rule with a rate and a flat amount and no aggregator, at pricing | "Charge rule … declares both a rate and a flat amount but no aggregator, …" | `engine/ChargeEngine.java:380` – `:386` |
 | The broker's card and the statutory card both declare a code | "Charge code … is declared on both the broker's card … and the statutory card …" | `ChargeEngine.java:277` – `:283` |
 | A derived rule ordered before a base line from another source | "Charge rule … (order …) taxes …, which is priced after it …" | `ChargeEngine.java:237` – `:253` |
-| Two cards equally specific with the same start date; two instrument profiles with the same start date | "More than one charge schedule is equally specific for …" / "More than one instrument profile is in force for …" | `ChargeScheduleResolver.mostRecent`; `engine/ChargeInstrumentResolver.java:74` – `:79` |
+| Two cards equally specific with the same start date; two instrument profiles with the same start date | "More than one charge schedule is equally specific for …" / "More than one instrument profile is in force for …"; `refusal` is a `RateCardRefusal` `DAYS_OVERLAP` with each two that clash, and for profiles the stock's code (W-904) | `ChargeScheduleResolver.mostRecent`; `engine/ChargeInstrumentResolver.java:74` – `:79` |
 | A negative rule amount; an expression that will not parse, will not evaluate, or gives a negative amount | "Charge rule … has a negative …. A charge cannot pay the user."; "Invalid charge expression: …"; "Could not evaluate …"; "Charge expression produced a negative amount: …" | `engine/ChargeAmounts.java:25` – `:31`; `engine/ChargeFormulaEvaluator.java:60` – `:63`, `:112` – `:133` |
 | Publish: any card defect, all listed at once | "Charge schedule … is invalid: …; …" | `service/ChargeScheduleValidator.java:66` – `:78` (§5) |
 | Publish: a card starting on or before the open card it would replace | "Charge schedule … starts on …, which is not after the open schedule …" | `ChargeScheduleService.java:138` – `:144` |
 | Read or close an unknown card; close before its start | "No charge schedule with code …"; "Cannot close charge schedule … on …: that end date precedes its start date of …" | `ChargeScheduleService.java:83` – `:95` |
 | History with one date bound, or `from` after `to` | "A date range needs both from and to, or neither"; "Date range starts after it ends: … is after …" | `UserChargeService.java:79` – `:84` |
-| A contract note for a trade with no row | "No charges recorded for transaction …" | `UserChargeService.java:112` – `:116` |
+| A contract note for a trade with no row | "No charges recorded for transaction …", with `refusal.reason` `NO_CHARGES_RECORDED` (`ChargeRecordRefusal`, W-901) | `UserChargeService.java:112` – `:116` |
 | Register an account with no broker, demat id or frequency | the field named (W-358d4) | `dto/request/ChargeAccountRequest.java:17` – `:18` |
 | A caller without `SUPER_USER` on an admin route | 403 | the zone; the `@PreAuthorize` above |
 
