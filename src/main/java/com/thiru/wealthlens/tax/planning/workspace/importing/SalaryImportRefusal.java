@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.workspace.importing;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Collection;
 import java.util.List;
 
@@ -9,7 +10,7 @@ import java.util.List;
  *
  * @param rows the sheet's rows in the way, in order, as the spreadsheet numbers them; empty where the reason is the whole sheet's
  */
-public record SalaryImportRefusal(Reason reason, List<Integer> rows) {
+public record SalaryImportRefusal(Reason reason, List<Integer> rows) implements RefusalFacts {
 
     /** What stands in the way. */
     public enum Reason {

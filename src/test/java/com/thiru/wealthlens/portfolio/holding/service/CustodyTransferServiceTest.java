@@ -812,7 +812,7 @@ class CustodyTransferServiceTest {
     }
 
     private static void assertRefused(EntryRefusalReason expected, ThrowingCallable entry) {
-        assertThatThrownBy(entry).extracting("facts").isEqualTo(new EntryRefusal(expected, List.of()));
+        assertThatThrownBy(entry).extracting("facts").isEqualTo(new EntryRefusal(expected, List.of(), List.of()));
     }
 
     private static CustodyTransferRequest moved(BrokerName toBroker, AssetType assetType, String stockCode, double quantity,

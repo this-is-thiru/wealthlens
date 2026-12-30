@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.trade.dto;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -10,7 +11,7 @@ import java.util.List;
  * Why a year's intraday profit cannot be worked out, as facts beside the sentence (W-911). The sentence names the first trade; this
  * names every one, so they can be corrected together.
  */
-public record IntradayChargesRefusal(Reason reason, List<UnpricedTrade> trades) {
+public record IntradayChargesRefusal(Reason reason, List<UnpricedTrade> trades) implements RefusalFacts {
 
     public IntradayChargesRefusal {
         trades = List.copyOf(trades);

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.profile;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Optional;
 
 /**
@@ -8,7 +9,7 @@ import java.util.Optional;
  *
  * @param field the request's field to correct (W-889); empty where the reason is not one field's
  */
-public record ProfileRefusal(Reason reason, Optional<String> field) {
+public record ProfileRefusal(Reason reason, Optional<String> field) implements RefusalFacts {
 
     /** What is on file already or is not, or what the form left out or got wrong. */
     public enum Reason {
@@ -28,7 +29,19 @@ public record ProfileRefusal(Reason reason, Optional<String> field) {
         /** A PAN is sent with the request to remove it. */
         PAN_SENT_WITH_REMOVAL,
         /** The bank account's number shows more than its last four digits, or is not masked as asked. */
-        ACCOUNT_NUMBER_NOT_MASKED
+        ACCOUNT_NUMBER_NOT_MASKED,
+        /** There is none, or it is another account's or is being erased; which is not said (W-898). */
+        NO_SUCH_PROFILE,
+        /** The taxpayer has no such family member, employer, landlord, lender or bank account (W-898). */
+        NO_SUCH_RECORD
+    }
+
+    static ExplainedRefusalException noSuchProfile() {
+        return of(Reason.NO_SUCH_PROFILE, "This account holds no such profile");
+    }
+
+    public static ExplainedRefusalException noSuchRecord() {
+        return of(Reason.NO_SUCH_RECORD, "This profile holds no such record");
     }
 
     static ExplainedRefusalException of(Reason reason, String message) {

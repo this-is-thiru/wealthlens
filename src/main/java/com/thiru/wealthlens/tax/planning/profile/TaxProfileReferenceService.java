@@ -156,7 +156,7 @@ public class TaxProfileReferenceService {
         taxProfileService.owned(email, profileId);
         T stored = repository.findById(id)
                 .filter(record -> profileId.equals(record.getProfileId()))
-                .orElseThrow(() -> new BadRequestException("This profile holds no such record"));
+                .orElseThrow(ProfileRefusal::noSuchRecord);
         return save(request.applyTo(stored), repository);
     }
 

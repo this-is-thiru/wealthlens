@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.calculator.chit;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import com.thiru.wealthlens.shared.util.money.RupeeAmount;
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -12,7 +13,7 @@ import java.util.Optional;
  * @param instalment the instalment's number, where one is the reason
  * @param atMost the most the amount may be, where an amount is the reason
  */
-public record ChitRefusal(Reason reason, String field, Optional<Integer> instalment, Optional<BigDecimal> atMost) {
+public record ChitRefusal(Reason reason, String field, Optional<Integer> instalment, Optional<BigDecimal> atMost) implements RefusalFacts {
 
     /** What does not fit. */
     public enum Reason {

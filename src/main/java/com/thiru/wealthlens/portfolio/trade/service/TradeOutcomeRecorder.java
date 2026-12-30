@@ -71,7 +71,7 @@ public class TradeOutcomeRecorder {
         List<TradeOutcomeContext> rows = SaleApportionment.rows(userMail.getEmail(), sell, sellTransactionId, lots,
                 sellComputation, lotFacts(userMail));
         if (rows.isEmpty()) {
-            log.warn("A V2 sell of {} matched no quantity; no trade outcome recorded", sell.getStockCode());
+            log.warn("The sale {} matched no quantity; no trade outcome recorded", sellTransactionId);
             return rows;
         }
         rows.forEach(row -> {

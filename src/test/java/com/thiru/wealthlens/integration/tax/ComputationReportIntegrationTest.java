@@ -112,8 +112,10 @@ class ComputationReportIntegrationTest extends AbstractIntegrationTest {
     @Test
     void report_whenAnotherAccountAsks_expected400() {
         // When / Then
-        assertThat(call(HttpMethod.GET, OTHER, "/computations/" + receipt + "/report", null, String.class, null)
-                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        ResponseEntity<String> anothers = call(HttpMethod.GET, OTHER, "/computations/" + receipt + "/report", null, String.class, null);
+        ResponseEntity<String> absent = call(HttpMethod.GET, OWNER, "/computations/none/report", null, String.class, null);
+        assertThat(anothers.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(List.of(anothers.getBody(), absent.getBody())).allMatch(body -> body.contains("\"reason\":\"NO_SUCH_COMPUTATION\""));
     }
 
     @Test

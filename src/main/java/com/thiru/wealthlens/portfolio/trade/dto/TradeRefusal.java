@@ -1,9 +1,12 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionApplyRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -17,7 +20,7 @@ import java.util.Optional;
  * @param openingDate the day of the opening position that already counts the trade's shares (W-887)
  */
 public record TradeRefusal(TradeRefusalReason reason, Optional<String> field, List<String> acceptedExchanges, Optional<Shortage> shortage,
-        Optional<LocalDate> openingDate) {
+        Optional<LocalDate> openingDate) implements RefusalFacts {
 
     /**
      * @param missingFrom the first day of the dates no file covers, whose trades may be the shares missing; empty when none are missing
@@ -58,7 +61,15 @@ public record TradeRefusal(TradeRefusalReason reason, Optional<String> field, Li
             case TradeRefusal refusal -> refusal.reason();
             case InstrumentRefusal refusal -> ofInstrument(refusal.reason());
             case CorporateActionApplyRefusal _ -> TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED;
+            case EntryRefusal refusal -> ofEntry(refusal.reason());
             case null, default -> TradeRefusalReason.OTHER;
+        };
+    }
+
+    private static TradeRefusalReason ofEntry(EntryRefusalReason reason) {
+        return switch (reason) {
+            case SHARES_GIVEN_OR_MOVED, RECORDED_IN_FIRST_FLOW, HISTORY_NOT_REPLAYED, SALE_SHORT_OF_SHARES -> TradeRefusalReason.HOLDING_NOT_REBUILT;
+            default -> TradeRefusalReason.OTHER;
         };
     }
 

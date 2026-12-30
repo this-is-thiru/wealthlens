@@ -214,7 +214,8 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
         assertThat(deleted.getStatusCode()).as(deleted.getBody()).isEqualTo(HttpStatus.OK);
         assertThat(call(HttpMethod.GET, OWNER, path, null).getBody()).isEqualTo("[]");
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(again.getBody()).contains("This profile holds no such record");
+        assertThat(again.getBody()).contains("This profile holds no such record", "\"reason\":\"NO_SUCH_RECORD\"");
+        assertThat(byAnother.getBody()).contains("\"reason\":\"NO_SUCH_PROFILE\"");
     }
 
     static Stream<Arguments> referencesHoldingAPan() {

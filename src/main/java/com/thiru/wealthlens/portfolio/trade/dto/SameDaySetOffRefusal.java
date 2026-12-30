@@ -1,9 +1,10 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 
 /** Why a recorded day's buys and sales were not set off against each other, as facts beside the sentence (W-886). */
-public record SameDaySetOffRefusal(Reason reason) {
+public record SameDaySetOffRefusal(Reason reason) implements RefusalFacts {
 
     /** What stands in the way; a holding that cannot be worked out again gives an {@code EntryRefusal} instead. */
     public enum Reason {

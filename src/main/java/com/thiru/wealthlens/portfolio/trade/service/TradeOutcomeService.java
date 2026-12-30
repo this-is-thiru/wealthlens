@@ -24,14 +24,14 @@ public class TradeOutcomeService {
     public void saveTradeOutcome(TradeOutcomeContext context) {
         TradeOutcomeEntity entity = TJsonMapper.copy(context, TradeOutcomeEntity.class);
         tradeOutcomeRepository.save(entity);
-        log.info("Saved trade outcome for email: {}, stockCode: {}", context.getEmail(), context.getStockCode());
+        log.info("Saved trade outcome {}", entity.getId());
     }
 
     public void saveTradeOutcome(UserMail userMail, TradeOutcomeContext context) {
         TradeOutcomeEntity entity = TJsonMapper.copy(context, TradeOutcomeEntity.class);
         entity.setEmail(userMail.getEmail());
         tradeOutcomeRepository.save(entity);
-        log.info("Saved trade outcome for email: {}, stockCode: {}", userMail.getEmail(), context.getStockCode());
+        log.info("Saved trade outcome {}", entity.getId());
     }
 
     /**

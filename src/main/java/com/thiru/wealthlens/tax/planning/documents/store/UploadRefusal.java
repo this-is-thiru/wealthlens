@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.documents.store;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.planning.documents.ingest.DocumentType;
 import java.util.Optional;
@@ -11,7 +12,7 @@ import java.util.Optional;
  * @param mostBytes the largest file taken, where this one is larger
  * @param mostPages the most pages taken, where this document has more
  */
-public record UploadRefusal(Reason reason, Optional<Long> mostBytes, Optional<Integer> mostPages) {
+public record UploadRefusal(Reason reason, Optional<Long> mostBytes, Optional<Integer> mostPages) implements RefusalFacts {
 
     /** What is wrong with the file, or with what it was sent as. */
     public enum Reason {

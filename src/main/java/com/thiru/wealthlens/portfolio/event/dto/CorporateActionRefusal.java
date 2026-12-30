@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.event.dto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionUseResponse.IsinPutOnFile;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionRefusalReason;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.List;
 
 /**
@@ -13,7 +14,7 @@ import java.util.List;
  * @param otherActionIds the events that have its type and day, or its order number, when they are the reason, else empty
  */
 public record CorporateActionRefusal(CorporateActionRefusalReason reason, List<String> fields, List<IsinPutOnFile> isins,
-        List<String> otherActionIds) {
+        List<String> otherActionIds) implements RefusalFacts {
 
     public CorporateActionRefusal {
         fields = List.copyOf(fields);

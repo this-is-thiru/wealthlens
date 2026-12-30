@@ -54,7 +54,6 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class DocumentService {
 
-    private static final String NO_SUCH_DOCUMENT = "This account holds no such document";
     /** The facts that mark the PAN a document is for: an employee's on a certificate, the assessee's on a statement (W-455b). */
     private static final Set<String> DOCUMENT_PAN = Set.of("EMPLOYEE_PAN", "ASSESSEE_PAN");
 
@@ -158,11 +157,11 @@ public class DocumentService {
     }
 
     StoredDocument owned(String email, String documentId) {
-        StoredDocument document = documents.findById(documentId).orElseThrow(() -> new BadRequestException(NO_SUCH_DOCUMENT));
+        StoredDocument document = documents.findById(documentId).orElseThrow(DocumentRefusal::noSuchDocument);
         try {
             profiles.owned(email, document.getProfileId());
         } catch (BadRequestException notTheCallers) {
-            throw new BadRequestException(NO_SUCH_DOCUMENT);
+            throw DocumentRefusal.noSuchDocument();
         }
         return document;
     }

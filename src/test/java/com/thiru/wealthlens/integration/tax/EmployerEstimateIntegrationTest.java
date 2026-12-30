@@ -126,6 +126,9 @@ class EmployerEstimateIntegrationTest extends AbstractIntegrationTest {
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(JSON.readTree(refused.getBody()).at("/detail").asString())
                 .isEqualTo("asOf must fall in the draft's tax year, 2026-04-01 to 2027-03-31");
+        assertThat(JSON.readTree(refused.getBody()).at("/refusal/reason").asString()).isEqualTo("DAY_OUTSIDE_TAX_YEAR");
+        assertThat(JSON.readTree(refused.getBody()).at("/refusal/firstDay").asString()).isEqualTo("2026-04-01");
+        assertThat(JSON.readTree(refused.getBody()).at("/refusal/lastDay").asString()).isEqualTo("2027-03-31");
     }
 
     @Test

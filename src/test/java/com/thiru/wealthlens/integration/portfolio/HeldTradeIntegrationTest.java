@@ -48,7 +48,10 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
@@ -58,6 +61,7 @@ import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
  * workbooks are Zerodha's layout, as {@link BrokerImportIntegrationTest} builds them, with made-up ISINs and ids. The margin is the
  * owner's 0.05 (C17): 100.50 entered by hand and 100.45 in the file are one trade; 100.44 is another.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
     private static final String USER = "held-trade@example.com";
@@ -86,7 +90,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void importTrades_whenARowResemblesATradeEnteredByHand_holdsItAndRecordsTheRest() {
+    void importTrades_whenARowResemblesATradeEnteredByHand_holdsItAndRecordsTheRest(CapturedOutput output) {
         // Given — 100.50 by hand; the file writes 100.45, 0.05 apart
         String byHand = enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         byte[] file = tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), beta("2025-05-02", "buy", 3, 50, "T2"));
@@ -105,6 +109,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
             assertThat(row.getFileRow()).isEqualTo(16);
             assertThat(row.getReason()).contains(byHand).contains("100.5");
         });
+        assertThat(output.getAll()).contains("BROKER_IMPORT trade held: RESEMBLES_RECORDED " + held.getFirst().getId())
+                .doesNotContain("Resembles your", "ACME");
         DocumentContext page = JsonPath.parse(send("GET", USER, "/api/v1/me/portfolio/pending-trades", null).statusCode(200).body());
         assertThat(page.<List<Object>>read("$.content[*].id")).containsExactly(held.getFirst().getId());
         assertThat(page.read("$.content[0].status", String.class)).isEqualTo("PENDING");

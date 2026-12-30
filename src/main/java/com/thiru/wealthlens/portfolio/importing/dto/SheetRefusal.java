@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.importing.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,7 +13,7 @@ import java.util.Optional;
  * @param accepted the words the cell may hold, where it holds another or none
  * @param trade what the refused trade's own refusal says, where the trade was read and then refused
  */
-public record SheetRefusal(Reason reason, Optional<Integer> row, Optional<String> column, List<String> accepted, Optional<Object> trade) {
+public record SheetRefusal(Reason reason, Optional<Integer> row, Optional<String> column, List<String> accepted, Optional<Object> trade) implements RefusalFacts {
 
     /** What is wrong. */
     public enum Reason {

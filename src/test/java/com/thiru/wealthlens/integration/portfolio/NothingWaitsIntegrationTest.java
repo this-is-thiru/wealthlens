@@ -123,6 +123,11 @@ class NothingWaitsIntegrationTest extends AbstractIntegrationTest {
         assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(400);
         assertThat(refused.getBody()).contains("STOCK_SPLIT with record date 2024-02-01 is already applied")
                 .contains("a trade on 2024-01-15 recorded now would miss it");
+        JsonNode refusal = JSON.readTree(refused.getBody()).get("refusal");
+        assertThat(refusal.get("reason").asString()).isEqualTo("RECORDED_IN_FIRST_FLOW");
+        assertThat(refusal.get("events").size()).isOne();
+        assertThat(refusal.at("/events/0/type").asString()).isEqualTo("STOCK_SPLIT");
+        assertThat(refusal.at("/events/0/recordDate").asString()).isEqualTo("2024-02-01");
         assertThat(held(ownHolderId(EMAIL))).isEqualTo(20.0);
         assertThat(transactionRepository.findByEmail(EMAIL)).hasSize(1);
     }

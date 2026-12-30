@@ -104,7 +104,7 @@ class BrokerCreditImportTest {
 
         // When / Then
         assertThat(RefusalFacts.of(() -> creditImport.recordUnderLock(UserMail.from("credit@example.com"), "file.xlsx", rows)))
-                .isEqualTo(new EntryRefusal(EntryRefusalReason.CORPORATE_ACTION_DUE, List.of()));
+                .isEqualTo(new EntryRefusal(EntryRefusalReason.CORPORATE_ACTION_DUE, List.of(), List.of()));
     }
 
     private List<BrokerCreditImport.CreditRow> rows() {

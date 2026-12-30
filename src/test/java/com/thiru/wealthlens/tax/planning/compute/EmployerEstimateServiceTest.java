@@ -173,7 +173,9 @@ class EmployerEstimateServiceTest {
         // When / Then
         assertThatThrownBy(() -> service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2027-04-01"))))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("asOf must fall in the draft's tax year, 2026-04-01 to 2027-03-31");
+                .hasMessage("asOf must fall in the draft's tax year, 2026-04-01 to 2027-03-31")
+                .extracting("facts").isEqualTo(new EstimateRefusal(EstimateRefusal.Reason.DAY_OUTSIDE_TAX_YEAR,
+                        Optional.of(LocalDate.of(2026, 4, 1)), Optional.of(LocalDate.of(2027, 3, 31))));
         verifyNoInteractions(taxCalculator);
     }
 
@@ -186,7 +188,8 @@ class EmployerEstimateServiceTest {
         // When / Then — today, 4-12-2026, is in the year; the draft has no employment
         assertThatThrownBy(() -> service.estimate(EMAIL, "d-1", "employment-0", Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("The draft has no employment employment-0");
+                .hasMessage("The draft has no employment employment-0")
+                .extracting("facts").isEqualTo(new EstimateRefusal(EstimateRefusal.Reason.NO_SUCH_EMPLOYMENT, Optional.empty(), Optional.empty()));
         verifyNoInteractions(taxCalculator);
     }
 

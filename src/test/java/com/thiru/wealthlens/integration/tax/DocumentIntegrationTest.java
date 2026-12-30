@@ -336,6 +336,7 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(stranger.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(stranger.getBody()).contains("This account holds no such document");
         assertThat(absent.getBody()).contains("This account holds no such document");
+        assertThat(List.of(stranger.getBody(), absent.getBody())).allMatch(body -> body.contains("\"reason\":\"NO_SUCH_DOCUMENT\""));
     }
 
     @Test

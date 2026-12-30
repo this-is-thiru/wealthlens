@@ -48,8 +48,7 @@ public class HoldingCorrectionService {
         correction.setRealisedGainBefore(new LinkedHashMap<>(draft.realisedGainBefore()));
         correction.setRealisedGainAfter(new LinkedHashMap<>(draft.realisedGainAfter()));
         holdingCorrectionRepository.save(correction);
-        log.info("Holding correction recorded for {} at {}: quantity {} to {}", draft.stockCode(), draft.brokerName(),
-                draft.quantityBefore(), draft.quantityAfter());
+        log.info("Recorded holding correction {}", correction.getId());
         // W-540d4: a tax draft computed from the old figures must say so until it is computed again; nothing is published for
         // a rebuild whose replay changed no year's sales. A sale's dates or charges can change its tax and leave the gain (W-619).
         List<String> changedYears = changedYears(draft);

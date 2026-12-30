@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Optional;
 
 /**
@@ -9,7 +10,7 @@ import java.util.Optional;
  * @param answerFirst the waiting trade to answer before this one; empty for the other reasons
  * @param mostShares the shares the sale tendered, where more were said to be accepted; else empty
  */
-public record PendingAnswerRefusal(Reason reason, Optional<String> answerFirst, Optional<Double> mostShares) {
+public record PendingAnswerRefusal(Reason reason, Optional<String> answerFirst, Optional<Double> mostShares) implements RefusalFacts {
 
     /** What does not fit. */
     public enum Reason {

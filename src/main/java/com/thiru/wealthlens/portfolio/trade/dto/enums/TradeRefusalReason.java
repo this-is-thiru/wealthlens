@@ -36,6 +36,8 @@ public enum TradeRefusalReason {
     ISIN_DIFFERS,
     TWO_ISINS_ON_DAY,
     MATURITY_DIFFERS,
+    /** The trade is dated before entries or company events already on file, and the holding cannot be worked out again to take it (W-897). */
+    HOLDING_NOT_REBUILT,
     /** Another reason, which only the sentence gives. */
     OTHER
 }

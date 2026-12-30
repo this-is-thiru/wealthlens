@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.holding.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Optional;
 
 /**
@@ -9,7 +10,7 @@ import java.util.Optional;
  * @param sharesFound the shares the trades add up to on the opening's day, where the counts are the reason
  * @param sharesStated the shares the opening states, with {@code sharesFound}
  */
-public record OpeningRestRefusal(Reason reason, Optional<Double> sharesFound, Optional<Double> sharesStated) {
+public record OpeningRestRefusal(Reason reason, Optional<Double> sharesFound, Optional<Double> sharesStated) implements RefusalFacts {
 
     /** What stands in the way. */
     public enum Reason {

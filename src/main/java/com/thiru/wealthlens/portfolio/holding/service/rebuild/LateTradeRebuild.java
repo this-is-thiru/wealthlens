@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.holding.service.rebuild;
 import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
@@ -93,12 +94,11 @@ public class LateTradeRebuild {
             rebuildToTake(userMail, key, tradeDate, performedAfter);
             return;
         }
-        log.info("Late trade of {} on {} dated {}: rebuilding its key", key.stockCode(), key.brokerName(), tradeDate);
+        log.info("Late trade: rebuilding its holding");
         deliveryTradeCorrection.priceSchemeSalesFrom(userMail, key, tradeDate);
         HoldingRebuildResult rebuilt = holdingRebuild.rebuild(userMail, key);
         if (rebuilt.status() == HoldingRebuildStatus.REFUSED_MOVED_LOTS) {
-            throw new IllegalArgumentException("This late entry at " + key.stockCode() + " cannot be replayed ("
-                    + rebuilt.reason() + ")");
+            throw EntryRefusal.of(rebuilt, "This late entry at " + key.stockCode() + " cannot be replayed (" + rebuilt.reason() + ")");
         }
         if (holdOnRefusal && (rebuilt.status() == HoldingRebuildStatus.REFUSED_NOT_REPLAYED
                 || rebuilt.status() == HoldingRebuildStatus.REFUSED_V1_FLOW)) {
@@ -132,12 +132,11 @@ public class LateTradeRebuild {
      */
     private void rebuildToTake(UserMail userMail, HoldingKey key, LocalDate tradeDate, List<CorporateActionEntity> actions) {
         actions.forEach(action -> nameInLedger(key, action));
-        log.info("Trade of {} on {} dated {} is before {} performed action(s): rebuilding its key", key.stockCode(),
-                key.brokerName(), tradeDate, actions.size());
+        log.info("Trade before {} performed action(s): rebuilding its holding", actions.size());
         deliveryTradeCorrection.priceSchemeSalesFrom(userMail, key, tradeDate);
         HoldingRebuildResult rebuilt = holdingRebuild.rebuild(userMail, key);
         if (rebuilt.status() != HoldingRebuildStatus.REBUILT && rebuilt.status() != HoldingRebuildStatus.UNCHANGED) {
-            throw new IllegalArgumentException(key.stockCode() + "'s " + actions.stream()
+            throw EntryRefusal.of(rebuilt, actions, key.stockCode() + "'s " + actions.stream()
                     .map(action -> action.getType() + " with record date " + action.getRecordDate())
                     .collect(Collectors.joining(", ")) + " is already applied, and this holding cannot be rebuilt to take it ("
                     + rebuilt.reason() + "), so a trade on " + tradeDate + " recorded now would miss it");

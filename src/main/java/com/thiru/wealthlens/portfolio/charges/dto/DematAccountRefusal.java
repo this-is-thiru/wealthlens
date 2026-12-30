@@ -1,9 +1,10 @@
 package com.thiru.wealthlens.portfolio.charges.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 
 /** Why a demat account could not be added or changed, as facts beside the sentence (W-885). */
-public record DematAccountRefusal(Reason reason) {
+public record DematAccountRefusal(Reason reason) implements RefusalFacts {
 
     /** What stands in the way. */
     public enum Reason {

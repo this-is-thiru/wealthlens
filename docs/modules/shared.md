@@ -47,9 +47,12 @@
   accepts GET"; **415** "This route does not read application/pdf; send application/json" (the route's concrete types).
 - **429** `TooManyAttemptsException`, with `Retry-After`; **503** `ServiceUnavailableException`; **409** `TradeCollisionException`.
 - **500** anything else, answered "Something went wrong. Quote X-Request-Id … when you report it" and logged with its stack trace.
-- A refusal is logged at WARN with its message only. Where the framework's own message quotes what was sent (a refused field, an unreadable
+- A refusal is logged at WARN: by its kind and code alone where it has one, such as `TradeRefusal NOT_ENOUGH_SHARES`, since its sentence can
+  quote a person's own figures (`RefusalFacts`, W-896); else by its message. Where the framework's own message quotes what was sent (a refused field, an unreadable
   body, a parameter of the wrong type), the log has our sentence without the value, which may be a password; the answer still names it (W-891).
-  A sentence of the app's own that quotes a value is logged as it is.
+  A sentence of the app's own without a code is logged as it is.
+- A trade, gift, move between brokers, correction or property sale is logged by its kind and id, never its stock, quantity, price or day (W-895).
+  One warning keeps the stock: a scheme whose charge profile is missing (`ChargeEngine`), since that is what has to be added.
 - A failed database write is logged with its SQL state and the rule it broke, never the row: `logServerErrorDetail: false` on the data source
   (`application.yaml`, W-890).
 - A list that cannot be narrowed as asked gives `refusal` (`FilterRefusal`, W-910): a `reason`, the `field` as the caller names it, and `accepted`, the

@@ -246,7 +246,7 @@ public class HeldTradeService {
         holdingKeyLock.holdFor(keyOf(userMail, request));
         PendingTradeEntity pending = buildPending(userMail, request, origin, PendingReasonCode.EXCEEDS_HOLDING, shortage.heldReason());
         stateShortfall(pending, Optional.of(shortage));
-        persistPending(pending, origin, shortage.heldReason());
+        persistPending(pending, origin);
     }
 
     /** The shortfall's facts beside its sentence, or none once the row waits for another reason (W-737). */
@@ -282,7 +282,7 @@ public class HeldTradeService {
         PendingTradeEntity pending = buildPending(userMail, request, origin, PendingReasonCode.UNKNOWN_INSTRUMENT, reason);
         pending.setInstrumentKind(instrumentKind);
         fact.accept(pending);
-        persistPending(pending, origin, reason);
+        persistPending(pending, origin);
     }
 
     /** Applies a newly registered alias's stock code to an UNKNOWN_INSTRUMENT pending row before release (W-596 C3). */
@@ -438,7 +438,7 @@ public class HeldTradeService {
         PendingTradeEntity pending = buildPending(userMail, request, origin, reasonCode, reason);
         pending.setResemblesId(resemblesId);
         pending.setGroupId(groupId);
-        return persistPending(pending, origin, reason);
+        return persistPending(pending, origin);
     }
 
     private PendingTradeEntity buildPending(UserMail userMail, AssetRequest request, Origin origin,
@@ -475,10 +475,10 @@ public class HeldTradeService {
         return pending;
     }
 
-    private String persistPending(PendingTradeEntity pending, Origin origin, String reason) {
+    private String persistPending(PendingTradeEntity pending, Origin origin) {
         PendingTradeEntity saved = pendingTradeRepository.save(pending);
         importFileReads.held(saved);
-        log.info("{} trade held: {}", origin.source(), reason);
+        log.info("{} trade held: {} {}", origin.source(), saved.getReasonCode(), saved.getId());
         return saved.getId();
     }
 

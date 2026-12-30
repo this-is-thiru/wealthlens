@@ -386,7 +386,9 @@ Rights credits, separate entitlement lapses, partly paid calls and bond face-val
 the `CorporateActionsDue` event (`portfolio.event`'s `DueCorporateActions`); the answer ends "; applied first: TYPE record-date, …". An action
 that cannot be performed (a bonus with no allotment date) refuses the trade with its own reason. A trade dated **before** an action
 already performed (`performedActionsAfter`) has `LateTradeRebuild` name its holder in the applied-action ledger and rebuild its key so the
-action reaches it. A key the rebuild refuses (a V1-era trade on it) refuses the trade naming the action, "… would miss it".
+action reaches it. A key the rebuild refuses (a V1-era trade on it) refuses the trade naming the action, "… would miss it", with an
+`EntryRefusal`: the `reason` it could not be rebuilt and, in `events`, each action already applied with its `type` and `recordDate` (W-897); a
+gift or credit refused for the same cause gives them too. In an answer that lists several trades the code is `HOLDING_NOT_REBUILT`.
 
 `AppliedCorporateActionRepository.appliedAmong` identifies performed actions by action id, user and broker.
 

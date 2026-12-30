@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.calculator.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.math.BigDecimal;
 import java.util.Optional;
 
@@ -10,7 +11,7 @@ import java.util.Optional;
  * @param field the field of the request that is missing; empty for every other reason
  * @param mustExceed the amount the payment, or all payments together, must be more than; empty where none is
  */
-public record LoanRefusal(Reason reason, Optional<String> field, Optional<BigDecimal> mustExceed) {
+public record LoanRefusal(Reason reason, Optional<String> field, Optional<BigDecimal> mustExceed) implements RefusalFacts {
 
     /** What does not fit. */
     public enum Reason {

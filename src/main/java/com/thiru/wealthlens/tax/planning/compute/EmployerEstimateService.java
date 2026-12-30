@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.api.ComputedTax;
 import com.thiru.wealthlens.tax.engine.api.TaxCalculator;
 import com.thiru.wealthlens.tax.engine.api.TaxLaw;
@@ -66,7 +65,7 @@ public class EmployerEstimateService {
     static int employment(DraftService.OwnedDraft owned, String employmentId) {
         int employment = owned.entryIds().employmentIndex(employmentId);
         if (employment < 0) {
-            throw new BadRequestException("The draft has no employment " + employmentId);
+            throw EstimateRefusal.noSuchEmployment(employmentId);
         }
         return employment;
     }
@@ -134,8 +133,7 @@ public class EmployerEstimateService {
             boolean cutAfterProofsDue) {
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
         if (!year.contains(day)) {
-            throw new IllegalArgumentException("asOf must fall in the draft's tax year, " + year.startsOn() + " to "
-                    + year.endsOn());
+            throw EstimateRefusal.dayOutside(year);
         }
         EnteredFacts entered = entered(owned);
         if (employment < 0 || employment >= entered.employments().size()) {

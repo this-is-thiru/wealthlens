@@ -861,7 +861,7 @@ public class CorporateActionService {
         String bonusIsin = instrumentAliasService.tradedIsin(stockCode, corporateAction.getAllotmentDate(), Optional.empty());
         List<String> newTransactionIds = processBonusSharesTxns(email, bonusSharesCount, corporateAction, brokerName, holder, bonusIsin, cutOff);
         if (newTransactionIds.size() != 1) {
-            log.warn("Bonus shares txns: {} added for symbol: {} in Broker: {} with multiple transactions", newTransactionIds, stockCode, brokerName);
+            log.warn("Corporate action {} added several bonus transactions: {}", corporateAction.getId(), newTransactionIds);
             throw new IllegalArgumentException("Multiple transactions added for bonus shares: " + newTransactionIds);
         }
 
@@ -876,7 +876,7 @@ public class CorporateActionService {
         }
         portfolioService.saveCorporateActionProcessedStocks(stockEntities);
 
-        log.info("Bonus shares: {} added for symbol: {} in Broker: {}", newTransactionIds.getFirst(), stockCode, brokerName);
+        log.info("Corporate action {} added bonus transaction {}", corporateAction.getId(), newTransactionIds.getFirst());
     }
 
     private List<String> processBonusSharesTxns(String email, int bonusSharesCount, CorporateActionEntity corporateAction, BrokerName brokerName,
@@ -949,7 +949,7 @@ public class CorporateActionService {
         List<AssetEntity> demerged = new ArrayList<>(children.stream().map(CorporateActionEffects.ConvertedLot::lot).toList());
         demerged.addAll(stockEntities);
         portfolioService.saveCorporateActionProcessedStocks(demerged);
-        log.info("Demerger of shares added for symbol: {} in Broker: {}", corporateAction.getStockCode(), brokerName);
+        log.info("Corporate action {} added the demerged lots", corporateAction.getId());
     }
 
     /** Every stock the demerger gives is on file under its type before a lot moves to it, so an unknown one is refused with nothing changed. */

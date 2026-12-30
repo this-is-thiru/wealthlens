@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.WaitingTradesReason;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.List;
 
 /**
@@ -10,5 +11,5 @@ import java.util.List;
  * @param pendingTradeIds the trades that wait, in trade order; answering them lets this one in
  */
 public record StockTradesWaitingRefusal(WaitingTradesReason reason, String stockCode, BrokerName brokerName, String accountHolderId,
-        List<String> pendingTradeIds) {
+        List<String> pendingTradeIds) implements RefusalFacts {
 }

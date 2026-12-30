@@ -63,10 +63,13 @@ public class ControllerAdviser {
         return problem(HttpStatus.BAD_REQUEST.value(), quotingTheRequestId("The request could not be accepted."), request);
     }
 
-    /** A refusal with its facts beside the sentence, so a front end can say it in its own words (W-718). */
+    /**
+     * A refusal with its facts beside the sentence, so a front end can say it in its own words (W-718). The log keeps the code
+     * alone: the sentence can quote the caller's own figures (W-896).
+     */
     @ExceptionHandler(ExplainedRefusalException.class)
     public ResponseEntity<ProblemDetail> handleExplainedRefusal(ExplainedRefusalException ex, HttpServletRequest request) {
-        refused(ex);
+        refused(ex.getFacts().getClass().getSimpleName() + " " + ex.getFacts().reason());
         ResponseEntity<ProblemDetail> answer = problem(HttpStatus.BAD_REQUEST.value(), ex.getMessage(), request);
         answer.getBody().setProperty("refusal", ex.getFacts());
         return answer;

@@ -13,9 +13,11 @@ import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.holding.dto.OpeningCostRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
@@ -216,6 +218,23 @@ class SecurityMovementRefusalTest {
     }
 
     @Test
+    void record_whenAnEventAppliedSinceCannotBeTaken_namesTheEventAndItsDate() {
+        // Given — a split recorded on 10 February is applied, and the holding cannot be worked out again for a credit of 1 February
+        givenHolders();
+        CorporateActionEntity split = new CorporateActionEntity();
+        split.setType(CorporateActionType.STOCK_SPLIT);
+        split.setRecordDate(FEB_10);
+        when(lateTradeRebuild.namePerformedActionsAfter(any(), any(), any())).thenReturn(List.of(split));
+        when(holdingRebuild.rebuild(any(), any())).thenReturn(new HoldingRebuildResult(HoldingRebuildStatus.REFUSED_NOT_REPLAYED,
+                "the split's ratio is not on file", List.of(), null, null, List.of()));
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, allotted("notes", "late"))).extracting("facts")
+                .isEqualTo(new EntryRefusal(EntryRefusalReason.HISTORY_NOT_REPLAYED, List.of(),
+                        List.of(new EntryRefusal.AppliedEvent(CorporateActionType.STOCK_SPLIT, Optional.of(FEB_10)))));
+    }
+
+    @Test
     void voidMovement_whenItIsNotOnFile_saysSo() {
         // When / Then
         assertRefused(EntryRefusalReason.NOT_ON_FILE, () -> service.voidMovement(USER, "none", Optional.empty()));
@@ -262,7 +281,7 @@ class SecurityMovementRefusalTest {
     }
 
     private static void assertRefused(EntryRefusalReason expected, ThrowingCallable entry) {
-        assertThatThrownBy(entry).extracting("facts").isEqualTo(new EntryRefusal(expected, List.of()));
+        assertThatThrownBy(entry).extracting("facts").isEqualTo(new EntryRefusal(expected, List.of(), List.of()));
     }
 
     private void givenHolders() {

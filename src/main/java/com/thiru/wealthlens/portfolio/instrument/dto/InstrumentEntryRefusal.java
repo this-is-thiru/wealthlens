@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.instrument.dto;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,7 +14,7 @@ import java.util.Optional;
  * @param identifiers the ISINs, symbols or broker's names at fault, as written
  * @param assetTypeOnFile the type the stock's trades are recorded as, where the kind entered is of another
  */
-public record InstrumentEntryRefusal(Reason reason, List<String> stockCodes, List<String> identifiers, Optional<AssetType> assetTypeOnFile) {
+public record InstrumentEntryRefusal(Reason reason, List<String> stockCodes, List<String> identifiers, Optional<AssetType> assetTypeOnFile) implements RefusalFacts {
 
     /** What is wrong. */
     public enum Reason {

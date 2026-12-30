@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.documents;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Optional;
 
 /**
@@ -8,7 +9,7 @@ import java.util.Optional;
  *
  * @param line the path of the line in the way, as the reading names it; empty where the whole reading is refused
  */
-public record ConfirmationRefusal(Reason reason, Optional<String> line) {
+public record ConfirmationRefusal(Reason reason, Optional<String> line) implements RefusalFacts {
 
     /** What stands in the way. */
     public enum Reason {
