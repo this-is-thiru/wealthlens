@@ -61,8 +61,10 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
             + " WHERE corporate_actions_json LIKE '%\"id\":\"' || :corporateActionId || '\"%')")
     boolean existsCarryingCorporateAction(@Param("corporateActionId") String corporateActionId);
 
-    /** Every lot of one broker and holder, sold ones (quantity 0) too; a holdings reconciliation keeps the open ones (W-355a). */
-    List<AssetEntity> findByEmailAndBrokerNameAndAccountHolderId(String email, BrokerName brokerName, String accountHolderId);
+    /** One holder's lots at one broker with something left, oldest first. */
+    @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.brokerName = :brokerName AND a.accountHolderId = :holderId"
+            + " AND a.quantity > 0 " + OLDEST_FIRST)
+    List<AssetEntity> findHeldAt(@Param("email") String email, @Param("brokerName") BrokerName brokerName, @Param("holderId") String holderId);
 
     List<AssetEntity> findByEmailAndStockCodeAndTransactionDateBefore(String email, String stockCode, LocalDate transactionDate);
 

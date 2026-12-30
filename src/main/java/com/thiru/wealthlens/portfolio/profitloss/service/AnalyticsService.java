@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.profitloss.service;
 
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
@@ -119,15 +120,11 @@ public class AnalyticsService {
     }
 
     private List<HoldingEntry> entriesOf(String email, Optional<String> holder) {
-        return holdingLedger.entriesOf(email).stream().filter(entry -> covers(holder, entry.accountHolderId())).toList();
+        return holdingLedger.entriesOf(email, HoldingEntryFilter.ofHolder(holder));
     }
 
     private List<TradeOutcomeEntity> salesOf(String email, Optional<String> holder) {
         return holder.map(id -> tradeOutcomeRepository.findByEmailAndAccountHolderId(email, id)).orElseGet(() -> tradeOutcomeRepository.findByEmail(email));
-    }
-
-    private static boolean covers(Optional<String> holder, String accountHolderId) {
-        return holder.map(id -> id.equals(accountHolderId)).orElse(true);
     }
 
     /** What is held by kind, at cost. A lot of unknown cost adds nothing to a share and is named, never counted as costing zero (W-709). */

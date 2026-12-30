@@ -55,6 +55,9 @@ public class DepartmentFiguresService {
             + "2026 rule 245(1), the department has ninety days from the end of the month in which it receives information to "
             + "upload it, so a later statement can still grow.";
 
+    /** The annual statement, the department's credit statement and the employer's certificate its credits are set beside. */
+    private static final List<DocumentType> FORMS_READ = List.of(DocumentType.FORM_168, DocumentType.TRACES_STATEMENT, DocumentType.FORM_130);
+
     private static final Pattern ITEM_FIELD = Pattern.compile("^(partB[^.]*)\\.item(\\d+)\\.row(\\d+)\\.(.+)$");
     private static final Pattern ITEM_CATEGORY = Pattern.compile("^(partB[^.]*)\\.item(\\d+)\\.category$");
     private static final Pattern DETAIL_STATUS = Pattern.compile("^(partB[^.]*)\\.item(\\d+)\\.detail\\.row(\\d+)\\.status$");
@@ -76,9 +79,8 @@ public class DepartmentFiguresService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         FilingDraft draft = owned.draft();
         TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
-        List<StoredDocument> yearDocs = documents.findByProfileId(draft.getProfileId()).stream()
-                .filter(document -> document.getTaxYearStart() == draft.getTaxYearStart())
-                .sorted(Comparator.comparing(StoredDocument::getUploadedAt).thenComparing(StoredDocument::getId)).toList();
+        List<StoredDocument> yearDocs = documents.findByProfileIdAndTaxYearStartAndDocumentTypeInOrderByUploadedAtAscIdAsc(
+                draft.getProfileId(), draft.getTaxYearStart(), FORMS_READ);
         Map<String, DocumentConfirmation> confirmed = yearDocs.isEmpty() ? Map.of() : confirmedReadings(yearDocs);
         AisReading ais = readAis(email, yearDocs, confirmed, year);
         DepartmentFigures.Credits credits = readCredits(email, owned, yearDocs, confirmed, year);
@@ -94,10 +96,8 @@ public class DepartmentFiguresService {
             return List.of();
         }
         TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
-        List<StoredDocument> aisDocs = documents.findByProfileId(draft.getProfileId()).stream()
-                .filter(document -> document.getTaxYearStart() == draft.getTaxYearStart())
-                .filter(document -> document.getDocumentType() == DocumentType.FORM_168)
-                .sorted(Comparator.comparing(StoredDocument::getUploadedAt).thenComparing(StoredDocument::getId)).toList();
+        List<StoredDocument> aisDocs = documents.findByProfileIdAndTaxYearStartAndDocumentTypeInOrderByUploadedAtAscIdAsc(
+                draft.getProfileId(), draft.getTaxYearStart(), List.of(DocumentType.FORM_168));
         if (aisDocs.isEmpty()) {
             return List.of();
         }

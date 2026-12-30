@@ -67,8 +67,6 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
     List<TransactionEntity> findRecordedInTradeOrder(@Param("email") String email);
 
-    List<TransactionEntity> findByEmailAndVoidedAtIsNotNull(String email);
-
     /** One user's recorded trades of the named stock codes, in the same trade order as {@link #findRecordedInTradeOrder(String)} (W-604 p3). */
     @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode IN :stockCodes"
             + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")

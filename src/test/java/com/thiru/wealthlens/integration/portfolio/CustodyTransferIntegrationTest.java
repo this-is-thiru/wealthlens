@@ -90,7 +90,7 @@ class CustodyTransferIntegrationTest extends AbstractIntegrationTest {
         assertThat(released.get(0).get("id").asString()).isEqualTo(sale);
         assertThat(released.get(0).get("status").asString()).isEqualTo("RECORDED");
         assertThat(pendingTradeRepository.findById(sale).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.RECORDED);
-        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.UPSTOX, holder))
+        assertThat(lotsAt(OWNER, BrokerName.UPSTOX, holder))
                 .extracting(AssetEntity::getQuantity).containsExactly(6.0);
     }
 
@@ -142,7 +142,7 @@ class CustodyTransferIntegrationTest extends AbstractIntegrationTest {
         assertThat(restored.getBrokerCharges()).isEqualTo(100.0);
         assertThat(restored.getMiscCharges()).isEqualTo(20.0);
         assertThat(portfolioRepository.findById(destinationId)).isEmpty();
-        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.UPSTOX, holderId)).isEmpty();
+        assertThat(lotsAt(OWNER, BrokerName.UPSTOX, holderId)).isEmpty();
         JsonNode afterUndo = JSON.readTree(call(OWNER, HttpMethod.GET, ROUTE, null).getBody());
         assertThat(afterUndo.size()).isZero();
         JsonNode withVoided = JSON.readTree(call(OWNER, HttpMethod.GET, ROUTE + "?includeVoided=true", null).getBody());

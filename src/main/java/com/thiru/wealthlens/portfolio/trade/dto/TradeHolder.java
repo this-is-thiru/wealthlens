@@ -16,9 +16,4 @@ public record TradeHolder(String accountHolderId) {
     public TradeHolder {
         Objects.requireNonNull(accountHolderId, "A trade holder needs an account holder");
     }
-
-    /** Whether a trade for the holder {@code holderId} is one this selection takes. */
-    public boolean includes(String holderId) {
-        return accountHolderId.equals(holderId);
-    }
 }

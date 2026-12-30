@@ -87,7 +87,7 @@ class CapitalGainsNettingTest {
                 Map.of("BROKERAGE", 6.0, "STT", 1.00));
         c.setAcquisitionMode(AcquisitionMode.CORPORATE_ACTION);
         c.setAcquisitionCorporateAction(CorporateActionType.BONUS);
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(a, b, c));
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(List.of(a, b, c));
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class),
                 mock(InstrumentService.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
                 mock(InstrumentValuationService.class), mock(SecurityMovementRepository.class), mock(TransactionRepository.class)),

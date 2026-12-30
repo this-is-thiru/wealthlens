@@ -85,7 +85,7 @@ class HoldingsOpeningIntegrationTest extends AbstractIntegrationTest {
             assertThat(mov.getOpeningSource()).isEqualTo(OpeningSource.HOLDINGS_STATEMENT);
             assertThat(mov.getTotalCost()).isEqualTo(14505.0);
         });
-        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(
+        assertThat(lotsAt(
                 USER, BrokerName.ZERODHA, holderId(USER, HOLDER))).singleElement().satisfies(lot ->
                 assertThat(lot.getCostEvidence()).isEqualTo(CostEvidence.STATED_OPENING));
         assertThat(brokerImportStartRepository.findByEmailAndBrokerNameAndAccountHolderId(

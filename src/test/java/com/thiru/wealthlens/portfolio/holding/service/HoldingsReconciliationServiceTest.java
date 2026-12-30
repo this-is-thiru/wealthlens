@@ -185,8 +185,8 @@ class HoldingsReconciliationServiceTest {
         registered("INE000B01011", "BETA");
         registered("INE000Z01011", null);
         registered("INE000E01011", "EPSILON");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.FYERS, HOLDER_ID)).thenReturn(List.of(
-                lot("ACME", 6, 100), lot("ACME", 4, 110), lot("ACME", 0, 90), lot("BETA", 3, 200), lot("GAMMA", 5, 50)));
+        when(portfolioRepository.findHeldAt(EMAIL, BrokerName.FYERS, HOLDER_ID)).thenReturn(List.of(
+                lot("ACME", 6, 100), lot("ACME", 4, 110), lot("BETA", 3, 200), lot("GAMMA", 5, 50)));
         when(transactionRepository.findLastTradeDates(EMAIL, BrokerName.FYERS, HOLDER_ID)).thenReturn(List.of(
                 new StockLastTrade("ACME", LocalDate.of(2026, 6, 1)), new StockLastTrade("GAMMA", LocalDate.of(2026, 11, 15))));
         when(transactionRepository.findTradeDatesAfter(EMAIL, BrokerName.FYERS, HOLDER_ID, STATEMENT_DATE))
@@ -239,7 +239,7 @@ class HoldingsReconciliationServiceTest {
     void reconcile_whenTheKeyCannotBeReplayed_isUnexplainedNotATransfer() {
         // Given — ACME 20 at the broker against 10 in the app, and no replay of the key (the dry run answers none)
         registered("INE000A01011", "ACME");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.FYERS, HOLDER_ID))
+        when(portfolioRepository.findHeldAt(EMAIL, BrokerName.FYERS, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME", 10, 100)));
         when(transactionRepository.findTradeDatesAfter(any(), any(), any(), any())).thenReturn(List.of());
 
@@ -272,7 +272,7 @@ class HoldingsReconciliationServiceTest {
     void reconcile_whenTheAppHoldsAFractionBelowTheStatementsScale_comparesAtTheStatementsTwoDecimals() {
         // Given — 9.996 is 10.00 at two decimals, half up
         registered("INE000A01011", "ACME");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.FYERS, HOLDER_ID))
+        when(portfolioRepository.findHeldAt(EMAIL, BrokerName.FYERS, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME", 9.996, 100)));
 
         // When
@@ -302,7 +302,7 @@ class HoldingsReconciliationServiceTest {
     void reconcile_whenUpstoxCutsAFundsUnits_countsUnitsWithinOneHundredthEqualAndShowsTheGap() {
         // Given — the app holds 886.357 units; Upstox writes 886.35: 0.007 apart, under 0.01 (C5a)
         registered("INF000A01AB1", "ACME_FUND");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.UPSTOX, HOLDER_ID))
+        when(portfolioRepository.findHeldAt(EMAIL, BrokerName.UPSTOX, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME_FUND", 886.357, 18, AssetType.MUTUAL_FUND)));
 
         // When
@@ -319,7 +319,7 @@ class HoldingsReconciliationServiceTest {
     void reconcile_whenUpstoxsFundUnitsDifferByAHundredthOrMore_reportsTheDifference() {
         // Given — 886.37 against 886.35: 0.02 apart
         registered("INF000A01AB1", "ACME_FUND");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.UPSTOX, HOLDER_ID))
+        when(portfolioRepository.findHeldAt(EMAIL, BrokerName.UPSTOX, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME_FUND", 886.37, 18, AssetType.MUTUAL_FUND)));
 
         // When
@@ -334,7 +334,7 @@ class HoldingsReconciliationServiceTest {
     void reconcile_whenUpstoxListsShares_comparesThemExactly() {
         // Given — shares are whole on both sides, so the hundredth allowed a fund does not apply
         registered("INE000A01011", "ACME");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.UPSTOX, HOLDER_ID))
+        when(portfolioRepository.findHeldAt(EMAIL, BrokerName.UPSTOX, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME", 2, 200, AssetType.EQUITY)));
 
         // When
@@ -370,7 +370,7 @@ class HoldingsReconciliationServiceTest {
         // Given — statement lists old ISIN INE000A01011 on 2026-11-01 when INE000A01029 is in force
         registered("INE000A01011", "ACME");
         when(instrumentAliasService.isinOn("ACME", STATEMENT_DATE)).thenReturn(Optional.of("INE000A01029"));
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.FYERS, HOLDER_ID))
+        when(portfolioRepository.findHeldAt(EMAIL, BrokerName.FYERS, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME", 10, 100)));
 
         // When
@@ -390,7 +390,7 @@ class HoldingsReconciliationServiceTest {
         // Given
         registered("INE000A01011", "ACME");
         when(instrumentAliasService.isinOn("ACME", STATEMENT_DATE)).thenReturn(Optional.empty());
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.FYERS, HOLDER_ID))
+        when(portfolioRepository.findHeldAt(EMAIL, BrokerName.FYERS, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME", 10, 100)));
 
         // When

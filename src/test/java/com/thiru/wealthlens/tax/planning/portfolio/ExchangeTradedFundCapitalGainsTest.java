@@ -162,7 +162,7 @@ class ExchangeTradedFundCapitalGainsTest {
 
     private static CapitalGainsHead compute(int year, Optional<FundShares> fundShares, TradeOutcomeEntity sale) {
         TradeOutcomeRepository rows = mock(TradeOutcomeRepository.class);
-        when(rows.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(sale));
+        when(rows.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(List.of(sale));
         InstrumentService instruments = mock(InstrumentService.class);
         when(instruments.kindsOf(Set.of(STOCK))).thenReturn(Map.of(STOCK, InstrumentKind.EXCHANGE_TRADED_FUND));
         InstrumentFundSharesService shares = mock(InstrumentFundSharesService.class);

@@ -81,7 +81,7 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
         assertThat(body.get("recomputedFinancialYears").get(0).asString()).isEqualTo("2023-2024");
 
         assertThat(fy2023Profit(USER, holderId)).isEqualTo(300.0);
-        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(USER, BrokerName.ZERODHA, holderId)).isEmpty();
+        assertThat(lotsAt(USER, BrokerName.ZERODHA, holderId)).isEmpty();
         assertThat(transactionRepository.findByEmailAndAccountHolderIdAndBrokerName(USER, holderId, BrokerName.ZERODHA)).isEmpty();
         assertThat(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndBrokerName(USER, holderId, BrokerName.ZERODHA)).isEmpty();
         assertThat(coveredPeriodRepository.findByEmailAndBrokerNameAndAccountHolderId(USER, BrokerName.ZERODHA, holderId)).isEmpty();

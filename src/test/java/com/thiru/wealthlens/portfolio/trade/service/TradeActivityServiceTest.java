@@ -6,8 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
-import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
@@ -44,6 +45,9 @@ class TradeActivityServiceTest {
     private static final LocalDate DECEMBER = LocalDate.of(2024, 12, 2);
     private static final LocalDate APRIL = LocalDate.of(2025, 4, 10);
     private static final LocalDate MAY = LocalDate.of(2025, 5, 12);
+    private static final HoldingEntryFilter EVERY_TRADE = HoldingEntryFilter.tradesOf(Optional.empty(), Optional.empty());
+    private static final HoldingEntryFilter APRIL_TO_MAY = HoldingEntryFilter.tradesOf(Optional.empty(),
+            Optional.of(new DatePeriod(APRIL, MAY)));
 
     @Mock
     private InstrumentService instrumentService;
@@ -66,7 +70,7 @@ class TradeActivityServiceTest {
     @Test
     void activity_whenNoDatesAreGiven_addsEveryTradeAndTakesNoMoneyForADemerger() {
         // Given
-        givenTrades();
+        when(holdingLedger.entriesOf(EMAIL, EVERY_TRADE)).thenReturn(trades());
         when(tradeOutcomeRepository.findMarketSales(EMAIL, null, null, null)).thenReturn(List.of());
 
         // When
@@ -91,7 +95,7 @@ class TradeActivityServiceTest {
     @Test
     void activity_whenDatesAreGiven_countsBothEndsAndNothingOutside() {
         // Given
-        givenTrades();
+        when(holdingLedger.entriesOf(EMAIL, APRIL_TO_MAY)).thenReturn(trades().subList(1, 4));
         when(tradeOutcomeRepository.findMarketSales(EMAIL, null, APRIL, MAY)).thenReturn(List.of(sale("INFY", "sale-1", 700, 100, MAY)));
 
         // When
@@ -111,7 +115,7 @@ class TradeActivityServiceTest {
         unknownCost.setCostEvidence(CostEvidence.UNKNOWN_COST);
         TradeOutcomeEntity withoutSaleId = sale("TCS", null, 400, -50, MAY);
         withoutSaleId.setId("row-1");
-        when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of());
+        when(holdingLedger.entriesOf(EMAIL, EVERY_TRADE)).thenReturn(List.of());
         when(instrumentService.namesOf(Set.of("WIPRO"))).thenReturn(Map.of("WIPRO", "Wipro"));
         when(instrumentService.kindsOf(Set.of("INFY", "TCS", "WIPRO"))).thenReturn(Map.of("INFY", InstrumentKind.EXCHANGE_TRADED_FUND));
         when(tradeOutcomeRepository.findMarketSales(EMAIL, null, null, null)).thenReturn(List.of(withoutSaleId, sale("INFY", "sale-1", 700, 100, MAY),
@@ -135,7 +139,7 @@ class TradeActivityServiceTest {
     void activity_whenDaysWereSquaredOff_givesTheirProfitByStockApartAndNamesADayThatWasNot() {
         // Given — INFY 100 − 30 over two days; TCS 90.5; one more INFY day, and WIPRO's only one, not squared off
         TransactionEntity april = trade(TransactionType.BUY, APRIL, 100, 0, 0);
-        when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of(entry(trade(TransactionType.BUY, DECEMBER, 100, 0, 0)), entry(april)));
+        when(holdingLedger.entriesOf(EMAIL, APRIL_TO_MAY)).thenReturn(List.of(entry(april)));
         when(tradeOutcomeRepository.findMarketSales(EMAIL, null, APRIL, MAY)).thenReturn(List.of());
         when(intradayTradesService.daysOf(EMAIL, List.of(april))).thenReturn(List.of(
                 new IntradayDayProfit("INFY", 1100, Optional.of(100.0)), new IntradayDayProfit("INFY", 970, Optional.of(-30.0)),
@@ -161,15 +165,13 @@ class TradeActivityServiceTest {
 
     @Test
     void activity_whenAHolderIsNamed_countsOnlyTheirs() {
-        // Given — ten bought at ₹100 by each of two holders; Ravi sold for a profit of ₹40
-        TransactionEntity own = trade(TransactionType.BUY, APRIL, 100, 0, 0);
-        own.setAccountHolderId("own");
+        // Given — Ravi bought ten at ₹100 and sold for a profit of ₹40
         TransactionEntity ravis = trade(TransactionType.BUY, APRIL, 100, 0, 0);
         ravis.setAccountHolderId("ravi");
         TradeOutcomeEntity ravisSale = sale("TCS", "sale-1", 400, 40, MAY);
         ravisSale.setAccountHolderId("ravi");
         when(accountHolders.narrowedTo(EMAIL, Optional.of("ravi"))).thenReturn(Optional.of("ravi"));
-        when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of(entry(own), entry(ravis)));
+        when(holdingLedger.entriesOf(EMAIL, HoldingEntryFilter.tradesOf(Optional.of("ravi"), Optional.empty()))).thenReturn(List.of(entry(ravis)));
         when(tradeOutcomeRepository.findMarketSales(EMAIL, "ravi", null, null)).thenReturn(List.of(ravisSale));
 
         // When
@@ -180,16 +182,14 @@ class TradeActivityServiceTest {
         assertThat(activity.profitByStock()).extracting(StockRealisedProfit::stockCode).containsExactly("TCS");
     }
 
-    private void givenTrades() {
+    private static List<HoldingEntry> trades() {
         TransactionEntity december = trade(TransactionType.BUY, DECEMBER, 50, 0, 0);
         december.setBrokerName(BrokerName.UPSTOX);
         december.setExchangeName(null);
         TransactionEntity demerger = trade(TransactionType.BUY, MAY, 30, 0, 0);
         demerger.setCorporateActionType(CorporateActionType.DEMERGER);
-        SecurityMovementEntity allotment = new SecurityMovementEntity();
-        allotment.setMovementDate(APRIL);
-        when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of(entry(december), new HoldingEntry.Movement(allotment),
-                entry(trade(TransactionType.BUY, APRIL, 100, 10, 5)), entry(trade(TransactionType.SELL, MAY, 150, 15, 5)), entry(demerger)));
+        return List.of(entry(december), entry(trade(TransactionType.BUY, APRIL, 100, 10, 5)),
+                entry(trade(TransactionType.SELL, MAY, 150, 15, 5)), entry(demerger));
     }
 
     private static HoldingEntry entry(TransactionEntity trade) {

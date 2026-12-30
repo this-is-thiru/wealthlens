@@ -297,7 +297,7 @@ class UnlistedGrandfatheredCostTest {
     private static CapitalGainsHead compute(int year, InstrumentValuation valuation, TradeOutcomeEntity sale,
                                              ShareEvidence... evidence) {
         TradeOutcomeRepository rows = mock(TradeOutcomeRepository.class);
-        when(rows.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(sale));
+        when(rows.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(List.of(sale));
         if (evidence.length > 0) {
             sale.setSourceBuyEntryId("buy");
             sale.setSourceSellTransactionId("sell");

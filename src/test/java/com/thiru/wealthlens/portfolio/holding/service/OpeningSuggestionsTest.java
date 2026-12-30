@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.portfolio.holding.service;
 
+import static com.thiru.wealthlens.testsupport.AnySpecification.anySpecification;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -38,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 class OpeningSuggestionsTest {
@@ -76,9 +79,9 @@ class OpeningSuggestionsTest {
                 custodyTransferRepository, custodyTransferLotRepository, userChargeService, instrumentService, mock(AccountHolders.class)), corporateActionRepository,
                 coveredPeriods, securityMovementService, instrumentService);
         lenient().when(coveredPeriods.blockingGaps(USER, BrokerName.ZERODHA, HOLDER)).thenReturn(List.of());
-        lenient().when(transactionRepository.findRecordedInTradeOrder(USER)).thenReturn(List.of());
-        lenient().when(securityMovementRepository.findByEmailAndVoidedFalse(USER)).thenReturn(List.of());
-        lenient().when(custodyTransferRepository.findByEmailAndVoidedFalse(USER)).thenReturn(List.of());
+        lenient().when(transactionRepository.findAll(anySpecification(), any(Sort.class))).thenReturn(List.of());
+        lenient().when(securityMovementRepository.findAll(anySpecification(), any(Sort.class))).thenReturn(List.of());
+        lenient().when(custodyTransferRepository.findAll(anySpecification(), any(Sort.class))).thenReturn(List.of());
         lenient().when(corporateActionRepository.findByStockCodeAndTypeIn(
                 eq("INFY"), eq(CorporateActionType.FILTERABLE_CORPORATE_ACTIONS))).thenReturn(List.of());
         lenient().when(securityMovementService.earliestRecordedEntryDate(INFY)).thenReturn(Optional.empty());
@@ -110,7 +113,7 @@ class OpeningSuggestionsTest {
         TransactionEntity buy = recordedTrade("t1", "INFY", TransactionType.BUY, LocalDate.of(2023, 5, 20), 30);
         when(pendingTradeRepository.findByEmailAndStatusInOrder(USER, PendingTradeStatus.PENDING))
                 .thenReturn(List.of(first, second));
-        when(transactionRepository.findRecordedInTradeOrder(USER)).thenReturn(List.of(buy));
+        when(transactionRepository.findAll(anySpecification(), any(Sort.class))).thenReturn(List.of(buy));
         when(securityMovementService.earliestRecordedEntryDate(INFY)).thenReturn(Optional.of(LocalDate.of(2023, 5, 20)));
 
         // When
@@ -129,7 +132,7 @@ class OpeningSuggestionsTest {
         TransactionEntity earlierBuy = recordedTrade("t1", "INFY", TransactionType.BUY, LocalDate.of(2023, 4, 5), 20);
         when(pendingTradeRepository.findByEmailAndStatusInOrder(USER, PendingTradeStatus.PENDING))
                 .thenReturn(List.of(sale));
-        when(transactionRepository.findRecordedInTradeOrder(USER)).thenReturn(List.of(earlierBuy));
+        when(transactionRepository.findAll(anySpecification(), any(Sort.class))).thenReturn(List.of(earlierBuy));
         when(securityMovementService.earliestRecordedEntryDate(INFY)).thenReturn(Optional.of(LocalDate.of(2023, 4, 5)));
 
         // When

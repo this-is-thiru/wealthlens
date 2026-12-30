@@ -327,7 +327,7 @@ class GrandfatheredCapitalGainsTest {
     private static CapitalGainsInput inputWith(int year, List<InstrumentValuation> values, List<TradeOutcomeEntity> sales,
                                                InstrumentFundSharesService fundShares) {
         TradeOutcomeRepository rows = mock(TradeOutcomeRepository.class);
-        when(rows.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(sales);
+        when(rows.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(sales);
         InstrumentValuationService valuations = mock(InstrumentValuationService.class);
         if (!values.isEmpty()) {
             when(valuations.forStocks(Set.of(INFY))).thenReturn(Map.of(INFY, values));

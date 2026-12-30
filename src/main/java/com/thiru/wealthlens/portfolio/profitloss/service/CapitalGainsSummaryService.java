@@ -6,7 +6,6 @@ import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
-import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
@@ -124,11 +123,8 @@ public class CapitalGainsSummaryService {
 
     private CapitalGainsSales read(String email, String financialYear, TradeHolder holder, boolean eachSaleApart) {
         FinancialYear year = FinancialYear.parse(financialYear);
-        // The finder excludes both ends, so the day before the year opens and the day after it closes bound it.
-        List<TradeOutcomeEntity> rows = tradeOutcomeRepository.findByEmailAndSellDateBetween(email,
-                year.startsOn().minusDays(1), year.endsOn().plusDays(1)).stream()
-                .filter(row -> holder.includes(row.getAccountHolderId()))
-                .toList();
+        List<TradeOutcomeEntity> rows = tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(email,
+                holder.accountHolderId(), year.startsOn(), year.endsOn());
         Map<String, TradeOutcomeRepository.RecordedEvidence> recorded = rows.stream().anyMatch(row -> row.getAssetType() == AssetType.EQUITY)
                 ? tradeOutcomeRepository.shareEvidence(email, holder.accountHolderId()).stream().collect(Collectors.toMap(
                         TradeOutcomeRepository.RecordedEvidence::getEntryId, Function.identity()))
@@ -170,24 +166,20 @@ public class CapitalGainsSummaryService {
     }
 
     private List<CapitalGainsGift> giftsMadeOf(String email, FinancialYear year, TradeHolder holder) {
-        List<SecurityMovementEntity> movements = securityMovementRepository.findByEmailAndVoidedFalse(email);
-        if (movements == null || movements.isEmpty()) {
+        List<SecurityMovementEntity> debits = securityMovementRepository.findGiftsMade(email, holder.accountHolderId(), year.startsOn(),
+                year.endsOn());
+        if (debits.isEmpty()) {
             return List.of();
         }
-        Map<String, SecurityMovementEntity> byId = movements.stream()
-                .filter(m -> m.getId() != null)
-                .collect(Collectors.toMap(SecurityMovementEntity::getId, m -> m, (a, b) -> a));
-        Map<String, List<SecurityMovementEntity>> creditsByDebit = movements.stream()
-                .filter(m -> m.getDirection() == MovementDirection.CREDIT && m.getCounterpartyMovementId() != null)
+        Map<String, List<SecurityMovementEntity>> creditsByDebit = securityMovementRepository
+                .findByEmailAndCounterpartyMovementIdInAndDirectionAndVoidedFalse(
+                email, debits.stream().map(SecurityMovementEntity::getId).toList(), MovementDirection.CREDIT).stream()
                 .collect(Collectors.groupingBy(SecurityMovementEntity::getCounterpartyMovementId));
+        Map<String, SecurityMovementEntity> byId = securityMovementRepository.findByEmailAndIdInAndVoidedFalse(email, creditsByDebit.values().stream()
+                .flatMap(List::stream).map(SecurityMovementEntity::getCounterpartyLotId).filter(Objects::nonNull).toList()).stream()
+                .collect(Collectors.toMap(SecurityMovementEntity::getId, Function.identity()));
         List<CapitalGainsGift> gifts = new ArrayList<>();
-        movements.stream()
-                .filter(m -> m.getDirection() == MovementDirection.DEBIT
-                        && (m.getReasonCode() == MovementReasonCode.GIFT || m.getReasonCode() == MovementReasonCode.FAMILY_TRANSFER))
-                .filter(m -> holder.includes(m.getAccountHolderId()))
-                .filter(m -> m.getMovementDate() != null
-                        && !m.getMovementDate().isBefore(year.startsOn())
-                        && !m.getMovementDate().isAfter(year.endsOn()))
+        debits.stream()
                 .sorted(Comparator.comparing(SecurityMovementEntity::getMovementDate)
                         .thenComparing(SecurityMovementEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
                 .forEach(debit -> appendGiftsForDebit(debit, creditsByDebit, byId, gifts));

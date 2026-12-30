@@ -136,7 +136,7 @@ class PreviousOwnerCapitalGainsTest {
         ArgumentCaptor<TradeOutcomeEntity> saved = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
         verify(tradeOutcomeRepository, times(1)).save(saved.capture());
         saved.getValue().setAcquisitionMode(storedMode);
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(saved.getAllValues());
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(saved.getAllValues());
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository,
                 mock(InstrumentFundSharesService.class), mock(InstrumentService.class),
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),

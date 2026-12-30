@@ -249,7 +249,8 @@ each trade once, while two equal rows in one file are two trades; the prefix tel
 `custody_transfers` into `HoldingEntry`, a sealed kind; XIRR, the summary, the reconciliation, the opening suggestions, the history
 routes and the export read it. An entry's cash is a sum, none, or not recorded: an ESOP, a gift, a family transfer and an opening are
 not recorded, so XIRR leaves their stock out and names it. `ArchitectureTest.only_listed_classes_read_trades_alone` lists the classes
-that may read `TransactionRepository` instead, each with its reason.
+that may read `TransactionRepository` instead, each with its reason. The database applies the caller's filter
+(`HoldingEntrySearch`), and a page reads only the rows it can reach and the charges of its own trades (W-956).
 
 **A security movement is not a trade** (W-540h1). `POST /api/v1/me/portfolio/movements` records a `CREDIT` — an `IPO_CREDIT` (a
 positive quantity, the credit date R-1 and a unit or total cost) or an `ESOP_CREDIT` (the fair market value on exercise as its unit

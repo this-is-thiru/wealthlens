@@ -17,6 +17,10 @@ public interface StoredDocumentRepository extends JpaRepository<StoredDocument, 
     /** Every document a profile holds. */
     List<StoredDocument> findByProfileId(String profileId);
 
+    /** A profile's documents of one tax year and of these forms, the first uploaded first. */
+    List<StoredDocument> findByProfileIdAndTaxYearStartAndDocumentTypeInOrderByUploadedAtAscIdAsc(String profileId, int taxYearStart,
+            Collection<DocumentType> types);
+
     Page<StoredDocument> findByProfileId(String profileId, Pageable pageable);
 
     Page<StoredDocument> findByProfileIdAndTaxYearStart(String profileId, int taxYearStart, Pageable pageable);

@@ -1,16 +1,12 @@
 package com.thiru.wealthlens.portfolio.holding.dto;
 
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingEntryKind;
-import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import java.time.LocalDate;
-import java.util.Locale;
 import java.util.Optional;
-import java.util.function.Predicate;
-import java.util.regex.Pattern;
 import org.springframework.format.annotation.DateTimeFormat;
 
 /**
@@ -26,45 +22,29 @@ public record HoldingEntryFilter(String stockCode, BrokerName brokerName, String
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, InstrumentKind instrumentKind,
         String search, TransactionType side, Boolean fromCorporateAction) {
 
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    private static final HoldingEntryFilter EVERYTHING = of(null, null, null, null, null);
 
-    /** @throws com.thiru.wealthlens.shared.exception.BadRequestException if the days are not a period (see {@link DatePeriod#of}) */
-    public Predicate<HoldingEntry> matchingEntryFields() {
-        Optional<DatePeriod> period = DatePeriod.of(from, to);
-        return entry -> (stockCode == null || stockCode.equals(entry.stockCode()))
-                && (kind == null || kind == entry.kind())
-                && period.map(days -> days.contains(entry.date())).orElse(true)
-                && isInAccount(entry)
-                && holdsSearch(entry)
-                && (side == null || entry instanceof HoldingEntry.Trade(var trade, _) && trade.getTransactionType() == side)
-                && (fromCorporateAction == null || fromCorporateAction == isFromCorporateAction(entry));
+    public static HoldingEntryFilter everything() {
+        return EVERYTHING;
     }
 
-    private boolean holdsSearch(HoldingEntry entry) {
-        if (search == null || search.isBlank()) {
-            return true;
-        }
-        String stock = (entry.stockCode() + "\n" + entry.stockName()).toLowerCase(Locale.ROOT);
-        return WHITESPACE.splitAsStream(search.strip().toLowerCase(Locale.ROOT)).allMatch(stock::contains);
+    /** One holder's entries, or every holder's. */
+    public static HoldingEntryFilter ofHolder(Optional<String> accountHolderId) {
+        return of(null, accountHolderId.orElse(null), null, null, null);
     }
 
-    private static boolean isFromCorporateAction(HoldingEntry entry) {
-        return entry instanceof HoldingEntry.Trade(var trade, _) && trade.getCorporateActionType() != null;
+    /** One holder's entries at one broker. */
+    public static HoldingEntryFilter ofAccount(BrokerName brokerName, String accountHolderId) {
+        return of(brokerName, accountHolderId, null, null, null);
     }
 
-    private boolean isInAccount(HoldingEntry entry) {
-        return isHolder(entry.accountHolderId()) && switch (entry) {
-            case HoldingEntry.Trade(var row, _) -> isBroker(row.getBrokerName());
-            case HoldingEntry.Movement(var row) -> isBroker(row.getBrokerName());
-            case HoldingEntry.Transfer(var row) -> isBroker(row.getFromBroker()) || isBroker(row.getToBroker());
-        };
+    /** The trades of one holder, or of all, in the period or on any day. */
+    public static HoldingEntryFilter tradesOf(Optional<String> accountHolderId, Optional<DatePeriod> period) {
+        return of(null, accountHolderId.orElse(null), HoldingEntryKind.TRADE, period.map(DatePeriod::from).orElse(null),
+                period.map(DatePeriod::to).orElse(null));
     }
 
-    private boolean isHolder(String holderId) {
-        return accountHolderId == null || accountHolderId.equals(holderId);
-    }
-
-    private boolean isBroker(BrokerName broker) {
-        return brokerName == null || brokerName == broker;
+    private static HoldingEntryFilter of(BrokerName brokerName, String accountHolderId, HoldingEntryKind kind, LocalDate from, LocalDate to) {
+        return new HoldingEntryFilter(null, brokerName, accountHolderId, kind, from, to, null, null, null, null);
     }
 }

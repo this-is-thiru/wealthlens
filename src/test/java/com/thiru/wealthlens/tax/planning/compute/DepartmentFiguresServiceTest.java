@@ -2,6 +2,9 @@ package com.thiru.wealthlens.tax.planning.compute;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -125,7 +128,7 @@ class DepartmentFiguresServiceTest {
         StoredDocument doc = ais("ais-1", "2026-12-05T09:00:00");
         StoredParseAttempt run = attempt("att-1", "ais-1", "2026-12-05T09:05:00");
         StoredConfirmation conf = confirmation("att-1", twoItemsReading());
-        when(documents.findByProfileId(PROFILE_ID)).thenReturn(List.of(doc));
+        when(documents.findByProfileIdAndTaxYearStartAndDocumentTypeInOrderByUploadedAtAscIdAsc(eq(PROFILE_ID), anyInt(), anyCollection())).thenReturn(List.of(doc));
         when(attempts.findByDocumentIdIn(List.of("ais-1"))).thenReturn(List.of(run));
         when(confirmations.findAllById(List.of("att-1"))).thenReturn(List.of(conf));
 
@@ -153,7 +156,7 @@ class DepartmentFiguresServiceTest {
         // Given — uploaded on 2027-03-31 (last day of TY 2026-27)
         StoredDocument onLastDay = ais("ais-end", "2027-03-31T23:59:00");
         StoredParseAttempt runEnd = attempt("att-end", "ais-end", "2027-03-31T23:59:30");
-        when(documents.findByProfileId(PROFILE_ID)).thenReturn(List.of(onLastDay));
+        when(documents.findByProfileIdAndTaxYearStartAndDocumentTypeInOrderByUploadedAtAscIdAsc(eq(PROFILE_ID), anyInt(), anyCollection())).thenReturn(List.of(onLastDay));
         when(attempts.findByDocumentIdIn(List.of("ais-end"))).thenReturn(List.of(runEnd));
         when(confirmations.findAllById(List.of("att-end"))).thenReturn(List.of(confirmation("att-end", twoItemsReading())));
 
@@ -168,7 +171,7 @@ class DepartmentFiguresServiceTest {
         // Given — uploaded on 2027-04-01 (day after TY 2026-27 ended)
         StoredDocument afterEnd = ais("ais-after", "2027-04-01T00:01:00");
         StoredParseAttempt runAfter = attempt("att-after", "ais-after", "2027-04-01T00:02:00");
-        when(documents.findByProfileId(PROFILE_ID)).thenReturn(List.of(afterEnd));
+        when(documents.findByProfileIdAndTaxYearStartAndDocumentTypeInOrderByUploadedAtAscIdAsc(eq(PROFILE_ID), anyInt(), anyCollection())).thenReturn(List.of(afterEnd));
         when(attempts.findByDocumentIdIn(List.of("ais-after"))).thenReturn(List.of(runAfter));
         when(confirmations.findAllById(List.of("att-after"))).thenReturn(List.of(confirmation("att-after", twoItemsReading())));
 
@@ -186,7 +189,7 @@ class DepartmentFiguresServiceTest {
         // Given — an uploaded AIS with no confirmation
         StoredDocument doc = ais("ais-unconfirmed", "2026-12-05T09:00:00");
         StoredParseAttempt run = attempt("att-1", "ais-unconfirmed", "2026-12-05T09:05:00");
-        when(documents.findByProfileId(PROFILE_ID)).thenReturn(List.of(doc));
+        when(documents.findByProfileIdAndTaxYearStartAndDocumentTypeInOrderByUploadedAtAscIdAsc(eq(PROFILE_ID), anyInt(), anyCollection())).thenReturn(List.of(doc));
         when(attempts.findByDocumentIdIn(List.of("ais-unconfirmed"))).thenReturn(List.of(run));
         when(confirmations.findAllById(List.of("att-1"))).thenReturn(List.of());
 
@@ -206,7 +209,7 @@ class DepartmentFiguresServiceTest {
         StoredDocument second = ais("ais-2", "2027-05-01T09:00:00");
         StoredParseAttempt run1 = attempt("att-1", "ais-1", "2026-12-05T09:05:00");
         StoredParseAttempt run2 = attempt("att-2", "ais-2", "2027-05-01T09:05:00");
-        when(documents.findByProfileId(PROFILE_ID)).thenReturn(List.of(first, second));
+        when(documents.findByProfileIdAndTaxYearStartAndDocumentTypeInOrderByUploadedAtAscIdAsc(eq(PROFILE_ID), anyInt(), anyCollection())).thenReturn(List.of(first, second));
         when(attempts.findByDocumentIdIn(List.of("ais-1", "ais-2"))).thenReturn(List.of(run1, run2));
         when(confirmations.findAllById(List.of("att-1", "att-2"))).thenReturn(List.of(confirmation("att-1", twoItemsReading())));
 

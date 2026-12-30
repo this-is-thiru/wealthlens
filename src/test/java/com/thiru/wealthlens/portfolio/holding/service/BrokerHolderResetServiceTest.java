@@ -134,7 +134,7 @@ class BrokerHolderResetServiceTest {
         when(userChargeRepository.findByEmailAndAccountHolderIdAndBrokerNameAndEventIn(
                 USER, HOLDER_ID, BrokerName.ZERODHA, BrokerHolderResetService.TRADE_CHARGE_EVENTS))
                 .thenReturn(List.of());
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(USER), any(), any())).thenReturn(List.of());
+        when(tradeOutcomeRepository.findMarketSales(eq(USER), eq(HOLDER_ID), any(), any())).thenReturn(List.of());
         when(userChargeRepository.findByEmailAndAccountHolderIdAndEventInAndTransactionDateBetween(
                 eq(USER), eq(HOLDER_ID), eq(BrokerHolderResetService.TRADE_CHARGE_EVENTS), any(), any()))
                 .thenReturn(List.of());
@@ -190,7 +190,7 @@ class BrokerHolderResetServiceTest {
         when(userChargeRepository.findByEmailAndAccountHolderIdAndBrokerNameAndEventIn(
                 USER, HOLDER_ID, BrokerName.ZERODHA, BrokerHolderResetService.TRADE_CHARGE_EVENTS))
                 .thenReturn(List.of());
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(USER), any(), any())).thenReturn(List.of());
+        when(tradeOutcomeRepository.findMarketSales(eq(USER), eq(HOLDER_ID), any(), any())).thenReturn(List.of());
 
         UserChargeEntity remainingBuyCharge = new UserChargeEntity();
         remainingBuyCharge.setBrokerName(BrokerName.UPSTOX);

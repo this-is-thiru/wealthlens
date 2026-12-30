@@ -29,6 +29,7 @@ import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.FilingDraft;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -70,10 +71,9 @@ public class DraftReconciliationService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         FilingDraft draft = owned.draft();
         TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
-        List<StoredDocument> certificates = documents.findByProfileId(draft.getProfileId()).stream()
-                .filter(document -> document.getTaxYearStart() == draft.getTaxYearStart())
-                .filter(document -> comparable(year, document.getDocumentType()).isPresent())
-                .sorted(Comparator.comparing(StoredDocument::getUploadedAt).thenComparing(StoredDocument::getId)).toList();
+        List<StoredDocument> certificates = documents.findByProfileIdAndTaxYearStartAndDocumentTypeInOrderByUploadedAtAscIdAsc(
+                draft.getProfileId(), draft.getTaxYearStart(),
+                Arrays.stream(DocumentType.values()).filter(type -> comparable(year, type).isPresent()).toList());
         Map<String, ConfirmedCertificate> confirmed = confirmedReadings(certificates);
         List<ConfirmedCertificate> used = certificates.stream().map(StoredDocument::getId).filter(confirmed::containsKey)
                 .map(confirmed::get).toList();

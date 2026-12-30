@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.service;
 
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
@@ -55,10 +56,8 @@ public class TradeActivityService {
     public TradeActivityResponse activity(UserMail userMail, Optional<String> holderId, LocalDate from, LocalDate to) {
         Optional<DatePeriod> period = DatePeriod.of(from, to);
         Optional<String> holder = accountHolders.narrowedTo(userMail.getEmail(), holderId);
-        List<HoldingEntry.Trade> trades = holdingLedger.entriesOf(userMail.getEmail()).stream()
-                .filter(entry -> covers(holder, entry.accountHolderId()))
-                .filter(HoldingEntry.Trade.class::isInstance).map(HoldingEntry.Trade.class::cast)
-                .filter(trade -> isIn(period, trade.date())).toList();
+        List<HoldingEntry.Trade> trades = holdingLedger.entriesOf(userMail.getEmail(), HoldingEntryFilter.tradesOf(holder, period)).stream()
+                .map(HoldingEntry.Trade.class::cast).toList();
         // A property sale is not a market trade (W-227, D-1201)
         Map<String, List<TradeOutcomeEntity>> salesByStock = tradeOutcomeRepository
                 .findMarketSales(userMail.getEmail(), holder.orElse(null), from, to).stream()
@@ -108,14 +107,6 @@ public class TradeActivityService {
                 }).sorted(Comparator.comparingDouble((TradesByKind row) -> row.boughtRupees() + row.soldRupees()).reversed()
                         .thenComparing(TradesByKind::assetType, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(TradesByKind::instrumentKind, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
-    }
-
-    private static boolean covers(Optional<String> holder, String accountHolderId) {
-        return holder.map(id -> id.equals(accountHolderId)).orElse(true);
-    }
-
-    private static boolean isIn(Optional<DatePeriod> period, LocalDate date) {
-        return period.map(days -> days.contains(date)).orElse(true);
     }
 
     private static Optional<String> nameOf(Enum<?> value) {

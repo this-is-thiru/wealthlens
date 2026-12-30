@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.documents.ingest.DocumentType;
 import com.thiru.wealthlens.tax.planning.documents.ingest.ExtractedField;
 import com.thiru.wealthlens.tax.planning.documents.ingest.ExtractedValue;
 import com.thiru.wealthlens.tax.planning.documents.ingest.ParseAttempt;
@@ -251,6 +252,31 @@ class DepartmentFiguresIntegrationTest extends AbstractIntegrationTest {
         assertThat(credits.get("lines")).hasSize(2);
         assertThat(credits.at("/lines/0/printed").asString()).isEqualTo("traces.year.credits");
         assertThat(credits.at("/lines/1/printed").asString()).isEqualTo("traces.employer.MUMA12345B");
+    }
+
+    @Test
+    void documentsOfAYear_whenOthersAreHeld_areThatProfilesOfTheFormsAskedForFirstUploadedFirst() {
+        // Given
+        document("second", profileId, 2026, DocumentType.FORM_168, "2026-12-06T10:00:00");
+        document("first", profileId, 2026, DocumentType.FORM_130, "2026-12-05T10:00:00");
+        document("other-year", profileId, 2025, DocumentType.FORM_168, "2026-12-05T10:00:00");
+        document("other-form", profileId, 2026, DocumentType.TRACES_STATEMENT, "2026-12-05T10:00:00");
+        document("other-profile", "someone-elses", 2026, DocumentType.FORM_168, "2026-12-05T10:00:00");
+
+        // When / Then
+        assertThat(storedDocumentRepository.findByProfileIdAndTaxYearStartAndDocumentTypeInOrderByUploadedAtAscIdAsc(profileId, 2026,
+                List.of(DocumentType.FORM_168, DocumentType.FORM_130))).extracting(StoredDocument::getId).containsExactly("first", "second");
+    }
+
+    private void document(String id, String ownerProfileId, int taxYearStart, DocumentType type, String uploadedAt) {
+        StoredDocument document = new StoredDocument();
+        document.setId(id);
+        document.setProfileId(ownerProfileId);
+        document.setTaxYearStart(taxYearStart);
+        document.setDocumentType(type);
+        document.setSha256(id);
+        document.setUploadedAt(LocalDateTime.parse(uploadedAt));
+        storedDocumentRepository.save(document);
     }
 
     private String uploadDoc(byte[] content, String type, String filename) {
