@@ -126,6 +126,7 @@ public class HoldingsReconciliationService {
     }
 
     static HoldingStatement read(MultipartFile file, BrokerName brokerName) {
+        FileRefusal.requireContent(file);
         try (InputStream in = file.getInputStream()) {
             return switch (brokerName) {
                 case FYERS -> FyersHoldings.read(in);

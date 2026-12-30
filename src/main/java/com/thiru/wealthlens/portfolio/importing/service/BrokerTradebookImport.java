@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Resolved;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerTradebook;
+import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
 import com.thiru.wealthlens.portfolio.importing.dto.ImportRefusal;
 import com.thiru.wealthlens.portfolio.importing.dto.RefusedStock;
 import com.thiru.wealthlens.portfolio.importing.dto.TradebookCheck;
@@ -217,6 +218,7 @@ public class BrokerTradebookImport {
     }
 
     private BrokerTradebook read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName, boolean allowEmpty) {
+        FileRefusal.requireContent(file);
         try (InputStream in = file.getInputStream()) {
             return brokerTradebookRegistry.read(brokerName, exchangeName, in, allowEmpty);
         } catch (IOException unreadable) {

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.trade.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.holding.dto.OrderTimeQuantity;
@@ -79,7 +80,9 @@ public class AssetRequest {
      * Delivery unless the client says otherwise. A rate card differs sharply by segment even for the
      * same scrip — intraday attracts STT on the sell side only and at a quarter the rate, and no
      * depository charge — so a trade priced in the wrong segment is wrong by more than a rounding.
+     * One sent as {@code null} is delivery too, as when it is left out (W-954).
      */
+    @JsonSetter(nulls = Nulls.SKIP)
     private TradeSegment segment = TradeSegment.DELIVERY;
 
     /** Whether the trade is delivery or intraday (W-540j); null means delivery. */

@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PropertyExpense;
+import com.thiru.wealthlens.shared.dto.AmountLimit;
+import com.thiru.wealthlens.shared.dto.EntryDate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -25,6 +27,6 @@ import org.springframework.modulith.NamedInterface;
  *     ownership; may be empty
  */
 @NamedInterface(name = "gains", propagate = false)
-public record PropertyPreviousOwner(@NotNull LocalDate acquiredOn, @Positive Double costRupees,
-        @Positive Double fairMarketValueRupees, @NotNull Map<String, Double> acquisitionExpenses, @NotNull @Valid List<PropertyImprovement> improvements) {
+public record PropertyPreviousOwner(@NotNull @EntryDate LocalDate acquiredOn, @Positive @AmountLimit Double costRupees,
+        @Positive @AmountLimit Double fairMarketValueRupees, @NotNull Map<String, @AmountLimit Double> acquisitionExpenses, @NotNull @Valid List<PropertyImprovement> improvements) {
 }

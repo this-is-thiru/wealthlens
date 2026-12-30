@@ -20,7 +20,7 @@ class FieldFaultTest {
 
     @ParameterizedTest
     @CsvSource({"NotNull, MISSING", "NotBlank, MISSING", "NotEmpty, MISSING", "Min, TOO_SMALL", "DecimalMin, TOO_SMALL", "Positive, TOO_SMALL",
-            "PositiveOrZero, TOO_SMALL", "Max, TOO_LARGE", "DecimalMax, TOO_LARGE", "Digits, TOO_MANY_DIGITS", "Size, TOO_LONG",
+            "PositiveOrZero, TOO_SMALL", "Max, TOO_LARGE", "DecimalMax, TOO_LARGE", "Digits, TOO_MANY_DIGITS", "Size, TOO_LONG", "EntryDate, TOO_EARLY",
             "AcceptablePassword, NOT_VALID"})
     void of_whenAConstraintIsBroken_givesItsCode(String constraint, Reason reason) {
         assertThat(broken(constraint).reason()).isEqualTo(reason);

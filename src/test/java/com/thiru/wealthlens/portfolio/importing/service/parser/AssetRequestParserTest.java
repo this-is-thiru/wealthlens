@@ -367,6 +367,9 @@ class AssetRequestParserTest {
         // When / Then
         assertThat(refusal(new MockMultipartFile("file", "a.csv", "text/csv", new byte[] {1}))).isEqualTo(whole(Reason.NOT_A_WORKBOOK));
         assertThat(refusal(new MockMultipartFile("file", "a.xlsx", xlsx, "a,b".getBytes(StandardCharsets.US_ASCII)))).isEqualTo(whole(Reason.NOT_A_WORKBOOK));
+        assertThat(refusal(new MockMultipartFile("file", "a.xlsx", xlsx, new byte[0]))).isEqualTo(whole(Reason.FILE_EMPTY));
+        assertThat(refusal(blankSheet("Sheet1"))).isEqualTo(whole(Reason.QUARTER_SHEET_MISSING));
+        assertThat(parser.parse(blankSheet("Q1"))).isEmpty();
         assertThat(RefusalFacts.of(() -> new AssetRequestParser("Q2").parse(good))).isEqualTo(whole(Reason.QUARTER_SHEET_MISSING));
         assertThat(RefusalFacts.of(() -> new AssetRequestParser("Q5").parse(good))).isEqualTo(whole(Reason.QUARTER_NOT_KNOWN));
     }
@@ -487,6 +490,15 @@ class AssetRequestParserTest {
             book.write(bytes);
             return new MockMultipartFile("file", "template.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     bytes.toByteArray());
+        }
+    }
+
+    /** A workbook of one sheet with nothing in it, not even a header (W-953). */
+    private static MockMultipartFile blankSheet(String name) throws IOException {
+        try (XSSFWorkbook book = new XSSFWorkbook(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            book.createSheet(name);
+            book.write(bytes);
+            return new MockMultipartFile("file", "blank.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes.toByteArray());
         }
     }
 

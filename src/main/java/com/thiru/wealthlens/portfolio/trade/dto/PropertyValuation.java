@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.shared.dto.AmountLimit;
+import com.thiru.wealthlens.shared.dto.EntryDate;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
@@ -18,8 +20,8 @@ import org.springframework.modulith.NamedInterface;
  * @param stampDutyValueRupees its stamp-duty value on that date, where one is available; above nil where given
  */
 @NamedInterface(name = "gains", propagate = false)
-public record PropertyValuation(@NotNull LocalDate valuedOn, @Positive double fairMarketValueRupees,
-        @Positive Double stampDutyValueRupees) {
+public record PropertyValuation(@NotNull @EntryDate LocalDate valuedOn, @Positive @AmountLimit double fairMarketValueRupees,
+        @Positive @AmountLimit Double stampDutyValueRupees) {
 
     /** The valuation a stored sale carries; empty for a row with none, including every row written before V29. */
     public static Optional<PropertyValuation> storedOn(TradeOutcomeEntity row) {

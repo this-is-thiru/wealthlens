@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. The current release is `m1.120` (master c761b657c), at Flyway v86; it needs no SQL and no migration.
+hosted. The current release is `m1.121` (master 17d6fcb2b), at Flyway v86; it needs no SQL and no migration.
 
 | § | What | When |
 |---|---|---|
@@ -174,12 +174,12 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `c761b657c`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `17d6fcb2b`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-927 to W-931 — names of stocks, people and homes in refusals, imports, histories and missing proof | B | none | nothing |
+| None yet | | | |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -955,3 +955,4 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-30 | dev, staging, prod | `m1.118` (e71edd61b; PR #252: W-900 to W-904; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #252 green, and no file under `src/main/resources` differs from `m1.117`; §1.92 not run |
 | 2026-12-30 | dev, staging, prod | `m1.119` (f2506c306; PR #253: W-922 to W-926; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #253 green, and no file under `src/main/resources` differs from `m1.118`; §1.92 not run |
 | 2026-12-30 | dev, staging, prod | `m1.120` (c761b657c; PR #254: W-905 to W-909; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #254 green, and no file under `src/main/resources` differs from `m1.119`; §1.92 not run |
+| 2026-12-30 | dev, staging, prod | `m1.121` (17d6fcb2b; PR #255: W-927 to W-931; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #255 green, and no file under `src/main/resources` differs from `m1.120`; §1.92 not run |

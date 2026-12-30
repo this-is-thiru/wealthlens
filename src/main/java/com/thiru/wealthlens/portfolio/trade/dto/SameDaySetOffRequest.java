@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.shared.dto.NoteLength;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,5 +15,5 @@ public record SameDaySetOffRequest(
         @NotBlank String accountHolderId,
         @NotBlank String exchangeName,
         @NotNull @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate transactionDate,
-        @NotBlank String reason) {
+        @NotBlank @NoteLength String reason) {
 }

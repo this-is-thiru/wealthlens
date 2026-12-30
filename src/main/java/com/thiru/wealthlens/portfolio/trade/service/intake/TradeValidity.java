@@ -8,11 +8,17 @@ import com.thiru.wealthlens.portfolio.trade.config.TradeExchangeProperties;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeRefusalReason;
+import com.thiru.wealthlens.shared.dto.AmountLimit;
+import com.thiru.wealthlens.shared.dto.EntryDate;
+import com.thiru.wealthlens.shared.dto.NameLength;
+import com.thiru.wealthlens.shared.dto.NoteLength;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -80,6 +86,8 @@ public class TradeValidity implements IntakeCheck {
         stockRenameService.requireCurrentCode(assetRequest.getStockCode());
         checkPriceAndQuantity(assetRequest);
         checkStockCodeAndDate(assetRequest);
+        checkLimits(assetRequest);
+        checkTimeZone(assetRequest);
         checkAssetTypeConstraints(assetRequest);
         settleMaturity(assetRequest);
         checkExchange(assetRequest);
@@ -124,6 +132,53 @@ public class TradeValidity implements IntakeCheck {
         if (assetRequest.getPrice() < 0) {
             throw TradeRefusal.inField(TradeRefusalReason.PRICE_BELOW_NIL, "price",
                     "Price must not be negative, but was: " + assetRequest.getPrice());
+        }
+    }
+
+    /** What no real trade holds, on an uploaded row as on a typed one (W-952, W-954). A fund's name can run long, so a name has a note's limit. */
+    private static void checkLimits(AssetRequest assetRequest) {
+        checkAmount("quantity", assetRequest.getQuantity());
+        checkAmount("price", assetRequest.getPrice());
+        checkAmount("brokerCharges", assetRequest.getBrokerCharges());
+        checkAmount("miscCharges", assetRequest.getMiscCharges());
+        checkEarliest("transactionDate", assetRequest.getTransactionDate());
+        checkEarliest("maturityDate", assetRequest.getMaturityDate());
+        checkLength("orderId", assetRequest.getOrderId(), NameLength.CHARACTERS);
+        checkLength("stockName", assetRequest.getStockName(), NoteLength.CHARACTERS);
+        checkLength("comment", assetRequest.getComment(), NoteLength.CHARACTERS);
+    }
+
+    /** Written so that a value that is no number is refused too. */
+    private static void checkAmount(String field, double amount) {
+        if (!(Math.abs(amount) <= AmountLimit.LARGEST)) {
+            throw TradeRefusal.inField(TradeRefusalReason.AMOUNT_TOO_LARGE, field,
+                    "A trade's " + field + " must be at most " + AmountLimit.LARGEST + ", but was: " + amount);
+        }
+    }
+
+    private static void checkEarliest(String field, LocalDate date) {
+        if (date != null && date.isBefore(EntryDate.EARLIEST)) {
+            throw TradeRefusal.inField(TradeRefusalReason.DATED_TOO_EARLY, field, "A trade's " + field + " " + EntryDate.NEEDS + ", but was: " + date);
+        }
+    }
+
+    private static void checkLength(String field, String text, int longest) {
+        if (text != null && text.length() > longest) {
+            throw TradeRefusal.inField(TradeRefusalReason.TEXT_TOO_LONG, field, "A trade's " + field + " must be at most " + longest + " characters long");
+        }
+    }
+
+    /** None is given with a row that has no order time. */
+    private static void checkTimeZone(AssetRequest assetRequest) {
+        String zone = assetRequest.getTimezoneId();
+        if (zone == null) {
+            return;
+        }
+        try {
+            ZoneId.of(zone);
+        } catch (DateTimeException notAZone) {
+            throw TradeRefusal.inField(TradeRefusalReason.TIME_ZONE_NOT_KNOWN, "timezoneId",
+                    "A trade's time zone must be one such as Asia/Kolkata, but was: " + zone);
         }
     }
 

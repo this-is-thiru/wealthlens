@@ -37,6 +37,9 @@ public abstract class AbstractRequestParser<RequestType> implements RequestParse
     }
 
     private static void validateFile(MultipartFile file) {
+        if (file.isEmpty()) {
+            throw SheetRefusal.of(Reason.FILE_EMPTY, "The file is empty; save the filled-in template again");
+        }
         if (!isValidExcelFile(file)) {
             throw SheetRefusal.of(Reason.NOT_A_WORKBOOK, "Invalid file format");
         }
