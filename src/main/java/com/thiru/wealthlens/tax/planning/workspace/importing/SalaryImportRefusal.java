@@ -26,7 +26,9 @@ public record SalaryImportRefusal(Reason reason, List<Integer> rows) implements 
         ROW_WITHOUT_AMOUNT,
         /** Two rows are the same pay component. */
         SAME_COMPONENT_TWICE,
-        EVERY_ROW_LEFT_OUT
+        EVERY_ROW_LEFT_OUT,
+        /** The employment is sent with pay lines, which are the workbook's. */
+        PAY_LINES_SENT
     }
 
     static ExplainedRefusalException of(Reason reason, String message) {

@@ -233,4 +233,24 @@ class WrongEntryIntegrationTest extends AbstractIntegrationTest {
         assertThat(uploaded("/transactions/template-imports?quarter=Q1", UploadForm.ofWorkbook("a.xlsx", new byte[0]), HttpStatus.BAD_REQUEST)
                 .at("/refusal/reason").asString()).isEqualTo("FILE_EMPTY");
     }
+
+    @Test
+    void aDraftsSave_whenItNamesNoRevision_saysSoAsACode() {
+        // When / Then — W-955: a sentence only until then
+        assertThat(answered(HttpMethod.PATCH, "/api/v1/me/tax/drafts/any", MediaType.APPLICATION_JSON, "[]", generateToken(USER), HttpStatus.BAD_REQUEST)
+                .at("/refusal/reason").asString()).isEqualTo("REVISION_MISSING");
+    }
+
+    @Test
+    void aStockSearch_whenNothingIsTyped_namesTheParameter() {
+        // When / Then
+        assertFault(answered(HttpMethod.GET, "/api/v1/me/portfolio/instruments?search=", MediaType.APPLICATION_JSON, null, generateToken(USER), HttpStatus.BAD_REQUEST),
+                "search", "MISSING");
+    }
+
+    @Test
+    void xirr_whenAPriceIsEmpty_expected400NamingIt() {
+        // When / Then — a 500 until W-955
+        assertFault(refused(ME + "/analytics/xirr", "\"currentPrices\":[null]"), "currentPrices[0]", "MISSING");
+    }
 }

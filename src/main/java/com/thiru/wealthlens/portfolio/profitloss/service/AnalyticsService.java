@@ -31,6 +31,8 @@ import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.FieldFault;
+import com.thiru.wealthlens.shared.exception.RequestRefusal;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -387,8 +389,8 @@ public class AnalyticsService {
         }
         for (MarketPriceEntry entry : request.getCurrentPrices()) {
             if (prices.containsKey(entry.getStockCode())) {
-                throw new IllegalArgumentException("currentPrices names " + entry.getStockCode()
-                        + " more than once; give one price per stock");
+                throw RequestRefusal.inField("Field", "currentPrices", FieldFault.Reason.NOT_VALID,
+                        "names " + entry.getStockCode() + " more than once; give one price per stock");
             }
             prices.put(entry.getStockCode(), entry.getPrice());
         }

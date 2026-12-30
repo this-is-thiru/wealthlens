@@ -1,12 +1,12 @@
 package com.thiru.wealthlens.tax.planning.workspace.controller;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import com.thiru.wealthlens.tax.engine.api.DeclarationQuestion;
 import com.thiru.wealthlens.tax.planning.jobs.DraftDeletion;
 import com.thiru.wealthlens.tax.planning.workspace.DraftConflictException;
 import com.thiru.wealthlens.tax.planning.workspace.DraftLabelRequest;
+import com.thiru.wealthlens.tax.planning.workspace.DraftRefusal;
 import com.thiru.wealthlens.tax.planning.workspace.DraftSaveRetry;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.DraftStatusRequest;
@@ -133,7 +133,7 @@ public class DraftController {
     static int revisionIn(String ifMatch) {
         Matcher match = ifMatch == null ? REVISION.matcher("") : REVISION.matcher(ifMatch);
         if (!match.matches()) {
-            throw new BadRequestException("A save needs an If-Match header holding the revision it was made against");
+            throw DraftRefusal.of(DraftRefusal.Reason.REVISION_MISSING, "A save needs an If-Match header holding the revision it was made against");
         }
         return Integer.parseInt(match.group(1));
     }

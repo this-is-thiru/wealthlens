@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.profile;
 
 import com.thiru.wealthlens.shared.dto.NameLength;
+import com.thiru.wealthlens.shared.dto.NoteLength;
 
 /**
  * What a client sends to create or replace a {@link Lender}.
@@ -8,7 +9,7 @@ import com.thiru.wealthlens.shared.dto.NameLength;
  * @param pan left out or blank, the PAN on file stays (W-740)
  * @param removePan true to remove the PAN on file
  */
-public record LenderRequest(@NameLength String name, String address, String pan, LenderKind kind, Boolean removePan) implements ProfileReferenceRequest<Lender> {
+public record LenderRequest(@NameLength String name, @NoteLength String address, String pan, LenderKind kind, Boolean removePan) implements ProfileReferenceRequest<Lender> {
 
     @Override
     public Lender applyTo(Lender record) {

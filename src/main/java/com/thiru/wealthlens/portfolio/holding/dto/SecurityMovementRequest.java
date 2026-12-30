@@ -26,7 +26,7 @@ public record SecurityMovementRequest(
         BrokerName brokerName,
         AssetType assetType,
         @NotBlank String stockCode,
-        String stockName,
+        @NoteLength String stockName,
         String isin,
         @NotNull MovementDirection direction,
         @NotNull MovementReasonCode reasonCode,

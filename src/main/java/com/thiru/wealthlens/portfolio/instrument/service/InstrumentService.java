@@ -17,6 +17,8 @@ import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentRepository;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.exception.FieldFault;
+import com.thiru.wealthlens.shared.exception.RequestRefusal;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collection;
@@ -78,7 +80,7 @@ public class InstrumentService {
     @Transactional(readOnly = true)
     public Page<InstrumentChoice> choices(String search, Pageable pageable) {
         if (search.isBlank()) {
-            throw new BadRequestException("Type part of the stock's name, code or ISIN to search for it");
+            throw RequestRefusal.inField("Parameter", "search", FieldFault.Reason.MISSING, "must be part of the stock's name, code or ISIN");
         }
         Page<InstrumentEntity> page = instrumentRepository.searchHavingIdentifier(search.strip().toLowerCase(Locale.ROOT),
                 InstrumentAliasKind.ISIN, PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
