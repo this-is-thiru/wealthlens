@@ -3,6 +3,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.profitloss.dto.charges.ChargeNote;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
@@ -48,6 +49,8 @@ public class TransactionResponse {
     private String exchangeName;
     private BrokerName brokerName;
     private AssetType assetType;
+    /** What the stock is, as on file now; null while its kind is not on file (W-913). */
+    private InstrumentKind instrumentKind;
     private double price;
     private Double quantity;
     private double totalValue;

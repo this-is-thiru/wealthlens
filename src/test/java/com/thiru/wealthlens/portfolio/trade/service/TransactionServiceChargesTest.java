@@ -6,13 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.charges.ChargeNote;
 import com.thiru.wealthlens.portfolio.profitloss.service.ChargeViewAssembler;
@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -55,10 +56,11 @@ class TransactionServiceChargesTest {
     @Mock private ChargeViewAssembler chargeViewAssembler;
     @Mock private IntradayTradesService intradayTradesService;
     @Mock private AccountHolders accountHolders;
+    @Mock private InstrumentService instrumentService;
 
     private TransactionService service() {
         return new TransactionService(transactionRepository, new IdempotencyProperties(60), chargeViewAssembler, intradayTradesService,
-                accountHolders, Clock.systemUTC(), mock(InstrumentService.class));
+                accountHolders, Clock.systemUTC(), instrumentService);
     }
 
     /**
@@ -79,6 +81,27 @@ class TransactionServiceChargesTest {
 
         // Then
         assertEquals("txn-1", responses.getFirst().getTransactionId());
+    }
+
+    @Test
+    @DisplayName("getAllUserTransactions: says what each stock is, reading the kinds once for the page")
+    void getAllUserTransactions_whenStocksAreOnFile_saysWhatEachIs() {
+        // Given
+        TransactionEntity fund = transaction("txn-1");
+        fund.setStockCode("NIFTYBEES");
+        TransactionEntity unknown = transaction("txn-2");
+        unknown.setStockCode("NOWHERE");
+        when(transactionRepository.findByEmail(eq(EMAIL), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(fund, unknown)));
+        when(chargeViewAssembler.forTransactions(anyString(), any())).thenReturn(ChargeViewAssembler.ChargeLookup.empty());
+        when(instrumentService.kindsOf(Set.of("NIFTYBEES", "NOWHERE"))).thenReturn(Map.of("NIFTYBEES", InstrumentKind.EXCHANGE_TRADED_FUND));
+
+        // When
+        List<TransactionResponse> responses = service().getAllUserTransactions(USER, Optional.empty(), PageRequest.of(0, 50)).getContent();
+
+        // Then
+        assertEquals(InstrumentKind.EXCHANGE_TRADED_FUND, responses.getFirst().getInstrumentKind());
+        assertNull(responses.getLast().getInstrumentKind());
+        verify(instrumentService, times(1)).kindsOf(any());
     }
 
     @Test

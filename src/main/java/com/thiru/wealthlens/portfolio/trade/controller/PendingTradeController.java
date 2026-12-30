@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.controller;
 
 import com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount;
+import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeFilter;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeReleaseResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionResponse;
@@ -15,6 +16,7 @@ import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,13 +47,15 @@ public class PendingTradeController {
             @CallerEmail String email,
             @RequestParam(defaultValue = "") List<PendingTradeStatus> status,
             @RequestParam(defaultValue = "") List<PendingReasonCode> reasonCode,
+            @ParameterObject PendingTradeFilter filter,
             Pageable pageable) {
-        return new PagedModel<>(pendingTradeService.list(UserMail.from(email), status, reasonCode, pageable));
+        return new PagedModel<>(pendingTradeService.list(UserMail.from(email), status, reasonCode, filter, pageable));
     }
 
+    /** Narrowed as the list is, so the two agree (W-912). */
     @GetMapping("/counts")
-    public List<PendingReasonCount> counts(@CallerEmail String email) {
-        return pendingTradeService.countsByReason(UserMail.from(email));
+    public List<PendingReasonCount> counts(@CallerEmail String email, @ParameterObject PendingTradeFilter filter) {
+        return pendingTradeService.countsByReason(UserMail.from(email), filter);
     }
 
     @PostMapping("/{id}/resolution")

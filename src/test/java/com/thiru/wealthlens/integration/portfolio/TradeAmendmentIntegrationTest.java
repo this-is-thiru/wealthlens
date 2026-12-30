@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
@@ -257,6 +258,41 @@ class TradeAmendmentIntegrationTest extends AbstractIntegrationTest {
         assertMoney(4.0, listed.get("fieldsAfter").get("quantity").asDouble());
         assertThat(listed.get("fieldsAfter").get("transactionDate").asString()).isEqualTo("2024-05-02");
         assertThat(listed.hasNonNull("effect")).isFalse();
+    }
+
+    @Test
+    void amendments_whenNarrowed_keepThoseOfTheTradesThatMatch() {
+        // Given — a sale corrected and then a buy voided, both of INFY at Zerodha, and another user's correction
+        String saleId = tenBoughtAndFourSold();
+        assertThat(amend(EMAIL, saleId, "AMEND", null, 130.0).getStatusCode().value()).isEqualTo(200);
+        buy(EMAIL, 5, 100, "2024-05-04");
+        TransactionEntity moved = transactionRepository.findByEmail(EMAIL).stream().filter(row -> row.getQuantity() == 5.0).findFirst().orElseThrow();
+        assertThat(amend(EMAIL, moved.getId(), "VOID", null, null).getStatusCode().value()).isEqualTo(200);
+        buy(OTHER, 10, 100, "2024-05-01");
+        assertThat(amend(OTHER, transactionRepository.findByEmail(OTHER).getFirst().getId(), "VOID", null, null).getStatusCode().value())
+                .isEqualTo(200);
+        // The voided buy is made one of TCS at Upstox, so the two corrections differ in stock and broker
+        registerIsins("TCS");
+        TransactionEntity voided = transactionRepository.findById(moved.getId()).orElseThrow();
+        voided.setStockCode("TCS");
+        voided.setBrokerName(BrokerName.UPSTOX);
+        transactionRepository.save(voided);
+
+        // When / Then
+        assertThat(corrected("")).containsExactly(moved.getId(), saleId);
+        assertThat(corrected("?stockCode=INFY")).containsExactly(saleId);
+        assertThat(corrected("?brokerName=UPSTOX")).containsExactly(moved.getId());
+        assertThat(corrected("?stockCode=INFY&brokerName=UPSTOX")).isEmpty();
+        assertThat(corrected("?accountHolderId=" + ownHolderId(EMAIL))).containsExactly(moved.getId(), saleId);
+        assertThat(corrected("?accountHolderId=" + ownHolderId(OTHER))).isEmpty();
+        assertThat(corrected("?stockCode=&accountHolderId=")).hasSize(2);
+        assertThat(ok(call(HttpMethod.GET, PATH + "/amendments?stockCode=INFY", EMAIL, null)).at("/page/totalElements").asInt()).isOne();
+    }
+
+    /** @return the trades whose corrections are listed, newest first */
+    private List<String> corrected(String narrowed) {
+        return ok(call(HttpMethod.GET, PATH + "/amendments" + narrowed, EMAIL, null)).get("content").valueStream()
+                .map(row -> row.get("transactionId").asString()).toList();
     }
 
     /** @return the sale's id */

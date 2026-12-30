@@ -140,7 +140,7 @@ class CapitalGainsAdapterTest {
     void inputFor_whenASaleLacksAFact_refusesWhatGainsForShows() {
         // Given
         SaleWithoutFacts sale = new SaleWithoutFacts(AssetType.MUTUAL_FUND, "FUND", TRANSFERRED_ON, 4, "FUND's shares are not registered",
-                MissingSaleFact.FUND_SHARES_NOT_REGISTERED, Optional.of("sale-1"));
+                MissingSaleFact.FUND_SHARES_NOT_REGISTERED, Optional.of("sale-1"), Optional.of("Fund"));
         when(capitalGainsSummaryService.summaryFor(anyString(), anyString(), any())).thenReturn(new CapitalGainsSummary(EMAIL,
                 "2025-2026", List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 100)), AS_OF, "trade_outcomes:ref",
                 Map.of(), List.of(), List.of(sale)));

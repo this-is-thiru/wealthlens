@@ -4,21 +4,31 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingAnswerRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingAnswerRefusal.Reason;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionRequest;
+import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.trade.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.testsupport.RefusalFacts;
+import jakarta.persistence.EntityManager;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,11 +44,17 @@ class PendingTradeServiceTest {
     @Mock
     private AccountHolders accountHolders;
 
+    @Mock
+    private InstrumentService instrumentService;
+
+    @Mock
+    private EntityManager entityManager;
+
     private PendingTradeService service;
 
     @BeforeEach
     void setUp() {
-        service = new PendingTradeService(pendingTradeRepository, accountHolders);
+        service = new PendingTradeService(pendingTradeRepository, accountHolders, instrumentService, entityManager);
     }
 
     @Test
@@ -109,6 +125,26 @@ class PendingTradeServiceTest {
         assertThat(RefusalFacts.of(() -> service.requireNotBlockedBehindEarlier(second)))
                 .isEqualTo(new PendingAnswerRefusal(Reason.WAITS_BEHIND_EARLIER, Optional.of("p-1"), Optional.empty()));
         assertThatCode(() -> service.requireNotBlockedBehindEarlier(first)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void asStored_whenTradesAreOfSeveralStocks_readsTheirKindsAtOnceAndLeavesAnUnknownOneOut() {
+        // Given — INFY twice, and a stock that is not on file
+        when(pendingTradeRepository.findByIdAndEmail(any(), any())).thenAnswer(asked -> {
+            PendingTradeEntity row = waiting(asked.getArgument(0), PendingReasonCode.EXCEEDS_HOLDING);
+            row.setStockCode("p-3".equals(row.getId()) ? "NOWHERE" : "INFY");
+            return Optional.of(row);
+        });
+        when(instrumentService.kindsOf(Set.of("INFY", "NOWHERE"))).thenReturn(Map.of("INFY", InstrumentKind.EXCHANGE_TRADED_FUND));
+        when(accountHolders.names(any())).thenReturn(new HashMap<>());
+
+        // When
+        List<PendingTradeResponse> answered = service.asStored(UserMail.from("u@example.com"), List.of("p-1", "p-2", "p-3"));
+
+        // Then
+        assertThat(answered).extracting(PendingTradeResponse::instrumentKind)
+                .containsExactly(InstrumentKind.EXCHANGE_TRADED_FUND, InstrumentKind.EXCHANGE_TRADED_FUND, null);
+        verify(instrumentService, times(1)).kindsOf(any());
     }
 
     private Object refusal(PendingTradeResolutionRequest request, boolean multiRowGroup) {

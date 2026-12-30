@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.repository;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
-import com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
@@ -10,15 +9,14 @@ import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity, String> {
+public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity, String>, JpaSpecificationExecutor<PendingTradeEntity> {
 
     @Query("SELECT p.id FROM PendingTradeEntity p WHERE p.email = :email AND p.stockCode = :stockCode AND p.status = :status"
             + " ORDER BY p.transactionDate ASC, p.executedAt ASC, p.fileRow ASC, p.id ASC")
@@ -26,11 +24,6 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
                                                      @Param("status") PendingTradeStatus status);
 
     long countByEmailAndStatusAndReasonCodeIn(String email, PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes);
-
-    @Query("SELECT new com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount(p.reasonCode, COUNT(p),"
-            + " SUM(p.quantity * p.price)) FROM PendingTradeEntity p"
-            + " WHERE p.email = :email AND p.status = :status GROUP BY p.reasonCode ORDER BY p.reasonCode")
-    List<PendingReasonCount> countByReason(@Param("email") String email, @Param("status") PendingTradeStatus status);
 
     boolean existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeIn(
             String email, String stockCode, BrokerName brokerName, String accountHolderId,
@@ -63,14 +56,9 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
     List<PendingTradeEntity> findLockedByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
             String email, String stockCode, BrokerName brokerName, String accountHolderId, PendingTradeStatus status);
 
-    Page<PendingTradeEntity> findByEmailAndStatusInAndReasonCodeIn(
-            String email, Collection<PendingTradeStatus> statuses, Collection<PendingReasonCode> reasonCodes, Pageable pageable);
-
     /** What the held rows of every user call the instruments not on file, each once (W-650d). */
     @Query("SELECT DISTINCT p.stockCode FROM PendingTradeEntity p WHERE p.status = :status AND p.instrumentKind = :kind ORDER BY p.stockCode")
     List<String> findUnknownInstruments(@Param("status") PendingTradeStatus status, @Param("kind") InstrumentAliasKind kind);
-
-    Page<PendingTradeEntity> findByEmailAndStatusIn(String email, Collection<PendingTradeStatus> statuses, Pageable pageable);
 
     List<PendingTradeEntity> findByEmailAndGroupIdOrderByExecutedAtAscFileRowAsc(String email, String groupId);
 

@@ -119,6 +119,29 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void entries_whenStocksDifferByKind_sayWhatEachIsWhereverTheyAreRead() {
+        // Given — an allotted share, and a bought one that the register calls an exchange-traded fund
+        String allotted = credit(MovementReasonCode.IPO_CREDIT);
+        trade("BOUGHT", "BUY", 10, 100, "2025-01-10");
+        var bought = instruments.findById("BOUGHT").orElseThrow();
+        bought.setKind(InstrumentKind.EXCHANGE_TRADED_FUND);
+        instruments.save(bought);
+
+        // When
+        JsonNode shares = get(PORTFOLIO + "/holding-entries?stockCode=IPO_CREDIT").get("content");
+        JsonNode funds = get(PORTFOLIO + "/holding-entries?stockCode=BOUGHT").get("content");
+        JsonNode forAdmin = JSON.readTree(call("owner@example.com", "SUPER_USER", HttpMethod.GET, "/api/v1/admin/portfolio/users/" + OWNER
+                + "/holding-entries?stockCode=BOUGHT", null, String.class).getBody()).get("content");
+
+        // Then
+        assertThat(shares.at("/0/instrumentKind").asString()).isEqualTo("COMPANY_SHARE");
+        assertThat(funds.at("/0/instrumentKind").asString()).isEqualTo("EXCHANGE_TRADED_FUND");
+        assertThat(forAdmin.at("/0/instrumentKind").asString()).isEqualTo("EXCHANGE_TRADED_FUND");
+        assertThat(get(PORTFOLIO + "/holding-entries/" + allotted).get("instrumentKind").asString()).isEqualTo("COMPANY_SHARE");
+        assertThat(get(PORTFOLIO + "/transactions").at("/content/0/instrumentKind").asString()).isEqualTo("EXCHANGE_TRADED_FUND");
+    }
+
+    @Test
     void totals_whenNarrowed_addUpEveryMatchingTrade() {
         // Given: 10 at 100 bought in January, 4 at 110 sold in March, 5 at 50 bought in April
         trade("BOUGHT", "BUY", 10, 100, "2025-01-10");
@@ -215,6 +238,7 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
         assertThat(removed.get(0).get("reason").asString()).isEqualTo("not allotted");
         assertThat(removed.get(1).get("reason").asString()).isEqualTo("entered twice");
         assertThat(removed.get(2).path("reason").isString()).isFalse();
+        assertThat(removed.valueStream().map(row -> row.at("/entry/instrumentKind").asString())).containsOnly("COMPANY_SHARE");
         assertThat(removed.get(1).get("removedAt").asString()).endsWith("Z");
         assertThat(get(PORTFOLIO + "/holding-entries/removed?kind=TRADE").get("content").size()).isOne();
         assertThat(json(call("someone-else@example.com", HttpMethod.GET, PORTFOLIO + "/holding-entries/removed", null, String.class))

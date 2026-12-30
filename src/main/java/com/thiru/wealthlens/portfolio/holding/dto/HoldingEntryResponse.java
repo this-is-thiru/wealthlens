@@ -10,12 +10,14 @@ import com.thiru.wealthlens.portfolio.holding.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDate;
+import java.util.Optional;
 
 /**
  * One entry of a holding's history (W-540q11): a trade, a security movement or a custody transfer, told apart by {@code kind}.
@@ -23,6 +25,7 @@ import java.time.LocalDate;
  * @param brokerName the broker of a trade or movement; a transfer names {@code fromBroker} and {@code toBroker} instead
  * @param direction whether shares came or went; absent for a transfer, which does both
  * @param price the trade's price, or the unit cost stated for a movement
+ * @param instrumentKind what the stock is, as on file now (W-913); absent while its kind is not on file, and from the workbook, which has no such column
  * @param cashFlowRupees received, or negative when paid; present only when {@code cashRecord} is {@code RECORDED}
  */
 public record HoldingEntryResponse(HoldingEntryKind kind, String id,
@@ -30,9 +33,9 @@ public record HoldingEntryResponse(HoldingEntryKind kind, String id,
         String stockCode, String stockName, AssetType assetType, String accountHolderId, BrokerName brokerName,
         BrokerName fromBroker, BrokerName toBroker, MovementDirection direction, MovementReasonCode reasonCode,
         CorporateActionType corporateActionType, TradeNature tradeNature, Double quantity, Double price, Double charges,
-        CashRecord cashRecord, Double cashFlowRupees) {
+        CashRecord cashRecord, Double cashFlowRupees, Optional<InstrumentKind> instrumentKind) {
 
-    public static HoldingEntryResponse from(HoldingEntry entry) {
+    public static HoldingEntryResponse from(HoldingEntry entry, Optional<InstrumentKind> instrumentKind) {
         CashRecord cashRecord = switch (entry.cash()) {
             case HoldingEntry.Cash.Flow _ -> CashRecord.RECORDED;
             case HoldingEntry.Cash.None _ -> CashRecord.NONE;
@@ -40,31 +43,34 @@ public record HoldingEntryResponse(HoldingEntryKind kind, String id,
         };
         Double cashFlow = entry.cash() instanceof HoldingEntry.Cash.Flow(double amountRupees) ? amountRupees : null;
         return switch (entry) {
-            case HoldingEntry.Trade trade -> ofTrade(trade, cashRecord, cashFlow);
-            case HoldingEntry.Movement movement -> ofMovement(movement.row(), cashRecord, cashFlow);
-            case HoldingEntry.Transfer transfer -> ofTransfer(transfer.row(), cashRecord, cashFlow);
+            case HoldingEntry.Trade trade -> ofTrade(trade, cashRecord, cashFlow, instrumentKind);
+            case HoldingEntry.Movement movement -> ofMovement(movement.row(), cashRecord, cashFlow, instrumentKind);
+            case HoldingEntry.Transfer transfer -> ofTransfer(transfer.row(), cashRecord, cashFlow, instrumentKind);
         };
     }
 
-    private static HoldingEntryResponse ofTrade(HoldingEntry.Trade trade, CashRecord cashRecord, Double cashFlow) {
+    private static HoldingEntryResponse ofTrade(HoldingEntry.Trade trade, CashRecord cashRecord, Double cashFlow,
+            Optional<InstrumentKind> instrumentKind) {
         TransactionEntity row = trade.row();
         MovementDirection direction = row.getTransactionType() == TransactionType.BUY ? MovementDirection.CREDIT : MovementDirection.DEBIT;
         return new HoldingEntryResponse(trade.kind(), row.getId(), row.getTransactionDate(), row.getStockCode(), row.getStockName(),
                 row.getAssetType(), row.getAccountHolderId(), row.getBrokerName(), null, null, direction, null,
                 row.getCorporateActionType(), row.getTradeNature(), row.getQuantity(), row.getPrice(), trade.charges(),
-                cashRecord, cashFlow);
+                cashRecord, cashFlow, instrumentKind);
     }
 
-    private static HoldingEntryResponse ofMovement(SecurityMovementEntity row, CashRecord cashRecord, Double cashFlow) {
+    private static HoldingEntryResponse ofMovement(SecurityMovementEntity row, CashRecord cashRecord, Double cashFlow,
+            Optional<InstrumentKind> instrumentKind) {
         return new HoldingEntryResponse(HoldingEntryKind.MOVEMENT, row.getId(), row.getMovementDate(), row.getStockCode(),
                 row.getStockName(), row.getAssetType(), row.getAccountHolderId(), row.getBrokerName(), null, null,
                 row.getDirection(), row.getReasonCode(), null, null, row.getQuantity(), row.statedUnitCost().orElse(null),
-                row.getCharges(), cashRecord, cashFlow);
+                row.getCharges(), cashRecord, cashFlow, instrumentKind);
     }
 
-    private static HoldingEntryResponse ofTransfer(CustodyTransferEntity row, CashRecord cashRecord, Double cashFlow) {
+    private static HoldingEntryResponse ofTransfer(CustodyTransferEntity row, CashRecord cashRecord, Double cashFlow,
+            Optional<InstrumentKind> instrumentKind) {
         return new HoldingEntryResponse(HoldingEntryKind.TRANSFER, row.getId(), row.getTransferDate(), row.getStockCode(),
                 row.getStockName(), row.getAssetType(), row.getAccountHolderId(), null, row.getFromBroker(), row.getToBroker(),
-                null, null, null, null, row.getQuantity(), null, row.getDpCharge(), cashRecord, cashFlow);
+                null, null, null, null, row.getQuantity(), null, row.getDpCharge(), cashRecord, cashFlow, instrumentKind);
     }
 }
