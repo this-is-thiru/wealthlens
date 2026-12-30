@@ -196,8 +196,10 @@ class AnalyticsServiceTest {
     @Test
     void getPortfolioSummary_whenAHolderIsNamed_countsOnlyTheirs() {
         // Given
-        givenTwoHolders();
+        givenTradesOfTwoHolders();
         when(accountHolders.narrowedTo("test@example.com", Optional.of("ravi"))).thenReturn(Optional.of("ravi"));
+        when(portfolioRepository.findByEmailAndAccountHolderId("test@example.com", "ravi")).thenReturn(List.of(lotOf("ravi", 200.0, 2.0)));
+        when(profitAndLossRepository.findByEmailAndAccountHolderId("test@example.com", "ravi")).thenReturn(List.of(rowOf("ravi", 300.0)));
 
         // When
         PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(UserMail.from("test@example.com"), Optional.of("ravi"));
@@ -212,14 +214,18 @@ class AnalyticsServiceTest {
     private void givenTwoHolders() {
         String email = "test@example.com";
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(lotOf("own-holder", 100.0, 1.0), lotOf("ravi", 200.0, 2.0)));
+        when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(rowOf("own-holder", 500.0), rowOf("ravi", 300.0)));
+        givenTradesOfTwoHolders();
+    }
+
+    private void givenTradesOfTwoHolders() {
         TransactionEntity own = new TransactionEntity();
         own.setTransactionType(TransactionType.BUY);
         own.setAccountHolderId("own-holder");
         TransactionEntity ravis = new TransactionEntity();
         ravis.setTransactionType(TransactionType.BUY);
         ravis.setAccountHolderId("ravi");
-        when(transactionRepository.findRecordedInTradeOrder(email)).thenReturn(List.of(own, ravis));
-        when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(rowOf("own-holder", 500.0), rowOf("ravi", 300.0)));
+        when(transactionRepository.findRecordedInTradeOrder("test@example.com")).thenReturn(List.of(own, ravis));
     }
 
     private static AssetEntity lotOf(String holderId, double price, double quantity) {

@@ -13,6 +13,13 @@ public interface CustodyTransferRepository extends JpaRepository<CustodyTransfer
 
     List<CustodyTransferEntity> findByEmail(String email);
 
+    /** Newest first, narrowed by each fact given. */
+    @Query("SELECT t FROM CustodyTransferEntity t WHERE t.email = :email AND (:includeVoided = true OR t.voided = false)"
+            + " AND (:holderId IS NULL OR t.accountHolderId = :holderId) AND (:stockCode IS NULL OR t.stockCode = :stockCode)"
+            + " ORDER BY t.transferDate DESC, t.id DESC")
+    List<CustodyTransferEntity> findNarrowed(@Param("email") String email, @Param("holderId") String holderId,
+            @Param("stockCode") String stockCode, @Param("includeVoided") boolean includeVoided);
+
     List<CustodyTransferEntity> findByEmailAndVoidedFalse(String email);
 
     List<CustodyTransferEntity> findByEmailAndVoidedTrue(String email);

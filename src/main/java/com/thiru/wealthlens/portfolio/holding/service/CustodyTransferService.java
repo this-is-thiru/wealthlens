@@ -49,7 +49,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -140,13 +139,8 @@ public class CustodyTransferService {
     @Transactional(readOnly = true)
     public List<CustodyTransferResponse> list(UserMail userMail, String accountHolderId, String stockCode,
                                               boolean includeVoided) {
-        List<CustodyTransferEntity> transfers = custodyTransferRepository.findByEmail(userMail.getEmail()).stream()
-                .filter(transfer -> includeVoided || !transfer.isVoided())
-                .filter(transfer -> !present(accountHolderId) || accountHolderId.equals(transfer.getAccountHolderId()))
-                .filter(transfer -> !present(stockCode) || stockCode.equals(transfer.getStockCode()))
-                .sorted(Comparator.comparing(CustodyTransferEntity::getTransferDate)
-                        .thenComparing(CustodyTransferEntity::getId).reversed())
-                .toList();
+        List<CustodyTransferEntity> transfers = custodyTransferRepository.findNarrowed(userMail.getEmail(),
+                present(accountHolderId) ? accountHolderId : null, present(stockCode) ? stockCode : null, includeVoided);
         // One read for the whole list: a query for each transfer grew with the list (W-935)
         Map<String, List<CustodyTransferLotEntity>> lots = custodyTransferLotRepository
                 .findByTransferIdIn(transfers.stream().map(CustodyTransferEntity::getId).toList()).stream()
@@ -279,9 +273,8 @@ public class CustodyTransferService {
     }
 
     private List<AssetEntity> selectLots(String email, CustodyTransferRequest request, AccountHolderEntity holder) {
-        List<AssetEntity> candidates = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(
-                        email, request.fromBroker(), holder.getId()).stream()
-                .filter(lot -> Objects.equals(lot.getStockCode(), request.stockCode()))
+        List<AssetEntity> candidates = portfolioRepository.findByHolding(
+                        email, request.stockCode(), request.fromBroker(), holder.getId()).stream()
                 .filter(lot -> lot.getAssetType() == request.assetType())
                 .filter(lot -> lot.getSegment() == TradeSegment.DELIVERY)
                 .filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
@@ -463,10 +456,7 @@ public class CustodyTransferService {
     }
 
     private Optional<AssetEntity> sourceLotOf(String email, CustodyTransferEntity transfer, CustodyTransferLotEntity link) {
-        return portfolioRepository.findByEmail(email).stream()
-                .filter(lot -> lot.getBrokerName() == transfer.getFromBroker())
-                .filter(lot -> Objects.equals(transfer.getAccountHolderId(), lot.getAccountHolderId()))
-                .filter(lot -> Objects.equals(transfer.getStockCode(), lot.getStockCode()))
+        return portfolioRepository.findByHolding(email, transfer.getStockCode(), transfer.getFromBroker(), transfer.getAccountHolderId()).stream()
                 .filter(lot -> replayIdentity(lot).equals(link.getSourceLotId()))
                 .findFirst();
     }
@@ -537,8 +527,8 @@ public class CustodyTransferService {
 
     /** A sale on the transfer's own day counts: the replay applies the transfer before that day's trades. */
     private boolean hasSaleSince(HoldingKey key, LocalDate transferDate) {
-        return tradeOutcomeRepository.findByEmail(key.email()).stream()
-                .anyMatch(row -> key.equals(HoldingKey.of(row)) && !row.getSellDate().isBefore(transferDate));
+        return tradeOutcomeRepository.existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndSellDateGreaterThanEqual(
+                key.email(), key.stockCode(), key.brokerName(), key.accountHolderId(), transferDate);
     }
 
     /** A later sale can take other lots once units arrive or return, so a scheme's sales are priced again first (W-625c). */

@@ -9,14 +9,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.export.dto.EntityExportRequest;
 import com.thiru.wealthlens.portfolio.export.service.EntityExportService;
+import com.thiru.wealthlens.portfolio.holding.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.trade.service.PortfolioQueryService;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.entity.query.FilterOperation;
 import com.thiru.wealthlens.shared.entity.query.QueryFilter;
 import java.io.ByteArrayInputStream;
@@ -26,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -46,6 +50,9 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private PortfolioService portfolioService;
+
+    @Autowired
+    private PortfolioQueryService portfolioQueryService;
 
     @Autowired
     private TransactionService transactionService;
@@ -297,6 +304,23 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         assertEquals(List.of("INFY", "TCS"), exportedStocks("  ", InstrumentKind.COMPANY_SHARE));
         assertEquals(List.of("TCS"), exportedStocks("tcs", InstrumentKind.COMPANY_SHARE));
         assertEquals(List.of(), exportedStocks("infosys", InstrumentKind.EXCHANGE_TRADED_FUND));
+        assertEquals(List.of(), exportedStocks("%", null));
+    }
+
+    /** A holding's lots can carry different names, and its quantity must not depend on which one the words match (W-932). */
+    @Test
+    void export_whenOneLotOfAHoldingHasTheWords_writesTheWholeHolding() {
+        // Given
+        saveAsset(holding("INFY", "Infosys Limited"));
+        saveAsset(holding("INFY", "INFY"));
+
+        // When
+        List<AssetResponse> holdings = portfolioQueryService.getExportEntities(UserMail.from(TEST_EMAIL), List.of(),
+                Optional.of("infosys"), Optional.empty());
+
+        // Then
+        assertEquals(1, holdings.size());
+        assertEquals(20.0, holdings.getFirst().getQuantity(), 1e-9);
     }
 
     private AssetEntity holding(String stockCode, String stockName) {

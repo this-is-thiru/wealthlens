@@ -51,6 +51,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -159,8 +160,8 @@ public class SecurityMovementService {
                 .filter(row -> !allowSameDayOpening || row.getReasonCode() != MovementReasonCode.OPENING_POSITION
                         || !row.getMovementDate().equals(date))
                 .map(row -> new OpeningEntry("movement", row.getId(), row.getMovementDate()));
-        Stream<OpeningEntry> transfers = custodyTransferRepository.findByEmailAndVoidedFalse(key.email()).stream()
-                .filter(row -> key.stockCode().equals(row.getStockCode()) && key.brokerName() == row.getToBroker()
+        Stream<OpeningEntry> transfers = custodyTransferRepository.findByEmailAndStockCodeInAndVoidedFalse(key.email(), Set.of(key.stockCode())).stream()
+                .filter(row -> key.brokerName() == row.getToBroker()
                         && key.accountHolderId().equals(row.getAccountHolderId()))
                 .filter(row -> !row.getTransferDate().isAfter(date))
                 .map(row -> new OpeningEntry("custody transfer", row.getId(), row.getTransferDate()));
@@ -251,7 +252,7 @@ public class SecurityMovementService {
     }
 
     private List<SecurityMovementEntity> giftCredits(String email, SecurityMovementEntity debit) {
-        List<SecurityMovementEntity> all = securityMovementRepository.findByEmail(email);
+        List<SecurityMovementEntity> all = securityMovementRepository.findByEmailAndStockCode(email, debit.getStockCode());
         List<SecurityMovementEntity> linked = all.stream()
                 .filter(row -> row.getDirection() == MovementDirection.CREDIT)
                 .filter(row -> debit.getId().equals(row.getCounterpartyMovementId())).toList();
@@ -271,7 +272,7 @@ public class SecurityMovementService {
                     .filter(row -> email.equals(row.getEmail()) && row.getDirection() == MovementDirection.DEBIT)
                     .orElseThrow(() -> EntryRefusal.of(EntryRefusalReason.GIFT_HALF_MISSING, "No security movement found with id: " + credit.getCounterpartyMovementId()));
         }
-        return securityMovementRepository.findByEmail(email).stream()
+        return securityMovementRepository.findByEmailAndStockCode(email, credit.getStockCode()).stream()
                 .filter(row -> row.getDirection() == MovementDirection.DEBIT)
                 .filter(row -> sameGift(row, credit))
                 .findFirst().orElseThrow(() -> EntryRefusal.of(EntryRefusalReason.GIFT_HALF_MISSING, "A gift between account holders cannot be voided without its debit"));
@@ -323,13 +324,8 @@ public class SecurityMovementService {
     @Transactional(readOnly = true)
     public List<SecurityMovementResponse> list(UserMail userMail, String accountHolderId, BrokerName brokerName,
                                                String stockCode, MovementReasonCode reasonCode) {
-        return named(securityMovementRepository.findByEmail(userMail.getEmail()).stream()
-                .filter(movement -> !present(accountHolderId) || accountHolderId.equals(movement.getAccountHolderId()))
-                .filter(movement -> brokerName == null || brokerName == movement.getBrokerName())
-                .filter(movement -> !present(stockCode) || stockCode.equals(movement.getStockCode()))
-                .filter(movement -> reasonCode == null || reasonCode == movement.getReasonCode())
-                .sorted(Comparator.comparing(SecurityMovementEntity::getMovementDate)
-                        .thenComparing(SecurityMovementEntity::getId).reversed())
+        return named(securityMovementRepository.findNarrowed(userMail.getEmail(), present(accountHolderId) ? accountHolderId : null, brokerName,
+                        present(stockCode) ? stockCode : null, reasonCode).stream()
                 .map(SecurityMovementResponse::from)
                 .toList());
     }
@@ -497,9 +493,8 @@ public class SecurityMovementService {
 
     private List<AssetEntity> selectGiftLots(String email, SecurityMovementRequest request, AccountHolderEntity giver) {
         AssetType assetType = assetTypeOf(request);
-        List<AssetEntity> open = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(
-                        email, request.brokerName(), giver.getId()).stream()
-                .filter(lot -> Objects.equals(lot.getStockCode(), request.stockCode()))
+        List<AssetEntity> open = portfolioRepository.findByHolding(
+                        email, request.stockCode(), request.brokerName(), giver.getId()).stream()
                 .filter(lot -> lot.getAssetType() == assetType)
                 .filter(lot -> lot.getSegment() == TradeSegment.DELIVERY)
                 .filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)

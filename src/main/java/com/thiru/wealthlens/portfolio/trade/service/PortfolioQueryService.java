@@ -292,8 +292,11 @@ public class PortfolioQueryService {
         return portfolioRepository.findAll(filtersFor(userMail, queryFilters));
     }
 
-    public List<AssetResponse> getExportEntities(UserMail userMail, List<QueryFilter> queryFilters) {
-        List<AssetEntity> entities = portfolioRepository.findAll(filtersFor(userMail, queryFilters));
+    /** The holdings the filters keep, of the stocks {@code search} and {@code instrumentKind} name, where given (W-932). */
+    public List<AssetResponse> getExportEntities(UserMail userMail, List<QueryFilter> queryFilters, Optional<String> search,
+            Optional<InstrumentKind> instrumentKind) {
+        List<AssetEntity> entities = portfolioRepository.findAll(
+                filtersFor(userMail, queryFilters).and(new HoldingSearch(userMail, search, instrumentKind).matching()));
         return groupedWithCharges(userMail, entities);
     }
 

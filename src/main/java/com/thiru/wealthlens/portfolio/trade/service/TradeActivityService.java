@@ -5,7 +5,6 @@ import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentGroup;
-import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.StockRealisedProfit;
@@ -61,10 +60,8 @@ public class TradeActivityService {
                 .filter(HoldingEntry.Trade.class::isInstance).map(HoldingEntry.Trade.class::cast)
                 .filter(trade -> isIn(period, trade.date())).toList();
         // A property sale is not a market trade (W-227, D-1201)
-        Map<String, List<TradeOutcomeEntity>> salesByStock = tradeOutcomeRepository.findByEmail(userMail.getEmail()).stream()
-                .filter(sale -> covers(holder, sale.getAccountHolderId()))
-                .filter(sale -> sale.getAssetType() != AssetType.LAND_OR_BUILDING)
-                .filter(sale -> isIn(period, sale.getSellDate()))
+        Map<String, List<TradeOutcomeEntity>> salesByStock = tradeOutcomeRepository
+                .findMarketSales(userMail.getEmail(), holder.orElse(null), from, to).stream()
                 .collect(Collectors.groupingBy(TradeOutcomeEntity::getStockCode));
 
         List<String> withoutProfit = salesByStock.entrySet().stream().filter(stock -> hasUnknownCost(stock.getValue())).map(Map.Entry::getKey)

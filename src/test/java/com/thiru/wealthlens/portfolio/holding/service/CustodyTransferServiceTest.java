@@ -40,7 +40,6 @@ import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.service.DeliveryTradeCorrection;
 import com.thiru.wealthlens.portfolio.trade.service.PendingTradeRelease.SharesArrived;
@@ -153,7 +152,7 @@ class CustodyTransferServiceTest {
         source.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 100.0)));
         source.getBuyTransactionIds().add("tx-1");
         source.getCorporateActions().add(action);
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID))
                 .thenReturn(List.of(source));
 
         // When
@@ -207,7 +206,7 @@ class CustodyTransferServiceTest {
         AssetEntity source = lot("lot-1", BrokerName.ZERODHA, 10.0, JAN_1);
         source.setBrokerCharges(100.0);
         source.getBuyTransactionIds().add("buy-1");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID))
                 .thenReturn(List.of(source));
         UserChargeEntity charge = new UserChargeEntity();
         charge.setAmountByCode(new LinkedHashMap<>(Map.of("BROKERAGE", 100.0)));
@@ -256,7 +255,7 @@ class CustodyTransferServiceTest {
         givenHolder();
         AssetEntity older = lot("lot-old", BrokerName.ZERODHA, 5.0, JAN_1);
         AssetEntity newer = lot("lot-new", BrokerName.ZERODHA, 5.0, FEB_1);
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID))
                 .thenReturn(List.of(older, newer));
         CustodyTransferRequest request = new CustodyTransferRequest(null, BrokerName.ZERODHA, BrokerName.UPSTOX,
                 AssetType.EQUITY, "ACME", "Acme Ltd", "INE000A01011", 3.0, MAR_1, 10.0, "move",
@@ -280,7 +279,7 @@ class CustodyTransferServiceTest {
         givenHolder();
         AssetEntity source = lot("lot-1", BrokerName.ZERODHA, 5.0, JAN_1);
         source.setBrokerCharges(50.0);
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID))
                 .thenReturn(List.of(source));
 
         // When
@@ -310,7 +309,7 @@ class CustodyTransferServiceTest {
     void record_whenQuantityExceedsHeld_refusesNamingHeldAndRequested() {
         // Given — 5 held, 6 requested
         givenHolder();
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID))
                 .thenReturn(List.of(lot("lot-1", BrokerName.ZERODHA, 5.0, JAN_1)));
 
         // When / Then
@@ -324,7 +323,7 @@ class CustodyTransferServiceTest {
         // Given — the lot was acquired after the transfer date
         givenHolder();
         AssetEntity source = lot("lot-1", BrokerName.ZERODHA, 5.0, FEB_1);
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID))
                 .thenReturn(List.of(source));
         CustodyTransferRequest request = new CustodyTransferRequest(null, BrokerName.ZERODHA, BrokerName.UPSTOX,
                 AssetType.EQUITY, "ACME", "Acme Ltd", "INE000A01011", 1.0, JAN_1, 0.0, null, null);
@@ -339,7 +338,7 @@ class CustodyTransferServiceTest {
     void record_whenNamedSourceLotDoesNotBelongToHolding_refuses() {
         // Given
         givenHolder();
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID))
                 .thenReturn(List.of(lot("lot-1", BrokerName.ZERODHA, 5.0, JAN_1)));
 
         // When / Then
@@ -401,7 +400,7 @@ class CustodyTransferServiceTest {
     void record_whenTwoBrokersAreLocked_locksInDeterministicNameOrder() {
         // Given — from UPSTOX to ZERODHA, names sorted UPSTOX before ZERODHA
         givenHolder();
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.UPSTOX, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.UPSTOX, HOLDER_ID))
                 .thenReturn(List.of(lot("lot-1", BrokerName.UPSTOX, 5.0, JAN_1)));
         CustodyTransferRequest request = new CustodyTransferRequest(null, BrokerName.UPSTOX, BrokerName.ZERODHA,
                 AssetType.EQUITY, "ACME", "Acme Ltd", "INE000A01011", 1.0, FEB_1, 0.0, null, null);
@@ -429,7 +428,7 @@ class CustodyTransferServiceTest {
         when(custodyTransferRepository.findById("t-1")).thenReturn(Optional.of(transfer));
         when(custodyTransferLotRepository.findByTransferId("t-1")).thenReturn(List.of(link));
         when(portfolioRepository.findById("dest-1")).thenReturn(Optional.of(destination));
-        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(source));
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID)).thenReturn(List.of(source));
 
         // When
         CustodyTransferResponse response = service.voidTransfer(USER, "t-1", Optional.empty());
@@ -457,7 +456,7 @@ class CustodyTransferServiceTest {
         when(custodyTransferRepository.findById("t-1")).thenReturn(Optional.of(transfer));
         when(custodyTransferLotRepository.findByTransferId("t-1")).thenReturn(List.of(link));
         when(portfolioRepository.findById("dest-1")).thenReturn(Optional.of(destination));
-        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of());
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID)).thenReturn(List.of());
 
         // When
         service.voidTransfer(USER, "t-1", Optional.empty());
@@ -523,7 +522,7 @@ class CustodyTransferServiceTest {
 
     private AssetEntity recreatedSourceAfterWholeMove(AssetEntity source, CustodyTransferRequest request,
                                                       Map<String, Double> takenBreakup) {
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, request.fromBroker(), HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", request.fromBroker(), HOLDER_ID))
                 .thenReturn(List.of(source));
         when(tradeOutcomeService.buyChargesTakenFrom(USER, source.getId())).thenReturn(takenBreakup);
         service.record(USER, request);
@@ -539,7 +538,7 @@ class CustodyTransferServiceTest {
         when(custodyTransferRepository.findById(transfer.getId())).thenReturn(Optional.of(transfer));
         when(custodyTransferLotRepository.findByTransferId(transfer.getId())).thenReturn(links.getValue());
         when(portfolioRepository.findById(destination.getId())).thenReturn(Optional.of(destination));
-        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of());
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID)).thenReturn(List.of());
         service.voidTransfer(USER, transfer.getId(), Optional.empty());
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<AssetEntity>> restored = ArgumentCaptor.forClass(List.class);
@@ -600,9 +599,10 @@ class CustodyTransferServiceTest {
     void record_whenTheReceiverSoldOnTheTransferDay_rebuildsTheReceiver() {
         // Given
         givenHolder();
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID))
                 .thenReturn(List.of(lot("lot-1", BrokerName.ZERODHA, 10.0, JAN_1)));
-        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of(saleAt(BrokerName.UPSTOX, FEB_1)));
+        when(tradeOutcomeRepository.existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndSellDateGreaterThanEqual(
+                EMAIL, "ACME", BrokerName.UPSTOX, HOLDER_ID, FEB_1)).thenReturn(true);
         when(holdingRebuild.rebuild(USER, key(BrokerName.UPSTOX))).thenReturn(rebuilt(HoldingRebuildStatus.UNCHANGED, null));
 
         // When
@@ -614,13 +614,11 @@ class CustodyTransferServiceTest {
     }
 
     @Test
-    void record_whenOnlyEarlierOrOtherSalesExist_rebuildsNothing() {
+    void record_whenTheReceiverHasNoLaterSale_rebuildsNothing() {
         // Given
         givenHolder();
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID))
                 .thenReturn(List.of(lot("lot-1", BrokerName.ZERODHA, 10.0, JAN_1)));
-        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of(saleAt(BrokerName.UPSTOX, JAN_1),
-                saleAt(BrokerName.ZERODHA, MAR_1)));
 
         // When
         service.record(USER, request(4.0, null));
@@ -643,16 +641,6 @@ class CustodyTransferServiceTest {
 
     private static HoldingKey key(BrokerName broker) {
         return new HoldingKey(EMAIL, "ACME", broker, HOLDER_ID);
-    }
-
-    private static TradeOutcomeEntity saleAt(BrokerName broker, LocalDate date) {
-        TradeOutcomeEntity sale = new TradeOutcomeEntity();
-        sale.setEmail(EMAIL);
-        sale.setStockCode("ACME");
-        sale.setBrokerName(broker);
-        sale.setAccountHolderId(HOLDER_ID);
-        sale.setSellDate(date);
-        return sale;
     }
 
     private static HoldingRebuildResult rebuilt(HoldingRebuildStatus status, String reason) {
@@ -780,7 +768,7 @@ class CustodyTransferServiceTest {
     void record_whenAChosenLotCannotBeMoved_givesTheReasonAsACode() {
         // Given — one lot on hand, bought after the day of the move
         givenHolder();
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, HOLDER_ID))
                 .thenReturn(List.of(lot("lot-1", BrokerName.ZERODHA, 10.0, MAR_1)));
 
         // When / Then

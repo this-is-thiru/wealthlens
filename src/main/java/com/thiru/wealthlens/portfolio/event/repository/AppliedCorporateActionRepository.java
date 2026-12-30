@@ -32,6 +32,8 @@ public interface AppliedCorporateActionRepository extends JpaRepository<AppliedC
 
     List<AppliedCorporateActionEntity> findByEmail(String email);
 
+    List<AppliedCorporateActionEntity> findByEmailAndCorporateActionIdAndBrokerName(String email, String corporateActionId, BrokerName brokerName);
+
     List<AppliedCorporateActionEntity> findByEmailAndAccountHolderId(String email, String accountHolderId);
 
     void deleteByEmail(String email);

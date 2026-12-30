@@ -1,10 +1,8 @@
 package com.thiru.wealthlens.portfolio.export.service;
 
 import com.thiru.wealthlens.portfolio.export.dto.EntityExportRequest;
-import com.thiru.wealthlens.portfolio.holding.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryResponse;
-import com.thiru.wealthlens.portfolio.holding.dto.StockWords;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -67,7 +65,8 @@ public class EntityExportService {
 
         return switch (entityName) {
             case "assets" -> stream("portfolio-", PortfolioExcelExporter.assets(
-                    holdings(userMail, exportRequest), columns, false));
+                    portfolioQueryService.getExportEntities(userMail, exportRequest.getQueryFilters(),
+                            Optional.ofNullable(exportRequest.getSearch()), Optional.ofNullable(exportRequest.getInstrumentKind())), columns, false));
             case "transactions" -> stream("transaction-", PortfolioExcelExporter.transactions(
                     transactionService.exportedTransactions(userMail, exportRequest.getQueryFilters()), columns));
             case "holding-entries" -> stream("holding-entries-", holdingEntries(userMail, exportRequest));
@@ -75,14 +74,6 @@ public class EntityExportService {
             default -> throw ExportRefusal.of(Reason.LIST_NOT_KNOWN, List.of(entityName), LISTS, "Invalid entity name: " + entityName
                     + ". Expected one of " + String.join(", ", LISTS));
         };
-    }
-
-    /** The holdings as the page lists them, so the file holds what the same words and kind leave on screen (W-932). */
-    private List<AssetResponse> holdings(UserMail userMail, EntityExportRequest request) {
-        StockWords words = new StockWords(request.getSearch());
-        return portfolioQueryService.getExportEntities(userMail, request.getQueryFilters()).stream()
-                .filter(holding -> words.areIn(holding.getStockCode(), holding.getStockName()))
-                .filter(holding -> request.getInstrumentKind() == null || request.getInstrumentKind() == holding.getInstrumentKind()).toList();
     }
 
     /** The entries the filter keeps, oldest first, in every column (W-713). */

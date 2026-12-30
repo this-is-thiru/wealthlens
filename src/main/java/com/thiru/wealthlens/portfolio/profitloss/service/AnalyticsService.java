@@ -74,13 +74,13 @@ public class AnalyticsService {
         List<HoldingEntry> entries = entriesOf(email, holder);
         List<TransactionEntity> transactions = entries.stream().filter(HoldingEntry.Trade.class::isInstance)
                 .map(HoldingEntry.Trade.class::cast).map(HoldingEntry.Trade::row).toList();
-        List<ProfitAndLossEntity> pnlList = profitAndLossRepository.findAllByEmail(email);
+        List<ProfitAndLossEntity> pnlList = holder.map(id -> profitAndLossRepository.findByEmailAndAccountHolderId(email, id))
+                .orElseGet(() -> profitAndLossRepository.findAllByEmail(email));
 
         double totalInvested = knownCost(assets);
         List<String> unknownCostStocks = unknownCostStocks(assets);
 
         double totalRealizedProfit = pnlList.stream()
-                .filter(pnl -> covers(holder, pnl.getAccountHolderId()))
                 .map(ProfitAndLossEntity::getRealisedProfits)
                 .filter(Objects::nonNull)
                 .flatMap(realised -> realised.getGainsByAssetAndSegment().values().stream())
@@ -113,7 +113,7 @@ public class AnalyticsService {
     }
 
     private List<AssetEntity> lotsOf(String email, Optional<String> holder) {
-        return portfolioRepository.findByEmail(email).stream().filter(lot -> covers(holder, lot.getAccountHolderId())).toList();
+        return holder.map(id -> portfolioRepository.findByEmailAndAccountHolderId(email, id)).orElseGet(() -> portfolioRepository.findByEmail(email));
     }
 
     private List<HoldingEntry> entriesOf(String email, Optional<String> holder) {
@@ -121,7 +121,7 @@ public class AnalyticsService {
     }
 
     private List<TradeOutcomeEntity> salesOf(String email, Optional<String> holder) {
-        return tradeOutcomeRepository.findByEmail(email).stream().filter(sale -> covers(holder, sale.getAccountHolderId())).toList();
+        return holder.map(id -> tradeOutcomeRepository.findByEmailAndAccountHolderId(email, id)).orElseGet(() -> tradeOutcomeRepository.findByEmail(email));
     }
 
     private static boolean covers(Optional<String> holder, String accountHolderId) {

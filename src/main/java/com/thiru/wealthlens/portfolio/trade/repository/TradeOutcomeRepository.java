@@ -65,6 +65,18 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
 
     List<TradeOutcomeEntity> findByEmail(String email);
 
+    List<TradeOutcomeEntity> findByEmailAndAccountHolderId(String email, String accountHolderId);
+
+    boolean existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndSellDateGreaterThanEqual(String email, String stockCode,
+            BrokerName brokerName, String accountHolderId, LocalDate sellDate);
+
+    /** Sales other than a property's, of the holder and between the days, both included, where given. The casts give an absent day its type. */
+    @Query("SELECT t FROM TradeOutcomeEntity t WHERE t.email = :email AND (:holderId IS NULL OR t.accountHolderId = :holderId)"
+            + " AND (CAST(:from AS LocalDate) IS NULL OR t.sellDate >= :from) AND (CAST(:to AS LocalDate) IS NULL OR t.sellDate <= :to)"
+            + " AND (t.assetType IS NULL OR t.assetType <> com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType.LAND_OR_BUILDING)")
+    List<TradeOutcomeEntity> findMarketSales(@Param("email") String email, @Param("holderId") String holderId,
+            @Param("from") LocalDate from, @Param("to") LocalDate to);
+
     List<TradeOutcomeEntity> findByEmailAndStockCodeIn(String email, Collection<String> stockCodes);
 
     /** The rows one sale made, a row for each lot it took. */

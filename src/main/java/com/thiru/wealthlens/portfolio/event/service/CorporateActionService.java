@@ -411,8 +411,8 @@ public class CorporateActionService {
             requireReadRatio(action);
         }
         holdingKeyLock.holdForAction(email, broker, action.getId());
-        List<AppliedCorporateActionEntity> recorded = appliedCorporateActionRepository.findByEmail(email).stream()
-                .filter(row -> action.getId().equals(row.getCorporateActionId()) && broker == row.getBrokerName()).toList();
+        List<AppliedCorporateActionEntity> recorded = appliedCorporateActionRepository
+                .findByEmailAndCorporateActionIdAndBrokerName(email, action.getId(), broker);
         List<PreparedHolding> prepared;
         try {
             prepared = prepareHoldings(email, action, broker, recorded);

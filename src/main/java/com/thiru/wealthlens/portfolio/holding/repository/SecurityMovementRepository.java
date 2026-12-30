@@ -14,6 +14,13 @@ public interface SecurityMovementRepository extends JpaRepository<SecurityMoveme
 
     List<SecurityMovementEntity> findByEmail(String email);
 
+    /** Newest first, voided ones included, narrowed by each fact given. */
+    @Query("SELECT m FROM SecurityMovementEntity m WHERE m.email = :email AND (:holderId IS NULL OR m.accountHolderId = :holderId)"
+            + " AND (:brokerName IS NULL OR m.brokerName = :brokerName) AND (:stockCode IS NULL OR m.stockCode = :stockCode)"
+            + " AND (:reasonCode IS NULL OR m.reasonCode = :reasonCode) ORDER BY m.movementDate DESC, m.id DESC")
+    List<SecurityMovementEntity> findNarrowed(@Param("email") String email, @Param("holderId") String holderId,
+            @Param("brokerName") BrokerName brokerName, @Param("stockCode") String stockCode, @Param("reasonCode") MovementReasonCode reasonCode);
+
     List<SecurityMovementEntity> findByEmailAndStockCodeIn(String email, Collection<String> stockCodes);
 
     List<SecurityMovementEntity> findByEmailAndStockCode(String email, String stockCode);
