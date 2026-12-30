@@ -63,6 +63,10 @@
   and parameter; an uploaded file is not read there.
 - A `page` past the last one the database can count to, 10737418 at 200 rows a page, is a 400 (`web/PageNumberGuard`, W-907).
 - A name a person types for a person, taxpayer, family member, employer, landlord, lender or draft is at most 200 characters (`dto/NameLength`, W-909).
+- A number in a JSON body that is none, "NaN", "Infinity" or a figure past the largest double, is a 400 naming the field (`config/FiniteNumbers`, W-951). A tax
+  draft's patch is not bound to a type, so it is not covered.
+- An entry's quantities, prices and amounts are at most 1,000,000,000,000 (`dto/AmountLimit`), its dates 1900-01-01 or later (`dto/EntryDate`, code
+  `TOO_EARLY`), its notes and reasons at most 1,000 characters (`dto/NoteLength`) (W-952, W-954).
 - A list that cannot be narrowed as asked gives `refusal` (`FilterRefusal`, W-910): a `reason`, the `field` as the caller names it, and `accepted`, the
   values a field takes where it takes only some. It covers `from` and `to` (`DatePeriod`) and `queryFilters` (`QueryBuilder`).
 

@@ -9,6 +9,9 @@ import com.thiru.wealthlens.portfolio.holding.dto.enums.OpeningSource;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.shared.dto.AmountLimit;
+import com.thiru.wealthlens.shared.dto.EntryDate;
+import com.thiru.wealthlens.shared.dto.NoteLength;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -27,16 +30,16 @@ public record SecurityMovementRequest(
         String isin,
         @NotNull MovementDirection direction,
         @NotNull MovementReasonCode reasonCode,
-        @NotNull Double quantity,
-        @NotNull @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate movementDate,
-        Double unitCost,
-        Double totalCost,
-        Double charges,
-        String notes,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate allotmentOrTransferDate,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate previousOwnerAcquisitionDate,
+        @NotNull @AmountLimit Double quantity,
+        @NotNull @EntryDate @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate movementDate,
+        @AmountLimit Double unitCost,
+        @AmountLimit Double totalCost,
+        @AmountLimit Double charges,
+        @NoteLength String notes,
+        @EntryDate @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate allotmentOrTransferDate,
+        @EntryDate @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate previousOwnerAcquisitionDate,
         String counterpartyHolderId,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate acquisitionDate,
+        @EntryDate @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate acquisitionDate,
         AcquisitionDateBound acquisitionDateBound,
         AcquisitionMode acquisitionMode,
         OpeningSource openingSource,

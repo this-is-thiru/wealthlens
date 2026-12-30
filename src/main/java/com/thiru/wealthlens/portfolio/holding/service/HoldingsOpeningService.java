@@ -23,7 +23,10 @@ import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.shared.dto.EntryDate;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.FieldFault;
+import com.thiru.wealthlens.shared.exception.RequestRefusal;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -67,6 +70,9 @@ public class HoldingsOpeningService {
                                           HoldingStatement statement) {
         LocalDate statementDate = statement.statementDate();
         requireToday(statementDate);
+        if (acquiredOnOrBefore.isBefore(EntryDate.EARLIEST)) {
+            throw RequestRefusal.inField("Parameter", "acquiredOnOrBefore", FieldFault.Reason.TOO_EARLY, EntryDate.NEEDS);
+        }
         if (acquiredOnOrBefore.isAfter(statementDate)) {
             throw OpeningRefusal.of(OpeningRefusal.Reason.ACQUIRED_AFTER_STATEMENT, statementDate, "acquiredOnOrBefore " + acquiredOnOrBefore
                     + " is after the statement date " + statementDate);

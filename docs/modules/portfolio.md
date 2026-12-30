@@ -104,6 +104,10 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 (`EntryRefusal`); a waiting trade, group or event not on file, and corrections or accepted shares sent with an answer that takes none
 (`PendingAnswerRefusal`); a day not set off (`SameDaySetOffRefusal`, or `EntryRefusal` when the holding cannot be worked out again).
 
+**What no real trade holds** (W-952, W-954) is refused on a typed trade and an uploaded row alike, as `TradeRefusal` with the `field`: `AMOUNT_TOO_LARGE` past
+1,000,000,000,000, `DATED_TOO_EARLY` before 1900-01-01, `TIME_ZONE_NOT_KNOWN`, and `TEXT_TOO_LONG` past 200 characters for an order number or 1,000 for a stock name
+or comment. A `null` segment is delivery. An empty file is `FILE_EMPTY`, in `FileRefusal` and `SheetRefusal` (W-953).
+
 **Selling more than is held, and four more** (W-887), as `TradeRefusal`: `NOT_ENOUGH_SHARES` with the `shortage` (`held`, `sold`, and the days no file
 covers, `missingFrom` and `missingTo`); `COUNTED_IN_OPENING` with the `openingDate`; `RENAME_NOT_USABLE`. A stock with two ISINs on the day or another
 maturity date on file is an `InstrumentRefusal` (`TWO_ISINS_ON_DAY`; `MATURITY_DIFFERS` with `maturityOnFile`). A waiting trade tried again answers these

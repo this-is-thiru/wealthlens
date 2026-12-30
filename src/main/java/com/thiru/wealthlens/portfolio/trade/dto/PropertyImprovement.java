@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
+import com.thiru.wealthlens.shared.dto.AmountLimit;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
@@ -15,5 +16,5 @@ import org.springframework.modulith.NamedInterface;
  * @param costRupees the amount spent; above nil
  */
 @NamedInterface(name = "gains", propagate = false)
-public record PropertyImprovement(@NotNull LocalDate improvedOn, @Positive double costRupees) {
+public record PropertyImprovement(@NotNull LocalDate improvedOn, @Positive @AmountLimit double costRupees) {
 }

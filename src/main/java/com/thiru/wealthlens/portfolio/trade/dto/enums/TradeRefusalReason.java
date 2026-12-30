@@ -14,9 +14,17 @@ public enum TradeRefusalReason {
     FIELD_MISSING,
     QUANTITY_NOT_ABOVE_NIL,
     PRICE_BELOW_NIL,
+    /** A quantity, price or charge past any real one; the refusal names the field (W-952). */
+    AMOUNT_TOO_LARGE,
     /** The stock's code has a space before or after it, so it would name another stock. */
     STOCK_CODE_HAS_SPACES,
     DATED_IN_THE_FUTURE,
+    /** A date before 1900; the refusal names the field. */
+    DATED_TOO_EARLY,
+    /** The time zone the order's time was read in is not one there is (W-954). */
+    TIME_ZONE_NOT_KNOWN,
+    /** An order number, name or comment is longer than is kept; the refusal names the field. */
+    TEXT_TOO_LONG,
     /** Land or a building is entered as a property sale. */
     NOT_A_BROKER_TRADE,
     /** The exchange is not one this kind trades on; the refusal names those that are. */

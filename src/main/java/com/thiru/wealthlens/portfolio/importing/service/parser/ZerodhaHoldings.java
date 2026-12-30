@@ -80,7 +80,7 @@ public final class ZerodhaHoldings {
             requireEachIsinOnce(holdings);
             return new HoldingStatement(statementDate, QUANTITY_DECIMALS, false, holdings);
         } catch (IOException | POIXMLException | UnsupportedFileFormatException unreadable) {
-            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The file is not an .xlsx workbook: " + unreadable.getMessage());
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The file is not an .xlsx workbook that can be read; export it from the broker again");
         }
     }
 

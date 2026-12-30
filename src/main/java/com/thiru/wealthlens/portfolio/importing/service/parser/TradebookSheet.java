@@ -37,7 +37,7 @@ final class TradebookSheet {
             }
             return read(book.getSheetAt(0), export, layouts, allowEmpty);
         } catch (IOException | POIXMLException | UnsupportedFileFormatException unreadable) {
-            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The file is not an .xlsx workbook: " + unreadable.getMessage());
+            throw FileRefusal.of(Reason.NOT_THIS_BROKERS_FILE, "The file is not an .xlsx workbook that can be read; export it from the broker again");
         }
     }
 

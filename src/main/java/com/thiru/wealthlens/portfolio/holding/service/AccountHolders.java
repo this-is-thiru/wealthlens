@@ -26,6 +26,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * A login's account holders (W-502a, D-1273): the one place a holder is named in words. A request names its holder by id; only a
@@ -83,8 +84,13 @@ public class AccountHolders {
         if (own.isPresent()) {
             return own.get();
         }
-        accountHolderRepository.createOwnUnlessPresent(UUID.randomUUID().toString(), email, OWN_NAME,
-                LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
+        String id = UUID.randomUUID().toString();
+        LocalDateTime now = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
+        if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            accountHolderRepository.createOwnApartUnlessPresent(id, email, OWN_NAME, now);
+        } else {
+            accountHolderRepository.createOwnUnlessPresent(id, email, OWN_NAME, now);
+        }
         return accountHolderRepository.findByEmailAndOwnTrue(email)
                 .orElseThrow(() -> new IllegalStateException("The login's own account holder was not made"));
     }

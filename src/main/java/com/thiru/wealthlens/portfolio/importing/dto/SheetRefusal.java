@@ -17,6 +17,8 @@ public record SheetRefusal(Reason reason, Optional<Integer> row, Optional<String
 
     /** What is wrong. */
     public enum Reason {
+        /** The file holds nothing at all (W-953). */
+        FILE_EMPTY,
         /** The file is not an Excel workbook that can be read. */
         NOT_A_WORKBOOK,
         QUARTER_NOT_KNOWN,

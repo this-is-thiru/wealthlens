@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
+import com.thiru.wealthlens.shared.dto.AmountLimit;
+import com.thiru.wealthlens.shared.dto.EntryDate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -18,6 +20,6 @@ import org.springframework.modulith.NamedInterface;
  * @param payments what was paid towards the price, by the sale; may be empty
  */
 @NamedInterface(name = "gains", propagate = false)
-public record PropertyAgreement(@NotNull LocalDate agreedOn, @Positive double stampDutyValueRupees,
+public record PropertyAgreement(@NotNull @EntryDate LocalDate agreedOn, @Positive @AmountLimit double stampDutyValueRupees,
         @NotNull @Valid List<PropertyPayment> payments) {
 }
