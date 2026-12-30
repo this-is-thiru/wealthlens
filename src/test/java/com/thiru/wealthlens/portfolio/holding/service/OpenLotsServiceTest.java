@@ -47,7 +47,7 @@ class OpenLotsServiceTest {
     @Test
     void openLots_whenALotIsHeld_givesItsFactsAndItsHoldersName() {
         // Given
-        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(lot("HELD", "asha", 10.0)));
+        when(portfolioRepository.findHeld(EMAIL, "asha")).thenReturn(List.of(lot("HELD", "asha", 10.0)));
         when(accountHolders.names(List.of("asha"))).thenReturn(Map.of("asha", "Asha"));
 
         // When
@@ -58,28 +58,13 @@ class OpenLotsServiceTest {
                 Optional.of(BrokerName.ZERODHA), Optional.of("Asha")));
     }
 
-    /** W-485, W-502a: another holder's lot is not this holder's, whatever name it carries. */
-    @Test
-    void openLots_whenLotsAreSoldOutOrAnotherHolders_leavesThemOut() {
-        // Given
-        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(lot("SOLD", "asha", 0.0), lot("NONE", "asha", null),
-                lot("RAVI", "ravi", 4.0), lot("HELD", "asha", 10.0), lot("NEXT", "asha", 1.0)));
-        when(accountHolders.names(List.of("asha", "asha"))).thenReturn(Map.of("asha", "Asha"));
-
-        // When
-        List<OpenLot> lots = service.openLots(EMAIL, ASHA);
-
-        // Then — in the order the store gave them
-        assertThat(lots).extracting(OpenLot::stockCode).containsExactly("HELD", "NEXT");
-    }
-
     @Test
     void openLots_whenALotRecordsNoExchangeOrBrokerAndItsHolderIsGone_saysSo() {
         // Given
         AssetEntity bare = lot("HELD", "asha", 10.0);
         bare.setExchangeName(null);
         bare.setBrokerName(null);
-        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(bare));
+        when(portfolioRepository.findHeld(EMAIL, "asha")).thenReturn(List.of(bare));
         when(accountHolders.names(List.of("asha"))).thenReturn(Map.of());
 
         // When

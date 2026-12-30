@@ -24,9 +24,7 @@ public class OpenLotsService {
 
     /** The lots of {@code email} that {@code holder} takes with something still held, oldest first. */
     public List<OpenLot> openLots(String email, TradeHolder holder) {
-        List<AssetEntity> held = portfolioRepository.findByEmail(email).stream()
-                .filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
-                .filter(lot -> holder.includes(lot.getAccountHolderId())).toList();
+        List<AssetEntity> held = portfolioRepository.findHeld(email, holder.accountHolderId());
         Map<String, String> names = accountHolders.names(held.stream().map(AssetEntity::getAccountHolderId).toList());
         return held.stream().map(lot -> openLot(lot, Optional.ofNullable(names.get(lot.getAccountHolderId())))).toList();
     }

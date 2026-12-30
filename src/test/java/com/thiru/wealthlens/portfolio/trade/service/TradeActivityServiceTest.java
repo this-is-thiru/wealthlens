@@ -67,7 +67,7 @@ class TradeActivityServiceTest {
     void activity_whenNoDatesAreGiven_addsEveryTradeAndTakesNoMoneyForADemerger() {
         // Given
         givenTrades();
-        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of());
+        when(tradeOutcomeRepository.findMarketSales(EMAIL, null, null, null)).thenReturn(List.of());
 
         // When
         TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), Optional.empty(), null, null);
@@ -92,8 +92,7 @@ class TradeActivityServiceTest {
     void activity_whenDatesAreGiven_countsBothEndsAndNothingOutside() {
         // Given
         givenTrades();
-        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of(
-                sale("INFY", "sale-1", 700, 100, MAY), sale("TCS", "sale-2", 400, -50, MAY.plusDays(1))));
+        when(tradeOutcomeRepository.findMarketSales(EMAIL, null, APRIL, MAY)).thenReturn(List.of(sale("INFY", "sale-1", 700, 100, MAY)));
 
         // When
         TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), Optional.empty(), APRIL, MAY);
@@ -107,18 +106,16 @@ class TradeActivityServiceTest {
 
     @Test
     void activity_whenASaleTookTwoLots_isOneSaleAndAStockOfUnknownCostIsNamedApart() {
-        // Given -- one INFY sale from two lots, 100 + 65; a TCS loss; a WIPRO sale whose cost is not known; a land sale
+        // Given -- one INFY sale from two lots, 100 + 65; a TCS loss; a WIPRO sale whose cost is not known
         TradeOutcomeEntity unknownCost = sale("WIPRO", "sale-3", 900, 900, MAY);
         unknownCost.setCostEvidence(CostEvidence.UNKNOWN_COST);
-        TradeOutcomeEntity land = sale("PLOT", "sale-4", 5_000_000, 1_000_000, MAY);
-        land.setAssetType(AssetType.LAND_OR_BUILDING);
         TradeOutcomeEntity withoutSaleId = sale("TCS", null, 400, -50, MAY);
         withoutSaleId.setId("row-1");
         when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of());
         when(instrumentService.namesOf(Set.of("WIPRO"))).thenReturn(Map.of("WIPRO", "Wipro"));
         when(instrumentService.kindsOf(Set.of("INFY", "TCS", "WIPRO"))).thenReturn(Map.of("INFY", InstrumentKind.EXCHANGE_TRADED_FUND));
-        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of(withoutSaleId, sale("INFY", "sale-1", 700, 100, MAY),
-                sale("INFY", "sale-1", 800, 65, MAY), unknownCost, land));
+        when(tradeOutcomeRepository.findMarketSales(EMAIL, null, null, null)).thenReturn(List.of(withoutSaleId, sale("INFY", "sale-1", 700, 100, MAY),
+                sale("INFY", "sale-1", 800, 65, MAY), unknownCost));
 
         // When
         TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), Optional.empty(), null, null);
@@ -139,7 +136,7 @@ class TradeActivityServiceTest {
         // Given — INFY 100 − 30 over two days; TCS 90.5; one more INFY day, and WIPRO's only one, not squared off
         TransactionEntity april = trade(TransactionType.BUY, APRIL, 100, 0, 0);
         when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of(entry(trade(TransactionType.BUY, DECEMBER, 100, 0, 0)), entry(april)));
-        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of());
+        when(tradeOutcomeRepository.findMarketSales(EMAIL, null, APRIL, MAY)).thenReturn(List.of());
         when(intradayTradesService.daysOf(EMAIL, List.of(april))).thenReturn(List.of(
                 new IntradayDayProfit("INFY", 1100, Optional.of(100.0)), new IntradayDayProfit("INFY", 970, Optional.of(-30.0)),
                 new IntradayDayProfit("TCS", 500, Optional.of(90.5)), new IntradayDayProfit("INFY", 40, Optional.empty()),
@@ -173,7 +170,7 @@ class TradeActivityServiceTest {
         ravisSale.setAccountHolderId("ravi");
         when(accountHolders.narrowedTo(EMAIL, Optional.of("ravi"))).thenReturn(Optional.of("ravi"));
         when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of(entry(own), entry(ravis)));
-        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of(sale("INFY", "sale-2", 700, 100, MAY), ravisSale));
+        when(tradeOutcomeRepository.findMarketSales(EMAIL, "ravi", null, null)).thenReturn(List.of(ravisSale));
 
         // When
         TradeActivityResponse activity = service.activity(UserMail.from(EMAIL), Optional.of("ravi"), null, null);

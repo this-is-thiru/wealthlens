@@ -25,6 +25,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
+import tools.jackson.databind.JsonNode;
 
 /** That a page's queries do not grow with the trades or stocks behind it: at prod's distance each one costs its reader 54 ms (W-680). */
 @TestPropertySource(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
@@ -106,6 +107,37 @@ class ReadQueryCountIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
         // Then
         assertNoMoreQueries(few, many);
+    }
+
+    @Test
+    void custodyTransfers_whenManyMoreWereRecorded_askTheDatabaseNoMoreOftenAndKeepEachOnesLots() {
+        // Given
+        List<String> lists = List.of(PORTFOLIO + "/custody-transfers");
+        STOCKS.subList(0, FEW).forEach(this::buyAndMove);
+        Map<String, Long> few = statementsOf(lists);
+        STOCKS.subList(FEW, STOCKS.size()).forEach(this::buyAndMove);
+
+        // When
+        Map<String, Long> many = statementsOf(lists);
+
+        // Then — each move has the one lot of its own stock
+        assertNoMoreQueries(few, many);
+        JsonNode transfers = json(call(HttpMethod.GET, lists.getFirst(), generateToken(EMAIL), null));
+        assertThat(transfers.size()).isEqualTo(STOCKS.size());
+        assertThat(transfers.valueStream().map(transfer -> transfer.at("/lots/0/movedQuantity").asDouble()).sorted().toList())
+                .containsExactlyElementsOf(IntStream.rangeClosed(1, STOCKS.size()).mapToObj(Double::valueOf).toList());
+        assertThat(transfers).allSatisfy(transfer -> {
+            assertThat(transfer.get("lots").size()).isEqualTo(1);
+            assertThat(transfer.at("/lots/0/movedQuantity").asDouble()).isEqualTo(transfer.get("quantity").asDouble());
+        });
+    }
+
+    /** Moves a different number of each stock's shares, so a lot under another transfer shows. */
+    private void buyAndMove(String stock) {
+        buy(stock, 0);
+        ok(call(HttpMethod.POST, PORTFOLIO + "/custody-transfers", generateToken(EMAIL), Map.of("accountHolderId", ownHolderId(EMAIL),
+                "fromBroker", "ZERODHA", "toBroker", "UPSTOX", "assetType", "EQUITY", "stockCode", stock,
+                "quantity", STOCKS.indexOf(stock) + 1.0, "transferDate", "2025-06-10")));
     }
 
     private void allotAndRemoveABuy(String stock) {

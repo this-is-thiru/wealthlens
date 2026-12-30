@@ -26,6 +26,20 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
     @Query("SELECT a FROM AssetEntity a WHERE a.email = :email " + OLDEST_FIRST)
     List<AssetEntity> findByEmail(@Param("email") String email);
 
+    /** Oldest first, as {@link #findByEmail}. */
+    @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.accountHolderId = :holderId " + OLDEST_FIRST)
+    List<AssetEntity> findByEmailAndAccountHolderId(@Param("email") String email, @Param("holderId") String holderId);
+
+    /** One holder's lots with something left, oldest first. */
+    @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.accountHolderId = :holderId AND a.quantity > 0 " + OLDEST_FIRST)
+    List<AssetEntity> findHeld(@Param("email") String email, @Param("holderId") String holderId);
+
+    /** One holding's lots, oldest first. */
+    @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.stockCode = :stockCode AND a.brokerName = :brokerName"
+            + " AND a.accountHolderId = :holderId " + OLDEST_FIRST)
+    List<AssetEntity> findByHolding(@Param("email") String email, @Param("stockCode") String stockCode,
+            @Param("brokerName") BrokerName brokerName, @Param("holderId") String holderId);
+
     /**
      * The lots a sale may take, FIFO: its stock, broker, holder and segment, bought on or before it — an intraday sale never takes
      * delivery shares, nor the other way round (W-385b). One date's lots in the order they were made, as {@link #OLDEST_FIRST} orders.

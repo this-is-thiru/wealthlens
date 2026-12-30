@@ -46,6 +46,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -173,7 +174,7 @@ class SecurityMovementServiceTest {
         incoming.setToBroker(BrokerName.ZERODHA);
         incoming.setTransferDate(CREDIT_DATE);
         when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
-        when(custodyTransferRepository.findByEmailAndVoidedFalse(EMAIL)).thenReturn(List.of(incoming));
+        when(custodyTransferRepository.findByEmailAndStockCodeInAndVoidedFalse(EMAIL, Set.of("MEESHO"))).thenReturn(List.of(incoming));
         SecurityMovementRequest request = opening(100.0, AcquisitionMode.PURCHASE, CREDIT_DATE);
 
         // When / Then
@@ -457,34 +458,6 @@ class SecurityMovementServiceTest {
     }
 
     @Test
-    void list_whenFiltersAreGiven_keepsOnlyTheMatches() {
-        // Given — two movements of one user, one of them a different stock
-        SecurityMovementEntity ipo = movement("m-1", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);
-        SecurityMovementEntity esop = movement("m-2", "INFY", MovementReasonCode.ESOP_CREDIT, CREDIT_DATE.plusDays(1));
-        when(securityMovementRepository.findByEmail(EMAIL)).thenReturn(List.of(ipo, esop));
-
-        // When
-        List<SecurityMovementResponse> listed = service.list(USER, null, null, "INFY", MovementReasonCode.ESOP_CREDIT);
-
-        // Then
-        assertThat(listed).extracting(SecurityMovementResponse::stockCode).containsExactly("INFY");
-    }
-
-    @Test
-    void list_whenNoFilterIsGiven_answersNewestCreditFirst() {
-        // Given
-        SecurityMovementEntity older = movement("m-1", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);
-        SecurityMovementEntity newer = movement("m-2", "MEESHO", MovementReasonCode.ESOP_CREDIT, CREDIT_DATE.plusDays(1));
-        when(securityMovementRepository.findByEmail(EMAIL)).thenReturn(List.of(older, newer));
-
-        // When
-        List<SecurityMovementResponse> listed = service.list(USER, null, null, null, null);
-
-        // Then
-        assertThat(listed).extracting(SecurityMovementResponse::id).containsExactly("m-2", "m-1");
-    }
-
-    @Test
     void record_whenEsopAllotmentDateIsAfterCreditDate_refusesNamingBothDates() {
         // Given — credited 3 Feb, allotted 4 Feb (W-574)
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
@@ -581,7 +554,7 @@ class SecurityMovementServiceTest {
         credit.setAccountHolderId("receiver-id");
         credit.setCounterpartyHolderId("giver-id");
         when(securityMovementRepository.findById("m-gift-debit")).thenReturn(Optional.of(debit));
-        when(securityMovementRepository.findByEmail(EMAIL)).thenReturn(List.of(debit, credit));
+        when(securityMovementRepository.findByEmailAndStockCode(EMAIL, "ACME")).thenReturn(List.of(debit, credit));
         rebuildSucceeds();
 
         // When
@@ -611,7 +584,7 @@ class SecurityMovementServiceTest {
         credit.setAccountHolderId("receiver-id");
         credit.setCounterpartyHolderId("giver-id");
         when(securityMovementRepository.findById("m-gift-credit")).thenReturn(Optional.of(credit));
-        when(securityMovementRepository.findByEmail(EMAIL)).thenReturn(List.of(debit, credit));
+        when(securityMovementRepository.findByEmailAndStockCode(EMAIL, "ACME")).thenReturn(List.of(debit, credit));
         rebuildSucceeds();
 
         // When

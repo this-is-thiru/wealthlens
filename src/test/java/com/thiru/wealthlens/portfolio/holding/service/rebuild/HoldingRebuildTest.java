@@ -77,7 +77,7 @@ class HoldingRebuildTest {
                 new ReplayedHolding(List.of(mainLot), Map.of(), Map.of()), List.of(mainLot, spunLot), List.of(), List.of(spunGone),
                 false, true);
         when(dryRun.familyOf(EMAIL, MAIN)).thenReturn(Optional.of(family));
-        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(mainLot));
+        when(portfolioRepository.findByEmailAndStockCodeIn(EMAIL, Set.of("MAIN", "SPUN"))).thenReturn(List.of(mainLot));
 
         // When
         HoldingRebuildResult result = holdingRebuild.rebuild(UserMail.from(EMAIL), MAIN);
@@ -116,7 +116,7 @@ class HoldingRebuildTest {
                 new ReplayedHolding(List.of(mainLot), Map.of(), Map.of()), List.of(mainLot), List.of(spunRow), List.of(spunRowGone),
                 false, true);
         when(dryRun.familyOf(EMAIL, MAIN)).thenReturn(Optional.of(family));
-        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(mainLot));
+        when(portfolioRepository.findByEmailAndStockCodeIn(EMAIL, Set.of("MAIN", "SPUN"))).thenReturn(List.of(mainLot));
 
         // When
         holdingRebuild.rebuild(UserMail.from(EMAIL), MAIN);
@@ -147,8 +147,8 @@ class HoldingRebuildTest {
         FamilyReplay family = new FamilyReplay(Set.of(MAIN, targetKey), Optional.empty(),
                 new ReplayedHolding(List.of(closedSource, target), Map.of(), Map.of()), List.of(source), List.of(),
                 List.of(difference), false, true);
-        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(target));
-        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of());
+        when(portfolioRepository.findByEmailAndStockCodeIn(EMAIL, Set.of("MAIN", "TARGET"))).thenReturn(List.of(target));
+        when(tradeOutcomeRepository.findByEmailAndStockCodeIn(EMAIL, Set.of("MAIN", "TARGET"))).thenReturn(List.of());
 
         // When
         HoldingRebuildResult result = holdingRebuild.applyPrepared(MAIN, family, false);

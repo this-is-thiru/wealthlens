@@ -576,4 +576,31 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         assertEquals("NOT_ON_FILE", JsonMapper.builder().build().readTree(refused.body()).get("refusal").get("reason").asString());
         assertEquals(1, rows().size());
     }
+
+    @Test
+    void record_whenAskedForTheSale_answersItAsListedAndTheSameWhenRemoved() throws IOException, InterruptedException {
+        // When
+        HttpResponse<String> recorded = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
+                        URI.create(serverUrl + "/api/v1/me/portfolio/property-sales"))
+                .header("Authorization", "Bearer " + generateToken(EMAIL)).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(SALE)).build(), HttpResponse.BodyHandlers.ofString());
+
+        // Then
+        assertEquals(201, recorded.statusCode(), recorded.body());
+        JsonNode sale = JsonMapper.builder().build().readTree(recorded.body());
+        assertThat(sale.get("propertyName").asString()).isEqualTo("Plot 7");
+        assertThat(sale.get("transferredOn").asString()).isEqualTo("2025-09-01");
+        assertThat(sale).isEqualTo(listed(EMAIL).get(0));
+
+        // When — another user asks first
+        String path = "/property-sales/" + sale.get("id").asString();
+        HttpResponse<String> refused = send(OTHER, "DELETE", path);
+        HttpResponse<String> removed = send(EMAIL, "DELETE", path);
+
+        // Then
+        assertEquals(400, refused.statusCode(), refused.body());
+        assertEquals(200, removed.statusCode(), removed.body());
+        assertThat(JsonMapper.builder().build().readTree(removed.body())).isEqualTo(sale);
+        assertEquals(0, rows().size());
+    }
 }

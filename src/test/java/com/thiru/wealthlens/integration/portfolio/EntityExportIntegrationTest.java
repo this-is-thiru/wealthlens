@@ -1,21 +1,26 @@
 package com.thiru.wealthlens.integration.portfolio;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.portfolio.export.dto.EntityExportRequest;
 import com.thiru.wealthlens.portfolio.export.service.EntityExportService;
+import com.thiru.wealthlens.portfolio.holding.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.trade.service.PortfolioQueryService;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
-import com.thiru.wealthlens.shared.dto.EntityExportRequest;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.entity.query.FilterOperation;
 import com.thiru.wealthlens.shared.entity.query.QueryFilter;
 import java.io.ByteArrayInputStream;
@@ -25,6 +30,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.IntStream;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
@@ -33,6 +40,7 @@ import org.springframework.http.*;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 public class EntityExportIntegrationTest extends AbstractIntegrationTest {
 
@@ -43,6 +51,9 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private PortfolioService portfolioService;
+
+    @Autowired
+    private PortfolioQueryService portfolioQueryService;
 
     @Autowired
     private TransactionService transactionService;
@@ -276,5 +287,73 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", contentType);
         String contentDisposition = response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION);
         assertTrue(contentDisposition.contains("attachment"));
+    }
+
+    /** The page narrows the holdings it has read by words and kind, so the file must hold the same rows (W-932). */
+    @Test
+    void export_whenAssetsAreNarrowedByWordsOrKind_writesOnlyTheHoldingsLeft() throws IOException {
+        // Given
+        saveAsset(holding("INFY", "Infosys Limited"));
+        saveAsset(holding("NIFTYBEES", "Nippon India ETF Nifty 50"));
+        saveAsset(holding("TCS", "Tata Consultancy Services Limited"));
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET kind = 'EXCHANGE_TRADED_FUND' WHERE stock_code = 'NIFTYBEES'");
+
+        // When / Then
+        assertEquals(List.of("INFY", "NIFTYBEES", "TCS"), exportedStocks(null, null));
+        assertEquals(List.of("INFY"), exportedStocks("limited  inf", null));
+        assertEquals(List.of("NIFTYBEES"), exportedStocks(null, InstrumentKind.EXCHANGE_TRADED_FUND));
+        assertEquals(List.of("INFY", "TCS"), exportedStocks("  ", InstrumentKind.COMPANY_SHARE));
+        assertEquals(List.of("TCS"), exportedStocks("tcs", InstrumentKind.COMPANY_SHARE));
+        assertEquals(List.of(), exportedStocks("infosys", InstrumentKind.EXCHANGE_TRADED_FUND));
+        assertEquals(List.of(), exportedStocks("%", null));
+    }
+
+    /** A holding's lots can carry different names, and its quantity must not depend on which one the words match (W-932). */
+    @Test
+    void export_whenOneLotOfAHoldingHasTheWords_writesTheWholeHolding() {
+        // Given
+        saveAsset(holding("INFY", "Infosys Limited"));
+        saveAsset(holding("INFY", "INFY"));
+
+        // When
+        List<AssetResponse> holdings = portfolioQueryService.getExportEntities(UserMail.from(TEST_EMAIL), List.of(),
+                Optional.of("infosys"), Optional.empty());
+
+        // Then
+        assertEquals(1, holdings.size());
+        assertThat(holdings.getFirst().getQuantity(), closeTo(20.0, 1e-9));
+    }
+
+    private AssetEntity holding(String stockCode, String stockName) {
+        AssetEntity lot = new AssetEntity();
+        lot.setEmail(TEST_EMAIL);
+        lot.setAccountHolderId(ownHolderId(TEST_EMAIL));
+        lot.setStockCode(stockCode);
+        lot.setStockName(stockName);
+        lot.setPrice(100.0);
+        lot.setQuantity(10.0);
+        lot.setTransactionDate(LocalDate.of(2025, 6, 2));
+        lot.setBrokerName(BrokerName.ZERODHA);
+        lot.setAssetType(AssetType.EQUITY);
+        return lot;
+    }
+
+    private List<String> exportedStocks(String search, InstrumentKind kind) throws IOException {
+        EntityExportRequest request = new EntityExportRequest();
+        request.setEntityName("assets");
+        request.setSelectedColumns(List.of("stockCode"));
+        request.setSearch(search);
+        request.setInstrumentKind(kind);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(generateToken(TEST_EMAIL));
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<byte[]> response = exchange(URI.create(baseUrl() + "/api/v1/me/portfolio/stocks/download"),
+                HttpMethod.POST, new HttpEntity<>(request, headers), byte[].class);
+        assertEquals(200, response.getStatusCode().value(), new String(response.getBody(), StandardCharsets.UTF_8));
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(response.getBody()))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            return IntStream.rangeClosed(1, sheet.getLastRowNum()).mapToObj(row -> sheet.getRow(row).getCell(0).getStringCellValue())
+                    .sorted().toList();
+        }
     }
 }

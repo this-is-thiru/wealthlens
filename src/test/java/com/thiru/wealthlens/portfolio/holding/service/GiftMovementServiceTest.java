@@ -242,7 +242,7 @@ class GiftMovementServiceTest {
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("giver-id")))).thenReturn(giver);
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("receiver-id")))).thenReturn(receiver);
         AssetEntity source = sourceLot("lot-1", 10.0, JAN_1);
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"))
                 .thenReturn(List.of(source));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
@@ -287,7 +287,7 @@ class GiftMovementServiceTest {
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("receiver-id")))).thenReturn(receiver);
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("giver-id")))).thenReturn(giver);
         AssetEntity source = sourceLot("lot-1", 5.0, JAN_1);
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"))
                 .thenReturn(List.of(source));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
@@ -311,7 +311,7 @@ class GiftMovementServiceTest {
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("receiver-id")))).thenReturn(receiver);
         AssetEntity source = sourceLot("lot-1", 10.0, JAN_1);
         source.getBuyTransactionIds().add("m-esop");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"))
                 .thenReturn(List.of(source));
         when(securityMovementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
@@ -355,7 +355,7 @@ class GiftMovementServiceTest {
         // Given
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("giver-id")))).thenReturn(giver);
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("receiver-id")))).thenReturn(receiver);
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"))
                 .thenReturn(List.of(sourceLot("lot-1", 2.0, JAN_1)));
 
         // When / Then
@@ -371,7 +371,7 @@ class GiftMovementServiceTest {
         // Given — the only lot was acquired after the gift date
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("giver-id")))).thenReturn(giver);
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("receiver-id")))).thenReturn(receiver);
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"))
                 .thenReturn(List.of(sourceLot("lot-1", 10.0, FEB_10)));
 
         // When / Then
@@ -392,7 +392,7 @@ class GiftMovementServiceTest {
         source.setBrokerCharges(100.0);
         source.setMiscCharges(20.0);
         source.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 100.0)));
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"))
                 .thenReturn(List.of(source));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
@@ -427,7 +427,7 @@ class GiftMovementServiceTest {
         source.getBuyTransactionIds().add("buy-1");
         source.setBrokerCharges(100.0);
         source.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 100.0)));
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"))
                 .thenReturn(List.of(source));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));

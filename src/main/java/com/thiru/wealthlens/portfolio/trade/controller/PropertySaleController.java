@@ -13,12 +13,14 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Where a land or building's sale is entered, listed and removed, since it is not a broker trade (W-088g9, W-225). */
@@ -32,6 +34,19 @@ public class PropertySaleController {
     @PostMapping("/properties/sales")
     public String recordSale(@CallerEmail String email, @Valid @RequestBody PropertySaleRequest request) {
         return propertySaleService.recordSale(UserMail.from(email), request);
+    }
+
+    /** The same entry, answering the sale recorded (W-933). */
+    @PostMapping("/property-sales")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PropertySaleResponse record(@CallerEmail String email, @Valid @RequestBody PropertySaleRequest request) {
+        return propertySaleService.record(UserMail.from(email), request);
+    }
+
+    /** The same removal, answering the sale removed (W-933). */
+    @DeleteMapping("/property-sales/{id}")
+    public PropertySaleResponse remove(@CallerEmail String email, @PathVariable String id) {
+        return propertySaleService.remove(UserMail.from(email), id);
     }
 
     /** @param search kept where each of its words is in the property's name, how it was acquired, its kind, or the day it was bought or sold (W-729) */

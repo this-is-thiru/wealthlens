@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.HoldingOutcome;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.PerformedAction;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionRefusal;
+import com.thiru.wealthlens.portfolio.event.dto.CorporateActionResponse;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionUseResponse;
 import com.thiru.wealthlens.portfolio.event.dto.SplitRatio;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionLegKind;
@@ -112,6 +113,13 @@ public class CorporateActionService {
 
     @Transactional
     public String addCorporateAction(CorporateActionDto actionWrapper) {
+        record(actionWrapper);
+        return "Corporate action: " + actionWrapper.getType() + " added successfully for stock: " + actionWrapper.getStockCode();
+    }
+
+    /** {@link #addCorporateAction}, answering the action on file with its id (W-934). */
+    @Transactional
+    public CorporateActionResponse record(CorporateActionDto actionWrapper) {
         validateCorporateActionData(actionWrapper);
 
         CorporateActionEntity corporateActionEntity = actionWrapper.getAsEntity();
@@ -126,7 +134,7 @@ public class CorporateActionService {
         List<IssuedIsin> issued = IssuedIsin.of(saved);
         demergedStocks.putOnFile(actionWrapper, issued);
         issued.forEach(this::putOnFile);
-        return "Corporate action: " + actionWrapper.getType() + " added successfully for stock: " + actionWrapper.getStockCode();
+        return CorporateActionResponse.from(saved, legs);
     }
 
     /**
@@ -136,6 +144,13 @@ public class CorporateActionService {
      */
     @Transactional
     public String correctCorporateAction(String id, CorporateActionDto correction) {
+        CorporateActionResponse corrected = correct(id, correction);
+        return "Corporate action: " + corrected.type() + " corrected for stock: " + corrected.stockCode();
+    }
+
+    /** {@link #correctCorporateAction}, answering the action as it now stands (W-934). */
+    @Transactional
+    public CorporateActionResponse correct(String id, CorporateActionDto correction) {
         CorporateActionEntity recorded = getCorporateActionDetails(id);
         validateCorporateActionData(correction);
         CorporateActionEntity corrected = correction.getAsEntity();
@@ -157,7 +172,7 @@ public class CorporateActionService {
         corporateActionLegRepository.saveAll(legs);
         demergedStocks.putOnFile(correction, IssuedIsin.of(corrected));
         added.forEach(this::putOnFile);
-        return "Corporate action: " + recorded.getType() + " corrected for stock: " + recorded.getStockCode();
+        return CorporateActionResponse.from(recorded, legs);
     }
 
     private void refuseClash(CorporateActionEntity corporateActionEntity) {
@@ -396,8 +411,8 @@ public class CorporateActionService {
             requireReadRatio(action);
         }
         holdingKeyLock.holdForAction(email, broker, action.getId());
-        List<AppliedCorporateActionEntity> recorded = appliedCorporateActionRepository.findByEmail(email).stream()
-                .filter(row -> action.getId().equals(row.getCorporateActionId()) && broker == row.getBrokerName()).toList();
+        List<AppliedCorporateActionEntity> recorded = appliedCorporateActionRepository
+                .findByEmailAndCorporateActionIdAndBrokerName(email, action.getId(), broker);
         List<PreparedHolding> prepared;
         try {
             prepared = prepareHoldings(email, action, broker, recorded);

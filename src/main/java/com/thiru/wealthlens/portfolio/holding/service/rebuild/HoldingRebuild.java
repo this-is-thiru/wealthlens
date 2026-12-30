@@ -93,9 +93,10 @@ public class HoldingRebuild {
         } else {
             writeOpeningLots(family);
         }
-        List<AssetEntity> familyLots = portfolioRepository.findByEmail(email).stream()
+        Set<String> familyStocks = family.family().stream().map(HoldingKey::stockCode).collect(Collectors.toSet());
+        List<AssetEntity> familyLots = portfolioRepository.findByEmailAndStockCodeIn(email, familyStocks).stream()
                 .filter(lot -> family.family().contains(HoldingKey.of(lot))).toList();
-        List<TradeOutcomeEntity> familyRows = tradeOutcomeRepository.findByEmail(email).stream()
+        List<TradeOutcomeEntity> familyRows = tradeOutcomeRepository.findByEmailAndStockCodeIn(email, familyStocks).stream()
                 .filter(row -> row.getAssetType() != AssetType.LAND_OR_BUILDING)
                 .filter(row -> key.accountHolderId().equals(row.getAccountHolderId()))
                 .filter(row -> family.family().contains(HoldingKey.of(row))).toList();
@@ -210,9 +211,7 @@ public class HoldingRebuild {
         tradeOutcomeRepository.saveAll(rows);
         portfolioRepository.flush();
 
-        List<TradeOutcomeEntity> holderRows = tradeOutcomeRepository.findByEmail(email).stream()
-                .filter(row -> row.getAssetType() != AssetType.LAND_OR_BUILDING)
-                .filter(row -> holderId.equals(row.getAccountHolderId())).toList();
+        List<TradeOutcomeEntity> holderRows = tradeOutcomeRepository.findMarketSales(email, holderId, null, null);
         for (String year : years) {
             profitAndLossService.recomputeGains(email, holderId, year,
                     holderRows.stream().filter(row -> year.equals(yearOf(row.getSellDate()))).toList());

@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.export.service;
 
+import com.thiru.wealthlens.portfolio.export.dto.EntityExportRequest;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryResponse;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
@@ -10,7 +11,6 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioQueryService;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
-import com.thiru.wealthlens.shared.dto.EntityExportRequest;
 import com.thiru.wealthlens.shared.dto.ExportRefusal;
 import com.thiru.wealthlens.shared.dto.ExportRefusal.Reason;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -59,9 +59,14 @@ public class EntityExportService {
             throw ExportRefusal.of(Reason.LIST_MISSING, List.of(), LISTS, "Name the entity to export: one of " + String.join(", ", LISTS));
         }
 
+        if (LISTS.contains(entityName) && !"assets".equals(entityName) && (exportRequest.getSearch() != null || exportRequest.getInstrumentKind() != null)) {
+            throw ExportRefusal.of(Reason.FILTERS_NOT_TAKEN, List.of(), List.of(), "search and instrumentKind narrow assets alone; leave them out for " + entityName);
+        }
+
         return switch (entityName) {
             case "assets" -> stream("portfolio-", PortfolioExcelExporter.assets(
-                    portfolioQueryService.getExportEntities(userMail, exportRequest.getQueryFilters()), columns, false));
+                    portfolioQueryService.getExportEntities(userMail, exportRequest.getQueryFilters(),
+                            Optional.ofNullable(exportRequest.getSearch()), Optional.ofNullable(exportRequest.getInstrumentKind())), columns, false));
             case "transactions" -> stream("transaction-", PortfolioExcelExporter.transactions(
                     transactionService.exportedTransactions(userMail, exportRequest.getQueryFilters()), columns));
             case "holding-entries" -> stream("holding-entries-", holdingEntries(userMail, exportRequest));

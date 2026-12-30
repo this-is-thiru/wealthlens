@@ -211,7 +211,7 @@ class SecurityMovementRefusalTest {
         lot.setSegment(TradeSegment.DELIVERY);
         lot.setQuantity(10.0);
         lot.setTransactionDate(FEB_10);
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "own-id")).thenReturn(List.of(lot));
+        when(portfolioRepository.findByHolding(EMAIL, "ACME", BrokerName.ZERODHA, "own-id")).thenReturn(List.of(lot));
 
         // When / Then
         assertRefused(EntryRefusalReason.BOUGHT_AFTER_LEAVING, () -> service.record(USER, giftToRavi("notes", "for Ravi")));
