@@ -4,6 +4,8 @@ import com.thiru.wealthlens.portfolio.holding.dto.EntryEffect;
 import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
@@ -11,6 +13,7 @@ import com.thiru.wealthlens.shared.util.money.TMoney;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Consumer;
@@ -32,6 +35,8 @@ public class EntryPreview {
 
     private final PortfolioRepository portfolioRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
+    private final InstrumentService instrumentService;
+    private final AccountHolders accountHolders;
     private final PlatformTransactionManager transactionManager;
 
     private record Stored(Map<HoldingKey, Double> held, Map<String, Double> gains) {
@@ -61,14 +66,20 @@ public class EntryPreview {
         return new HoldingKey(lot.getEmail(), lot.getStockCode(), lot.getBrokerName(), lot.getAccountHolderId());
     }
 
-    private static EntryEffect differences(Stored before, Stored after) {
+    private EntryEffect differences(Stored before, Stored after) {
         TreeSet<HoldingKey> keys = new TreeSet<>(HoldingKey.READING_ORDER);
         keys.addAll(before.held().keySet());
         keys.addAll(after.held().keySet());
-        List<EntryEffect.HeldQuantity> holdings = keys.stream()
-                .map(key -> new EntryEffect.HeldQuantity(key.stockCode(), key.brokerName(), key.accountHolderId(),
-                        before.held().getOrDefault(key, 0.0), after.held().getOrDefault(key, 0.0)))
-                .filter(held -> !DoubleUtil.equal(held.quantityBefore(), held.quantityAfter())).toList();
+        List<HoldingKey> changed = keys.stream()
+                .filter(key -> !DoubleUtil.equal(before.held().getOrDefault(key, 0.0), after.held().getOrDefault(key, 0.0))).toList();
+        Map<String, InstrumentLabel> labels = instrumentService.labelsOf(changed.stream().map(HoldingKey::stockCode).collect(Collectors.toSet()));
+        Map<String, String> holders = accountHolders.names(changed.stream().map(HoldingKey::accountHolderId).collect(Collectors.toSet()));
+        List<EntryEffect.HeldQuantity> holdings = changed.stream().map(key -> {
+            Optional<InstrumentLabel> label = Optional.ofNullable(labels.get(key.stockCode()));
+            return new EntryEffect.HeldQuantity(key.stockCode(), key.brokerName(), key.accountHolderId(), before.held().getOrDefault(key, 0.0),
+                    after.held().getOrDefault(key, 0.0), label.map(InstrumentLabel::name).orElse(null),
+                    label.map(InstrumentLabel::kind).orElse(null), holders.get(key.accountHolderId()));
+        }).toList();
         TreeSet<String> years = new TreeSet<>(before.gains().keySet());
         years.addAll(after.gains().keySet());
         return new EntryEffect(holdings, years.stream()

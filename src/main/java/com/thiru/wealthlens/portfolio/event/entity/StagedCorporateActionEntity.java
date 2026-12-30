@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.event.entity;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.dto.enums.StagedCorporateActionStatus;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
+import com.thiru.wealthlens.shared.entity.query.SearchableField;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -13,6 +14,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -79,6 +81,17 @@ public class StagedCorporateActionEntity {
     @Embedded
     @Setter(value = AccessLevel.NONE)
     private AuditColumns auditMetadata = new AuditColumns();
+
+    /** What the review list may be narrowed on (W-926). */
+    public static final Map<String, SearchableField> SEARCHABLE_FIELDS = Map.of(
+            "status", SearchableField.constant("status", StagedCorporateActionStatus.class),
+            "source_exchange", SearchableField.text("sourceExchange"),
+            "exchange_code", SearchableField.text("exchangeCode"),
+            "company_name", SearchableField.text("companyName"),
+            "isin", SearchableField.text("isin"),
+            "raw_purpose", SearchableField.text("rawPurpose"),
+            "proposed_type", SearchableField.constant("proposedType", CorporateActionType.class),
+            "ex_date", SearchableField.date("exDate"));
 
     @PrePersist
     void assignIdIfAbsent() {

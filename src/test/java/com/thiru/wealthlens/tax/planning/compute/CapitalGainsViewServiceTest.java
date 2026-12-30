@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.MissingSaleFact;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
@@ -92,8 +93,8 @@ class CapitalGainsViewServiceTest {
         when(heldAssetsViewService.lots(any(), any(), any(), eq(asOf))).thenReturn(List.of(
                 new HeldAssetsView.Lot("FUND", null, null, 4, LocalDate.of(2025, 6, 1), null, null, null, null, "not registered",
                         HeldLotNoteReason.FUND_SHARES_NOT_REGISTERED, null, null, null, null),
-                new HeldAssetsView.Lot("DEBT", null, null, 4, LocalDate.of(2025, 6, 1), "SHORT_TERM", "ROW", null, null, "always short",
-                        HeldLotNoteReason.ALWAYS_SHORT_TERM, null, null, null, null)));
+                new HeldAssetsView.Lot("DEBT", "ZERODHA", "Asha", 4, LocalDate.of(2025, 6, 1), "SHORT_TERM", "ROW", null, null, "always short",
+                        HeldLotNoteReason.ALWAYS_SHORT_TERM, null, null, "Debt Fund", InstrumentKind.MUTUAL_FUND)));
 
         // When
         CapitalGainsView view = service.view("user@example.com", "p1", 2026, Optional.of(asOf));
@@ -101,6 +102,8 @@ class CapitalGainsViewServiceTest {
         // Then — a refusal is only why there is no term
         assertThat(view.held()).extracting(CapitalGainsView.HeldLot::refusalReason)
                 .containsExactly(HeldLotNoteReason.FUND_SHARES_NOT_REGISTERED, null);
+        assertThat(view.held().getLast()).isEqualTo(new CapitalGainsView.HeldLot("DEBT", 4, LocalDate.of(2025, 6, 1), "SHORT_TERM", "ROW", null,
+                null, null, null, "ZERODHA", "Asha", "Debt Fund", InstrumentKind.MUTUAL_FUND));
     }
 
     @Test

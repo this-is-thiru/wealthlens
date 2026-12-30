@@ -81,6 +81,57 @@ class StagedCorporateActionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void staged_whenNarrowed_keepsTheRowsThatMatchEveryPartGiven() {
+        // Given
+        StagedCorporateActionEntity bonus = row("staged-a", "ACME", "NSE", LocalDate.of(2025, 5, 10), "Bonus 1:1", StagedCorporateActionStatus.PENDING_REVIEW);
+        bonus.setIsin("INE000A01011");
+        StagedCorporateActionEntity split = row("staged-b", "500200", "BSE", LocalDate.of(2025, 6, 1), "Split 2:1", StagedCorporateActionStatus.PENDING_REVIEW);
+        split.setCompanyName("Acme Paints");
+        split.setProposedType(CorporateActionType.STOCK_SPLIT);
+        StagedCorporateActionEntity unread = row("staged-c", "GAMMA", "NSE", null, "100% bonus", StagedCorporateActionStatus.REJECTED);
+        unread.setProposedType(null);
+        stagedCorporateActionRepository.saveAll(List.of(bonus, split, unread));
+
+        // When / Then
+        assertThat(idsOf("?search=acme")).containsExactly("staged-b", "staged-a");
+        assertThat(idsOf("?search=paints%20ACME")).containsExactly("staged-b");
+        assertThat(idsOf("?search=ine000a")).containsExactly("staged-a");
+        assertThat(idsOf("?search=bonus")).containsExactlyInAnyOrder("staged-a", "staged-c");
+        assertThat(idsOf("?search=%25")).as("a per cent sign is itself, not any text").containsExactly("staged-c");
+        assertThat(idsOf("?exchange=nse")).containsExactlyInAnyOrder("staged-a", "staged-c");
+        assertThat(idsOf("?type=STOCK_SPLIT")).containsExactly("staged-b");
+        assertThat(idsOf("?from=2025-05-10&to=2025-05-31")).containsExactly("staged-a");
+        assertThat(idsOf("?from=2025-05-11&to=2025-06-01")).containsExactly("staged-b");
+        assertThat(idsOf("?search=acme&status=PENDING_REVIEW&exchange=BSE")).containsExactly("staged-b");
+        assertThat(idsOf("?search=acme&status=REJECTED")).isEmpty();
+        ResponseEntity<String> oneEnd = call(HttpMethod.GET, ROUTE + "?from=2025-05-10", "SUPER_USER", null);
+        assertThat(oneEnd.getStatusCode().value()).isEqualTo(400);
+        assertThat(JSON.readTree(oneEnd.getBody()).at("/refusal/reason").asString()).isEqualTo("DAY_MISSING");
+    }
+
+    @Test
+    void staged_whenNarrowedAndPaged_givesEachMatchOnceNewestExDateThenIdAndCountsOnlyMatches() {
+        // Given — three matches, two of one day, and a newer row that does not match
+        stagedCorporateActionRepository.saveAll(List.of(
+                row("staged-2", "ACME", "NSE", LocalDate.of(2025, 5, 10), "Bonus 1:1", StagedCorporateActionStatus.PENDING_REVIEW),
+                row("staged-1", "ACME", "BSE", LocalDate.of(2025, 5, 10), "Bonus 1:1", StagedCorporateActionStatus.PENDING_REVIEW),
+                row("staged-3", "ACME", "NSE", LocalDate.of(2025, 6, 1), "Bonus 1:1", StagedCorporateActionStatus.PENDING_REVIEW),
+                row("staged-4", "BETA", "NSE", LocalDate.of(2025, 7, 1), "Bonus 1:1", StagedCorporateActionStatus.PENDING_REVIEW)));
+
+        // When / Then
+        assertThat(idsOf("?search=acme&size=2&page=0")).containsExactly("staged-3", "staged-1");
+        assertThat(idsOf("?search=acme&size=2&page=1")).containsExactly("staged-2");
+        JsonNode page = JSON.readTree(call(HttpMethod.GET, ROUTE + "?search=acme&size=2", "SUPER_USER", null).getBody()).get("page");
+        assertThat(page.get("totalElements").asInt()).isEqualTo(3);
+    }
+
+    private List<String> idsOf(String narrowedTo) {
+        ResponseEntity<String> answered = call(HttpMethod.GET, ROUTE + narrowedTo, "SUPER_USER", null);
+        assertThat(answered.getStatusCode().value()).as(answered.getBody()).isEqualTo(200);
+        return JSON.readTree(answered.getBody()).get("content").valueStream().map(row -> row.get("id").asString()).toList();
+    }
+
+    @Test
     void promote_whenStagedRowIsPending_recordsActionWithoutPerformingIt() {
         // Given
         putOnFile();

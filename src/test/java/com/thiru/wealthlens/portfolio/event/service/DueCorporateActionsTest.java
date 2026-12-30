@@ -48,7 +48,7 @@ class DueCorporateActionsTest {
         when(corporateActionRepository.findById("split")).thenReturn(Optional.of(split));
         when(corporateActionService.performPendingCorporateAction(USER, split, BrokerName.ZERODHA)).thenReturn(new PerformedAction("split",
                 CorporateActionType.STOCK_SPLIT, "ACME", LocalDate.of(2025, 4, 1), BrokerName.ZERODHA, CorporateActionPerformOutcome.SKIPPED,
-                "the history does not fit", List.of(), CorporateActionSkipReason.HOLDING_NOT_RECONCILED));
+                "the history does not fit", List.of(), CorporateActionSkipReason.HOLDING_NOT_RECONCILED, null));
 
         // When
         IllegalArgumentException refused = catchThrowableOfType(IllegalArgumentException.class,

@@ -106,6 +106,7 @@ public class CorporateActionService {
     private final HoldingRebuild holdingRebuild;
     private final HoldingRebuildDryRun holdingRebuildDryRun;
     private final HoldingKeyLock holdingKeyLock;
+    private final PerformedActionNames performedActionNames;
     private final Clock clock;
 
 
@@ -295,8 +296,8 @@ public class CorporateActionService {
 
         if (actionPerformDto.brokerName() != null) {
             log.info("Performing corporate actions for broker: {}, for CA: {}", actionPerformDto.brokerName(), actionPerformDto);
-            return new CorporateActionPerformResult(
-                    performPendingCorporateActions(email, actionPerformDto, actionPerformDto.brokerName()));
+            return new CorporateActionPerformResult(performedActionNames.named(
+                    performPendingCorporateActions(email, actionPerformDto, actionPerformDto.brokerName())));
         }
 
         List<PerformedAction> performed = new ArrayList<>();
@@ -304,7 +305,7 @@ public class CorporateActionService {
             log.info("Performing corporate actions for all brokers for CA: {}", actionPerformDto);
             performed.addAll(performPendingCorporateActions(email, actionPerformDto, value));
         }
-        return new CorporateActionPerformResult(performed);
+        return new CorporateActionPerformResult(performedActionNames.named(performed));
     }
 
     private List<PerformedAction> performPendingCorporateActions(String email, CorporateActionPerformDto actionPerformDto,
@@ -336,12 +337,12 @@ public class CorporateActionService {
                                                    CorporateActionPerformOutcome outcome, String reason,
                                                    List<HoldingOutcome> holdings) {
         return new PerformedAction(corporateAction.getId(), corporateAction.getType(), corporateAction.getStockCode(),
-                corporateAction.getRecordDate(), brokerName, outcome, reason, holdings, null);
+                corporateAction.getRecordDate(), brokerName, outcome, reason, holdings, null, null);
     }
 
     private static PerformedAction skipped(CorporateActionEntity action, BrokerName broker, CorporateActionSkipReason why, String reason) {
         return new PerformedAction(action.getId(), action.getType(), action.getStockCode(), action.getRecordDate(), broker,
-                CorporateActionPerformOutcome.SKIPPED, reason, List.of(), why);
+                CorporateActionPerformOutcome.SKIPPED, reason, List.of(), why, null);
     }
 
     /** The month a quarter starts in, by its name; anything else is refused naming the four (W-315). */
@@ -364,7 +365,7 @@ public class CorporateActionService {
         if (!CorporateActionType.FILTERABLE_CORPORATE_ACTIONS.contains(action.getType())) {
             throw CorporateActionApplyRefusal.ofEvent(CorporateActionApplyRefusal.Reason.RECORDED_ONLY, action, "A " + action.getType() + " is not applied to a holding");
         }
-        return performPendingCorporateAction(email, action, brokerName);
+        return performedActionNames.named(List.of(performPendingCorporateAction(email, action, brokerName))).getFirst();
     }
 
     /** Applies one action for one broker in the caller's transaction or a new transaction for a direct call. */
@@ -773,7 +774,7 @@ public class CorporateActionService {
             allotBonus(key.email(), action, key.brokerName(), new Holder(key.accountHolderId()),
                     new ArrayList<>(holding.legacyLots()), action.getExDate());
         }
-        return new HoldingOutcome(key.stockCode(), key.brokerName(), key.accountHolderId(), status, null);
+        return new HoldingOutcome(key.stockCode(), key.brokerName(), key.accountHolderId(), status, null, null, null);
     }
 
     private static boolean isBonus(CorporateActionEntity action) {

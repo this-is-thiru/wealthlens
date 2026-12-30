@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.tax.engine.api.GainsTax;
 import java.time.LocalDate;
@@ -32,8 +33,13 @@ public record CapitalGainsView(List<RealisedSale> realised, List<SaleWithoutFact
      * @param refusal why the rows give no term, as a sentence
      * @param refusalReason the refusal as a code (W-816); null where there is a term
      * @param estimatedFromYear as {@link HeldAssetsView.Lot#estimatedFromYear()}
+     * @param broker where it is held (W-925)
+     * @param accountHolder whose it is, by name (W-925)
+     * @param stockName as {@link HeldAssetsView.Lot#stockName()} (W-925)
+     * @param instrumentKind as {@link HeldAssetsView.Lot#instrumentKind()} (W-925)
      */
     public record HeldLot(String stockCode, double quantity, LocalDate acquiredOn, String term, String termRow, Integer monthsRead,
-            String refusal, HeldLotNoteReason refusalReason, String estimatedFromYear) {
+            String refusal, HeldLotNoteReason refusalReason, String estimatedFromYear, String broker, String accountHolder, String stockName,
+            InstrumentKind instrumentKind) {
     }
 }

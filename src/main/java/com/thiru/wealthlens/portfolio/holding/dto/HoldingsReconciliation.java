@@ -2,6 +2,8 @@ package com.thiru.wealthlens.portfolio.holding.dto;
 
 import com.thiru.wealthlens.portfolio.holding.dto.enums.ReconciliationCause;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.ReconciliationStatus;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import java.time.LocalDate;
 import java.util.List;
@@ -34,13 +36,27 @@ public record HoldingsReconciliation(BrokerName brokerName, String accountHolder
      * @param app         the app's open lots; empty when the instrument could not be resolved
      * @param quantityGap the statement's quantity less the app's, at the statement's scale; empty when unresolved
      * @param isinNotice  present when the statement's ISIN is not the registry's ISIN in force on {@code statementDate} (W-523, C3a)
+     * @param isinMismatch the notice's facts (W-924); present when it is
+     * @param stockName   the stock's name on file (W-924); empty when unresolved, or it has none
+     * @param instrumentKind what the stock is, as on file now (W-924); empty when unresolved, or its kind is not on file
      */
     public record Line(Optional<String> stockCode, Optional<BrokerHolding> broker, Optional<AppSide> app, Optional<Double> quantityGap,
-            ReconciliationStatus status, Optional<String> isinNotice, List<ReconciliationCause> likelyCauses) {
+            ReconciliationStatus status, Optional<String> isinNotice, List<ReconciliationCause> likelyCauses,
+            Optional<IsinMismatch> isinMismatch, Optional<String> stockName, Optional<InstrumentKind> instrumentKind) {
 
         public Line {
             likelyCauses = List.copyOf(likelyCauses);
         }
+
+        /** The same line with the name and kind on file for its stock. */
+        public Line labelled(Optional<InstrumentLabel> label) {
+            return new Line(stockCode, broker, app, quantityGap, status, isinNotice, likelyCauses, isinMismatch,
+                    label.map(InstrumentLabel::name), label.map(InstrumentLabel::kind));
+        }
+    }
+
+    /** @param isinInForce the registry's ISIN for the stock on the statement's day; empty when none was in force then */
+    public record IsinMismatch(String statementIsin, Optional<String> isinInForce) {
     }
 
     /**

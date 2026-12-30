@@ -22,6 +22,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -47,6 +48,7 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
         trade("INFY", "BUY", 10, 1000, "2024-01-01");
         trade("INFY", "SELL", 6, 520, "2024-03-01");
         split("INFY", LocalDate.of(2024, 2, 1));
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Infosys Limited' WHERE stock_code = 'INFY'");
 
         // When
         JsonNode answer = perform("JANUARY", 2024);
@@ -64,6 +66,9 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
         assertThat(holding.get("stockCode").asString()).isEqualTo("INFY");
         assertThat(holding.get("accountHolderId").asString()).isEqualTo(ownHolderId(EMAIL));
         assertThat(holding.get("status").asString()).isEqualTo("REBUILT");
+        assertThat(action.get("stockName").asString()).isEqualTo("Infosys Limited");
+        assertThat(holding.get("stockName").asString()).isEqualTo("Infosys Limited");
+        assertThat(holding.get("accountHolderName").asString()).isEqualTo("Self");
         assertMoney(120.0, delivery(profitAndLoss()).get("profit").asDouble());
     }
 
@@ -130,6 +135,7 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
         trade("RELIANCE", "BUY", 10, 1000, "2024-01-01");
         String chosen = split("INFY", LocalDate.of(2024, 2, 1)).getId();
         String other = split("RELIANCE", LocalDate.of(2024, 2, 1)).getId();
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Infosys Limited' WHERE stock_code = 'INFY'");
 
         // When
         ResponseEntity<String> answered = call(HttpMethod.PUT, ACTIONS + "/" + chosen + "/perform?brokerName=ZERODHA", "USER", null);
@@ -139,6 +145,8 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
         JsonNode action = JSON.readTree(answered.getBody());
         assertThat(action.get("corporateActionId").asString()).isEqualTo(chosen);
         assertThat(action.path("skipReason").isString()).isFalse();
+        assertThat(action.get("stockName").asString()).isEqualTo("Infosys Limited");
+        assertThat(action.get("holdings").get(0).get("accountHolderName").asString()).isEqualTo("Self");
         assertThat(action.get("outcome").asString()).isEqualTo("PERFORMED");
         assertThat(action.get("holdings").size()).isEqualTo(1);
         assertThat(portfolioRepository.findByEmail(EMAIL)).extracting(AssetEntity::getStockCode, AssetEntity::getQuantity)

@@ -23,16 +23,22 @@ public record CorporateActionPerformResult(List<PerformedAction> actions) {
     /**
      * @param reason why it was skipped or already performed, else null
      * @param skipReason the same as a code, null unless it was skipped (W-836)
+     * @param stockName the stock's name on file (W-923); null while it has none
      * @param holdings the keys it rebuilt; empty for anything but {@code PERFORMED}
      */
     public record PerformedAction(String corporateActionId, CorporateActionType type, String stockCode,
             @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate recordDate,
             BrokerName brokerName, CorporateActionPerformOutcome outcome, String reason, List<HoldingOutcome> holdings,
-            CorporateActionSkipReason skipReason) {
+            CorporateActionSkipReason skipReason, String stockName) {
     }
 
-    /** One key the action reached: the rebuild's own status, and its reason when refused. */
+    /**
+     * One key the action reached: the rebuild's own status, and its reason when refused.
+     *
+     * @param stockName the stock's name on file (W-923); null while it has none
+     * @param accountHolderName the name the account holder goes by now (W-923)
+     */
     public record HoldingOutcome(String stockCode, BrokerName brokerName, String accountHolderId, HoldingRebuildStatus status,
-            String reason) {
+            String reason, String stockName, String accountHolderName) {
     }
 }

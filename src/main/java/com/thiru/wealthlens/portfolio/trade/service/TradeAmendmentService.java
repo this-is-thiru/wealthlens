@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.CorrectionEffect;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeAmendmentRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeAmendmentResponse;
@@ -52,6 +53,7 @@ public class TradeAmendmentService {
     private final HoldingRebuild holdingRebuild;
     private final IntradayTradeCorrection intradayTradeCorrection;
     private final DeliveryTradeCorrection deliveryTradeCorrection;
+    private final InstrumentService instrumentService;
     private final Clock clock;
 
     public TradeAmendmentResponse amend(UserMail userMail, String transactionId, TradeAmendmentRequest request) {
@@ -92,7 +94,7 @@ public class TradeAmendmentService {
         if (intraday) {
             intradayTradeCorrection.apply(userMail, trade, tradedOnBefore, saved.getId());
         }
-        return TradeAmendmentResponse.of(saved, trade, CorrectionEffect.of(result));
+        return TradeAmendmentResponse.of(saved, trade, CorrectionEffect.of(result, instrumentService.labelsOf(CorrectionEffect.stocksOf(result))));
     }
 
     /** Adds one correction of {@code trade} to the log. */

@@ -19,6 +19,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -150,6 +151,7 @@ class CustodyTransferIntegrationTest extends AbstractIntegrationTest {
     void preview_whenATransferWouldMoveShares_saysBothBrokersAndKeepsNothing() {
         // Given — 10 held at Zerodha
         AssetEntity source = sourceLot(10.0);
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Acme Limited' WHERE stock_code = 'ACME'");
 
         // When
         JsonNode effect = JSON.readTree(call(OWNER, HttpMethod.POST, ROUTE + "/preview", request(4.0)).getBody());
@@ -160,6 +162,9 @@ class CustodyTransferIntegrationTest extends AbstractIntegrationTest {
             boolean sender = "ZERODHA".equals(held.get("brokerName").asString());
             assertThat(held.get("quantityBefore").asDouble()).isEqualTo(sender ? 10.0 : 0.0);
             assertThat(held.get("quantityAfter").asDouble()).isEqualTo(sender ? 6.0 : 4.0);
+            assertThat(held.get("stockName").asString()).isEqualTo("Acme Limited");
+            assertThat(held.get("instrumentKind").asString()).isEqualTo("COMPANY_SHARE");
+            assertThat(held.get("accountHolderName").asString()).isEqualTo("Self");
         }
         assertThat(effect.get("years").size()).isZero();
         assertThat(portfolioRepository.findByEmail(OWNER)).singleElement()

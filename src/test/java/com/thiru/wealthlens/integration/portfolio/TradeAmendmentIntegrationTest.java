@@ -22,6 +22,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -167,6 +168,7 @@ class TradeAmendmentIntegrationTest extends AbstractIntegrationTest {
     void preview_whenAPriceWouldChange_answersWhatMakingItDoesAndKeepsNothing() {
         // Given — 10 bought at 100, 4 sold at 120: 6 held, realised (120 − 100) × 4 = 80
         String saleId = tenBoughtAndFourSold();
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Infosys Limited' WHERE stock_code = 'INFY'");
         Map<String, Object> toOneThirty = Map.of("kind", "AMEND", "reason", "wrong price", "price", 130.0);
 
         // When
@@ -189,6 +191,8 @@ class TradeAmendmentIntegrationTest extends AbstractIntegrationTest {
         assertThat(held.get("brokerName").asString()).isEqualTo("ZERODHA");
         assertMoney(6.0, held.get("quantityBefore").asDouble());
         assertMoney(6.0, held.get("quantityAfter").asDouble());
+        assertThat(held.get("stockName").asString()).isEqualTo("Infosys Limited");
+        assertThat(held.get("instrumentKind").asString()).isEqualTo("COMPANY_SHARE");
         JsonNode year = effect.get("years").get(0);
         assertThat(year.get("financialYear").asString()).isEqualTo("2024-2025");
         assertMoney(80.0, year.get("realisedGainBefore").asDouble());

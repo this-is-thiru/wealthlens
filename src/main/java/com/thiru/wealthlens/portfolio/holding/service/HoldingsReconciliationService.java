@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingStatement;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReconciliation;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReconciliation.AppSide;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReconciliation.IsinMismatch;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReconciliation.Line;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.ReconciliationCause;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.ReconciliationStatus;
@@ -23,9 +24,11 @@ import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
 import com.thiru.wealthlens.portfolio.importing.service.parser.FyersHoldings;
 import com.thiru.wealthlens.portfolio.importing.service.parser.UpstoxHoldings;
 import com.thiru.wealthlens.portfolio.importing.service.parser.ZerodhaHoldings;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.StockLastTrade;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
@@ -71,6 +74,7 @@ public class HoldingsReconciliationService {
     private static final BigDecimal HALF = new BigDecimal("0.5");
 
     private final InstrumentAliasService instrumentAliasService;
+    private final InstrumentService instrumentService;
     private final PortfolioRepository portfolioRepository;
     private final TransactionRepository transactionRepository;
     private final HoldingLedger holdingLedger;
@@ -101,7 +105,7 @@ public class HoldingsReconciliationService {
             Optional<String> stockCode = instrumentAliasService.stockCodeOf(InstrumentAliasKind.ISIN, null, holding.isin());
             if (stockCode.isEmpty()) {
                 lines.add(new Line(Optional.empty(), Optional.of(holding), Optional.empty(), Optional.empty(),
-                        ReconciliationStatus.UNREGISTERED, Optional.empty(), List.of()));
+                        ReconciliationStatus.UNREGISTERED, Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty()));
                 continue;
             }
             BrokerHolding earlier = registered.putIfAbsent(stockCode.get(), holding);
@@ -109,8 +113,8 @@ public class HoldingsReconciliationService {
                 throw FileRefusal.atRow(FileRefusal.Reason.HOLDING_LISTED_TWICE, holding.row(), "Rows " + earlier.row() + " and " + holding.row() + " (ISINs " + earlier.isin() + " and "
                         + holding.isin() + ") both name " + stockCode.get() + " in the registry; the statement holds each once");
             }
-            Optional<String> isinNotice = isinNotice(stockCode.get(), holding.isin(), statement.statementDate());
-            lines.add(line(context, stockCode.get(), Optional.of(holding), openLots, lastTrades, statement, isinNotice));
+            Optional<IsinMismatch> isinMismatch = isinMismatch(stockCode.get(), holding.isin(), statement.statementDate());
+            lines.add(line(context, stockCode.get(), Optional.of(holding), openLots, lastTrades, statement, isinMismatch));
         }
         openLots.keySet().stream().filter(stockCode -> !registered.containsKey(stockCode))
                 .forEach(stockCode -> lines.add(line(context, stockCode, Optional.empty(), openLots, lastTrades, statement, Optional.empty())));
@@ -118,7 +122,7 @@ public class HoldingsReconciliationService {
         Optional<LocalDate> recordedThrough = lastTrades.values().stream().max(Comparator.naturalOrder());
         List<LocalDate> later = transactionRepository.findTradeDatesAfter(email, brokerName, holderId, statement.statementDate());
         log.info("Holdings reconciliation for {}: {} lines from {} statement rows", brokerName, lines.size(), statement.holdings().size());
-        return new HoldingsReconciliation(brokerName, holder.getName(), statement.statementDate(), recordedThrough, later, lines);
+        return new HoldingsReconciliation(brokerName, holder.getName(), statement.statementDate(), recordedThrough, later, labelled(lines));
     }
 
     static HoldingStatement read(MultipartFile file, BrokerName brokerName) {
@@ -133,21 +137,32 @@ public class HoldingsReconciliationService {
         }
     }
 
-    private Optional<String> isinNotice(String stockCode, String statementIsin, LocalDate statementDate) {
+    private List<Line> labelled(List<Line> lines) {
+        Map<String, InstrumentLabel> labels = instrumentService.labelsOf(lines.stream().flatMap(line -> line.stockCode().stream())
+                .collect(Collectors.toSet()));
+        return lines.stream().map(line -> line.labelled(line.stockCode().map(labels::get))).toList();
+    }
+
+    private Optional<IsinMismatch> isinMismatch(String stockCode, String statementIsin, LocalDate statementDate) {
         Optional<String> inForce = instrumentAliasService.isinOn(stockCode, statementDate);
         if (inForce.isPresent() && inForce.get().equals(statementIsin)) {
             return Optional.empty();
         }
-        return Optional.of(inForce
+        return Optional.of(new IsinMismatch(statementIsin, inForce));
+    }
+
+    private static String isinNotice(String stockCode, IsinMismatch mismatch, LocalDate statementDate) {
+        String statementIsin = mismatch.statementIsin();
+        return mismatch.isinInForce()
                 .map(current -> "Statement ISIN " + statementIsin + " is not " + stockCode + "'s on " + statementDate
                         + "; the ISIN in force then is " + current)
                 .orElse("Statement ISIN " + statementIsin + " is not " + stockCode + "'s on " + statementDate
-                        + "; no ISIN is in force then"));
+                        + "; no ISIN is in force then");
     }
 
     private Line line(ReconciliationContext context, String stockCode, Optional<BrokerHolding> broker,
                       Map<String, List<AssetEntity>> openLots, Map<String, LocalDate> lastTrades, HoldingStatement statement,
-                      Optional<String> isinNotice) {
+                      Optional<IsinMismatch> isinMismatch) {
         String email = context.email();
         String holderId = context.holderId();
         BrokerName brokerName = context.brokerName();
@@ -177,7 +192,8 @@ public class HoldingsReconciliationService {
         }
         List<ReconciliationCause> causes = status == ReconciliationStatus.EQUAL
                 ? List.of() : causes(context, stockCode, broker, family, replayed);
-        return new Line(Optional.of(stockCode), broker, Optional.of(app), Optional.of(gap), status, isinNotice, causes);
+        return new Line(Optional.of(stockCode), broker, Optional.of(app), Optional.of(gap), status,
+                isinMismatch.map(mismatch -> isinNotice(stockCode, mismatch, statement.statementDate())), causes, isinMismatch, Optional.empty(), Optional.empty());
     }
 
     /**
