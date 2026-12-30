@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. The current release is `m1.113` (master 01aa64cb9), at Flyway v86; it needs no SQL and no migration.
+hosted. The current release is `m1.114` (master 5986a7926), at Flyway v86; it needs no SQL and no migration.
 
 | § | What | When |
 |---|---|---|
@@ -174,12 +174,12 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `01aa64cb9`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `5986a7926`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-890 to W-894: people's values out of the log, reason codes for tax papers and drafts | A, `m1.127` | none | nothing in a database; a setting in `application.yaml` ships in the JAR. Saved log files: §1.98 |
+| None yet | | | |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -948,3 +948,4 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-29 | dev, staging, prod | `m1.111` (38e8fa933; PR #244: W-864 to W-868; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #244 green, and no file under `src/main/resources` differs from `m1.110`; §1.92 not run |
 | 2026-12-29 | dev, staging, prod | `m1.112` (dd1989610; PR #245: W-882 to W-886; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #245 green, and no file under `src/main/resources` differs from `m1.111`; §1.92 not run |
 | 2026-12-29 | dev, staging, prod | `m1.113` (01aa64cb9; PR #246: W-869, the pipeline only; PR #247: W-887 to W-889, W-910, W-911; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #247 green, and no file under `src/main/resources` differs from `m1.112`; §1.92 not run |
+| 2026-12-30 | dev, staging, prod | `m1.114` (5986a7926; PR #248: W-890 to W-894; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #248 green. Under `src/main/resources` only `application.yaml` differs from `m1.113`: `logServerErrorDetail: false`, read at the next start. §1.92 not run; §1.98 is looked at again after that start |
