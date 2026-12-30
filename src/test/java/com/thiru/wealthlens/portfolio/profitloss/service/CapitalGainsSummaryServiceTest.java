@@ -49,7 +49,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -153,14 +152,12 @@ class CapitalGainsSummaryServiceTest {
     @Test
     void summaryFor_whenTradesAreForSeveralHolders_takesEveryTradeOfTheSelectedHolder() {
         // Given
-        List<TradeOutcomeEntity> rows = new ArrayList<>(rowsAtoC());
-        rows.get(0).setAccountHolderId("ravi");
-        rows.get(1).setAccountHolderId("asha");
-        rows.get(2).setAccountHolderId("asha");
+        List<TradeOutcomeEntity> rows = rowsAtoC();
         TradeOutcomeEntity d = row("D", AssetType.EQUITY, 200, 100, 1);
-        d.setAccountHolderId("ravi");
-        rows.add(d);
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(rows);
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), eq("ravi"), any(), any()))
+                .thenReturn(List.of(rows.get(0), d));
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), eq("asha"), any(), any()))
+                .thenReturn(rows.subList(1, 3));
 
         // When
         CapitalGainsSummary ravis = service.summaryFor(EMAIL, YEAR, new TradeHolder("ravi"));
@@ -175,7 +172,7 @@ class CapitalGainsSummaryServiceTest {
     @Test
     void salesFor_whenTwoSalesShareABucket_keepsThemApartByName() {
         // Given
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(rowsAtoC());
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(rowsAtoC());
 
         // When
         CapitalGainsSales sales = service.salesFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER);
@@ -214,7 +211,7 @@ class CapitalGainsSummaryServiceTest {
     }
 
     private CapitalGainsSummary summaryOf(List<TradeOutcomeEntity> rows) {
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(rows);
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(rows);
         return service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER);
     }
 
@@ -638,7 +635,7 @@ class CapitalGainsSummaryServiceTest {
         secondLot.setBuyBrokerCharges(12.50);
         secondLot.setBuyChargeBreakup(null);
         secondLot.setSourceSellTransactionId("SALE-E");
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any()))
                 .thenReturn(List.of(rowsAtoC().getFirst(), migrated, secondLot));
 
         // When
@@ -674,13 +671,13 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
-    void summaryFor_whenTheYearIs2025To2026_readsTheDaysEitherSideOfIt() {
+    void summaryFor_whenTheYearIs2025To2026_asksForThatHoldersSalesOfTheYear() {
         // When
         summaryOf(List.of());
 
-        // Then — the finder excludes both ends, so 31 March 2025 and 1 April 2026 bound 1 April 2025 – 31 March 2026
-        verify(tradeOutcomeRepository).findByEmailAndSellDateBetween(EMAIL, LocalDate.of(2025, 3, 31),
-                LocalDate.of(2026, 4, 1));
+        // Then
+        verify(tradeOutcomeRepository).findByEmailAndAccountHolderIdAndSellDateBetween(EMAIL, TradeHolders.OWN_ID, LocalDate.of(2025, 4, 1),
+                LocalDate.of(2026, 3, 31));
     }
 
     @Test
@@ -802,7 +799,7 @@ class CapitalGainsSummaryServiceTest {
         known.setStockCode("TCS");
         known.setBuyDate(LocalDate.of(2019, 5, 2));
         known.setSellDate(LocalDate.of(2021, 8, 1));
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any()))
                 .thenReturn(List.of(ofUnknownCost("infy-1", "sale-1", 100.0), ofUnknownCost("infy-2", "sale-1", 50.0), known));
 
         // When
@@ -832,7 +829,7 @@ class CapitalGainsSummaryServiceTest {
         stated.setSellDate(LocalDate.of(2024, 8, 1));
         stated.setCostEvidence(CostEvidence.STATED_OPENING);
         stated.setAcquisitionDateBound(AcquisitionDateBound.EXACT);
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(stated));
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(List.of(stated));
 
         // When
         CapitalGainsSummary summary = service.summaryFor(EMAIL, "2024-2025", TradeHolders.PORTFOLIO_HOLDER);
@@ -857,7 +854,7 @@ class CapitalGainsSummaryServiceTest {
         bounded.setSellDate(LocalDate.of(2024, 8, 1));
         bounded.setCostEvidence(CostEvidence.STATED_OPENING);
         bounded.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any()))
                 .thenReturn(List.of(exact, bounded));
 
         // When
@@ -875,7 +872,7 @@ class CapitalGainsSummaryServiceTest {
         reit.setStockCode("EMBASSY");
         TradeOutcomeEntity share = row("share", AssetType.EQUITY, 350.0, 300.0, 10.0);
         share.setStockCode("INFY");
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any()))
                 .thenReturn(List.of(reit, share));
         when(instrumentService.kindsOf(Set.of("EMBASSY", "INFY"))).thenReturn(Map.of("EMBASSY", InstrumentKind.REIT));
 
@@ -919,9 +916,13 @@ class CapitalGainsSummaryServiceTest {
         buy.setId("tx-buy-1");
         when(transactionRepository.findById("tx-buy-1")).thenReturn(Optional.of(buy));
         when(transactionRepository.findById("lot-without-record")).thenReturn(Optional.empty());
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of());
-        when(securityMovementRepository.findByEmailAndVoidedFalse(EMAIL))
-                .thenReturn(List.of(esopLot, debit, esopCredit, purchaseCredit, unknownCredit));
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(List.of());
+        when(securityMovementRepository.findGiftsMade(EMAIL, TradeHolders.OWN_ID, LocalDate.of(2025, 4, 1), LocalDate.of(2026, 3, 31)))
+                .thenReturn(List.of(debit));
+        when(securityMovementRepository.findByEmailAndCounterpartyMovementIdInAndDirectionAndVoidedFalse(EMAIL, List.of("m-debit"),
+                MovementDirection.CREDIT)).thenReturn(List.of(esopCredit, purchaseCredit, unknownCredit));
+        when(securityMovementRepository.findByEmailAndIdInAndVoidedFalse(EMAIL, List.of("m-esop", "tx-buy-1", "lot-without-record")))
+                .thenReturn(List.of(esopLot));
 
         // When
         CapitalGainsSummary summary = service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER);
@@ -958,8 +959,8 @@ class CapitalGainsSummaryServiceTest {
         debit.setReasonCode(MovementReasonCode.GIFT);
         debit.setQuantity(1.0);
         debit.setMovementDate(LocalDate.of(2025, 6, 1));
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of());
-        when(securityMovementRepository.findByEmailAndVoidedFalse(EMAIL)).thenReturn(List.of(debit));
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(List.of());
+        when(securityMovementRepository.findGiftsMade(eq(EMAIL), any(), any(), any())).thenReturn(List.of(debit));
 
         // When / Then
         assertThatThrownBy(() -> service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER))

@@ -229,7 +229,7 @@ class BusinessTrustCapitalGainsTest {
     private static CapitalGainsInput inputOf(int year, Optional<InstrumentKind> trustKind, InstrumentValuation valuation,
                                              TradeOutcomeEntity sale) {
         TradeOutcomeRepository rows = mock(TradeOutcomeRepository.class);
-        when(rows.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(sale));
+        when(rows.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(List.of(sale));
         InstrumentService trusts = mock(InstrumentService.class);
         when(trusts.kindsOf(Set.of(STOCK))).thenReturn(trustKind.map(kind -> Map.of(STOCK, kind)).orElse(Map.of()));
         InstrumentValuationService valuations = mock(InstrumentValuationService.class);

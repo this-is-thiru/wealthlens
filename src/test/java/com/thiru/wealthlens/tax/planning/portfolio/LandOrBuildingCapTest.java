@@ -112,7 +112,7 @@ class LandOrBuildingCapTest {
 
     /** The head one {@code trade_outcome} row makes, through the summary, the adapter and {@code CapitalGainsNode}. */
     private CapitalGainsHead headThroughPortfolio(int year, TradeOutcomeEntity row) {
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(row));
+        when(tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(eq(EMAIL), any(), any(), any())).thenReturn(List.of(row));
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class),
                 mock(InstrumentService.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
                 mock(InstrumentValuationService.class), mock(SecurityMovementRepository.class), mock(TransactionRepository.class)),

@@ -5,11 +5,12 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface CustodyTransferRepository extends JpaRepository<CustodyTransferEntity, String> {
+public interface CustodyTransferRepository extends JpaRepository<CustodyTransferEntity, String>, JpaSpecificationExecutor<CustodyTransferEntity> {
 
     List<CustodyTransferEntity> findByEmail(String email);
 
@@ -21,8 +22,6 @@ public interface CustodyTransferRepository extends JpaRepository<CustodyTransfer
             @Param("stockCode") String stockCode, @Param("includeVoided") boolean includeVoided);
 
     List<CustodyTransferEntity> findByEmailAndVoidedFalse(String email);
-
-    List<CustodyTransferEntity> findByEmailAndVoidedTrue(String email);
 
     List<CustodyTransferEntity> findByEmailAndStockCodeInAndVoidedFalse(String email, Collection<String> stockCodes);
 

@@ -1,16 +1,19 @@
 package com.thiru.wealthlens.portfolio.holding.repository;
 
+import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface SecurityMovementRepository extends JpaRepository<SecurityMovementEntity, String> {
+public interface SecurityMovementRepository extends JpaRepository<SecurityMovementEntity, String>, JpaSpecificationExecutor<SecurityMovementEntity> {
 
     List<SecurityMovementEntity> findByEmail(String email);
 
@@ -25,10 +28,20 @@ public interface SecurityMovementRepository extends JpaRepository<SecurityMoveme
 
     List<SecurityMovementEntity> findByEmailAndStockCode(String email, String stockCode);
 
-    /** The user's live movements, the ones a replay reads; a voided one is left out. */
-    List<SecurityMovementEntity> findByEmailAndVoidedFalse(String email);
+    /** What a holder gave away between the days, both included, a voided gift left out. */
+    @Query("SELECT m FROM SecurityMovementEntity m WHERE m.email = :email AND m.accountHolderId = :holderId AND m.voided = false"
+            + " AND m.direction = com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection.DEBIT"
+            + " AND m.reasonCode IN (com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode.GIFT,"
+            + " com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode.FAMILY_TRANSFER)"
+            + " AND m.movementDate BETWEEN :from AND :to")
+    List<SecurityMovementEntity> findGiftsMade(@Param("email") String email, @Param("holderId") String holderId,
+            @Param("from") LocalDate from, @Param("to") LocalDate to);
 
-    List<SecurityMovementEntity> findByEmailAndVoidedTrue(String email);
+    /** The live credits these gifts made. */
+    List<SecurityMovementEntity> findByEmailAndCounterpartyMovementIdInAndDirectionAndVoidedFalse(String email, Collection<String> giftIds,
+            MovementDirection direction);
+
+    List<SecurityMovementEntity> findByEmailAndIdInAndVoidedFalse(String email, Collection<String> ids);
 
     /** One holder's live credits of one stock and reason, whoever entered them (W-540l2). */
     List<SecurityMovementEntity> findByEmailAndAccountHolderIdAndStockCodeAndReasonCodeAndVoidedFalse(

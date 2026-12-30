@@ -1,8 +1,10 @@
 package com.thiru.wealthlens.portfolio.holding.service.ledger;
 
+import static com.thiru.wealthlens.testsupport.AnySpecification.anySpecification;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -29,7 +31,6 @@ import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 class HoldingLedgerTest {
@@ -71,41 +73,19 @@ class HoldingLedgerTest {
     private HoldingLedger ledger;
 
     @Test
-    void entriesOf_whenSharesCameEveryWay_listsAllOldestFirstAndLeavesOutAVoidedTrade() {
-        // Given — one day holds a movement, a transfer and a buy; a sale is a day later, and a voided buy a day earlier
-        TransactionEntity voided = trade("voided", TransactionType.BUY, JAN_1.minusDays(1));
-        voided.setVoidedAt(LocalDateTime.of(2025, 2, 1, 0, 0));
-        when(transactionRepository.findRecordedInTradeOrder(USER)).thenReturn(List.of(voided,
+    void entriesOf_whenSharesCameEveryWay_listsAllOldestFirst() {
+        // Given — one day holds a movement, a transfer and a buy; a sale is a day later
+        when(transactionRepository.findAll(anySpecification(), any(Sort.class))).thenReturn(List.of(
                 trade("buy", TransactionType.BUY, JAN_1), trade("sale", TransactionType.SELL, JAN_1.plusDays(1))));
-        when(securityMovementRepository.findByEmailAndVoidedFalse(USER))
+        when(securityMovementRepository.findAll(anySpecification(), any(Sort.class)))
                 .thenReturn(List.of(movement("allotment", MovementReasonCode.IPO_CREDIT)));
-        when(custodyTransferRepository.findByEmailAndVoidedFalse(USER)).thenReturn(List.of(transfer()));
+        when(custodyTransferRepository.findAll(anySpecification(), any(Sort.class))).thenReturn(List.of(transfer()));
 
         // When
         List<HoldingEntry> entries = ledger.entriesOf(USER);
 
         // Then
         assertThat(entries).extracting(HoldingEntry::id).containsExactly("allotment", "transfer", "buy", "sale");
-        assertThat(ledger.newestFirst(USER, ALL_ENTRIES, PageRequest.of(1, 3)).getContent()).extracting(HoldingEntry::id)
-                .containsExactly("allotment");
-    }
-
-    @Test
-    void newestFirst_whenIdsAreNamed_answersThoseLiveEntriesOfTheUserAlone() {
-        // Given — one of each kind, beside a voided movement, another user's transfer
-        List<String> ids = List.of("buy", "allotment", "voided", "transfer", "theirs");
-        SecurityMovementEntity voided = movement("voided", MovementReasonCode.IPO_CREDIT);
-        voided.setVoided(true);
-        CustodyTransferEntity theirs = transfer();
-        theirs.setId("theirs");
-        theirs.setEmail("other@example.com");
-        when(transactionRepository.findAllById(ids)).thenReturn(List.of(trade("buy", TransactionType.BUY, JAN_1.plusDays(1))));
-        when(securityMovementRepository.findAllById(ids)).thenReturn(List.of(movement("allotment", MovementReasonCode.IPO_CREDIT), voided));
-        when(custodyTransferRepository.findAllById(ids)).thenReturn(List.of(transfer(), theirs));
-
-        // When / Then
-        assertThat(ledger.newestFirst(USER, ids, ALL_ENTRIES, PageRequest.of(0, 50)).getContent()).extracting(HoldingEntry::id)
-                .containsExactly("buy", "transfer", "allotment");
     }
 
     @Test

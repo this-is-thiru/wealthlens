@@ -380,7 +380,7 @@ class CustodyTransferServiceTest {
         // When / Then
         assertThatThrownBy(() -> service.record(USER, request(1.0, null))).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("corporate action").hasMessageContaining("has not been performed");
-        verify(portfolioRepository, never()).findByEmailAndBrokerNameAndAccountHolderId(any(), any(), any());
+        verify(portfolioRepository, never()).findByHolding(any(), any(), any(), any());
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.holding.dto.BrokerHolding;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingEntryFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingStatement;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReconciliation;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingsReconciliation.AppSide;
@@ -91,11 +92,10 @@ public class HoldingsReconciliationService {
         AccountHolderEntity holder = accountHolders.resolve(email, accountHolderId);
         String holderId = holder.getId();
         HoldingStatement statement = read(file, brokerName);
-        Map<String, List<AssetEntity>> openLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(email, brokerName,
-                holderId).stream().filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
+        Map<String, List<AssetEntity>> openLots = portfolioRepository.findHeldAt(email, brokerName, holderId).stream()
                 .collect(Collectors.groupingBy(AssetEntity::getStockCode, TreeMap::new, Collectors.toList()));
         ReconciliationContext context = new ReconciliationContext(email, holderId, brokerName,
-                holdingLedger.entriesOf(email));
+                holdingLedger.entriesOf(email, HoldingEntryFilter.ofAccount(brokerName, holderId)));
         Map<String, LocalDate> lastTrades = transactionRepository.findLastTradeDates(email, brokerName, holderId).stream()
                 .collect(Collectors.toMap(StockLastTrade::stockCode, StockLastTrade::lastTradeDate));
 
@@ -260,7 +260,7 @@ public class HoldingsReconciliationService {
         };
     }
 
-    /** The user, holder and broker one reconciliation is of (W-540o), and all the user's holding entries. */
+    /** The user, holder and broker one reconciliation is of (W-540o), and that holder's entries at that broker. */
     private record ReconciliationContext(String email, String holderId, BrokerName brokerName, List<HoldingEntry> entries) {
     }
 

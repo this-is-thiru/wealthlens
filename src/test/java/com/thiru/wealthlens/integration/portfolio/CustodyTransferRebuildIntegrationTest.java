@@ -463,7 +463,7 @@ class CustodyTransferRebuildIntegrationTest extends AbstractIntegrationTest {
     }
 
     private List<AssetEntity> openLots(String broker) {
-        return portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.valueOf(broker),
+        return lotsAt(OWNER, BrokerName.valueOf(broker),
                         ownHolderId(OWNER)).stream()
                 .filter(lot -> lot.getQuantity() != null && lot.getQuantity() != 0).toList();
     }

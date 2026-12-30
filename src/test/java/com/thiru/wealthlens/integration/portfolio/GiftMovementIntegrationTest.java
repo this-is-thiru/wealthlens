@@ -93,7 +93,7 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         assertThat(released.get(0).get("id").asString()).isEqualTo(sale);
         assertThat(released.get(0).get("status").asString()).isEqualTo("RECORDED");
         assertThat(pendingTradeRepository.findById(sale).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.RECORDED);
-        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, holder))
+        assertThat(lotsAt(OWNER, BrokerName.ZERODHA, holder))
                 .extracting(AssetEntity::getQuantity).containsExactly(6.0);
     }
 
@@ -119,12 +119,12 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         assertThat(released.get(0).get("id").asString()).isEqualTo(receiversSale);
         assertThat(released.get(0).get("status").asString()).isEqualTo("RECORDED");
         assertThat(pendingTradeRepository.findById(receiversSale).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.RECORDED);
-        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, receiver))
+        assertThat(lotsAt(OWNER, BrokerName.ZERODHA, receiver))
                 .extracting(AssetEntity::getQuantity).containsExactly(1.0);
         var waiting = pendingTradeRepository.findById(giversSale).orElseThrow();
         assertThat(waiting.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
         assertThat(waiting.getHeldQuantity()).isNull();
-        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, giver))
+        assertThat(lotsAt(OWNER, BrokerName.ZERODHA, giver))
                 .extracting(AssetEntity::getQuantity).containsExactly(5.0);
     }
 
@@ -175,7 +175,7 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         JsonNode movement = JSON.readTree(response.getBody());
         assertThat(movement.get("reasonCode").asString()).isEqualTo("GIFT");
         assertThat(movement.get("previousOwnerAcquisitionDate").asString()).isEqualTo("2020-01-15");
-        List<AssetEntity> lots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(
+        List<AssetEntity> lots = lotsAt(
                 OWNER, BrokerName.ZERODHA, ownHolderId(OWNER));
         assertThat(lots).singleElement().satisfies(lot -> {
             assertThat(lot.getQuantity()).isEqualTo(10.0);
@@ -190,7 +190,7 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         String giverId = ownHolderId(OWNER);
         String receiverId = holderId(OWNER, "Receiver");
         trade("BUY", 10.0, 100.0, "2025-01-01");
-        AssetEntity saved = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA,
+        AssetEntity saved = lotsAt(OWNER, BrokerName.ZERODHA,
                 giverId).getFirst();
         Map<String, Object> request = body(MovementDirection.DEBIT, "GIFT", 4.0);
         request.put("accountHolderId", giverId);
@@ -209,7 +209,7 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         AssetEntity giverLot = portfolioRepository.findById(saved.getId()).orElseThrow();
         assertThat(giverLot.getQuantity()).isEqualTo(6.0);
         assertMoney(0.05, giverLot.getBrokerCharges());
-        List<AssetEntity> receiverLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(
+        List<AssetEntity> receiverLots = lotsAt(
                 OWNER, BrokerName.ZERODHA, receiverId);
         assertThat(receiverLots).singleElement().satisfies(lot -> {
             assertThat(lot.getQuantity()).isEqualTo(4.0);
@@ -251,13 +251,13 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         assertThat(JSON.readTree(voided.getBody()).get("counterpartyHolderName").asString()).isEqualTo("Receiver");
         List<SecurityMovementEntity> rows = securityMovementRepository.findByEmail(OWNER);
         assertThat(rows).hasSize(2).allSatisfy(row -> assertThat(row.isVoided()).isTrue());
-        List<AssetEntity> giverLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(
+        List<AssetEntity> giverLots = lotsAt(
                 OWNER, BrokerName.ZERODHA, giverId);
         assertThat(giverLots).singleElement().satisfies(lot -> {
             assertThat(lot.getQuantity()).isEqualTo(10.0);
             assertMoney(0.09, lot.getBrokerCharges());
         });
-        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, receiverId))
+        assertThat(lotsAt(OWNER, BrokerName.ZERODHA, receiverId))
                 .isEmpty();
     }
 
@@ -288,9 +288,9 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         assertThat(amended.getBody()).contains(debitId);
         assertThat(JSON.readTree(amended.getBody()).get("refusal").get("reason").asString()).isEqualTo("SHARES_GIVEN_OR_MOVED");
         assertThat(transactionRepository.findById(buyId).orElseThrow().getQuantity()).isEqualTo(10.0);
-        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, giverId))
+        assertThat(lotsAt(OWNER, BrokerName.ZERODHA, giverId))
                 .singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(6.0));
-        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, receiverId))
+        assertThat(lotsAt(OWNER, BrokerName.ZERODHA, receiverId))
                 .singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(4.0));
     }
 

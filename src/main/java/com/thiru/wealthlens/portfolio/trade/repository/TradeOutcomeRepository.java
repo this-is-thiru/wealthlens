@@ -84,17 +84,8 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
 
     Optional<TradeOutcomeEntity> findByIdAndEmailAndAssetType(String id, String email, AssetType assetType);
 
-    /**
-     * One user's rows sold strictly between the two dates — both ends excluded, so a caller wanting a closed range
-     * passes the days either side. Served by {@code trade_outcome_user_idx}.
-     *
-     * <p>Spring Data JPA's derived {@code Between} keyword maps to SQL's inclusive {@code BETWEEN}, while this
-     * method excludes both ends — so this stays an explicit
-     * JPQL query rather than a derived one (W-337e, D-949).
-     */
-    @Query("SELECT t FROM TradeOutcomeEntity t WHERE t.email = :email AND t.sellDate > :after AND t.sellDate < :before")
-    List<TradeOutcomeEntity> findByEmailAndSellDateBetween(@Param("email") String email, @Param("after") LocalDate after,
-            @Param("before") LocalDate before);
+    /** One holder's sales, a property's too, between the days, both included. */
+    List<TradeOutcomeEntity> findByEmailAndAccountHolderIdAndSellDateBetween(String email, String accountHolderId, LocalDate from, LocalDate to);
 
     /**
      * One holder's non-property sale rows in a closed sell-date window, projected to the fields P&amp;L folding and

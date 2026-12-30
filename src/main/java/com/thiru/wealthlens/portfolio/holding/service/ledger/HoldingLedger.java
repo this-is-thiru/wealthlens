@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -36,7 +37,9 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,6 +55,14 @@ public class HoldingLedger {
     private static final Comparator<HoldingEntry> OLDEST_FIRST = Comparator.comparing(HoldingEntry::date,
             Comparator.nullsFirst(Comparator.naturalOrder()));
 
+    private static final Comparator<HoldingEntry> NEWEST_FIRST = Comparator.comparing(HoldingEntry::date,
+            Comparator.nullsLast(Comparator.reverseOrder()));
+    private static final Comparator<HoldingEntry> LATEST_REMOVED_FIRST = Comparator.comparing(HoldingLedger::removedAt,
+            Comparator.nullsLast(Comparator.<LocalDateTime>reverseOrder())).thenComparing(NEWEST_FIRST);
+
+    /** The order rows were entered in; those older than the creation time come first. */
+    private static final Sort AS_MADE = Sort.by(Sort.Order.asc("auditMetadata.createdAt").nullsFirst(), Sort.Order.asc("id"));
+
     /** As many as the largest page holds. */
     private static final int MOST_IDS = 200;
 
@@ -66,35 +77,30 @@ public class HoldingLedger {
 
     /** Every live entry, oldest first; within a day movements, then transfers, then trades in the order they were made. */
     public List<HoldingEntry> entriesOf(String email) {
-        return oldestFirst(email, securityMovementRepository.findByEmailAndVoidedFalse(email),
-                custodyTransferRepository.findByEmailAndVoidedFalse(email),
-                transactionRepository.findRecordedInTradeOrder(email).stream().filter(trade -> trade.getVoidedAt() == null).toList());
-    }
-
-    private List<HoldingEntry> oldestFirst(String email, List<SecurityMovementEntity> movements, List<CustodyTransferEntity> transfers,
-            List<TransactionEntity> trades) {
-        List<HoldingEntry> entries = new ArrayList<>();
-        movements.forEach(row -> entries.add(new HoldingEntry.Movement(row)));
-        transfers.forEach(row -> entries.add(new HoldingEntry.Transfer(row)));
-        Map<String, UserChargeEntity> charges = userChargeService.findForTransactions(email,
-                trades.stream().map(TransactionEntity::getId).toList());
-        trades.forEach(trade -> entries.add(new HoldingEntry.Trade(trade, Optional.ofNullable(charges.get(trade.getId())))));
-        entries.sort(OLDEST_FIRST);
-        return List.copyOf(entries);
+        return entriesOf(email, HoldingEntryFilter.everything());
     }
 
     /** Apply the same selection before paging, adding the totals or exporting the workbook. */
     public List<HoldingEntry> entriesOf(String email, HoldingEntryFilter filter) {
-        return matching(entriesOf(email), filter);
+        return oldestFirst(new HoldingEntrySearch(email, false, Optional.empty(), filter));
     }
 
-    private List<HoldingEntry> matching(List<HoldingEntry> entries, HoldingEntryFilter filter) {
-        List<HoldingEntry> candidates = entries.stream().filter(filter.matchingEntryFields()).toList();
-        if (filter.instrumentKind() == null) {
-            return candidates;
+    private List<HoldingEntry> oldestFirst(HoldingEntrySearch search) {
+        List<HoldingEntry> entries = new ArrayList<>();
+        if (search.covers(HoldingEntryKind.MOVEMENT)) {
+            securityMovementRepository.findAll(search.movements(), AS_MADE).forEach(row -> entries.add(new HoldingEntry.Movement(row)));
         }
-        Map<String, InstrumentKind> kinds = kindsOf(candidates);
-        return candidates.stream().filter(entry -> kinds.get(entry.stockCode()) == filter.instrumentKind()).toList();
+        if (search.covers(HoldingEntryKind.TRANSFER)) {
+            custodyTransferRepository.findAll(search.transfers(), AS_MADE).forEach(row -> entries.add(new HoldingEntry.Transfer(row)));
+        }
+        if (search.covers(HoldingEntryKind.TRADE)) {
+            List<TransactionEntity> trades = transactionRepository.findAll(search.trades(), AS_MADE);
+            Map<String, UserChargeEntity> charges = userChargeService.findForTransactions(search.email(),
+                    trades.stream().map(TransactionEntity::getId).toList());
+            trades.forEach(trade -> entries.add(new HoldingEntry.Trade(trade, Optional.ofNullable(charges.get(trade.getId())))));
+        }
+        entries.sort(OLDEST_FIRST);
+        return List.copyOf(entries);
     }
 
     /** The entries as an answer gives them, each with what its stock is, the kinds read together (W-913). */
@@ -125,29 +131,66 @@ public class HoldingLedger {
     }
 
     public Page<HoldingEntry> newestFirst(String email, HoldingEntryFilter filter, Pageable pageable) {
-        return page(entriesOf(email, filter).reversed(), pageable);
+        return latestFirst(new HoldingEntrySearch(email, false, Optional.empty(), filter), pageable);
+    }
+
+    /** A page is at most the latest rows of one table, so that many are asked of each; within a day trades, then transfers, then movements. */
+    private Page<HoldingEntry> latestFirst(HoldingEntrySearch search, Pageable pageable) {
+        int reach = (int) Math.min(Integer.MAX_VALUE, pageable.getOffset() + pageable.getPageSize());
+        List<Page<? extends HoldingEntry>> tables = new ArrayList<>();
+        if (search.covers(HoldingEntryKind.TRADE)) {
+            tables.add(transactionRepository.findAll(search.trades(), PageRequest.of(0, reach, search.latestFirst("transactionDate")))
+                    .map(row -> new HoldingEntry.Trade(row, Optional.empty())));
+        }
+        if (search.covers(HoldingEntryKind.TRANSFER)) {
+            tables.add(custodyTransferRepository.findAll(search.transfers(), PageRequest.of(0, reach, search.latestFirst("transferDate")))
+                    .map(HoldingEntry.Transfer::new));
+        }
+        if (search.covers(HoldingEntryKind.MOVEMENT)) {
+            tables.add(securityMovementRepository.findAll(search.movements(), PageRequest.of(0, reach, search.latestFirst("movementDate")))
+                    .map(HoldingEntry.Movement::new));
+        }
+        List<HoldingEntry> page = tables.stream().<HoldingEntry>flatMap(table -> table.getContent().stream())
+                .sorted(search.removed() ? LATEST_REMOVED_FIRST : NEWEST_FIRST)
+                .skip(pageable.getOffset()).limit(pageable.getPageSize()).toList();
+        return new PageImpl<>(withCharges(search.email(), page), pageable, tables.stream().mapToLong(Page::getTotalElements).sum());
+    }
+
+    private List<HoldingEntry> withCharges(String email, List<HoldingEntry> entries) {
+        Map<String, UserChargeEntity> charges = userChargeService.findForTransactions(email, tradeIds(entries));
+        return entries.stream().map(entry -> entry instanceof HoldingEntry.Trade(var row, _)
+                ? new HoldingEntry.Trade(row, Optional.ofNullable(charges.get(row.getId()))) : entry).toList();
+    }
+
+    private static List<String> tradeIds(List<HoldingEntry> entries) {
+        return entries.stream().filter(HoldingEntry.Trade.class::isInstance).map(HoldingEntry::id).toList();
     }
 
     /** The user's entries that no longer count, narrowed the same way, the latest removed first and those of an unknown day last (W-834). */
     public Page<RemovedEntryResponse> removed(String email, HoldingEntryFilter filter, Pageable pageable) {
-        Map<String, String> tradeReasons = tradeAmendmentRepository.findByEmailAndKind(email, AmendmentKind.VOID).stream()
+        Page<HoldingEntry> entries = latestFirst(new HoldingEntrySearch(email, true, Optional.empty(), filter), pageable);
+        Map<String, String> tradeReasons = tradeAmendmentRepository.findByEmailAndKindAndTransactionIdIn(email, AmendmentKind.VOID,
+                tradeIds(entries.getContent())).stream()
                 .collect(Collectors.toMap(TradeAmendmentEntity::getTransactionId, TradeAmendmentEntity::getReason, (_, later) -> later));
-        List<HoldingEntry> entries = matching(oldestFirst(email, securityMovementRepository.findByEmailAndVoidedTrue(email),
-                custodyTransferRepository.findByEmailAndVoidedTrue(email), transactionRepository.findByEmailAndVoidedAtIsNotNull(email)), filter);
-        Map<String, InstrumentKind> kinds = kindsOf(entries);
-        Map<String, String> holders = holdersOf(entries);
-        List<RemovedEntryResponse> removed = entries.reversed().stream()
-                .map(entry -> removedEntry(entry, tradeReasons, HoldingEntryResponse.from(entry, Optional.ofNullable(kinds.get(entry.stockCode())))
-                        .withAccountHolderName(holders.get(entry.accountHolderId()))))
-                .sorted(Comparator.comparing(RemovedEntryResponse::removedAt, Comparator.nullsLast(Comparator.reverseOrder()))).toList();
-        return new PageImpl<>(removed.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList(), pageable, removed.size());
+        Map<String, InstrumentKind> kinds = kindsOf(entries.getContent());
+        Map<String, String> holders = holdersOf(entries.getContent());
+        return entries.map(entry -> removedEntry(entry, tradeReasons, HoldingEntryResponse.from(entry, Optional.ofNullable(kinds.get(entry.stockCode())))
+                .withAccountHolderName(holders.get(entry.accountHolderId()))));
     }
 
     private static RemovedEntryResponse removedEntry(HoldingEntry entry, Map<String, String> tradeReasons, HoldingEntryResponse response) {
+        return new RemovedEntryResponse(response, removedAt(entry), switch (entry) {
+            case HoldingEntry.Trade(var row, _) -> tradeReasons.get(row.getId());
+            case HoldingEntry.Movement(var row) -> row.getVoidReason();
+            case HoldingEntry.Transfer(var row) -> row.getVoidReason();
+        });
+    }
+
+    private static LocalDateTime removedAt(HoldingEntry entry) {
         return switch (entry) {
-            case HoldingEntry.Trade(var row, _) -> new RemovedEntryResponse(response, row.getVoidedAt(), tradeReasons.get(row.getId()));
-            case HoldingEntry.Movement(var row) -> new RemovedEntryResponse(response, row.getVoidedAt(), row.getVoidReason());
-            case HoldingEntry.Transfer(var row) -> new RemovedEntryResponse(response, row.getVoidedAt(), row.getVoidReason());
+            case HoldingEntry.Trade(var row, _) -> row.getVoidedAt();
+            case HoldingEntry.Movement(var row) -> row.getVoidedAt();
+            case HoldingEntry.Transfer(var row) -> row.getVoidedAt();
         };
     }
 
@@ -156,16 +199,7 @@ public class HoldingLedger {
         if (ids.size() > MOST_IDS) {
             throw new BadRequestException("Ask for at most " + MOST_IDS + " entries at once, not " + ids.size());
         }
-        List<HoldingEntry> entries = oldestFirst(email,
-                securityMovementRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList(),
-                custodyTransferRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList(),
-                transactionRepository.findAllById(ids).stream().filter(row -> isLive(email, row)).toList());
-        return page(matching(entries, filter).reversed(), pageable);
-    }
-
-    private static Page<HoldingEntry> page(List<HoldingEntry> entries, Pageable pageable) {
-        List<HoldingEntry> page = entries.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList();
-        return new PageImpl<>(page, pageable, entries.size());
+        return latestFirst(new HoldingEntrySearch(email, false, Optional.of(ids), filter), pageable);
     }
 
     /** One live entry of the user, whichever table holds it; empty for another user's. */

@@ -31,15 +31,17 @@ class CapitalGainsSummaryIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void findByEmailAndSellDateBetween_whenGivenTheDaysEitherSideOfAYear_returnsExactlyThatYear() {
-        // Given — the last day before 2025-2026, its first and last days, and the first day after it
+    void findByEmailAndAccountHolderIdAndSellDateBetween_whenGivenAYearsOwnDays_returnsThatHoldersYearAlone() {
+        // Given — the last day before 2025-2026, its first and last days, the first day after it, and another holder's sale
+        TradeOutcomeEntity ravis = soldOn("ravis", LocalDate.of(2025, 6, 1));
+        ravis.setAccountHolderId(holderId(EMAIL, "Ravi"));
         tradeOutcomeRepository.saveAll(List.of(soldOn("before", LocalDate.of(2025, 3, 31)),
                 soldOn("first", LocalDate.of(2025, 4, 1)), soldOn("last", LocalDate.of(2026, 3, 31)),
-                soldOn("after", LocalDate.of(2026, 4, 1))));
+                soldOn("after", LocalDate.of(2026, 4, 1)), ravis));
 
         // When
-        List<TradeOutcomeEntity> rows = tradeOutcomeRepository.findByEmailAndSellDateBetween(EMAIL,
-                LocalDate.of(2025, 3, 31), LocalDate.of(2026, 4, 1));
+        List<TradeOutcomeEntity> rows = tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(EMAIL, ownHolderId(EMAIL),
+                LocalDate.of(2025, 4, 1), LocalDate.of(2026, 3, 31));
 
         // Then
         assertThat(rows).extracting(TradeOutcomeEntity::getId).containsExactlyInAnyOrder("first", "last");

@@ -310,6 +310,12 @@ public abstract class AbstractIntegrationTest {
         return outcome;
     }
 
+    /** One holder's lots at one broker, sold ones too, which no reader of the app asks for together. */
+    protected List<AssetEntity> lotsAt(String email, BrokerName brokerName, String accountHolderId) {
+        return portfolioRepository.findByEmailAndAccountHolderId(email, accountHolderId).stream()
+                .filter(lot -> lot.getBrokerName() == brokerName).toList();
+    }
+
     /** Saves a fixture {@link AssetEntity}, filling a deterministic ISIN on security rows when absent (W-524). */
     protected AssetEntity saveAsset(AssetEntity asset) {
         if (asset.getIsin() == null && asset.getAssetType() != null && asset.getAssetType().hasIsin()) {

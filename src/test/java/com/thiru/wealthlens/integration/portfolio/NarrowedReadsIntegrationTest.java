@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -41,6 +42,7 @@ class NarrowedReadsIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         assertThat(portfolioRepository.findHeld(EMAIL, "asha")).extracting(AssetEntity::getQuantity).containsExactly(10.0, 4.0);
+        assertThat(portfolioRepository.findHeldAt(EMAIL, BrokerName.ZERODHA, "asha")).extracting(AssetEntity::getQuantity).containsExactly(10.0);
         assertThat(portfolioRepository.findByEmailAndAccountHolderId(EMAIL, "asha")).extracting(AssetEntity::getQuantity)
                 .containsExactly(10.0, 4.0, 0.0);
         assertThat(portfolioRepository.findByHolding(EMAIL, "INFY", BrokerName.ZERODHA, "asha")).extracting(AssetEntity::getQuantity)
@@ -96,6 +98,39 @@ class NarrowedReadsIntegrationTest extends AbstractIntegrationTest {
         assertThat(movements.findNarrowed(EMAIL, null, null, "TCS", null)).extracting(SecurityMovementEntity::getId).containsExactly("m-3");
         assertThat(movements.findNarrowed(EMAIL, "asha", null, null, MovementReasonCode.IPO_CREDIT)).extracting(SecurityMovementEntity::getId)
                 .containsExactly("m-1");
+    }
+
+    @Test
+    void gifts_whenAskedByHolderAndYear_areThatHoldersLiveOnesWithTheirCredits() {
+        // Given
+        gift("gift", "asha", MovementReasonCode.GIFT, JUNE_2, false);
+        gift("family", "asha", MovementReasonCode.FAMILY_TRANSFER, JUNE_2.plusDays(5), false);
+        gift("late", "asha", MovementReasonCode.GIFT, JUNE_2.plusDays(6), false);
+        gift("voided", "asha", MovementReasonCode.GIFT, JUNE_2, true);
+        gift("ravis", "ravi", MovementReasonCode.GIFT, JUNE_2, false);
+        movement(EMAIL, "allotted", "asha", BrokerName.ZERODHA, "INFY", MovementReasonCode.IPO_CREDIT, JUNE_2);
+
+        // When / Then
+        assertThat(movements.findGiftsMade(EMAIL, "asha", JUNE_2, JUNE_2.plusDays(5))).extracting(SecurityMovementEntity::getId)
+                .containsExactlyInAnyOrder("gift", "family");
+        assertThat(movements.findByEmailAndCounterpartyMovementIdInAndDirectionAndVoidedFalse(EMAIL, List.of("gift", "voided"),
+                MovementDirection.CREDIT)).extracting(SecurityMovementEntity::getId).containsExactly("gift-received");
+        assertThat(movements.findByEmailAndIdInAndVoidedFalse(EMAIL, List.of("allotted", "voided"))).extracting(SecurityMovementEntity::getId)
+                .containsExactly("allotted");
+    }
+
+    /** The giver's side and the receiver's, which names it. */
+    private void gift(String id, String holderId, MovementReasonCode reason, LocalDate day, boolean voided) {
+        movement(EMAIL, id, holderId, BrokerName.ZERODHA, "INFY", reason, day);
+        SecurityMovementEntity given = movements.findById(id).orElseThrow();
+        given.setDirection(MovementDirection.DEBIT);
+        given.setVoided(voided);
+        movements.save(given);
+        movement(EMAIL, id + "-received", "meera", BrokerName.ZERODHA, "INFY", reason, day);
+        SecurityMovementEntity received = movements.findById(id + "-received").orElseThrow();
+        received.setCounterpartyMovementId(id);
+        received.setVoided(voided);
+        movements.save(received);
     }
 
     @Test
