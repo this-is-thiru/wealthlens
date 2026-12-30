@@ -2,9 +2,12 @@ package com.thiru.wealthlens.portfolio.trade.service;
 
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingAnswerRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingAnswerRefusal.Reason;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingReasonCount;
+import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeFilter;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResolutionRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeResponse;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
@@ -16,14 +19,20 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.money.TMoney;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -45,23 +54,40 @@ public class PendingTradeService {
 
     private final PendingTradeRepository pendingTradeRepository;
     private final AccountHolders accountHolders;
+    private final InstrumentService instrumentService;
+    private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
-    public Page<PendingTradeResponse> list(UserMail userMail, List<PendingTradeStatus> statuses, List<PendingReasonCode> reasons, Pageable pageable) {
+    public Page<PendingTradeResponse> list(UserMail userMail, List<PendingTradeStatus> statuses, List<PendingReasonCode> reasons,
+            PendingTradeFilter filter, Pageable pageable) {
         List<PendingTradeStatus> wanted = statuses.isEmpty() ? List.of(PendingTradeStatus.PENDING) : statuses;
         Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 wanted.stream().allMatch(status -> status == PendingTradeStatus.PENDING) ? IN_TRADE_ORDER : LATEST_ANSWER_FIRST);
-        Page<PendingTradeEntity> page = reasons.isEmpty()
-                ? pendingTradeRepository.findByEmailAndStatusIn(userMail.getEmail(), wanted, ordered)
-                : pendingTradeRepository.findByEmailAndStatusInAndReasonCodeIn(userMail.getEmail(), wanted, reasons, ordered);
-        Map<String, String> names = accountHolders.names(page.map(PendingTradeEntity::getAccountHolderId).getContent());
-        return page.map(row -> PendingTradeResponse.from(row, names));
+        Page<PendingTradeEntity> page = pendingTradeRepository.findAll(
+                new PendingTradeSearch(userMail, wanted, reasons, filter).matching(), ordered);
+        return new PageImpl<>(responses(page.getContent()), page.getPageable(), page.getTotalElements());
     }
 
+    /** The waiting trades the filter keeps, counted by the reason each waits for (W-712, W-912). */
     @Transactional(readOnly = true)
-    public List<PendingReasonCount> countsByReason(UserMail userMail) {
-        return pendingTradeRepository.countByReason(userMail.getEmail(), PendingTradeStatus.PENDING).stream()
-                .map(row -> new PendingReasonCount(row.reasonCode(), row.count(), TMoney.scale(row.valueRupees()))).toList();
+    public List<PendingReasonCount> countsByReason(UserMail userMail, PendingTradeFilter filter) {
+        CriteriaBuilder criteria = entityManager.getCriteriaBuilder();
+        CriteriaQuery<PendingReasonCount> counts = criteria.createQuery(PendingReasonCount.class);
+        Root<PendingTradeEntity> row = counts.from(PendingTradeEntity.class);
+        counts.select(criteria.construct(PendingReasonCount.class, row.get("reasonCode"), criteria.count(row),
+                        criteria.sum(criteria.prod(row.<Double>get("quantity"), row.<Double>get("price")))))
+                .where(new PendingTradeSearch(userMail, List.of(PendingTradeStatus.PENDING), List.of(), filter).matching()
+                        .toPredicate(row, counts, criteria))
+                .groupBy(row.get("reasonCode")).orderBy(criteria.asc(row.get("reasonCode")));
+        return entityManager.createQuery(counts).getResultList().stream()
+                .map(count -> new PendingReasonCount(count.reasonCode(), count.count(), TMoney.scale(count.valueRupees()))).toList();
+    }
+
+    private List<PendingTradeResponse> responses(List<PendingTradeEntity> rows) {
+        Map<String, String> names = accountHolders.names(rows.stream().map(PendingTradeEntity::getAccountHolderId).toList());
+        Map<String, InstrumentKind> kinds = instrumentService.kindsOf(rows.stream().map(PendingTradeEntity::getStockCode)
+                .collect(Collectors.toSet()));
+        return rows.stream().map(row -> PendingTradeResponse.from(row, names, kinds)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -73,9 +99,7 @@ public class PendingTradeService {
     /** The caller's pending trades of these ids as they are stored now, in the order asked (W-733). */
     @Transactional(readOnly = true)
     public List<PendingTradeResponse> asStored(UserMail userMail, List<String> ids) {
-        List<PendingTradeEntity> rows = ids.stream().map(id -> findOwned(userMail, id)).toList();
-        Map<String, String> names = accountHolders.names(rows.stream().map(PendingTradeEntity::getAccountHolderId).toList());
-        return rows.stream().map(row -> PendingTradeResponse.from(row, names)).toList();
+        return responses(ids.stream().map(id -> findOwned(userMail, id)).toList());
     }
 
     @Transactional(readOnly = true)

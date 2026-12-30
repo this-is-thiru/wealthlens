@@ -635,6 +635,9 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
         JsonNode unknownSale = pnl.get("unknownCostSales").get(0);
         assertThat(unknownSale.get("stockCode").asString()).isEqualTo("INFY");
         assertThat(unknownSale.get("sellDate").asString()).isEqualTo("2021-06-10");
+        assertThat(unknownSale.get("stockName").asString()).isEqualTo(transactionRepository.findByEmail(OWNER).getFirst().getStockName());
+        assertThat(unknownSale.get("brokerName").asString()).isEqualTo("ZERODHA");
+        assertThat(unknownSale.get("accountHolderId").asString()).isEqualTo(ownHolderId(OWNER));
         assertMoney(150.0, unknownSale.get("quantity").asDouble());
         assertMoney(225000.0, unknownSale.get("saleValue").asDouble());
         JsonNode delivery = pnl.get("realisedProfits").get("gainsByAssetAndSegment").get("EQUITY").get("DELIVERY");

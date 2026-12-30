@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSettlement;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
+import com.thiru.wealthlens.shared.entity.query.SearchableField;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Embedded;
@@ -26,6 +27,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -181,6 +183,17 @@ public class PendingTradeEntity {
     @Embedded
     @Setter(value = AccessLevel.NONE)
     private AuditColumns auditMetadata = new AuditColumns();
+
+    /** The fields a search may filter on, by the name it uses (W-912). */
+    public static final Map<String, SearchableField> SEARCHABLE_FIELDS = Map.of(
+            "status", SearchableField.constant("status", PendingTradeStatus.class),
+            "reason_code", SearchableField.constant("reasonCode", PendingReasonCode.class),
+            "stock_code", SearchableField.text("stockCode"),
+            "stock_name", SearchableField.text("stockName"),
+            "broker_name", SearchableField.constant("brokerName", BrokerName.class),
+            "account_holder_id", SearchableField.text("accountHolderId"),
+            "transaction_type", SearchableField.constant("transactionType", TransactionType.class),
+            "transaction_date", SearchableField.date("transactionDate"));
 
     @PrePersist
     void assignIdIfAbsent() {

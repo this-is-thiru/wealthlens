@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.env.Environment;
@@ -71,7 +72,7 @@ public class EntityExportService {
     /** The entries the filter keeps, oldest first, in every column (W-713). */
     public FileStream holdingEntries(UserMail userMail, HoldingEntryFilter filter) {
         return stream("holding-entries-", PortfolioExcelExporter.holdingEntries(holdingLedger.entriesOf(userMail.getEmail(), filter).stream()
-                .map(HoldingEntryResponse::from).toList(), List.of()));
+                .map(entry -> HoldingEntryResponse.from(entry, Optional.empty())).toList(), List.of()));
     }
 
     private ByteArrayInputStream holdingEntries(UserMail userMail, EntityExportRequest exportRequest) {
@@ -79,7 +80,7 @@ public class EntityExportService {
             throw new BadRequestException("holding-entries is exported whole: it takes no queryFilters; for some of them, use GET /api/v1/me/portfolio/holding-entries/download");
         }
         return PortfolioExcelExporter.holdingEntries(
-                holdingLedger.entriesOf(userMail.getEmail()).stream().map(HoldingEntryResponse::from).toList(),
+                holdingLedger.entriesOf(userMail.getEmail()).stream().map(entry -> HoldingEntryResponse.from(entry, Optional.empty())).toList(),
                 exportRequest.getSelectedColumns());
     }
 

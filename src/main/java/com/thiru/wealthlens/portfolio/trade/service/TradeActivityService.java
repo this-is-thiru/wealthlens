@@ -75,15 +75,17 @@ public class TradeActivityService {
                 .distinct().sorted().toList();
         Map<String, String> names = instrumentService.namesOf(Stream.of(withoutProfit, intradayDays.stream()
                 .map(IntradayDayProfit::stockCode).toList()).flatMap(List::stream).collect(Collectors.toSet()));
+        Map<String, InstrumentKind> kinds = instrumentService.kindsOf(Stream.concat(trades.stream().map(HoldingEntry.Trade::stockCode),
+                salesByStock.keySet().stream()).filter(Objects::nonNull).collect(Collectors.toSet()));
         TradeActivityGroup all = group(null, trades);
         return new TradeActivityResponse(all.buys(), all.sells(), all.boughtRupees(), all.soldRupees(),
                 trades.stream().mapToDouble(HoldingEntry.Trade::charges).sum(),
                 trades.stream().map(HoldingEntry.Trade::date).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null),
                 groups(trades, trade -> nameOf(trade.row().getBrokerName()), LARGEST_FIRST),
                 groups(trades, trade -> Optional.ofNullable(trade.row().getExchangeName()), LARGEST_FIRST),
-                groups(trades, trade -> nameOf(trade.row().getAssetType()), LARGEST_FIRST), byKind(trades),
+                groups(trades, trade -> nameOf(trade.row().getAssetType()), LARGEST_FIRST), byKind(trades, kinds),
                 groups(trades, trade -> Optional.ofNullable(trade.date()).map(YearMonth::from).map(YearMonth::toString), OLDEST_FIRST),
-                salesByStock.values().stream().filter(sales -> !hasUnknownCost(sales)).map(TradeActivityService::profitOf)
+                salesByStock.values().stream().filter(sales -> !hasUnknownCost(sales)).map(sales -> profitOf(sales, kinds))
                         .sorted(Comparator.comparingDouble(StockRealisedProfit::profitRupees).reversed()
                                 .thenComparing(StockRealisedProfit::stockCode)).toList(),
                 withoutProfit, intradayProfits(intradayDays, names), notSquaredOff,
@@ -100,9 +102,7 @@ public class TradeActivityService {
                 .toList();
     }
 
-    private List<TradesByKind> byKind(List<HoldingEntry.Trade> trades) {
-        Map<String, InstrumentKind> kinds = instrumentService.kindsOf(trades.stream().map(HoldingEntry.Trade::stockCode)
-                .filter(Objects::nonNull).collect(Collectors.toSet()));
+    private static List<TradesByKind> byKind(List<HoldingEntry.Trade> trades, Map<String, InstrumentKind> kinds) {
         return trades.stream().collect(Collectors.groupingBy(trade -> new InstrumentGroup(trade.row().getAssetType(),
                 kinds.get(trade.stockCode())))).entrySet().stream().map(entry -> {
                     TradeActivityGroup totals = group(null, entry.getValue());
@@ -149,12 +149,12 @@ public class TradeActivityService {
         return sales.stream().anyMatch(sale -> sale.getCostEvidence() == CostEvidence.UNKNOWN_COST);
     }
 
-    private static StockRealisedProfit profitOf(List<TradeOutcomeEntity> sales) {
+    private static StockRealisedProfit profitOf(List<TradeOutcomeEntity> sales, Map<String, InstrumentKind> kinds) {
         TradeOutcomeEntity latest = sales.getLast();
         // One sale makes a row for each lot it took
         long count = sales.stream().map(TradeOutcomeEntity::saleId).distinct().count();
         return new StockRealisedProfit(latest.getStockCode(), latest.getStockName(), latest.getAssetType(), count,
                 sales.stream().mapToDouble(TradeOutcomeEntity::getTotalSellValue).sum(),
-                sales.stream().mapToDouble(TradeOutcomeEntity::getNetProfit).sum());
+                sales.stream().mapToDouble(TradeOutcomeEntity::getNetProfit).sum(), kinds.get(latest.getStockCode()));
     }
 }

@@ -91,9 +91,23 @@ public class HoldingLedger {
         if (filter.instrumentKind() == null) {
             return candidates;
         }
-        Map<String, InstrumentKind> kinds = instrumentService.kindsOf(candidates.stream().map(HoldingEntry::stockCode)
-                .filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<String, InstrumentKind> kinds = kindsOf(candidates);
         return candidates.stream().filter(entry -> kinds.get(entry.stockCode()) == filter.instrumentKind()).toList();
+    }
+
+    /** The entries as an answer gives them, each with what its stock is, the kinds read together (W-913). */
+    public Page<HoldingEntryResponse> withKinds(Page<HoldingEntry> entries) {
+        Map<String, InstrumentKind> kinds = kindsOf(entries.getContent());
+        return entries.map(entry -> HoldingEntryResponse.from(entry, Optional.ofNullable(kinds.get(entry.stockCode()))));
+    }
+
+    /** One entry, as {@link #withKinds} gives a page of them. */
+    public HoldingEntryResponse withKind(HoldingEntry entry) {
+        return HoldingEntryResponse.from(entry, Optional.ofNullable(kindsOf(List.of(entry)).get(entry.stockCode())));
+    }
+
+    private Map<String, InstrumentKind> kindsOf(List<HoldingEntry> entries) {
+        return instrumentService.kindsOf(entries.stream().map(HoldingEntry::stockCode).filter(Objects::nonNull).collect(Collectors.toSet()));
     }
 
     /** What all the wanted entries add up to, not one page of them (W-715). */
@@ -111,13 +125,15 @@ public class HoldingLedger {
                 .collect(Collectors.toMap(TradeAmendmentEntity::getTransactionId, TradeAmendmentEntity::getReason, (_, later) -> later));
         List<HoldingEntry> entries = matching(oldestFirst(email, securityMovementRepository.findByEmailAndVoidedTrue(email),
                 custodyTransferRepository.findByEmailAndVoidedTrue(email), transactionRepository.findByEmailAndVoidedAtIsNotNull(email)), filter);
-        List<RemovedEntryResponse> removed = entries.reversed().stream().map(entry -> removedEntry(entry, tradeReasons))
+        Map<String, InstrumentKind> kinds = kindsOf(entries);
+        List<RemovedEntryResponse> removed = entries.reversed().stream()
+                .map(entry -> removedEntry(entry, tradeReasons, Optional.ofNullable(kinds.get(entry.stockCode()))))
                 .sorted(Comparator.comparing(RemovedEntryResponse::removedAt, Comparator.nullsLast(Comparator.reverseOrder()))).toList();
         return new PageImpl<>(removed.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList(), pageable, removed.size());
     }
 
-    private static RemovedEntryResponse removedEntry(HoldingEntry entry, Map<String, String> tradeReasons) {
-        HoldingEntryResponse response = HoldingEntryResponse.from(entry);
+    private static RemovedEntryResponse removedEntry(HoldingEntry entry, Map<String, String> tradeReasons, Optional<InstrumentKind> kind) {
+        HoldingEntryResponse response = HoldingEntryResponse.from(entry, kind);
         return switch (entry) {
             case HoldingEntry.Trade(var row, _) -> new RemovedEntryResponse(response, row.getVoidedAt(), tradeReasons.get(row.getId()));
             case HoldingEntry.Movement(var row) -> new RemovedEntryResponse(response, row.getVoidedAt(), row.getVoidReason());

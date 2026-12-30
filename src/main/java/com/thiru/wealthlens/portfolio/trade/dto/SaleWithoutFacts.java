@@ -13,8 +13,9 @@ import org.springframework.modulith.NamedInterface;
  * @param missing what is not registered and where it is registered, as a sentence
  * @param reason the same as a code, so a front end can say it in its own words (W-815)
  * @param saleTransactionId the sale's trade; empty on a row that names none
+ * @param stockName the stock's name as the sale recorded it; empty where it recorded none (W-914)
  */
 @NamedInterface(name = "gains", propagate = false)
 public record SaleWithoutFacts(AssetType assetType, String stockCode, LocalDate soldOn, double quantity, String missing,
-        MissingSaleFact reason, Optional<String> saleTransactionId) {
+        MissingSaleFact reason, Optional<String> saleTransactionId, Optional<String> stockName) {
 }

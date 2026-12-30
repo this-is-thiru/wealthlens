@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.integration.portfolio;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.DocumentContext;
@@ -8,6 +9,7 @@ import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
@@ -26,15 +28,18 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * End-to-end tests for {@code /api/v1/me/portfolio/pending-trades}: unified listing, all four resolutions, idempotency,
@@ -49,6 +54,9 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private PortfolioService portfolioService;
+
+    @Autowired
+    private AccountHolders accountHolders;
 
     @BeforeEach
     void registerTestInstruments() {
@@ -108,6 +116,102 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
                 .jsonPath("$[?(@.reasonCode == 'RESEMBLES_RECORDED')].valueRupees").isEqualTo(10.0);
         client.get().uri("/api/v1/me/portfolio/pending-trades/counts").header("Authorization", "Bearer " + generateToken("other@example.com"))
                 .exchange().expectStatus().isEqualTo(200).expectBody().jsonPath("$.length()").isEqualTo(0);
+    }
+
+    @Test
+    void list_whenNarrowed_keepsTheMatchingTradesInTradeOrderAndTheCountsAgree() {
+        // Given — in trade order: INFY sold (3 at 10), TCS bought at Upstox (2 at 100), INFY bought for Asha (1 at 50), BAJAJ sold (1 at 10)
+        String asha = accountHolders.register(USER, "Asha").getId();
+        savePending("BAJAJ", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:n4", TransactionType.SELL, 1, 10.0, LocalDate.of(2025, 6, 9));
+        PendingTradeEntity ashas = savePending("INFY", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:n3", TransactionType.BUY, 1, 50.0,
+                LocalDate.of(2025, 5, 3));
+        ashas.setAccountHolderId(asha);
+        pendingTradeRepository.save(ashas);
+        PendingTradeEntity atUpstox = savePending("TCS", PendingReasonCode.RESEMBLES_RECORDED, "broker-trade:n2", TransactionType.BUY, 2, 100.0,
+                LocalDate.of(2025, 5, 2));
+        atUpstox.setStockName("Tata Consultancy Services");
+        atUpstox.setBrokerName(BrokerName.UPSTOX);
+        pendingTradeRepository.save(atUpstox);
+        savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:n1", TransactionType.SELL, 3, 10.0, LocalDate.of(2025, 5, 1));
+
+        // When / Then — each with the value of what it keeps: quantity times price
+        assertWaiting("", List.of("INFY", "TCS", "INFY", "BAJAJ"), 290);
+        assertWaiting("search=infy", List.of("INFY", "INFY"), 80);
+        assertWaiting("search=SELL%20inf", List.of("INFY"), 30);
+        assertWaiting("search=consultancy%20upstox", List.of("TCS"), 200);
+        assertWaiting("search=2025-05", List.of("INFY", "TCS", "INFY"), 280);
+        assertWaiting("search=%25", List.of(), 0);
+        assertWaiting("search=%20&accountHolderId=", List.of("INFY", "TCS", "INFY", "BAJAJ"), 290);
+        assertWaiting("brokerName=UPSTOX", List.of("TCS"), 200);
+        assertWaiting("accountHolderId=" + asha, List.of("INFY"), 50);
+        assertWaiting("from=2025-05-02&to=2025-05-03", List.of("TCS", "INFY"), 250);
+        assertWaiting("search=infy&brokerName=ZERODHA&from=2025-05-02&to=2025-06-30", List.of("INFY"), 50);
+        assertThat(waiting(USER, "?reasonCode=EXCEEDS_HOLDING&search=infy").<List<String>>read("$.content[*].stockCode")).containsExactly("INFY");
+        assertThat(waiting("other@example.com", "?search=infy").<List<String>>read("$.content[*].stockCode")).isEmpty();
+        assertThat(waiting("other@example.com", "?accountHolderId=" + asha).<List<String>>read("$.content[*].stockCode")).isEmpty();
+    }
+
+    @Test
+    void list_whenNarrowedOverSeveralPages_answersEachTradeOnce() {
+        // Given
+        IntStream.rangeClosed(1, 5).forEach(day -> savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:p" + day,
+                TransactionType.SELL, day, 10.0, LocalDate.of(2025, 5, day)));
+        savePending("TCS", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:p6", TransactionType.SELL, 6, 10.0, LocalDate.of(2025, 5, 1));
+
+        // When
+        DocumentContext first = waiting(USER, "?search=infy&size=2");
+        DocumentContext last = waiting(USER, "?search=infy&size=2&page=2");
+
+        // Then
+        assertThat(first.<List<Double>>read("$.content[*].quantity")).containsExactly(1.0, 2.0);
+        assertThat(last.<List<Double>>read("$.content[*].quantity")).containsExactly(5.0);
+        assertThat(first.read("$.page.totalElements", Integer.class)).isEqualTo(5);
+        assertThat(first.read("$.page.totalPages", Integer.class)).isEqualTo(3);
+    }
+
+    @Test
+    void list_whenOneEndOfTheDaysIsMissing_refusesTheListAndTheCountsAlike() {
+        for (String route : List.of("/pending-trades", "/pending-trades/counts")) {
+            // When / Then
+            client.get().uri("/api/v1/me/portfolio" + route + "?from=2025-05-01").header("Authorization", "Bearer " + generateToken(USER))
+                    .exchange().expectStatus().isEqualTo(400).expectBody()
+                    .jsonPath("$.refusal.reason").isEqualTo("DAY_MISSING")
+                    .jsonPath("$.refusal.field").isEqualTo("to");
+        }
+    }
+
+    @Test
+    void list_whenAStockIsAFundOrNotOnFile_saysWhatItIsOrNothing() {
+        // Given — TCS is made an exchange-traded fund on file; NOWHERE is on no register
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET kind = 'EXCHANGE_TRADED_FUND' WHERE stock_code = 'TCS'");
+        savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:k1", TransactionType.SELL, 1, 10.0, LocalDate.of(2025, 5, 1));
+        savePending("TCS", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:k2", TransactionType.SELL, 1, 10.0, LocalDate.of(2025, 5, 2));
+        savePending("NOWHERE", PendingReasonCode.UNKNOWN_INSTRUMENT, "broker-trade:k3", TransactionType.SELL, 1, 10.0, LocalDate.of(2025, 5, 3));
+
+        // When
+        DocumentContext page = waiting(USER, "");
+
+        // Then
+        assertThat(page.read("$.content[0].instrumentKind", String.class)).isEqualTo("COMPANY_SHARE");
+        assertThat(page.read("$.content[1].instrumentKind", String.class)).isEqualTo("EXCHANGE_TRADED_FUND");
+        assertThat(page.read("$.content[2].stockCode", String.class)).isEqualTo("NOWHERE");
+        assertThat(page.<Object>read("$.content[2].instrumentKind")).isNull();
+    }
+
+    private void assertWaiting(String narrowed, List<String> stocks, double valueRupees) {
+        DocumentContext page = waiting(USER, "?" + narrowed);
+        DocumentContext counts = waiting(USER, "/counts?" + narrowed);
+        assertThat(page.<List<String>>read("$.content[*].stockCode")).as(narrowed).isEqualTo(stocks);
+        assertThat(page.read("$.page.totalElements", Integer.class)).as(narrowed).isEqualTo(stocks.size());
+        assertThat(counts.<List<Integer>>read("$[*].count").stream().mapToInt(Integer::intValue).sum()).as(narrowed).isEqualTo(stocks.size());
+        assertMoney(valueRupees, counts.<List<Double>>read("$[*].valueRupees").stream().mapToDouble(Double::doubleValue).sum());
+    }
+
+    private DocumentContext waiting(String email, String asked) {
+        byte[] body = client.get().uri(URI.create(serverUrl + "/api/v1/me/portfolio/pending-trades" + asked))
+                .header("Authorization", "Bearer " + generateToken(email)).exchange().expectStatus().isEqualTo(200)
+                .expectBody().returnResult().getResponseBody();
+        return JsonPath.parse(new String(body, StandardCharsets.UTF_8));
     }
 
     @Test

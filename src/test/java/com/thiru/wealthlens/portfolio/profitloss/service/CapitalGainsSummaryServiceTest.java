@@ -607,6 +607,7 @@ class CapitalGainsSummaryServiceTest {
         // Given — W-437a: a fund's term and rate turn on its shares, so none is never read as a default
         TradeOutcomeEntity fund = charged(row("D", AssetType.MUTUAL_FUND, 50, 40, 10), 0, 0);
         when(instrumentFundSharesService.sharesFor("STOCK-D", new FinancialYear(2025))).thenReturn(Optional.empty());
+        fund.setStockName("Fund D");
 
         // When — sold beside the share row C
         CapitalGainsSummary summary = summaryOf(List.of(rowsAtoC().get(2), fund));
@@ -620,6 +621,7 @@ class CapitalGainsSummaryServiceTest {
             assertThat(sale.missing())
                     .contains("The fund STOCK-D was sold in 2025-2026 but its holdings shares for that year are not registered");
             assertThat(sale.reason()).isEqualTo(MissingSaleFact.FUND_SHARES_NOT_REGISTERED);
+            assertThat(sale.stockName()).contains("Fund D");
         });
     }
 
@@ -630,6 +632,7 @@ class CapitalGainsSummaryServiceTest {
         migrated.setBuyBrokerCharges(20);
         migrated.setBuyChargeBreakup(Map.of());
         migrated.setSourceSellTransactionId("SALE-E");
+        migrated.setStockName("Stock E Limited");
         TradeOutcomeEntity secondLot = charged(row("E", AssetType.EQUITY, 120, 90, 5), 0, 0);
         secondLot.setId("E2");
         secondLot.setBuyBrokerCharges(12.50);
@@ -649,6 +652,7 @@ class CapitalGainsSummaryServiceTest {
             assertThat(sale.missing()).contains("₹32.5 on its purchase and ₹0.0 on its sale")
                     .contains("/api/v1/me/portfolio/transactions/SALE-E/charges-by-code");
             assertThat(sale.reason()).isEqualTo(MissingSaleFact.CHARGES_WITHOUT_BREAKDOWN);
+            assertThat(sale.stockName()).contains("Stock E Limited");
             assertThat(sale.saleTransactionId()).contains("SALE-E");
         });
     }
@@ -783,6 +787,7 @@ class CapitalGainsSummaryServiceTest {
         TradeOutcomeEntity unknown = row(id, AssetType.EQUITY, 1500.0, 0.0, quantity);
         unknown.setStockCode("INFY");
         unknown.setSourceSellTransactionId(saleId);
+        unknown.setStockName("Infosys");
         unknown.setBuyDate(LocalDate.of(2019, 3, 31));
         unknown.setSellDate(LocalDate.of(2021, 6, 10));
         unknown.setCostEvidence(CostEvidence.UNKNOWN_COST);
@@ -813,6 +818,7 @@ class CapitalGainsSummaryServiceTest {
             assertThat(sale.missing()).isEqualTo("The sale of 150 INFY on 2021-06-10 rests on an opening of unknown cost;"
                     + " state its cost to compute this year");
             assertThat(sale.reason()).isEqualTo(MissingSaleFact.COST_NOT_KNOWN);
+            assertThat(sale.stockName()).contains("Infosys");
             assertThat(sale.saleTransactionId()).contains("sale-1");
         });
     }

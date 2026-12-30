@@ -38,7 +38,7 @@ public class HoldingEntriesController {
             @ParameterObject HoldingEntryFilter filter, Pageable pageable) {
         Page<HoldingEntry> entries = ids.map(named -> holdingLedger.newestFirst(email, named, filter, pageable))
                 .orElseGet(() -> holdingLedger.newestFirst(email, filter, pageable));
-        return new PagedModel<>(entries.map(HoldingEntryResponse::from));
+        return new PagedModel<>(holdingLedger.withKinds(entries));
     }
 
     /** What the entries the filter keeps add up to, every page of them (W-715). */
@@ -55,6 +55,6 @@ public class HoldingEntriesController {
 
     @GetMapping("/{id}")
     public ResponseEntity<HoldingEntryResponse> entry(@CallerEmail String email, @PathVariable String id) {
-        return ResponseEntity.of(holdingLedger.entryOf(email, id).map(HoldingEntryResponse::from));
+        return ResponseEntity.of(holdingLedger.entryOf(email, id).map(holdingLedger::withKind));
     }
 }

@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentProposals.Unsettl
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.UnsettledReason;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentAliasRepository;
@@ -77,10 +78,11 @@ public class InstrumentProposalService {
         Optional<String> stockCode = listed.stream().filter(row -> row.identifierKind() == InstrumentAliasKind.NSE_SYMBOL)
                 .map(ListedInstrument::identifier).findFirst().or(() -> nameIn(InstrumentList.AMFI, listed));
         if (stockCode.isEmpty()) {
-            answer.unsettled.add(new Unsettled(isin, "A held trade names this ISIN, and neither NSE's nor AMFI's lists sent do"));
+            answer.unsettled.add(Unsettled.of(isin, UnsettledReason.HELD_ISIN_NOT_LISTED,
+                    "A held trade names this ISIN, and neither NSE's nor AMFI's lists sent do"));
         } else if (!stockCodes.add(stockCode.get())) {
             answer.unsettled.add(new Unsettled(isin, "A held trade names this ISIN; the lists call it " + stockCode.get()
-                    + ", which is on file with another"));
+                    + ", which is on file with another", UnsettledReason.STOCK_CODE_TAKEN, List.of(), stockCode));
         } else {
             List<Identifier> identifiers = new ArrayList<>(List.of(new Identifier(InstrumentAliasKind.ISIN, null, isin, null, null)));
             identifiers.addAll(newIdentifiers(listed, List.of()));
@@ -97,9 +99,9 @@ public class InstrumentProposalService {
         private void settle(InstrumentEntity instrument, List<ListedInstrument> listed, List<Identifier> identifiers) {
             List<InstrumentKind> kinds = Stream.concat(listed.stream().map(ListedInstrument::kind),
                     Stream.of(instrument).map(InstrumentEntity::getKind)).filter(Objects::nonNull).distinct().toList();
-            Optional<String> problem = problem(listed, kinds);
+            Optional<Unsettled> problem = problem(instrument.getStockCode(), listed, kinds);
             if (problem.isPresent()) {
-                unsettled.add(new Unsettled(instrument.getStockCode(), problem.get()));
+                unsettled.add(problem.get());
                 return;
             }
             InstrumentConfirmationRequest proposal = new InstrumentConfirmationRequest(instrument.getStockCode(), name(instrument, listed),
@@ -113,15 +115,15 @@ public class InstrumentProposalService {
     }
 
     /** Why the lists cannot settle the instrument, its kind on file counting as one of them; empty where they can. */
-    private static Optional<String> problem(List<ListedInstrument> listed, List<InstrumentKind> kinds) {
+    private static Optional<Unsettled> problem(String stockCode, List<ListedInstrument> listed, List<InstrumentKind> kinds) {
         if (listed.isEmpty()) {
-            return Optional.of("None of its ISINs is in the lists sent");
+            return Optional.of(Unsettled.of(stockCode, UnsettledReason.NOT_LISTED, "None of its ISINs is in the lists sent"));
         }
         if (kinds.isEmpty()) {
-            return Optional.of("Only a list that does not say its kind names it");
+            return Optional.of(Unsettled.of(stockCode, UnsettledReason.KIND_NOT_STATED, "Only a list that does not say its kind names it"));
         }
         if (kinds.size() > 1) {
-            return Optional.of("Its kind is given as each of " + kinds);
+            return Optional.of(new Unsettled(stockCode, "Its kind is given as each of " + kinds, UnsettledReason.KINDS_DIFFER, kinds, Optional.empty()));
         }
         return Optional.empty();
     }

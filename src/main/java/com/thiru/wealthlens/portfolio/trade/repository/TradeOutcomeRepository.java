@@ -91,7 +91,7 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
     @Query("SELECT new com.thiru.wealthlens.portfolio.trade.dto.TradeOutcomeYearRow("
             + "t.id, t.stockCode, t.corporateActionAdjustedBuyPrice, t.buyQuantity, t.sellQuantity, t.sellPrice,"
             + " t.totalSellValue, t.netProfit, t.buyBrokerCharges, t.sellBrokerCharges, t.buyMiscCharges,"
-            + " t.sellMiscCharges, t.sellDate, t.assetType, t.segment, t.costEvidence)"
+            + " t.sellMiscCharges, t.sellDate, t.assetType, t.segment, t.costEvidence, t.stockName, t.brokerName, t.accountHolderId)"
             + " FROM TradeOutcomeEntity t"
             + " WHERE t.email = :email AND t.accountHolderId = :accountHolderId"
             + " AND t.sellDate >= :startsOn AND t.sellDate <= :endsOn"

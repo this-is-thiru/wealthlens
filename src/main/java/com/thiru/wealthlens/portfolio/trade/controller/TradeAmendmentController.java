@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.controller;
 
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrectionFilter;
 import com.thiru.wealthlens.portfolio.trade.dto.ChargesByCodeRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.CorrectionEffect;
 import com.thiru.wealthlens.portfolio.trade.dto.SameDaySetOffRequest;
@@ -15,6 +16,7 @@ import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -58,8 +60,10 @@ public class TradeAmendmentController {
         return recordedDaySetOff.setOff(UserMail.from(email), request);
     }
 
+    /** The caller's past corrections, newest first, narrowed by the trade each corrected (W-916). */
     @GetMapping("/amendments")
-    public PagedModel<TradeAmendmentResponse> amendments(@CallerEmail String email, Pageable pageable) {
-        return new PagedModel<>(tradeAmendmentService.amendments(UserMail.from(email), pageable));
+    public PagedModel<TradeAmendmentResponse> amendments(@CallerEmail String email, @ParameterObject HoldingCorrectionFilter filter,
+            Pageable pageable) {
+        return new PagedModel<>(tradeAmendmentService.amendments(UserMail.from(email), filter, pageable));
     }
 }
