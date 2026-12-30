@@ -21,6 +21,7 @@ import com.thiru.wealthlens.tax.planning.workspace.DraftStatus;
 import com.thiru.wealthlens.tax.planning.workspace.DraftView;
 import com.thiru.wealthlens.tax.planning.workspace.FilingDraft;
 import com.thiru.wealthlens.tax.planning.workspace.WorkbookImport;
+import com.thiru.wealthlens.tax.planning.workspace.importing.SalaryImportPreview.ReturnedReason;
 import com.thiru.wealthlens.tax.planning.workspace.importing.SalaryImportRefusal.Reason;
 import com.thiru.wealthlens.testsupport.LogCapture;
 import com.thiru.wealthlens.testsupport.RefusalFacts;
@@ -81,6 +82,7 @@ class SalaryImportServiceTest {
                 .containsExactly(Tuple.tuple(4, "Conveyance"), Tuple.tuple(5, "Basic pay"));
         assertThat(preview.returned().getFirst().annualAmount()).isEqualTo(Optional.of(Money.of("19200")));
         assertThat(preview.returned().getFirst().why()).isEqualTo("No pay-line component of 2026-27 is named this: choose one");
+        assertThat(preview.returned().getFirst().code()).isEqualTo(ReturnedReason.NAME_NOT_KNOWN);
         assertThat(preview.components()).anySatisfy(component -> assertThat(component.code()).isEqualTo("CONVEYANCE_ALLOWANCE"));
     }
 
@@ -113,9 +115,11 @@ class SalaryImportServiceTest {
 
         // Then
         assertThat(preview.totals()).isEmpty();
-        assertThat(preview.returned()).extracting(SalaryImportPreview.ReturnedRow::row, SalaryImportPreview.ReturnedRow::why).containsExactly(
-                Tuple.tuple(3, "No pay-line component of 2026-27 is named this: choose one"),
-                Tuple.tuple(4, "The row is named a total but is not the sum of the rows above it: leave it out, or choose what it is"));
+        assertThat(preview.returned()).extracting(SalaryImportPreview.ReturnedRow::row, SalaryImportPreview.ReturnedRow::why,
+                SalaryImportPreview.ReturnedRow::code).containsExactly(
+                Tuple.tuple(3, "No pay-line component of 2026-27 is named this: choose one", ReturnedReason.NAME_NOT_KNOWN),
+                Tuple.tuple(4, "The row is named a total but is not the sum of the rows above it: leave it out, or choose what it is",
+                        ReturnedReason.NOT_THE_SUM));
     }
 
     @Test
@@ -130,8 +134,9 @@ class SalaryImportServiceTest {
         // Then
         assertThat(preview.matched()).extracting(SalaryImportPreview.ImportedLine::code).containsExactly("BASIC");
         assertThat(preview.returned()).extracting(SalaryImportPreview.ReturnedRow::row, SalaryImportPreview.ReturnedRow::annualAmount,
-                SalaryImportPreview.ReturnedRow::why).containsExactly(
-                Tuple.tuple(3, Optional.empty(), NO_FIGURE), Tuple.tuple(4, Optional.empty(), NO_FIGURE));
+                SalaryImportPreview.ReturnedRow::why, SalaryImportPreview.ReturnedRow::code).containsExactly(
+                Tuple.tuple(3, Optional.empty(), NO_FIGURE, ReturnedReason.AMOUNT_NOT_A_FIGURE),
+                Tuple.tuple(4, Optional.empty(), NO_FIGURE, ReturnedReason.AMOUNT_NOT_A_FIGURE));
     }
 
     @Test
@@ -180,6 +185,8 @@ class SalaryImportServiceTest {
         // Then
         assertThat(preview.returned()).extracting(SalaryImportPreview.ReturnedRow::why).containsExactly("The row gives no amount",
                 "The row names no component");
+        assertThat(preview.returned()).extracting(SalaryImportPreview.ReturnedRow::code)
+                .containsExactly(ReturnedReason.NO_AMOUNT, ReturnedReason.NO_NAME);
     }
 
     @Test

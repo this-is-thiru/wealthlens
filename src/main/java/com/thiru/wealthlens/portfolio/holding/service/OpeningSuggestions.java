@@ -6,10 +6,13 @@ import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository
 import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimeline;
 import com.thiru.wealthlens.portfolio.holding.dto.CoverageTimeline.Range;
 import com.thiru.wealthlens.portfolio.holding.dto.OpeningSuggestion;
+import com.thiru.wealthlens.portfolio.holding.dto.OpeningSuggestion.EventBetween;
+import com.thiru.wealthlens.portfolio.holding.dto.OpeningSuggestion.NoQuantityReason;
 import com.thiru.wealthlens.portfolio.holding.service.CoveredPeriods.BrokerHolder;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
@@ -27,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +55,7 @@ public class OpeningSuggestions {
     private final CorporateActionRepository corporateActionRepository;
     private final CoveredPeriods coveredPeriods;
     private final SecurityMovementService securityMovementService;
+    private final InstrumentService instrumentService;
 
     public List<OpeningSuggestion> suggest(String email) {
         Map<HoldingKey, List<PendingTradeEntity>> heldByKey = unblockedHeldByKey(email);
@@ -58,9 +63,10 @@ public class OpeningSuggestions {
             return List.of();
         }
         List<HoldingEntry> entries = holdingLedger.entriesOf(email);
+        Map<String, String> names = instrumentService.namesOf(heldByKey.keySet().stream().map(HoldingKey::stockCode).collect(Collectors.toSet()));
         List<OpeningSuggestion> suggestions = new ArrayList<>();
         for (Map.Entry<HoldingKey, List<PendingTradeEntity>> entry : heldByKey.entrySet()) {
-            suggestForKey(entry.getKey(), entry.getValue(), entries).ifPresent(suggestions::add);
+            suggestForKey(entry.getKey(), entry.getValue(), entries, Optional.ofNullable(names.get(entry.getKey().stockCode()))).ifPresent(suggestions::add);
         }
         return suggestions;
     }
@@ -109,7 +115,7 @@ public class OpeningSuggestions {
     }
 
     private Optional<OpeningSuggestion> suggestForKey(HoldingKey key, List<PendingTradeEntity> heldRows,
-                                                      List<HoldingEntry> entries) {
+                                                      List<HoldingEntry> entries, Optional<String> stockName) {
         List<PendingTradeEntity> heldSales = heldRows.stream()
                 .filter(row -> row.getTransactionType() == TransactionType.SELL).toList();
         LocalDate earliestHeld = heldRows.stream().map(PendingTradeEntity::getTransactionDate)
@@ -121,23 +127,26 @@ public class OpeningSuggestions {
         LocalDate lastHeld = heldSales.stream().map(PendingTradeEntity::getTransactionDate)
                 .max(LocalDate::compareTo).orElseThrow();
         List<String> pendingIds = heldSales.stream().map(PendingTradeEntity::getId).toList();
-        if (hasCorporateActionBetween(key.stockCode(), openOn, lastHeld)) {
+        List<EventBetween> eventsBetween = eventsBetween(key.stockCode(), openOn, lastHeld);
+        if (!eventsBetween.isEmpty()) {
             return Optional.of(new OpeningSuggestion(key.stockCode(), key.brokerName(), key.accountHolderId(),
-                    openOn, Optional.empty(), Optional.of(CORPORATE_ACTION_REASON), pendingIds));
+                    openOn, Optional.empty(), Optional.of(CORPORATE_ACTION_REASON), pendingIds, stockName,
+                    Optional.of(NoQuantityReason.CORPORATE_ACTION_BETWEEN), eventsBetween));
         }
         double deepestShortfall = deepestShortfall(key, heldRows, entries, lastHeld);
         if (deepestShortfall <= 0 || DoubleUtil.equal(deepestShortfall, 0.0)) {
             return Optional.empty();
         }
         return Optional.of(new OpeningSuggestion(key.stockCode(), key.brokerName(), key.accountHolderId(),
-                openOn, Optional.of(deepestShortfall), Optional.empty(), pendingIds));
+                openOn, Optional.of(deepestShortfall), Optional.empty(), pendingIds, stockName, Optional.empty(), List.of()));
     }
 
-    private boolean hasCorporateActionBetween(String stockCode, LocalDate openOn, LocalDate lastHeld) {
+    private List<EventBetween> eventsBetween(String stockCode, LocalDate openOn, LocalDate lastHeld) {
         return corporateActionRepository.findByStockCodeAndTypeIn(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS)
                 .stream()
-                .map(OpeningSuggestions::actionDate)
-                .anyMatch(date -> date != null && date.isAfter(openOn) && !date.isAfter(lastHeld));
+                .map(action -> new EventBetween(action.getId(), action.getType(), actionDate(action)))
+                .filter(event -> event.date() != null && event.date().isAfter(openOn) && !event.date().isAfter(lastHeld))
+                .sorted(Comparator.comparing(EventBetween::date)).toList();
     }
 
     private static LocalDate actionDate(CorporateActionEntity action) {

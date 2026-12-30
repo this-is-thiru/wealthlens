@@ -24,6 +24,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -119,6 +120,7 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
     void heldAssets_whenNoTermIsAsked_givesEveryLotItsTermDateAndTheStocksTotals() {
         // Given
         String id = holdings();
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Held Limited' WHERE stock_code = 'HELD'");
 
         // When
         ResponseEntity<String> response = get("/profiles/" + id + "/held-assets?asOf=2026-11-06", String.class);
@@ -160,6 +162,12 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
         assertThat(total.get("longTermQuantity").asDouble()).isEqualTo(10.0);
         assertThat(total.get("shortTermQuantity").asDouble()).isEqualTo(8.0);
         assertThat(total.get("quantityWithoutTerm").asDouble()).isEqualTo(2.0);
+        assertThat(total.get("stockName").asString()).isEqualTo("Held Limited");
+        assertThat(total.get("instrumentKind").asString()).isEqualTo("COMPANY_SHARE");
+        assertThat(view.get("lots")).allSatisfy(lot -> {
+            assertThat(lot.get("stockName").asString()).isEqualTo("Held Limited");
+            assertThat(lot.get("instrumentKind").asString()).isEqualTo("COMPANY_SHARE");
+        });
     }
 
     /**

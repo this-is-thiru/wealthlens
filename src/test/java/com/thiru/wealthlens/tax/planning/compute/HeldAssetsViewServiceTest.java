@@ -16,6 +16,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.OpenLot;
 import com.thiru.wealthlens.portfolio.holding.service.OpenLotsService;
 import com.thiru.wealthlens.portfolio.instrument.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentFundSharesService;
@@ -116,6 +117,8 @@ class HeldAssetsViewServiceTest {
     private void theHoldings() {
         when(openLotsService.openLots(EMAIL, ASHA)).thenReturn(List.of(lot("HELD", "2025-06-01", 10), lot("HELD", "2026-03-01", 5),
                 lot("HELD", "2026-05-01", 3), lot("HELD", "2025-01-01", 2), lot("OTHR", "2026-10-01", 7)));
+        // OTHR is not on file, so its name and kind are not known (W-917)
+        when(instrumentService.labelsOf(Set.of("HELD", "OTHR"))).thenReturn(Map.of("HELD", new InstrumentLabel("Held Limited", InstrumentKind.COMPANY_SHARE)));
         engineAnswers("2025-06-01", READ_ON, "LONG_TERM", "2026-06-02");
         engineAnswers("2026-03-01", READ_ON, "SHORT_TERM", "2027-03-02");
         engineAnswers("2026-05-01", READ_ON, "SHORT_TERM", "2027-05-02");
@@ -150,18 +153,18 @@ class HeldAssetsViewServiceTest {
         assertThat(view.asOf()).isEqualTo(READ_ON);
         assertThat(view.lots()).containsExactly(
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 10, LocalDate.of(2025, 6, 1), "LONG_TERM", ROW, 12,
-                        LocalDate.of(2026, 6, 2), null, null, null, null),
+                        LocalDate.of(2026, 6, 2), null, null, null, null, "Held Limited", InstrumentKind.COMPANY_SHARE),
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 5, LocalDate.of(2026, 3, 1), "SHORT_TERM", ROW, 12,
-                        LocalDate.of(2027, 3, 2), null, null, null, null),
+                        LocalDate.of(2027, 3, 2), null, null, null, null, "Held Limited", InstrumentKind.COMPANY_SHARE),
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 3, LocalDate.of(2026, 5, 1), "SHORT_TERM", ROW, 12, null, laterYear,
-                        HeldLotNoteReason.LATER_YEAR_HAS_NO_RULES, null, null),
+                        HeldLotNoteReason.LATER_YEAR_HAS_NO_RULES, null, null, "Held Limited", InstrumentKind.COMPANY_SHARE),
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 2, LocalDate.of(2025, 1, 1), null, null, null, null,
-                        "No row covers this lot", HeldLotNoteReason.OTHER, null, null),
+                        "No row covers this lot", HeldLotNoteReason.OTHER, null, null, "Held Limited", InstrumentKind.COMPANY_SHARE),
                 new HeldAssetsView.Lot("OTHR", "ZERODHA", "Asha", 7, LocalDate.of(2026, 10, 1), "SHORT_TERM", ROW, 12, null, laterYear,
-                        HeldLotNoteReason.LATER_YEAR_HAS_NO_RULES, null, null));
+                        HeldLotNoteReason.LATER_YEAR_HAS_NO_RULES, null, null, null, null));
         // HELD: long 10; short 5 + 3 = 8; no term 2
-        assertThat(view.totals()).containsExactly(new HeldAssetsView.StockTotal("HELD", 10, 8, 2),
-                new HeldAssetsView.StockTotal("OTHR", 0, 7, 0));
+        assertThat(view.totals()).containsExactly(new HeldAssetsView.StockTotal("HELD", 10, 8, 2, "Held Limited", InstrumentKind.COMPANY_SHARE),
+                new HeldAssetsView.StockTotal("OTHR", 0, 7, 0, null, null));
     }
 
     @Test
@@ -174,7 +177,7 @@ class HeldAssetsViewServiceTest {
 
         // Then — OTHR has no long-term lot, so it is not listed; HELD's totals still show all of it
         assertThat(view.lots()).extracting(HeldAssetsView.Lot::acquiredOn).containsExactly(LocalDate.of(2025, 6, 1));
-        assertThat(view.totals()).containsExactly(new HeldAssetsView.StockTotal("HELD", 10, 8, 2));
+        assertThat(view.totals()).containsExactly(new HeldAssetsView.StockTotal("HELD", 10, 8, 2, "Held Limited", InstrumentKind.COMPANY_SHARE));
     }
 
     @Test
@@ -217,7 +220,7 @@ class HeldAssetsViewServiceTest {
     void view_whenALotStoredAsAShareIsAnotherKind_readsItAsThatKind(InstrumentKind kind, String asset, Long listedEquity) {
         // Given
         when(openLotsService.openLots(EMAIL, ASHA)).thenReturn(List.of(lot("UNIT", "2025-06-01", 4)));
-        when(instrumentService.kindsOf(Set.of("UNIT"))).thenReturn(Map.of("UNIT", kind));
+        when(instrumentService.labelsOf(Set.of("UNIT"))).thenReturn(Map.of("UNIT", new InstrumentLabel(null, kind)));
         lenient().when(instrumentFundSharesService.sharesByYear(Set.of("UNIT")))
                 .thenReturn(Map.of("UNIT", Map.of(new FinancialYear(2026), new FundShares(9_990, 10, 0, 0, 0))));
         when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null && facts.assetKind().equals(asset)
@@ -297,7 +300,7 @@ class HeldAssetsViewServiceTest {
 
         // Then
         verify(assembler).onFile(profile);
-        verify(instrumentService).kindsOf(Set.of("FUND", "DEBT"));
+        verify(instrumentService).labelsOf(Set.of("FUND", "DEBT"));
         verify(instrumentFundSharesService).sharesByYear(Set.of("FUND", "DEBT"));
         verifyNoMoreInteractions(instrumentService, instrumentFundSharesService);
     }

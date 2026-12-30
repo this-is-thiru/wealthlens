@@ -13,6 +13,7 @@ import com.thiru.wealthlens.tax.planning.workspace.DraftSaveRetry;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.DraftView;
 import com.thiru.wealthlens.tax.planning.workspace.WorkbookImport;
+import com.thiru.wealthlens.tax.planning.workspace.importing.SalaryImportPreview.ReturnedReason;
 import com.thiru.wealthlens.tax.planning.workspace.importing.SalaryImportRefusal.Reason;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -102,9 +103,9 @@ public class SalaryImportService {
                 continue;
             }
             amount.ifPresent(figure -> sheetTotals.count(row.number(), figure));
-            Optional<String> why = whyReturned(row, amount, component, year);
+            Optional<Why> why = whyReturned(row, amount, component, year);
             if (why.isPresent()) {
-                returned.add(new SalaryImportPreview.ReturnedRow(row.number(), row.label(), amount, fromMonthly, why.get()));
+                returned.add(new SalaryImportPreview.ReturnedRow(row.number(), row.label(), amount, fromMonthly, why.get().says(), why.get().code()));
             } else {
                 PayLineComponent named = component.orElseThrow();
                 matched.add(new SalaryImportPreview.ImportedLine(row.number(), row.label(), named.code(), named.displayName(),
@@ -118,18 +119,21 @@ public class SalaryImportService {
     }
 
     /** Why the user must decide this row; empty where it names a component and gives its amount. */
-    private static Optional<String> whyReturned(WorkbookRows.Row row, Optional<Money> amount, Optional<PayLineComponent> component, TaxYearId year) {
+    private static Optional<Why> whyReturned(WorkbookRows.Row row, Optional<Money> amount, Optional<PayLineComponent> component, TaxYearId year) {
         if (row.label().isEmpty()) {
-            return Optional.of("The row names no component");
+            return Optional.of(new Why(ReturnedReason.NO_NAME, "The row names no component"));
         }
         if (hasNoFigure(row, amount)) {
-            return Optional.of(NO_FIGURE);
+            return Optional.of(new Why(ReturnedReason.AMOUNT_NOT_A_FIGURE, NO_FIGURE));
         }
         if (component.isEmpty()) {
-            return Optional.of(amount.isPresent() && SheetTotals.isNamedTotal(row.label()) ? NOT_THE_SUM
-                    : "No pay-line component of " + year.label() + " is named this: choose one");
+            return Optional.of(amount.isPresent() && SheetTotals.isNamedTotal(row.label()) ? new Why(ReturnedReason.NOT_THE_SUM, NOT_THE_SUM)
+                    : new Why(ReturnedReason.NAME_NOT_KNOWN, "No pay-line component of " + year.label() + " is named this: choose one"));
         }
-        return amount.isEmpty() ? Optional.of("The row gives no amount") : Optional.empty();
+        return amount.isEmpty() ? Optional.of(new Why(ReturnedReason.NO_AMOUNT, "The row gives no amount")) : Optional.empty();
+    }
+
+    private record Why(ReturnedReason code, String says) {
     }
 
     /**
