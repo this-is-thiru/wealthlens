@@ -6,9 +6,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Why a rate card, or a scheme's own charges, could not be read, published, closed or corrected, as facts beside the sentence (W-884).
+ * Why a rate card, or a scheme's own charges, could not be read, published, closed or corrected, or could not price a trade, as
+ * facts beside the sentence (W-884, W-904).
  *
- * @param code the card's code, or the scheme's stock code; empty where the shipped cards are checked against each other
+ * @param code the card's code, or the scheme's stock code; empty where the shipped cards are checked against each other, or two cards
+ *     would price one trade
  * @param problems every problem of an invalid card, else empty
  * @param clashes the cards of one scope whose days collide, when that is the reason, else empty
  */
@@ -45,5 +47,11 @@ public record RateCardRefusal(Reason reason, Optional<String> code, List<RateCar
 
     public static ExplainedRefusalException ofClashes(Reason reason, Optional<String> code, List<RateCardClash> clashes, String message) {
         return new ExplainedRefusalException(message, new RateCardRefusal(reason, code, List.of(), clashes));
+    }
+
+    /** More than one card, or charge profile, would price a trade: the first of {@code alike} against each other. */
+    public static ExplainedRefusalException ofAlike(Optional<String> code, List<String> alike, String message) {
+        List<RateCardClash> clashes = alike.stream().skip(1).map(other -> new RateCardClash(alike.getFirst(), other)).toList();
+        return ofClashes(Reason.DAYS_OVERLAP, code, clashes, message);
     }
 }

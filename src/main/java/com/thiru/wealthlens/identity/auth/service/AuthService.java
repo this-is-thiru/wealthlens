@@ -12,6 +12,7 @@ import com.thiru.wealthlens.identity.auth.repository.UserDetailsRepository;
 import com.thiru.wealthlens.identity.privacy.HeldAccounts;
 import com.thiru.wealthlens.identity.privacy.PrivacyConsents;
 import com.thiru.wealthlens.identity.privacy.PrivacyNotice;
+import com.thiru.wealthlens.identity.privacy.RegistrationRefusal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -50,7 +51,7 @@ public class AuthService {
         privacyConsents.requireCurrent(request.getPrivacyNoticeVersion());
         // The login is erased last; until the erasure is recorded done, the email is not free (W-237d).
         if (userDetailsRepo.findByEmail(request.getEmail()).isPresent() || heldAccounts.contains(request.getEmail())) {
-            throw new IllegalArgumentException("This email cannot be registered");
+            throw RegistrationRefusal.of(RegistrationRefusal.Reason.EMAIL_NOT_ACCEPTED, "This email cannot be registered");
         }
 
         UserDetail userEntity = new UserDetail();

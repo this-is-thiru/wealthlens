@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionApplyRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
@@ -62,6 +63,7 @@ public record TradeRefusal(TradeRefusalReason reason, Optional<String> field, Li
             case InstrumentRefusal refusal -> ofInstrument(refusal.reason());
             case CorporateActionApplyRefusal _ -> TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED;
             case EntryRefusal refusal -> ofEntry(refusal.reason());
+            case RateCardRefusal _ -> TradeRefusalReason.RATE_CARDS_OVERLAP;
             case null, default -> TradeRefusalReason.OTHER;
         };
     }

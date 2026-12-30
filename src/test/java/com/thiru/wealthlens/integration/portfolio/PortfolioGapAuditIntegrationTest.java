@@ -943,6 +943,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertEquals(400, answer.getStatusCode().value(), answer.getBody());
         assertTrue(answer.getBody().contains("Name the entity to export"), answer.getBody());
+        assertTrue(answer.getBody().contains("\"reason\":\"LIST_MISSING\""), answer.getBody());
     }
 
     @Test

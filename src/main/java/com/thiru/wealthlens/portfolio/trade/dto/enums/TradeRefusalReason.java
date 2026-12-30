@@ -38,6 +38,8 @@ public enum TradeRefusalReason {
     MATURITY_DIFFERS,
     /** The trade is dated before entries or company events already on file, and the holding cannot be worked out again to take it (W-897). */
     HOLDING_NOT_REBUILT,
+    /** Two rate cards, or two charge profiles of the stock, would both price the trade; an admin has to close one (W-904). */
+    RATE_CARDS_OVERLAP,
     /** Another reason, which only the sentence gives. */
     OTHER
 }

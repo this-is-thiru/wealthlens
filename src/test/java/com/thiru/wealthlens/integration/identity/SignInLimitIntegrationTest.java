@@ -141,6 +141,7 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(answer.getStatus().value()).isEqualTo(400);
         assertThat(JsonPath.<String>read(answer.getResponseBody(), "$.detail")).isEqualTo("This email cannot be registered").doesNotContain(KNOWN);
+        assertThat(JsonPath.<String>read(answer.getResponseBody(), "$.refusal.reason")).isEqualTo("EMAIL_NOT_ACCEPTED");
     }
 
     @Test
@@ -158,6 +159,7 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
         // Then — no word of an erasure
         assertThat(answer.getStatus().value()).isEqualTo(400);
         assertThat(JsonPath.<String>read(answer.getResponseBody(), "$.detail")).isEqualTo("This email cannot be registered");
+        assertThat(JsonPath.<String>read(answer.getResponseBody(), "$.refusal.reason")).isEqualTo("EMAIL_NOT_ACCEPTED");
     }
 
     @Test

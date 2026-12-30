@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.shared.util.parser;
 
+import com.thiru.wealthlens.shared.dto.ExportRefusal;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
@@ -96,7 +97,7 @@ public record ExcelColumn<T>(String field, String header, Function<T, Object> va
 
         List<String> unknown = fields.stream().filter(field -> !byField.containsKey(field)).toList();
         if (!unknown.isEmpty()) {
-            throw new BadRequestException("Cannot export " + unknown + ": not a column of this report."
+            throw ExportRefusal.of(ExportRefusal.Reason.COLUMN_NOT_KNOWN, unknown, List.copyOf(byField.keySet()), "Cannot export " + unknown + ": not a column of this report."
                     + " Available columns are " + byField.keySet());
         }
         return fields.stream().map(byField::get).toList();

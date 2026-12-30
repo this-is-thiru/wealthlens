@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import com.thiru.wealthlens.portfolio.charges.dto.ChargeRecordRefusal;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.portfolio.charges.dto.context.ChargeContext;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.AmountBasis;
@@ -126,7 +127,7 @@ public class UserChargeService {
 
     public UserChargeEntity findForTransaction(String email, String transactionId) {
         return userChargeRepository.findByEmailAndTransactionId(email, transactionId)
-                .orElseThrow(() -> new BadRequestException(
+                .orElseThrow(() -> ChargeRecordRefusal.of(ChargeRecordRefusal.Reason.NO_CHARGES_RECORDED,
                         "No charges recorded for transaction " + transactionId));
     }
 

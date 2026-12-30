@@ -11,8 +11,9 @@ import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioQueryService;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.EntityExportRequest;
+import com.thiru.wealthlens.shared.dto.ExportRefusal;
+import com.thiru.wealthlens.shared.dto.ExportRefusal.Reason;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
 import com.thiru.wealthlens.shared.web.FileStream;
 import com.thiru.wealthlens.shared.web.FileType;
@@ -40,6 +41,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class EntityExportService {
 
+    private static final List<String> LISTS = List.of("assets", "transactions", "holding-entries", "transactions-template");
     private static final String ENV_UAT = "uat";
     private static final String ENV_PROD = "prod";
     private static final String FILE_NAME_DATE_FORMAT = "dd-MMMM-yyyy--hh-mm-ss-a";
@@ -54,7 +56,7 @@ public class EntityExportService {
         String entityName = exportRequest.getEntityName();
         List<String> columns = exportRequest.getSelectedColumns();
         if (entityName == null) {
-            throw new BadRequestException("Name the entity to export: one of assets, transactions, holding-entries, transactions-template");
+            throw ExportRefusal.of(Reason.LIST_MISSING, List.of(), LISTS, "Name the entity to export: one of " + String.join(", ", LISTS));
         }
 
         return switch (entityName) {
@@ -64,8 +66,8 @@ public class EntityExportService {
                     transactionService.exportedTransactions(userMail, exportRequest.getQueryFilters()), columns));
             case "holding-entries" -> stream("holding-entries-", holdingEntries(userMail, exportRequest));
             case "transactions-template" -> template(columns);
-            default -> throw new BadRequestException("Invalid entity name: " + entityName
-                    + ". Expected one of assets, transactions, holding-entries, transactions-template");
+            default -> throw ExportRefusal.of(Reason.LIST_NOT_KNOWN, List.of(entityName), LISTS, "Invalid entity name: " + entityName
+                    + ". Expected one of " + String.join(", ", LISTS));
         };
     }
 
@@ -77,7 +79,7 @@ public class EntityExportService {
 
     private ByteArrayInputStream holdingEntries(UserMail userMail, EntityExportRequest exportRequest) {
         if (exportRequest.getQueryFilters() != null && !exportRequest.getQueryFilters().isEmpty()) {
-            throw new BadRequestException("holding-entries is exported whole: it takes no queryFilters; for some of them, use GET /api/v1/me/portfolio/holding-entries/download");
+            throw ExportRefusal.of(Reason.FILTERS_NOT_TAKEN, List.of(), List.of(), "holding-entries is exported whole: it takes no queryFilters; for some of them, use GET /api/v1/me/portfolio/holding-entries/download");
         }
         return PortfolioExcelExporter.holdingEntries(
                 holdingLedger.entriesOf(userMail.getEmail()).stream().map(entry -> HoldingEntryResponse.from(entry, Optional.empty())).toList(),

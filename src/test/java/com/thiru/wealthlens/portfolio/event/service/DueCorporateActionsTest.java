@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.charges.dto.RateCardRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionApplyRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionPerformResult.PerformedAction;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionPerformOutcome;
@@ -63,6 +64,8 @@ class DueCorporateActionsTest {
                 split, "no allotment date"))).isEqualTo(TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED);
         assertThat(TradeRefusal.reasonOf(EntryRefusal.of(EntryRefusalReason.SHARES_GIVEN_OR_MOVED, "given away since")))
                 .isEqualTo(TradeRefusalReason.HOLDING_NOT_REBUILT);
+        assertThat(TradeRefusal.reasonOf(RateCardRefusal.ofAlike(Optional.empty(), List.of("A", "B"), "two cards")))
+                .isEqualTo(TradeRefusalReason.RATE_CARDS_OVERLAP);
         assertThat(TradeRefusal.reasonOf(EntryRefusal.of(EntryRefusalReason.CORPORATE_ACTION_DUE, "a split is due")))
                 .isEqualTo(TradeRefusalReason.OTHER);
     }

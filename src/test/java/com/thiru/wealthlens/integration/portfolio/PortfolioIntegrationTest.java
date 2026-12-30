@@ -531,6 +531,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
         assertTrue(response.getBody().contains("Stock not found"));
+        assertTrue(response.getBody().contains("\"reason\":\"STOCK_NOT_HELD\""), response.getBody());
     }
 
     // ============================================================

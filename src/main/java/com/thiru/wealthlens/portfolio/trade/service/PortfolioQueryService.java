@@ -17,6 +17,7 @@ import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.profitloss.service.ChargeViewAssembler;
 import com.thiru.wealthlens.portfolio.profitloss.service.ProfitAndLossService;
+import com.thiru.wealthlens.portfolio.trade.dto.HoldingRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import com.thiru.wealthlens.shared.dto.DateRangeFilter;
@@ -72,7 +73,7 @@ public class PortfolioQueryService {
         List<AssetEntity> stockEntities = portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(email, stockCode);
 
         if (stockEntities.isEmpty()) {
-            throw new IllegalArgumentException("Stock not found");
+            throw HoldingRefusal.of(HoldingRefusal.Reason.STOCK_NOT_HELD, "Stock not found");
         }
 
         ChargeViewAssembler.ChargeLookup lookup = chargeViewAssembler.forLots(email, stockEntities);
