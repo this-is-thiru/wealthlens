@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration.portfolio;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -320,7 +321,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertEquals(1, holdings.size());
-        assertEquals(20.0, holdings.getFirst().getQuantity(), 1e-9);
+        assertThat(holdings.getFirst().getQuantity(), closeTo(20.0, 1e-9));
     }
 
     private AssetEntity holding(String stockCode, String stockName) {
