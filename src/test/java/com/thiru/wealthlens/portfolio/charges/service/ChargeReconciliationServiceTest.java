@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.portfolio.charges.dto.enums.NotComparedReason;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ReconciliationRowKind;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeReconciliationResponse;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
@@ -174,6 +175,7 @@ class ChargeReconciliationServiceTest {
         assertThat(row.entered()).isNull();
         assertThat(row.delta()).isNull();
         assertThat(row.note()).contains("no transaction");
+        assertThat(row.notComparedReason()).isEqualTo(NotComparedReason.TRADE_NOT_ON_FILE);
         assertThat(response.comparableCount()).isZero();
         assertThat(response.totalDelta()).isZero();
     }
@@ -197,6 +199,7 @@ class ChargeReconciliationServiceTest {
         assertThat(row.comparable()).isFalse();
         assertThat(row.delta()).isNull();
         assertThat(row.note()).contains("NO_SCHEDULE");
+        assertThat(row.notComparedReason()).isEqualTo(NotComparedReason.CHARGES_NOT_WORKED_OUT);
         assertThat(response.unresolvedCount()).isEqualTo(1);
         assertThat(response.totalDelta()).isZero();
     }
@@ -218,6 +221,8 @@ class ChargeReconciliationServiceTest {
         assertThat(imported.delta()).isNull();
         assertThat(imported.comparable()).isFalse();
         assertThat(imported.note()).isEqualTo("not compared: no charge was entered for this trade");
+        assertThat(imported.notComparedReason()).isEqualTo(NotComparedReason.NO_CHARGE_ENTERED);
+        assertThat(response.rows().getFirst().notComparedReason()).isNull();
         assertMoney(23.45, response.totalComputed());
         assertMoney(20.00, response.totalEntered());
         assertMoney(3.45, response.totalDelta());

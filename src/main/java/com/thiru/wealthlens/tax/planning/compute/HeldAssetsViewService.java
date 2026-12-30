@@ -3,6 +3,7 @@ package com.thiru.wealthlens.tax.planning.compute;
 import com.thiru.wealthlens.portfolio.holding.dto.OpenLot;
 import com.thiru.wealthlens.portfolio.holding.service.OpenLotsService;
 import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentFundSharesService;
@@ -93,7 +94,7 @@ public class HeldAssetsViewService {
     /** Read once for all the lots: a query for each lot took a minute and a half on a holder of 344 (W-685). */
     private OnFile onFile(TaxpayerProfile profile, List<OpenLot> held) {
         Set<String> stocks = held.stream().map(OpenLot::stockCode).collect(Collectors.toSet());
-        return new OnFile(assembler.onFile(profile), instrumentService.kindsOf(stocks), instrumentFundSharesService.sharesByYear(stocks));
+        return new OnFile(assembler.onFile(profile), instrumentService.labelsOf(stocks), instrumentFundSharesService.sharesByYear(stocks));
     }
 
     private HeldAssetsView.Lot lot(OnFile onFile, OpenLot lot, LocalDate soldOn, TaxYearId year, RegimeCode regime) {
@@ -101,7 +102,7 @@ public class HeldAssetsViewService {
         HeldAssetsView.SaleRoutes routes = lot.assetType() == AssetType.GOLD_BOND
                 ? new HeldAssetsView.SaleRoutes(routeTerm(read(sale.soldAt(AN_EXCHANGE))), routeTerm(read(sale.soldAt(OFF_EXCHANGE))))
                 : null;
-        return described(lot, read(sale), routes);
+        return described(lot, onFile.labels().get(lot.stockCode()), read(sale), routes);
     }
 
     private Reading read(WhatIf sale) {
@@ -145,7 +146,7 @@ public class HeldAssetsViewService {
 
     private TermRead termIfSold(WhatIf sale) {
         OpenLot lot = sale.lot();
-        Optional<InstrumentKind> kind = Optional.ofNullable(sale.onFile().kinds().get(lot.stockCode()));
+        Optional<InstrumentKind> kind = Optional.ofNullable(sale.onFile().labels().get(lot.stockCode())).map(InstrumentLabel::kind);
         Counts counts = countsOf(sale, kind);
         CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts(CapitalGainsAdapter.assetCodeOf(lot.assetType(), kind), "UNKNOWN", "UNKNOWN",
                 "PURCHASE", Optional.empty(), lot.acquiredOn(), sale.soldOn(), CapitalGainsInput.SideVenue.UNRECORDED,
@@ -190,12 +191,12 @@ public class HeldAssetsViewService {
                         + " equity-oriented or a Specified Mutual Fund's is unknown"));
     }
 
-    private static HeldAssetsView.Lot described(OpenLot lot, Reading reading, HeldAssetsView.SaleRoutes routes) {
+    private static HeldAssetsView.Lot described(OpenLot lot, InstrumentLabel label, Reading reading, HeldAssetsView.SaleRoutes routes) {
         String broker = lot.brokerName().map(Enum::name).orElse(null);
         HeldAssetsView.RouteTerm read = routeTerm(reading);
         return new HeldAssetsView.Lot(lot.stockCode(), broker, lot.holderName().orElse(null), lot.quantity(), lot.acquiredOn(),
                 read.term(), read.termRow(), read.monthsRead(), read.longTermFrom(), read.note(), read.noteReason(),
-                reading.estimatedFromYear(), routes);
+                reading.estimatedFromYear(), routes, label == null ? null : label.name(), label == null ? null : label.kind());
     }
 
     private static HeldAssetsView.RouteTerm routeTerm(Reading reading) {
@@ -209,7 +210,8 @@ public class HeldAssetsViewService {
     private static HeldAssetsView.StockTotal total(String stock, List<HeldAssetsView.Lot> all) {
         List<HeldAssetsView.Lot> ofStock = all.stream().filter(lot -> stock.equals(lot.stockCode())).toList();
         return new HeldAssetsView.StockTotal(stock, quantity(ofStock, CapitalGainsInput.Term.LONG_TERM.name()),
-                quantity(ofStock, CapitalGainsInput.Term.SHORT_TERM.name()), quantity(ofStock, null));
+                quantity(ofStock, CapitalGainsInput.Term.SHORT_TERM.name()), quantity(ofStock, null),
+                ofStock.getFirst().stockName(), ofStock.getFirst().instrumentKind());
     }
 
     private static double quantity(List<HeldAssetsView.Lot> lots, String term) {
@@ -217,7 +219,7 @@ public class HeldAssetsViewService {
     }
 
     /** What every lot is read with: the person, what each stock is, and each fund's shares by year. */
-    private record OnFile(EngineInputsAssembler.PersonOnFile person, Map<String, InstrumentKind> kinds,
+    private record OnFile(EngineInputsAssembler.PersonOnFile person, Map<String, InstrumentLabel> labels,
             Map<String, Map<FinancialYear, FundShares>> fundShares) {
     }
 

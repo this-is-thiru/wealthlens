@@ -29,8 +29,10 @@ import com.thiru.wealthlens.portfolio.trade.repository.TradeAmendmentRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -72,7 +74,7 @@ class OpeningSuggestionsTest {
     void setUp() {
         service = new OpeningSuggestions(pendingTradeRepository, new HoldingLedger(transactionRepository, mock(TradeAmendmentRepository.class), securityMovementRepository,
                 custodyTransferRepository, custodyTransferLotRepository, userChargeService, instrumentService), corporateActionRepository,
-                coveredPeriods, securityMovementService);
+                coveredPeriods, securityMovementService, instrumentService);
         lenient().when(coveredPeriods.blockingGaps(USER, BrokerName.ZERODHA, HOLDER)).thenReturn(List.of());
         lenient().when(transactionRepository.findRecordedInTradeOrder(USER)).thenReturn(List.of());
         lenient().when(securityMovementRepository.findByEmailAndVoidedFalse(USER)).thenReturn(List.of());
@@ -80,6 +82,7 @@ class OpeningSuggestionsTest {
         lenient().when(corporateActionRepository.findByStockCodeAndTypeIn(
                 eq("INFY"), eq(CorporateActionType.FILTERABLE_CORPORATE_ACTIONS))).thenReturn(List.of());
         lenient().when(securityMovementService.earliestRecordedEntryDate(INFY)).thenReturn(Optional.empty());
+        lenient().when(instrumentService.namesOf(Set.of("INFY"))).thenReturn(Map.of("INFY", "Infosys"));
     }
 
     @Test
@@ -96,7 +99,7 @@ class OpeningSuggestionsTest {
         // Then
         assertThat(suggestions).containsExactly(new OpeningSuggestion(
                 "INFY", BrokerName.ZERODHA, HOLDER, LocalDate.of(2023, 5, 1),
-                Optional.of(150.0), Optional.empty(), List.of("p1", "p2")));
+                Optional.of(150.0), Optional.empty(), List.of("p1", "p2"), Optional.of("Infosys"), Optional.empty(), List.of()));
     }
 
     @Test
@@ -116,7 +119,7 @@ class OpeningSuggestionsTest {
         // Then — -50, then -20, then -120
         assertThat(suggestions).containsExactly(new OpeningSuggestion(
                 "INFY", BrokerName.ZERODHA, HOLDER, LocalDate.of(2023, 5, 1),
-                Optional.of(120.0), Optional.empty(), List.of("p1", "p2")));
+                Optional.of(120.0), Optional.empty(), List.of("p1", "p2"), Optional.of("Infosys"), Optional.empty(), List.of()));
     }
 
     @Test
@@ -135,7 +138,7 @@ class OpeningSuggestionsTest {
         // Then — D is day before the earliest recorded entry, Q = 50 - 20 = 30
         assertThat(suggestions).containsExactly(new OpeningSuggestion(
                 "INFY", BrokerName.ZERODHA, HOLDER, LocalDate.of(2023, 4, 4),
-                Optional.of(30.0), Optional.empty(), List.of("p1")));
+                Optional.of(30.0), Optional.empty(), List.of("p1"), Optional.of("Infosys"), Optional.empty(), List.of()));
     }
 
     @Test
@@ -144,6 +147,7 @@ class OpeningSuggestionsTest {
         PendingTradeEntity first = heldSale("p1", "INFY", LocalDate.of(2023, 5, 2), 50);
         PendingTradeEntity second = heldSale("p2", "INFY", LocalDate.of(2023, 6, 1), 100);
         CorporateActionEntity bonus = new CorporateActionEntity();
+        bonus.setId("BONUS-1");
         bonus.setStockCode("INFY");
         bonus.setType(CorporateActionType.BONUS);
         bonus.setExDate(LocalDate.of(2023, 5, 15));
@@ -158,7 +162,9 @@ class OpeningSuggestionsTest {
         // Then
         assertThat(suggestions).containsExactly(new OpeningSuggestion(
                 "INFY", BrokerName.ZERODHA, HOLDER, LocalDate.of(2023, 5, 1),
-                Optional.empty(), Optional.of(OpeningSuggestions.CORPORATE_ACTION_REASON), List.of("p1", "p2")));
+                Optional.empty(), Optional.of(OpeningSuggestions.CORPORATE_ACTION_REASON), List.of("p1", "p2"), Optional.of("Infosys"),
+                Optional.of(OpeningSuggestion.NoQuantityReason.CORPORATE_ACTION_BETWEEN),
+                List.of(new OpeningSuggestion.EventBetween("BONUS-1", CorporateActionType.BONUS, LocalDate.of(2023, 5, 15)))));
     }
 
     @Test
@@ -167,6 +173,7 @@ class OpeningSuggestionsTest {
         PendingTradeEntity first = heldSale("p1", "INFY", LocalDate.of(2023, 5, 2), 50);
         PendingTradeEntity second = heldSale("p2", "INFY", LocalDate.of(2023, 6, 1), 100);
         CorporateActionEntity merger = new CorporateActionEntity();
+        merger.setId("MERGER-1");
         merger.setStockCode("INFY");
         merger.setType(CorporateActionType.MERGER);
         merger.setExDate(LocalDate.of(2023, 5, 15));
@@ -181,7 +188,28 @@ class OpeningSuggestionsTest {
         // Then
         assertThat(suggestions).containsExactly(new OpeningSuggestion(
                 "INFY", BrokerName.ZERODHA, HOLDER, LocalDate.of(2023, 5, 1),
-                Optional.empty(), Optional.of(OpeningSuggestions.CORPORATE_ACTION_REASON), List.of("p1", "p2")));
+                Optional.empty(), Optional.of(OpeningSuggestions.CORPORATE_ACTION_REASON), List.of("p1", "p2"), Optional.of("Infosys"),
+                Optional.of(OpeningSuggestion.NoQuantityReason.CORPORATE_ACTION_BETWEEN),
+                List.of(new OpeningSuggestion.EventBetween("MERGER-1", CorporateActionType.MERGER, LocalDate.of(2023, 5, 15)))));
+    }
+
+    @Test
+    void suggest_whenSeveralEventsAreOnFile_namesThoseBetweenOldestFirst() {
+        // Given — the opening is on 1 May and the last waiting sale on 1 June: the events of 1 May and 2 June are not between
+        when(pendingTradeRepository.findByEmailAndStatusInOrder(USER, PendingTradeStatus.PENDING)).thenReturn(List.of(
+                heldSale("p1", "INFY", LocalDate.of(2023, 5, 2), 50), heldSale("p2", "INFY", LocalDate.of(2023, 6, 1), 100)));
+        when(corporateActionRepository.findByStockCodeAndTypeIn(eq("INFY"), eq(CorporateActionType.FILTERABLE_CORPORATE_ACTIONS)))
+                .thenReturn(List.of(event("after", LocalDate.of(2023, 6, 2), null), event("last-day", LocalDate.of(2023, 6, 1), null),
+                        event("by-record-date", null, LocalDate.of(2023, 5, 10)), event("on-the-day", LocalDate.of(2023, 5, 1), null)));
+        when(instrumentService.namesOf(Set.of("INFY"))).thenReturn(Map.of());
+
+        // When
+        OpeningSuggestion suggestion = service.suggest(USER).getFirst();
+
+        // Then
+        assertThat(suggestion.eventsBetween()).extracting(OpeningSuggestion.EventBetween::corporateActionId, OpeningSuggestion.EventBetween::date)
+                .containsExactly(Tuple.tuple("by-record-date", LocalDate.of(2023, 5, 10)), Tuple.tuple("last-day", LocalDate.of(2023, 6, 1)));
+        assertThat(suggestion.stockName()).isEmpty();
     }
 
     @Test
@@ -217,6 +245,16 @@ class OpeningSuggestionsTest {
 
         // Then
         assertThat(count).isEqualTo(1);
+    }
+
+    private static CorporateActionEntity event(String id, LocalDate exDate, LocalDate recordDate) {
+        CorporateActionEntity event = new CorporateActionEntity();
+        event.setId(id);
+        event.setStockCode("INFY");
+        event.setType(CorporateActionType.BONUS);
+        event.setExDate(exDate);
+        event.setRecordDate(recordDate);
+        return event;
     }
 
     private static PendingTradeEntity heldSale(String id, String stockCode, LocalDate date, double quantity) {

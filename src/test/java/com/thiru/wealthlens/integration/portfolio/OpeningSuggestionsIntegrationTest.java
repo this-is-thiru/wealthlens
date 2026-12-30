@@ -32,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 
 /** W-586g g2 (D-1471): read-only opening suggestions from held EXCEEDS_HOLDING sales, confirmed only by posting an opening. */
@@ -108,6 +109,7 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
                 sell("2023-06-01", 100, 1300, "S2", "S2"));
         importFile(file).expectStatus().isEqualTo(200);
         saveBonus("INFY", LocalDate.of(2023, 5, 15));
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Infosys Limited' WHERE stock_code = 'INFY'");
 
         // When
         DocumentContext suggestions = readSuggestions();
@@ -118,6 +120,10 @@ class OpeningSuggestionsIntegrationTest extends AbstractIntegrationTest {
         assertThat(suggestions.read("$[0].atLeast", Double.class)).isNull();
         assertThat(suggestions.read("$[0].reason", String.class))
                 .isEqualTo("a corporate action falls between; enter the opening yourself");
+        assertThat(suggestions.read("$[0].reasonCode", String.class)).isEqualTo("CORPORATE_ACTION_BETWEEN");
+        assertThat(suggestions.<List<String>>read("$[0].eventsBetween[*].type")).containsExactly("BONUS");
+        assertThat(suggestions.read("$[0].eventsBetween[0].date", String.class)).isEqualTo("2023-05-15");
+        assertThat(suggestions.read("$[0].stockName", String.class)).isEqualTo("Infosys Limited");
         assertThat(suggestions.<List<Object>>read("$[0].pendingTradeIds")).hasSize(2);
     }
 
