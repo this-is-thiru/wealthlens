@@ -131,8 +131,7 @@ public class CustodyTransferService {
             rebuildOrRefuse(userMail, toKey, request.transferDate(), "recorded");
         }
         eventPublisher.publishEvent(new PendingTradeRelease.SharesArrived(toKey));
-        log.info("Recorded custody transfer {} of {} {} from {} to {}", transfer.getId(), request.quantity(),
-                request.stockCode(), request.fromBroker(), request.toBroker());
+        log.info("Recorded custody transfer {}", transfer.getId());
         return CustodyTransferResponse.from(transfer, links);
     }
 

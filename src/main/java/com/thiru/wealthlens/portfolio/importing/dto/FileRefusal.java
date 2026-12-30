@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.importing.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Optional;
 
 /**
@@ -10,7 +11,7 @@ import java.util.Optional;
  * @param row the row as a spreadsheet numbers it, where one row is the cause
  * @param column that row's column, by the file's own name for it
  */
-public record FileRefusal(Reason reason, Optional<String> sheet, Optional<Integer> row, Optional<String> column) {
+public record FileRefusal(Reason reason, Optional<String> sheet, Optional<Integer> row, Optional<String> column) implements RefusalFacts {
 
     public enum Reason {
         /** The file's type, sheets, title or header are not those the chosen broker writes. */

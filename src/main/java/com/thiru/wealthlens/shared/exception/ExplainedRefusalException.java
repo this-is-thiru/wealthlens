@@ -3,9 +3,9 @@ package com.thiru.wealthlens.shared.exception;
 /** A refusal that gives, beside its sentence, the facts it rests on, answered as the problem's {@code refusal} member (W-718). */
 public class ExplainedRefusalException extends BadRequestException {
 
-    private final transient Object facts;
+    private final transient RefusalFacts facts;
 
-    public ExplainedRefusalException(String message, Object facts) {
+    public ExplainedRefusalException(String message, RefusalFacts facts) {
         super(message);
         this.facts = facts;
     }
@@ -16,7 +16,7 @@ public class ExplainedRefusalException extends BadRequestException {
                 ? new ExplainedRefusalException(message, explained.getFacts()) : new BadRequestException(message);
     }
 
-    public Object getFacts() {
+    public RefusalFacts getFacts() {
         return facts;
     }
 }

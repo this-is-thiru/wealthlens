@@ -399,8 +399,8 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(JSON.readTree(again.getBody())).isEqualTo(view);
-        assertThat(call(HttpMethod.GET, "other@example.com", "/computations/" + receipt, null, null).getStatusCode())
-                .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(HttpMethod.GET, "other@example.com", "/computations/" + receipt, null, null).getBody())
+                .contains("\"status\":400", "\"reason\":\"NO_SUCH_COMPUTATION\"");
         assertThat(draftComputationRepository.findAll().stream().filter(c -> OWNER.equals(c.getEmail())).count()).isEqualTo(1);
     }
 

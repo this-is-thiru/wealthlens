@@ -109,9 +109,9 @@ public class TransactionService {
         entity.setTradeFlow(tradeFlow);
         entity.setTradeFingerprint(fingerprint);
         entity.setSubmittedAt(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
-        log.info("Transaction: {}, Stock: '{}' on '{}' noted successfully for: {}", entity.getTransactionType(),
-                entity.getStockName(), entity.getTransactionDate(), email);
-        return transactionRepository.save(entity);
+        TransactionEntity saved = transactionRepository.save(entity);
+        log.info("Recorded a {}: transaction {}", entity.getTransactionType(), entity.getId());
+        return saved;
     }
 
     public List<TransactionEntity> testTransactionsForCorporateActions(String email, String stockCode, BrokerName brokerName, LocalDate recordDate) {

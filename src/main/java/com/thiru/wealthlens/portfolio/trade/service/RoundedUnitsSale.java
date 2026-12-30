@@ -51,7 +51,7 @@ public class RoundedUnitsSale {
         if (held > 0 && excess > 0 && excess <= rounding + ROUNDING_SLACK) {
             request.setQuantity(held);
             request.setPrice(written * request.getPrice() / held);
-            log.info("Row {}: sale of {} units written, {} held; within rounding, every unit held is sold", fileRow, written, held);
+            log.info("Row {}: the sale is of more units than are held, within rounding; every unit held is sold", fileRow);
         }
     }
 }

@@ -103,7 +103,7 @@ public class HoldingRebuild {
         if (historicalCorrection) {
             recordCorrections(email, family, familyLots, familyRows);
         }
-        log.info("Rebuilt holding {} at {}: {} differences replaced", key.stockCode(), key.brokerName(), family.differences().size());
+        log.info("Rebuilt a holding: {} differences replaced", family.differences().size());
         return new HoldingRebuildResult(HoldingRebuildStatus.REBUILT, null, family.differences(), stored, after, List.of());
     }
 

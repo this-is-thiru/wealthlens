@@ -178,6 +178,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(refusal(anotherYear).get("reason").asString()).isEqualTo("COPY_FROM_ELSEWHERE");
         assertThat(anotherAccount.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(anotherAccount.getBody()).contains("This account holds no such profile");
+        assertThat(refusal(anotherAccount).get("reason").asString()).isEqualTo("NO_SUCH_DRAFT");
         assertThat(drafts.findAll()).hasSize(1);
     }
 
@@ -1002,7 +1003,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(beyond.getBody()).contains("/evidence/chapterViii/donations/0 must be from nil to what entry 0 states");
         assertThat(refusal(beyond).get("reason").asString()).isEqualTo("PROOF_BEYOND_CLAIM");
         assertThat(refusal(beyond).at("/mostAmount/amountInRupees").decimalValue()).isEqualByComparingTo("10000");
-        assertThat(logged).singleElement().asString().contains("/evidence/chapterViii/donations/0").doesNotContain("12000", "10000");
+        assertThat(logged).singleElement().asString().isEqualTo("WARN DraftEntryRefusal PROOF_BEYOND_CLAIM");
     }
 
     @Test

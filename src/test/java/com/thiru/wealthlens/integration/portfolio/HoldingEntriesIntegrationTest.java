@@ -28,7 +28,10 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -41,6 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Every way shares come in, read back through every reader of a holding's history (W-540q11). It loops over the accepted reasons,
  * so a reason added later fails here until each reader says what it means.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
 
     private static final String OWNER = "holding-entries@example.com";
@@ -178,6 +182,37 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
         assertThat(days.valueStream().map(day -> day.get("date").asString())).containsExactly("2025-01-10", "2025-03-10");
         assertMoney(1000.0, days.get(0).get("boughtRupees").asDouble());
         assertMoney(440.0, days.get(1).get("soldRupees").asDouble());
+    }
+
+    @Test
+    void entries_whenRecordedAndRemoved_areLoggedWithoutTheirStockQuantityOrPrice(CapturedOutput output) {
+        // Given — a buy, a later sale, then an earlier buy that rebuilds the holding (W-895)
+        trade("BOUGHT", "BUY", 791919, 6271.25, "2025-01-10");
+        trade("BOUGHT", "SELL", 791918, 6271.25, "2025-01-20");
+        trade("BOUGHT", "BUY", 791919, 6271.25, "2025-01-05");
+
+        // When — shares moved to another broker and back, given to another person and taken back, and allotted
+        Map<String, Object> shares = Map.of("assetType", "EQUITY", "stockCode", "BOUGHT", "stockName", "Bought Ltd",
+                "isin", isinFor("BOUGHT"), "quantity", 791917.0);
+        Map<String, Object> move = new HashMap<>(shares);
+        move.putAll(Map.of("fromBroker", "ZERODHA", "toBroker", "UPSTOX", "transferDate", "2025-02-01"));
+        String moved = post(PORTFOLIO + "/custody-transfers", move).get("id").asString();
+        post(PORTFOLIO + "/custody-transfers/" + moved + "/void", Map.of());
+        Map<String, Object> gift = new HashMap<>(shares);
+        gift.putAll(Map.of("brokerName", "ZERODHA", "direction", "DEBIT", "reasonCode", "GIFT", "movementDate", "2025-02-01",
+                "counterpartyHolderId", holderId(OWNER, "Ravi")));
+        String given = post(PORTFOLIO + "/movements", gift).get("id").asString();
+        post(PORTFOLIO + "/movements/" + given + "/void", Map.of());
+        Map<String, Object> credit = new HashMap<>(shares);
+        credit.putAll(Map.of("brokerName", "ZERODHA", "direction", "CREDIT", "reasonCode", "IPO_CREDIT", "movementDate", "2025-02-01",
+                "unitCost", 6271.25));
+        String allotted = post(PORTFOLIO + "/movements", credit).get("id").asString();
+
+        // Then — each is in the log by its kind and id
+        assertThat(output.getAll()).contains("Recorded a BUY: transaction ", "Recorded a SELL: transaction ", "Late trade: rebuilding",
+                "Recorded holding correction ", "Recorded custody transfer " + moved, "Recorded a GIFT gift: movement " + given,
+                "Voided a GIFT gift: movement " + given, "Recorded a IPO_CREDIT movement: " + allotted)
+                .doesNotContain("BOUGHT", "Bought Ltd", "791919", "791918", "791917", "6271.25");
     }
 
     @Test

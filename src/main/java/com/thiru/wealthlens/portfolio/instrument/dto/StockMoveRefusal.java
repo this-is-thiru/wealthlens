@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.instrument.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -12,7 +13,7 @@ import java.util.List;
  * @param taxYears the years both have, where years are the reason
  * @param days the days both have, where days are the reason
  */
-public record StockMoveRefusal(Reason reason, String stockCode, String toStockCode, List<String> taxYears, List<LocalDate> days) {
+public record StockMoveRefusal(Reason reason, String stockCode, String toStockCode, List<String> taxYears, List<LocalDate> days) implements RefusalFacts {
 
     /** What stands in the way. */
     public enum Reason {

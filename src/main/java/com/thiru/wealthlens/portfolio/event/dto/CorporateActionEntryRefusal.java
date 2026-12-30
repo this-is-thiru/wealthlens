@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.event.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Optional;
 
 /**
@@ -10,7 +11,7 @@ import java.util.Optional;
  * @param field the field at fault, by its path in the request, or in the leg where {@code leg} names one
  * @param leg the place in {@code legs}, counted from 0, where one leg is at fault
  */
-public record CorporateActionEntryRefusal(Reason reason, String field, Optional<Integer> leg) {
+public record CorporateActionEntryRefusal(Reason reason, String field, Optional<Integer> leg) implements RefusalFacts {
 
     /** What is wrong with the field. */
     public enum Reason {

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.shared.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.List;
 import java.util.Optional;
 
@@ -10,7 +11,7 @@ import java.util.Optional;
  * @param field the parameter or the filter's field to correct; empty where the reason is not one field's
  * @param accepted the values the field takes, where it takes only some; else empty
  */
-public record FilterRefusal(Reason reason, Optional<String> field, List<String> accepted) {
+public record FilterRefusal(Reason reason, Optional<String> field, List<String> accepted) implements RefusalFacts {
 
     /** What does not fit. */
     public enum Reason {

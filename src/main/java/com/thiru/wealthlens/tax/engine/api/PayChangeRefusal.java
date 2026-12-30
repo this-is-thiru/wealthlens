@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.engine.api;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import java.util.Optional;
 
@@ -10,7 +11,7 @@ import java.util.Optional;
  * @param code the component, employer's fund or provident fund term in the way; empty where none is
  * @param cashAsEntered what the pay as entered leaves in cash after tax, where that is already below the least asked for
  */
-public record PayChangeRefusal(Reason reason, Optional<String> code, Optional<Money> cashAsEntered) {
+public record PayChangeRefusal(Reason reason, Optional<String> code, Optional<Money> cashAsEntered) implements RefusalFacts {
 
     /** What does not fit. */
     public enum Reason {

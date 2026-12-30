@@ -1,13 +1,14 @@
 package com.thiru.wealthlens.portfolio.calculator.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 
 /**
  * Why a SIP cannot be worked out, beside the sentence (W-878).
  *
  * @param field the field of the request that is missing, or the one no answer was found for
  */
-public record SIPRefusal(Reason reason, String field) {
+public record SIPRefusal(Reason reason, String field) implements RefusalFacts {
 
     /** What does not fit. */
     public enum Reason {

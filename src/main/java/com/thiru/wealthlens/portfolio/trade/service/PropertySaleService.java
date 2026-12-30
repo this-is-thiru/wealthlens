@@ -85,7 +85,7 @@ public class PropertySaleService {
                     + " and sold on " + row.getSellDate() + " is already recorded");
         }
         tradeOutcomeRepository.save(row);
-        log.info("Recorded a property sale for {} sold on {}", userMail.getEmail(), row.getSellDate());
+        log.info("Recorded a property sale: {}", row.getId());
         return "Property sale recorded: " + row.getStockCode();
     }
 
@@ -115,7 +115,7 @@ public class PropertySaleService {
                 .findByIdAndEmailAndAssetType(id, userMail.getEmail(), AssetType.LAND_OR_BUILDING)
                 .orElseThrow(() -> PropertySaleRefusal.of(PropertySaleRefusalReason.NOT_ON_FILE, "No property sale " + id + " of yours"));
         tradeOutcomeRepository.delete(row);
-        log.info("Removed a property sale for {} sold on {}", userMail.getEmail(), row.getSellDate());
+        log.info("Removed a property sale: {}", row.getId());
         return "Property sale removed: " + row.getStockCode();
     }
 

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.charges.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Optional;
 
 /**
@@ -9,7 +10,7 @@ import java.util.Optional;
  * @param field the field of the trade at fault, or of the purchase where {@code lot} names one
  * @param lot the purchase at fault, by its place in {@code lots} counted from 0; empty where none is
  */
-public record FeeCalculationRefusal(Reason reason, String field, Optional<Integer> lot) {
+public record FeeCalculationRefusal(Reason reason, String field, Optional<Integer> lot) implements RefusalFacts {
 
     /** What does not fit. */
     public enum Reason {

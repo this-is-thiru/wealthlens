@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.identity.privacy;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -11,7 +12,7 @@ import java.util.Optional;
  * @param at the time, UTC, that stands in the way: when the step was recorded, or when the Board's report is due now
  * @param emails the addresses named that the breach does not affect
  */
-public record PrivacyRefusal(Reason reason, Optional<LocalDateTime> at, List<String> emails) {
+public record PrivacyRefusal(Reason reason, Optional<LocalDateTime> at, List<String> emails) implements RefusalFacts {
 
     public enum Reason {
         NO_SUCH_GRIEVANCE,

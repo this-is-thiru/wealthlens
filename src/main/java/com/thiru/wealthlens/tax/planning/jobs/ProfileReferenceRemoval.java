@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.tax.planning.jobs;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.planning.profile.BankAccount;
 import com.thiru.wealthlens.tax.planning.profile.BankAccountRepository;
 import com.thiru.wealthlens.tax.planning.profile.Employer;
@@ -11,6 +10,7 @@ import com.thiru.wealthlens.tax.planning.profile.Landlord;
 import com.thiru.wealthlens.tax.planning.profile.LandlordRepository;
 import com.thiru.wealthlens.tax.planning.profile.Lender;
 import com.thiru.wealthlens.tax.planning.profile.LenderRepository;
+import com.thiru.wealthlens.tax.planning.profile.ProfileRefusal;
 import com.thiru.wealthlens.tax.planning.profile.TaxProfileService;
 import com.thiru.wealthlens.tax.planning.workspace.DraftReferences;
 import java.util.function.Function;
@@ -70,6 +70,6 @@ public class ProfileReferenceRemoval {
     private <T> T held(String email, String profileId, String id, JpaRepository<T, String> records, Function<T, String> profileOf) {
         taxProfileService.owned(email, profileId);
         return records.findById(id).filter(record -> profileId.equals(profileOf.apply(record)))
-                .orElseThrow(() -> new BadRequestException("This profile holds no such record"));
+                .orElseThrow(ProfileRefusal::noSuchRecord);
     }
 }

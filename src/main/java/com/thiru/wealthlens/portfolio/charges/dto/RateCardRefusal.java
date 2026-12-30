@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.charges.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,7 +12,7 @@ import java.util.Optional;
  * @param problems every problem of an invalid card, else empty
  * @param clashes the cards of one scope whose days collide, when that is the reason, else empty
  */
-public record RateCardRefusal(Reason reason, Optional<String> code, List<RateCardProblem> problems, List<RateCardClash> clashes) {
+public record RateCardRefusal(Reason reason, Optional<String> code, List<RateCardProblem> problems, List<RateCardClash> clashes) implements RefusalFacts {
 
     /** What stands in the way. */
     public enum Reason {

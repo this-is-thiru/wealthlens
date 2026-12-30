@@ -2,11 +2,12 @@ package com.thiru.wealthlens.portfolio.holding.dto;
 
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.time.LocalDate;
 import java.util.Optional;
 
 /** Why one broker's data of a person is not cleared, as facts beside the sentence (W-827). */
-public record BrokerResetRefusal(Reason reason, Optional<Transfer> transfer) {
+public record BrokerResetRefusal(Reason reason, Optional<Transfer> transfer) implements RefusalFacts {
 
     public enum Reason {
         /** The name typed to confirm is not the person's, exactly as written. */

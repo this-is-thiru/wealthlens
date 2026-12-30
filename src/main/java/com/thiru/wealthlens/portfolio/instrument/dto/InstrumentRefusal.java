@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.instrument.dto;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -13,7 +14,7 @@ import java.util.Optional;
  * @param maturityOnFile the day the stock matures, where another was named (W-887)
  */
 public record InstrumentRefusal(Reason reason, String stockCode, Optional<String> isinOnFile, Optional<AssetType> assetTypeOnFile,
-        Optional<LocalDate> maturityOnFile) {
+        Optional<LocalDate> maturityOnFile) implements RefusalFacts {
 
     /** What does not agree. */
     public enum Reason {

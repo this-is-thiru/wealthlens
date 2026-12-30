@@ -23,6 +23,7 @@ import org.slf4j.MDC;
 import org.springframework.core.MethodParameter;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
@@ -521,6 +522,29 @@ class ControllerAdviserTest {
             // Then
             assertThat(logs.messages()).hasSize(4).noneMatch(line -> line.contains("hunter2")).contains("WARN Field 'code' must be longer",
                     "WARN Field 'price' must be a number", "WARN Parameter 'dryRun' must be true or false");
+        }
+    }
+
+    private enum ShortReason {
+        NOT_ENOUGH_SHARES
+    }
+
+    private record ShortSaleRefusal(ShortReason reason, double held) implements RefusalFacts {
+    }
+
+    @Test
+    void explainedRefusal_whenLogged_isItsCodeWithoutTheSentence() {
+        // Given — W-896: a refusal that has a code was logged by its sentence, which quotes the caller's own figures
+        ExplainedRefusalException refused = new ExplainedRefusalException("Selling 4321 of ACME but only 1234 are held",
+                new ShortSaleRefusal(ShortReason.NOT_ENOUGH_SHARES, 1234));
+        try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
+            // When
+            ProblemDetail answered = new ControllerAdviser().handleExplainedRefusal(refused, new MockHttpServletRequest("POST", "/trade")).getBody();
+
+            // Then — the caller still gets the sentence and the facts
+            assertThat(logs.messages()).containsExactly("WARN ShortSaleRefusal NOT_ENOUGH_SHARES");
+            assertThat(answered.getDetail()).isEqualTo("Selling 4321 of ACME but only 1234 are held");
+            assertThat(answered.getProperties()).containsEntry("refusal", refused.getFacts());
         }
     }
 

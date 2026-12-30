@@ -190,6 +190,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(JSON.readTree(refused.getBody()).at("/detail").asString())
                 .isEqualTo("The draft has no employment gone");
+        assertThat(JSON.readTree(refused.getBody()).at("/refusal/reason").asString()).isEqualTo("NO_SUCH_EMPLOYMENT");
     }
 
     /**

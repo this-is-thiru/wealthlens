@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.MissingSaleFact;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -14,7 +15,7 @@ import java.util.Optional;
  * @param tradedOn the day of that trade
  * @param transactionId that trade, where one alone stands in the way and its row names it
  */
-public record ComputationRefusal(Reason reason, Optional<String> stockCode, Optional<LocalDate> tradedOn, Optional<String> transactionId) {
+public record ComputationRefusal(Reason reason, Optional<String> stockCode, Optional<LocalDate> tradedOn, Optional<String> transactionId) implements RefusalFacts {
 
     /** What is missing or does not fit. The first four are a sale's {@link MissingSaleFact}. */
     public enum Reason {

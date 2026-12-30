@@ -52,8 +52,8 @@ public class SlabChargeCalculator implements ChargeCalculator {
                 .orElse(null);
 
         if (band == null) {
-            log.warn("Slab charge rule {} has no band covering {} on {}; not priced",
-                    rule.getCode(), bandValue, rule.effectiveSlabBandBasis());
+            log.warn("Slab charge rule {} has no band covering the {} of transaction {}; not priced",
+                    rule.getCode(), rule.effectiveSlabBandBasis(), context.transactionId());
             accumulator.notPriced(rule.getCode());
             return BigDecimal.ZERO;
         }

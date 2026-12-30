@@ -15,7 +15,9 @@ import com.thiru.wealthlens.portfolio.event.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
@@ -31,6 +33,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -95,7 +98,8 @@ class LateTradeRebuildTest {
         assertThatThrownBy(() -> lateTradeRebuild.rebuildIfLate(UserMail.from(EMAIL), trade("2024-03-01")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Gift movement debit-1")
-                .hasMessageContaining("holds 2.0");
+                .hasMessageContaining("holds 2.0")
+                .extracting("facts").isEqualTo(new EntryRefusal(EntryRefusalReason.SHARES_GIVEN_OR_MOVED, List.of(), List.of()));
     }
 
     @Test
@@ -218,7 +222,9 @@ class LateTradeRebuildTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("INFY's STOCK_SPLIT with record date 2024-02-01 is already applied")
                 .hasMessageContaining("the holding holds a trade of the removed V1 flow")
-                .hasMessageContaining("a trade on 2024-01-15 recorded now would miss it");
+                .hasMessageContaining("a trade on 2024-01-15 recorded now would miss it")
+                .extracting("facts").isEqualTo(new EntryRefusal(EntryRefusalReason.RECORDED_IN_FIRST_FLOW, List.of(),
+                        List.of(new EntryRefusal.AppliedEvent(CorporateActionType.STOCK_SPLIT, Optional.of(LocalDate.of(2024, 2, 1))))));
     }
 
     @Test

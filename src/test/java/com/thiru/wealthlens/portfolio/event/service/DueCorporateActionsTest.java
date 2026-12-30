@@ -11,6 +11,8 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionSkipReason;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.event.repository.CorporateActionRepository;
+import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentRefusal;
 import com.thiru.wealthlens.portfolio.trade.dto.CorporateActionsDue;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeRefusal;
@@ -59,5 +61,9 @@ class DueCorporateActionsTest {
                 InstrumentRefusal.of(reason, "INFY", "not as on file")).name()).isEqualTo(reason.name()));
         assertThat(TradeRefusal.reasonOf(CorporateActionApplyRefusal.ofEvent(CorporateActionApplyRefusal.Reason.ALLOTMENT_DATE_MISSING,
                 split, "no allotment date"))).isEqualTo(TradeRefusalReason.CORPORATE_ACTION_NOT_APPLIED);
+        assertThat(TradeRefusal.reasonOf(EntryRefusal.of(EntryRefusalReason.SHARES_GIVEN_OR_MOVED, "given away since")))
+                .isEqualTo(TradeRefusalReason.HOLDING_NOT_REBUILT);
+        assertThat(TradeRefusal.reasonOf(EntryRefusal.of(EntryRefusalReason.CORPORATE_ACTION_DUE, "a split is due")))
+                .isEqualTo(TradeRefusalReason.OTHER);
     }
 }

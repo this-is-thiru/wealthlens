@@ -97,9 +97,8 @@ public class ChargeSimulationService {
         ChargeContext context = singleBrokerTrade(email, request);
         ChargeComputation computation = chargeEngine.compute(context);
 
-        log.debug("Simulated {} {} on {} for {}: {} charged across {} lines",
-                request.getEvent(), request.getStockCode(), request.getTransactionDate(),
-                request.getBrokerName(), computation.total(), computation.lines().size());
+        log.debug("Simulated a {} for {}: {} lines, resolution {}", request.getEvent(), request.getBrokerName(),
+                computation.lines().size(), computation.resolution());
 
         return ChargeBreakdownResponse.from(computation);
     }

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.holding.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.time.LocalDate;
 
 /**
@@ -8,7 +9,7 @@ import java.time.LocalDate;
  *
  * @param day the statement's day, or the import start's where that is the reason
  */
-public record OpeningRefusal(Reason reason, LocalDate day) {
+public record OpeningRefusal(Reason reason, LocalDate day) implements RefusalFacts {
 
     public enum Reason {
         /** Only a statement of today can open positions. */

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.instrument.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Optional;
 
 /**
@@ -8,7 +9,7 @@ import java.util.Optional;
  *
  * @param row the row as a spreadsheet numbers it, where one row is the cause
  */
-public record InstrumentListRefusal(Reason reason, String fileName, Optional<Integer> row) {
+public record InstrumentListRefusal(Reason reason, String fileName, Optional<Integer> row) implements RefusalFacts {
 
     /** What is wrong with the file. */
     public enum Reason {

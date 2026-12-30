@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.math.BigDecimal;
 import java.util.Optional;
 
@@ -14,7 +15,7 @@ import java.util.Optional;
  * @param recordedRupees what they must add up to, where that is the reason; else empty
  */
 public record ChargesByCodeRefusal(Reason reason, Optional<TransactionType> side, Optional<String> chargeCode, Optional<BigDecimal> enteredRupees,
-        Optional<BigDecimal> recordedRupees) {
+        Optional<BigDecimal> recordedRupees) implements RefusalFacts {
 
     /** What does not fit. */
     public enum Reason {

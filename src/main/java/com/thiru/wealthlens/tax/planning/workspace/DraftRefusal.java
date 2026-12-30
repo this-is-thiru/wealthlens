@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.workspace;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import java.util.List;
 import java.util.Optional;
@@ -13,7 +14,7 @@ import java.util.Optional;
  *     for the other reasons
  * @param regimesOffered the regimes the year offers, where the one asked for is not among them
  */
-public record DraftRefusal(Reason reason, Optional<Integer> revision, List<String> regimesOffered) {
+public record DraftRefusal(Reason reason, Optional<Integer> revision, List<String> regimesOffered) implements RefusalFacts {
 
     /** What stands in the way. */
     public enum Reason {
@@ -40,7 +41,9 @@ public record DraftRefusal(Reason reason, Optional<Integer> revision, List<Strin
         REGIME_BEFORE_ACTING,
         REGIME_MISSING,
         /** Nothing to compare the draft with: none of the year's papers is confirmed. */
-        NO_PAPER_CONFIRMED
+        NO_PAPER_CONFIRMED,
+        /** There is none with this receipt, or it is another account's; which is not said (W-898). */
+        NO_SUCH_COMPUTATION
     }
 
     /** A refusal the reason says whole. */

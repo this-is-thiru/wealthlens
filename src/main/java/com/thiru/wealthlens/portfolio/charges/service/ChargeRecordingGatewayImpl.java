@@ -60,9 +60,8 @@ public class ChargeRecordingGatewayImpl implements ChargeRecordingGateway {
 
         try {
             ChargeComputation computation = userChargeService.computeAndRecord(toContext(userMail, profitLossContext, event));
-            log.debug("Recorded the charges of {} {} on {}: {} across {} lines, resolution {}",
-                    event, profitLossContext.stockCode(), profitLossContext.date(),
-                    computation.total(), computation.lines().size(), computation.resolution());
+            log.debug("Recorded the charges of transaction {}: {} lines, resolution {}",
+                    profitLossContext.transactionId(), computation.lines().size(), computation.resolution());
             return Optional.of(computation);
         } catch (IllegalStateException | IllegalArgumentException e) {
             throw new IllegalStateException("Pricing transaction " + profitLossContext.transactionId() + " (" + event + " "

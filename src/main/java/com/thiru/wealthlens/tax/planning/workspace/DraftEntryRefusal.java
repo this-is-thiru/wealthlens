@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.workspace;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -16,7 +17,7 @@ import java.util.Optional;
  * @param mostAmount the most that can be proved, where an amount is
  */
 public record DraftEntryRefusal(Reason reason, String at, Optional<LocalDate> firstDay, Optional<LocalDate> lastDay,
-        Optional<Long> mostMonths, Optional<Money> mostAmount) {
+        Optional<Long> mostMonths, Optional<Money> mostAmount) implements RefusalFacts {
 
     /** What is wrong with the entry. */
     public enum Reason {

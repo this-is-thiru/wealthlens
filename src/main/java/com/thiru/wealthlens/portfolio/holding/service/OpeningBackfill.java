@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.trade.service.TradeCorporateActions;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -166,7 +167,7 @@ public class OpeningBackfill {
         return ids;
     }
 
-    private static Object factsOf(RuntimeException refused) {
+    private static RefusalFacts factsOf(RuntimeException refused) {
         return refused instanceof ExplainedRefusalException explained ? explained.getFacts() : OpeningRestRefusal.of(Reason.HISTORY_NOT_WORKED_OUT);
     }
 
@@ -259,9 +260,9 @@ public class OpeningBackfill {
     private static final class CheckpointRefusal extends IllegalArgumentException {
 
         private final List<String> ids;
-        private final transient Object facts;
+        private final transient RefusalFacts facts;
 
-        private CheckpointRefusal(List<String> ids, Object facts, String reason) {
+        private CheckpointRefusal(List<String> ids, RefusalFacts facts, String reason) {
             super(reason);
             this.ids = ids;
             this.facts = facts;

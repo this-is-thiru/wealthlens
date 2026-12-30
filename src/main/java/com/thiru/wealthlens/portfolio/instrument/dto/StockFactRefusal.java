@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.instrument.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -10,7 +11,7 @@ import java.util.Optional;
  * @param taxYear the year as it was written, for what a fund holds
  * @param valuedOn the day, for a value
  */
-public record StockFactRefusal(Reason reason, Optional<String> stockCode, Optional<String> taxYear, Optional<LocalDate> valuedOn) {
+public record StockFactRefusal(Reason reason, Optional<String> stockCode, Optional<String> taxYear, Optional<LocalDate> valuedOn) implements RefusalFacts {
 
     /** What is wrong. */
     public enum Reason {

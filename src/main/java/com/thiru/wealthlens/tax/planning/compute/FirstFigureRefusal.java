@@ -1,13 +1,14 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 
 /**
  * Why a first figure or its preview cannot be worked out, as facts beside the sentence (W-889).
  *
  * @param field the request's field to correct
  */
-public record FirstFigureRefusal(Reason reason, String field) {
+public record FirstFigureRefusal(Reason reason, String field) implements RefusalFacts {
 
     /** What the field lacks. */
     public enum Reason {

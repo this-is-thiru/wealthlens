@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.holding.service;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.holding.dto.OpeningCostRequest;
@@ -121,10 +122,10 @@ public class SecurityMovementService {
         }
         securityMovementRepository.save(movement);
 
-        lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
-        rebuildOrRefuse(userMail, key, movement.getMovementDate(), "Movement not recorded: ");
+        List<CorporateActionEntity> applied = lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
+        rebuildOrRefuse(userMail, key, movement.getMovementDate(), applied, "Movement not recorded: ");
         eventPublisher.publishEvent(new PendingTradeRelease.SharesArrived(key));
-        log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(), movement.getMovementDate());
+        log.info("Recorded a {} movement: {}", movement.getReasonCode(), movement.getId());
         return SecurityMovementResponse.from(movement, warnings);
     }
 
@@ -200,7 +201,7 @@ public class SecurityMovementService {
         if (movement.getReasonCode() == MovementReasonCode.OPENING_POSITION) {
             eventPublisher.publishEvent(new PendingTradeRelease.OpeningVoided(key));
         }
-        log.info("Voided a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(), movement.getMovementDate());
+        log.info("Voided a {} movement: {}", movement.getReasonCode(), movement.getId());
         return SecurityMovementResponse.from(movement);
     }
 
@@ -238,8 +239,7 @@ public class SecurityMovementService {
         for (HoldingKey receiverKey : receiverKeys) {
             requireRebuilt(userMail, receiverKey, debit.getMovementDate());
         }
-        log.info("Voided a {} gift of {} from {} to {}", debit.getReasonCode(), debit.getStockCode(),
-                debit.getAccountHolderId(), receiverKeys.getFirst().accountHolderId());
+        log.info("Voided a {} gift: movement {}", debit.getReasonCode(), debit.getId());
         return SecurityMovementResponse.from(movement);
     }
 
@@ -286,7 +286,7 @@ public class SecurityMovementService {
     }
 
     private void requireRebuilt(UserMail userMail, HoldingKey key, LocalDate movementDate) {
-        rebuildOrRefuse(userMail, key, movementDate, "Movement not voided: ");
+        rebuildOrRefuse(userMail, key, movementDate, List.of(), "Movement not voided: ");
     }
 
     /**
@@ -313,8 +313,8 @@ public class SecurityMovementService {
         opening.setUnitCost(cost.unitCost());
         opening.setTotalCost(cost.totalCost());
         securityMovementRepository.save(opening);
-        rebuildOrRefuse(userMail, key, opening.getMovementDate(), "Cost not recorded: ");
-        log.info("Recorded the cost of an opening position of {} at {}", opening.getStockCode(), opening.getMovementDate());
+        rebuildOrRefuse(userMail, key, opening.getMovementDate(), List.of(), "Cost not recorded: ");
+        log.info("Recorded the cost of an opening position: movement {}", opening.getId());
         return SecurityMovementResponse.from(opening);
     }
 
@@ -387,11 +387,10 @@ public class SecurityMovementService {
         holdingKeyLock.holdFor(key);
         refuseRepeat(email, holder.getId(), request, request.unitCost(), request.totalCost());
         securityMovementRepository.save(movement);
-        lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
-        rebuildOrRefuse(userMail, key, movement.getMovementDate(), "Movement not recorded: ");
+        List<CorporateActionEntity> applied = lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
+        rebuildOrRefuse(userMail, key, movement.getMovementDate(), applied, "Movement not recorded: ");
         eventPublisher.publishEvent(new PendingTradeRelease.SharesArrived(key));
-        log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(),
-                movement.getMovementDate());
+        log.info("Recorded a {} movement: {}", movement.getReasonCode(), movement.getId());
         return SecurityMovementResponse.from(movement);
     }
 
@@ -446,13 +445,12 @@ public class SecurityMovementService {
         }
         securityMovementRepository.save(debit);
         credits.forEach(securityMovementRepository::save);
-        lateTradeRebuild.namePerformedActionsAfter(userMail, giverKey, request.movementDate());
-        lateTradeRebuild.namePerformedActionsAfter(userMail, receiverKey, request.movementDate());
-        rebuildOrRefuse(userMail, giverKey, request.movementDate(), "Movement not recorded: ");
-        rebuildOrRefuse(userMail, receiverKey, request.movementDate(), "Movement not recorded: ");
+        List<CorporateActionEntity> giverActions = lateTradeRebuild.namePerformedActionsAfter(userMail, giverKey, request.movementDate());
+        List<CorporateActionEntity> receiverActions = lateTradeRebuild.namePerformedActionsAfter(userMail, receiverKey, request.movementDate());
+        rebuildOrRefuse(userMail, giverKey, request.movementDate(), giverActions, "Movement not recorded: ");
+        rebuildOrRefuse(userMail, receiverKey, request.movementDate(), receiverActions, "Movement not recorded: ");
         eventPublisher.publishEvent(new PendingTradeRelease.SharesArrived(receiverKey));
-        log.info("Recorded a {} gift of {} {} from {} to {}", reason, request.quantity(), request.stockCode(),
-                giver.getId(), receiver.getId());
+        log.info("Recorded a {} gift: movement {}", reason, debit.getId());
         return SecurityMovementResponse.from(request.direction() == MovementDirection.DEBIT ? debit : credits.getFirst());
     }
 
@@ -583,11 +581,11 @@ public class SecurityMovementService {
     }
 
     /** A movement can give a scheme's later sales other lots, so they are priced again before the rebuild reads their charges (W-625b). */
-    private void rebuildOrRefuse(UserMail userMail, HoldingKey key, LocalDate movementDate, String refused) {
+    private void rebuildOrRefuse(UserMail userMail, HoldingKey key, LocalDate movementDate, List<CorporateActionEntity> applied, String refused) {
         deliveryTradeCorrection.priceSchemeSalesFrom(userMail, key, movementDate);
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
-            throw EntryRefusal.of(result, refused + result.reason());
+            throw EntryRefusal.of(result, applied, refused + result.reason());
         }
     }
 

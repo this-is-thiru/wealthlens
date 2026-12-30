@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.event.dto;
 import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.event.entity.CorporateActionEntity;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Optional;
 
 /**
@@ -11,7 +12,7 @@ import java.util.Optional;
  *
  * @param event the event at fault; empty where the request itself is
  */
-public record CorporateActionApplyRefusal(Reason reason, Optional<Event> event) {
+public record CorporateActionApplyRefusal(Reason reason, Optional<Event> event) implements RefusalFacts {
 
     /** What stands in the way. */
     public enum Reason {

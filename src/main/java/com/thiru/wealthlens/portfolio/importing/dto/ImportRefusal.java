@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.importing.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -14,7 +15,7 @@ import java.util.Optional;
  * @param refusedStocks each stock, where every one was refused; else empty
  */
 public record ImportRefusal(Reason reason, Optional<Integer> row, Optional<String> stock, Optional<LocalDate> day,
-                            List<RefusedStock> refusedStocks) {
+                            List<RefusedStock> refusedStocks) implements RefusalFacts {
 
     public ImportRefusal {
         refusedStocks = List.copyOf(refusedStocks);

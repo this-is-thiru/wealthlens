@@ -1,9 +1,10 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.shared.exception.RefusalFacts;
 
 /** Why the history stated for an unlisted share was not taken, beside the sentence (W-857). */
-public record ShareEvidenceRefusal(Reason reason) {
+public record ShareEvidenceRefusal(Reason reason) implements RefusalFacts {
 
     /** What does not fit. */
     public enum Reason {
