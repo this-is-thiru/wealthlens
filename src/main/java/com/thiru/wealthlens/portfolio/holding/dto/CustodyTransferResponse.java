@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import lombok.With;
 
-/** One custody transfer as recorded (W-525a), with its source-to-destination lot links; never an entity. */
+/** One custody transfer as recorded (W-525a), with its source-to-destination lot links; never an entity. {@code accountHolderName} is the name its holder goes by now (W-929). */
 public record CustodyTransferResponse(
         String id,
         String accountHolderId,
@@ -34,7 +34,8 @@ public record CustodyTransferResponse(
         List<CustodyTransferLotResponse> lots,
         LocalDateTime voidedAt,
         String voidReason,
-        @With List<PendingTradeResponse> released) {
+        @With List<PendingTradeResponse> released,
+        @With String accountHolderName) {
 
     public CustodyTransferResponse {
         released = List.copyOf(released);
@@ -66,6 +67,6 @@ public record CustodyTransferResponse(
                 row.getAssetType(), row.getStockCode(), row.getStockName(), row.getIsin(), row.getQuantity(),
                 row.getTransferDate(), row.getDpCharge(), row.getNotes(), row.isVoided(),
                 row.getAuditMetadata() == null ? null : row.getAuditMetadata().getCreatedAt(), lots,
-                row.getVoidedAt(), row.getVoidReason(), List.of());
+                row.getVoidedAt(), row.getVoidReason(), List.of(), null);
     }
 }

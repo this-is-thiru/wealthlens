@@ -19,6 +19,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsGift;
@@ -49,6 +50,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -73,6 +75,8 @@ class CapitalGainsAdapterTest {
 
     @Mock
     private CapitalGainsSummaryService capitalGainsSummaryService;
+    @Mock
+    private InstrumentService instrumentService;
 
     @Mock
     private HeldTradeService heldTradeService;
@@ -145,6 +149,8 @@ class CapitalGainsAdapterTest {
                 "2025-2026", List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 100)), AS_OF, "trade_outcomes:ref",
                 Map.of(), List.of(), List.of(sale)));
 
+        when(instrumentService.namesOf(Set.of("FUND"))).thenReturn(Map.of("FUND", "Fund On File"));
+
         // When
         CapitalGainsAdapter.PortfolioGains gains = adapter.gainsFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR);
 
@@ -155,7 +161,7 @@ class CapitalGainsAdapterTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("FUND's shares are not registered")
                 .extracting(refused -> ((ExplainedRefusalException) refused).getFacts()).isEqualTo(new ComputationRefusal(
                         ComputationRefusal.Reason.FUND_SHARES_NOT_REGISTERED, Optional.of("FUND"), Optional.of(TRANSFERRED_ON),
-                        Optional.of("sale-1")));
+                        Optional.of("sale-1"), Optional.of("Fund On File")));
     }
 
     /** W-762: a sale of nothing at no cost joins no bucket, so its name must not be read as the next one's. */

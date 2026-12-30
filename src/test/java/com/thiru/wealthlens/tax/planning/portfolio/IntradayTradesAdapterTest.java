@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
@@ -20,6 +21,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -36,6 +38,8 @@ class IntradayTradesAdapterTest {
 
     @Mock
     private IntradayTradesService intradayTradesService;
+    @Mock
+    private InstrumentService instrumentService;
     @InjectMocks
     private IntradayTradesAdapter adapter;
 
@@ -63,12 +67,14 @@ class IntradayTradesAdapterTest {
     void tradesFor_whenMoreWasBoughtThanSold_refusesTheYearNamingTheDay() {
         // Given
         published(100, 60, SideCharges.NONE, SideCharges.NONE);
+        when(instrumentService.namesOf(Set.of("INFY"))).thenReturn(Map.of("INFY", "Infosys Limited"));
 
         // When / Then
         assertThatThrownBy(() -> adapter.tradesFor(EMAIL, HOLDER, TaxYearId.of(2026)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("INFY on 2026-06-10 at ZERODHA are not squared off: 100.0 bought, 60.0 sold")
                 .extracting(refused -> ((ExplainedRefusalException) refused).getFacts()).isEqualTo(new ComputationRefusal(
-                        ComputationRefusal.Reason.SAME_DAY_TRADES_NOT_MATCHED, Optional.of("INFY"), Optional.of(DAY), Optional.empty()));
+                        ComputationRefusal.Reason.SAME_DAY_TRADES_NOT_MATCHED, Optional.of("INFY"), Optional.of(DAY), Optional.empty(),
+                        Optional.of("Infosys Limited")));
     }
 }

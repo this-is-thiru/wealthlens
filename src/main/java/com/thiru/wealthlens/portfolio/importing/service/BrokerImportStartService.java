@@ -12,7 +12,9 @@ import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -54,8 +56,9 @@ public class BrokerImportStartService {
     /** Every start this user has set, one for each broker and holder. */
     @Transactional(readOnly = true)
     public List<BrokerImportStartResponse> starts(UserMail userMail) {
-        return brokerImportStartRepository.findByEmailOrderByBrokerNameAscAccountHolderIdAsc(userMail.getEmail()).stream()
-                .map(BrokerImportStartResponse::from).toList();
+        List<BrokerImportStartEntity> starts = brokerImportStartRepository.findByEmailOrderByBrokerNameAscAccountHolderIdAsc(userMail.getEmail());
+        Map<String, String> holders = accountHolders.names(starts.stream().map(BrokerImportStartEntity::getAccountHolderId).collect(Collectors.toSet()));
+        return starts.stream().map(start -> BrokerImportStartResponse.from(start, holders.get(start.getAccountHolderId()))).toList();
     }
 
     @Transactional(readOnly = true)

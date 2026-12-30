@@ -81,8 +81,8 @@ public class RecordedDaySetOff {
         }
         changed.forEach(change -> intradayTradeCorrection.apply(userMail, change.intraday(), request.transactionDate(),
                 change.logged().getId()));
-        return new SameDaySetOffResponse(matched, changed.stream()
-                .map(change -> TradeAmendmentResponse.from(change.logged(), change.intraday())).toList());
+        return new SameDaySetOffResponse(matched, tradeAmendmentService.named(changed.stream()
+                .map(change -> TradeAmendmentResponse.from(change.logged(), change.intraday())).toList()));
     }
 
     /** The day's live deliveries, earliest first. */

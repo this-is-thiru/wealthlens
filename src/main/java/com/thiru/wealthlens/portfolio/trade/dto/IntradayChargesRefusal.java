@@ -23,8 +23,13 @@ public record IntradayChargesRefusal(Reason reason, List<UnpricedTrade> trades) 
         CHARGES_NOT_COMPLETE
     }
 
-    /** A trade whose charges are not recorded, or not all of them. */
-    public record UnpricedTrade(String transactionId, String stockCode, LocalDate tradedOn, BrokerName brokerName, TransactionType side) {
+    /**
+     * A trade whose charges are not recorded, or not all of them.
+     *
+     * @param stockName the stock's name on file (W-930); null while it has none
+     */
+    public record UnpricedTrade(String transactionId, String stockCode, LocalDate tradedOn, BrokerName brokerName, TransactionType side,
+            String stockName) {
     }
 
     public static ExplainedRefusalException of(List<UnpricedTrade> trades, String message) {

@@ -81,7 +81,7 @@ public class ChargesByCodeEntry {
                 TJsonMapper.writeValueAsString(fieldsOf(rows)), request.reason());
         eventPublisher.publishEvent(new HoldingCorrected(sale.getEmail(), sale.getAccountHolderId(), logged.getId(),
                 List.of(FinancialYear.containing(sale.getTransactionDate()).label())));
-        return TradeAmendmentResponse.from(logged, sale);
+        return tradeAmendmentService.named(List.of(TradeAmendmentResponse.from(logged, sale))).getFirst();
     }
 
     /** The rows whose charge on the side has no breakdown; one entered here earlier may be entered again, to correct it. */

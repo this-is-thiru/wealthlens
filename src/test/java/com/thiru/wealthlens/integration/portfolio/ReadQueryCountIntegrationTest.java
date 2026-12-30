@@ -35,6 +35,7 @@ class ReadQueryCountIntegrationTest extends AbstractChargeAuditIntegrationTest {
             "/api/v1/me/portfolio/analytics/trade-activity", "/api/v1/me/charges/user-charges", "/api/v1/me/charges/user-charges/totals",
             "/api/v1/me/charges/user-charges/reconciliation",
             "/api/v1/admin/portfolio/users/" + EMAIL + "/holding-rebuild/differences");
+    private static final String PORTFOLIO = "/api/v1/me/portfolio";
     private static final int FEW = 2;
     private static final int ADDED = 15;
     private static final List<String> STOCKS = IntStream.range(0, FEW + 8).mapToObj(number -> "STOCK" + number).toList();
@@ -89,6 +90,39 @@ class ReadQueryCountIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
         // Then
         assertNoMoreQueries(few, many);
+    }
+
+    /** The people and stocks of a list are named together, whatever its length (W-929). */
+    @Test
+    void entryLists_whenManyMoreEntriesWereRecordedAndRemoved_askTheDatabaseNoMoreOften() {
+        // Given
+        List<String> lists = List.of(PORTFOLIO + "/movements", PORTFOLIO + "/holding-entries/removed", PORTFOLIO + "/transactions/amendments");
+        STOCKS.subList(0, FEW).forEach(this::allotAndRemoveABuy);
+        Map<String, Long> few = statementsOf(lists);
+        STOCKS.subList(FEW, STOCKS.size()).forEach(this::allotAndRemoveABuy);
+
+        // When
+        Map<String, Long> many = statementsOf(lists);
+
+        // Then
+        assertNoMoreQueries(few, many);
+    }
+
+    private void allotAndRemoveABuy(String stock) {
+        buy(stock, 0);
+        String trade = json(call(HttpMethod.GET, PORTFOLIO + "/holding-entries?stockCode=" + stock, generateToken(EMAIL), null))
+                .at("/content/0/id").asString();
+        ok(call(HttpMethod.POST, PORTFOLIO + "/transactions/" + trade + "/amendments", generateToken(EMAIL),
+                Map.of("kind", "VOID", "reason", "entered twice")));
+        ok(call(HttpMethod.POST, PORTFOLIO + "/movements", generateToken(EMAIL), Map.ofEntries(Map.entry("direction", "CREDIT"),
+                Map.entry("reasonCode", "IPO_CREDIT"), Map.entry("accountHolderId", ownHolderId(EMAIL)), Map.entry("brokerName", "ZERODHA"),
+                Map.entry("assetType", "EQUITY"), Map.entry("stockCode", stock), Map.entry("stockName", stock), Map.entry("isin", isinFor(stock)),
+                Map.entry("quantity", 1.0), Map.entry("unitCost", 100.0), Map.entry("movementDate", "2025-06-02"),
+                Map.entry("allotmentOrTransferDate", "2025-06-02"))));
+    }
+
+    private static void ok(ResponseEntity<String> answer) {
+        assertThat(answer.getStatusCode().is2xxSuccessful()).as(answer.getBody()).isTrue();
     }
 
     /** Every shipped card and profile is on file here, so a query for each would be many times this (W-688). */

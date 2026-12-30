@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrectionFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuild;
@@ -26,11 +27,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +57,7 @@ public class TradeAmendmentService {
     private final IntradayTradeCorrection intradayTradeCorrection;
     private final DeliveryTradeCorrection deliveryTradeCorrection;
     private final InstrumentService instrumentService;
+    private final AccountHolders accountHolders;
     private final Clock clock;
 
     public TradeAmendmentResponse amend(UserMail userMail, String transactionId, TradeAmendmentRequest request) {
@@ -94,7 +98,8 @@ public class TradeAmendmentService {
         if (intraday) {
             intradayTradeCorrection.apply(userMail, trade, tradedOnBefore, saved.getId());
         }
-        return TradeAmendmentResponse.of(saved, trade, CorrectionEffect.of(result, instrumentService.labelsOf(CorrectionEffect.stocksOf(result))));
+        return named(List.of(TradeAmendmentResponse.of(saved, trade,
+                CorrectionEffect.of(result, instrumentService.labelsOf(CorrectionEffect.stocksOf(result)))))).getFirst();
     }
 
     /** Adds one correction of {@code trade} to the log. */
@@ -117,7 +122,16 @@ public class TradeAmendmentService {
                 filter.accountHolderId(), pageable);
         Map<String, TransactionEntity> trades = transactionRepository.findAllById(page.stream().map(TradeAmendmentEntity::getTransactionId).toList())
                 .stream().collect(Collectors.toMap(TransactionEntity::getId, Function.identity()));
-        return page.map(row -> TradeAmendmentResponse.from(row, trades.get(row.getTransactionId())));
+        List<TradeAmendmentResponse> answers = page.getContent().stream()
+                .map(row -> TradeAmendmentResponse.from(row, trades.get(row.getTransactionId()))).toList();
+        return new PageImpl<>(named(answers), page.getPageable(), page.getTotalElements());
+    }
+
+    /** The answers with their holders' names, all read together (W-929). */
+    @Transactional(readOnly = true)
+    public List<TradeAmendmentResponse> named(List<TradeAmendmentResponse> amendments) {
+        Map<String, String> holders = accountHolders.names(amendments.stream().map(TradeAmendmentResponse::accountHolderId).collect(Collectors.toSet()));
+        return amendments.stream().map(amendment -> amendment.withAccountHolderName(holders.get(amendment.accountHolderId()))).toList();
     }
 
     /** Erases the user's amendment log, with the rest of their records (W-540k F1). */

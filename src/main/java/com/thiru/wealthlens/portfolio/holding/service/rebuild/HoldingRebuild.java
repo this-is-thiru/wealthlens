@@ -263,10 +263,18 @@ public class HoldingRebuild {
         return entity;
     }
 
-    private static HoldingRebuildResult refused(HoldingRebuildStatus status, String reason, FamilyReplay family, Figures stored) {
+    private HoldingRebuildResult refused(HoldingRebuildStatus status, String reason, FamilyReplay family, Figures stored) {
         // A holding that was not replayed at all has no replay to read them from
         List<ShortSale> shortSales = family.notReplayed().isPresent() ? List.of() : family.replayed().shortSales();
-        return new HoldingRebuildResult(status, reason, family.differences(), stored, stored, shortSales);
+        return new HoldingRebuildResult(status, reason, family.differences(), stored, stored, named(shortSales));
+    }
+
+    private List<ShortSale> named(List<ShortSale> sales) {
+        if (sales.isEmpty()) {
+            return sales;
+        }
+        Map<String, String> names = instrumentService.namesOf(sales.stream().map(ShortSale::stockCode).collect(Collectors.toSet()));
+        return sales.stream().map(sale -> sale.withStockName(names.get(sale.stockCode()))).toList();
     }
 
     private static Figures figures(List<AssetEntity> lots, List<TradeOutcomeEntity> rows) {

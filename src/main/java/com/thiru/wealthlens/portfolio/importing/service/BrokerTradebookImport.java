@@ -23,6 +23,7 @@ import com.thiru.wealthlens.portfolio.importing.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.importing.service.parser.BrokerTradebookRegistry;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.HeldTradeSource;
@@ -88,6 +89,7 @@ public class BrokerTradebookImport {
     private final TradeCollisionRetry tradeCollisionRetry;
     private final BrokerImportStartService brokerImportStartService;
     private final InstrumentAliasService instrumentAliasService;
+    private final InstrumentService instrumentService;
     private final HeldTradeService heldTradeService;
     private final AccountHolders accountHolders;
     private final BrokerTradebookRegistry brokerTradebookRegistry;
@@ -335,7 +337,7 @@ public class BrokerTradebookImport {
         }
         if (!refusals.isEmpty() && outcomes.getOrDefault(RowOutcome.RECORDED, 0) == 0
                 && outcomes.getOrDefault(RowOutcome.HELD, 0) == 0 && !creditOutcome.wroteRows()) {
-            throw ImportRefusal.everyStock(refusedStocks, String.join("\n", refusals));
+            throw ImportRefusal.everyStock(named(refusedStocks), String.join("\n", refusals));
         }
         if (!coverageCommitted) {
             Optional<String> move = tradeCollisionRetry.attempt(() -> template.execute(status -> {
@@ -351,7 +353,16 @@ public class BrokerTradebookImport {
                 .forEach(trade -> lines.add("Row " + trade.row() + ": the file names no exchange for this buyback; "
                         + trade.exchange() + " is recorded"));
         lines.addAll(refusals);
-        return new RecordSummary(String.join("\n", lines), heldKeys, outcomes, refusals, refusedStocks);
+        return new RecordSummary(String.join("\n", lines), heldKeys, outcomes, refusals, named(refusedStocks));
+    }
+
+    private List<RefusedStock> named(List<RefusedStock> stocks) {
+        if (stocks.isEmpty()) {
+            return stocks;
+        }
+        Map<String, String> names = instrumentService.namesOf(stocks.stream().map(RefusedStock::stockCode).filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        return stocks.stream().map(stock -> stock.withStockName(names.get(stock.stockCode()))).toList();
     }
 
     /** The stock and row the refusal names, or the group's first row where the group as a whole was refused. */

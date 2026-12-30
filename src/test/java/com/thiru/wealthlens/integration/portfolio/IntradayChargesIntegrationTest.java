@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -128,15 +129,17 @@ class IntradayChargesIntegrationTest extends AbstractChargeAuditIntegrationTest 
         intraday("SELL", 100, 1080, DAY);
         intraday("BUY", 100, 1000, "2026-08-03");
         intraday("SELL", 100, 1080, "2026-08-03");
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Infosys Limited' WHERE stock_code = 'INFY'");
 
         // When
         IntradayChargesRefusal refusal = (IntradayChargesRefusal) RefusalFacts.of(this::days);
 
         // Then
         assertThat(refusal.reason()).isEqualTo(IntradayChargesRefusal.Reason.CHARGES_NOT_COMPLETE);
-        assertThat(refusal.trades()).extracting(UnpricedTrade::stockCode, UnpricedTrade::tradedOn, UnpricedTrade::brokerName, UnpricedTrade::side)
-                .containsExactlyInAnyOrder(tuple("INFY", LocalDate.of(2026, 8, 3), BrokerName.ZERODHA, TransactionType.BUY),
-                        tuple("INFY", LocalDate.of(2026, 8, 3), BrokerName.ZERODHA, TransactionType.SELL));
+        assertThat(refusal.trades()).extracting(UnpricedTrade::stockCode, UnpricedTrade::tradedOn, UnpricedTrade::brokerName, UnpricedTrade::side,
+                        UnpricedTrade::stockName)
+                .containsExactlyInAnyOrder(tuple("INFY", LocalDate.of(2026, 8, 3), BrokerName.ZERODHA, TransactionType.BUY, "Infosys Limited"),
+                        tuple("INFY", LocalDate.of(2026, 8, 3), BrokerName.ZERODHA, TransactionType.SELL, "Infosys Limited"));
         assertThat(refusal.trades()).allSatisfy(trade -> assertThat(transactionRepository.findById(trade.transactionId())).isPresent());
     }
 

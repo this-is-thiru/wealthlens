@@ -15,9 +15,15 @@ import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import lombok.With;
 
-/** One security movement as recorded (W-540h1); never an entity. */
+/**
+ * One security movement as recorded (W-540h1); never an entity.
+ *
+ * @param accountHolderName the name the account holder goes by now (W-929)
+ * @param counterpartyHolderName the same for the other person of a gift between two holders; null for every other movement
+ */
 public record SecurityMovementResponse(String id, String accountHolderId, BrokerName brokerName, AssetType assetType,
         String stockCode, String stockName, String isin, MovementDirection direction, MovementReasonCode reasonCode,
         Integer depositoryCode, double quantity,
@@ -30,7 +36,7 @@ public record SecurityMovementResponse(String id, String accountHolderId, Broker
         AcquisitionDateBound acquisitionDateBound, AcquisitionMode acquisitionMode, OpeningSource openingSource,
         PreviousOwnerAcquisition previousOwnerAcquisition,
         List<String> warnings, LocalDateTime voidedAt, String voidReason,
-        @With List<PendingTradeResponse> released) {
+        @With List<PendingTradeResponse> released, @With String accountHolderName, @With String counterpartyHolderName) {
 
     public SecurityMovementResponse {
         released = List.copyOf(released);
@@ -47,6 +53,12 @@ public record SecurityMovementResponse(String id, String accountHolderId, Broker
                 row.getTotalCost(), row.getCharges(), row.getNotes(), row.isVoided(), row.getAuditMetadata().getCreatedAt(),
                 row.getAllotmentOrTransferDate(), row.getPreviousOwnerAcquisitionDate(), row.getCounterpartyHolderId(),
                 row.getAcquisitionDate(), row.getAcquisitionDateBound(), row.getAcquisitionMode(), row.getOpeningSource(),
-                row.getPreviousOwnerAcquisition(), warnings, row.getVoidedAt(), row.getVoidReason(), List.of());
+                row.getPreviousOwnerAcquisition(), warnings, row.getVoidedAt(), row.getVoidReason(), List.of(), null, null);
+    }
+
+    /** The same movement with the names of its people, read by id; an id not among them stays without a name. */
+    public SecurityMovementResponse named(Map<String, String> holders) {
+        return withAccountHolderName(holders.get(accountHolderId))
+                .withCounterpartyHolderName(counterpartyHolderId == null ? null : holders.get(counterpartyHolderId));
     }
 }

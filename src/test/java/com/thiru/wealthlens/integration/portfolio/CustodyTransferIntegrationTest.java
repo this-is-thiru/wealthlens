@@ -109,6 +109,7 @@ class CustodyTransferIntegrationTest extends AbstractIntegrationTest {
         String transferId = transfer.get("id").asString();
         assertThat(transfer.get("fromBroker").asString()).isEqualTo("ZERODHA");
         assertThat(transfer.get("toBroker").asString()).isEqualTo("UPSTOX");
+        assertThat(transfer.get("accountHolderName").asString()).isEqualTo("Self");
         assertThat(transfer.get("dpCharge").asDouble()).isEqualTo(15.0);
         JsonNode link = transfer.get("lots").get(0);
         String destinationId = link.get("destinationLotId").asString();
@@ -131,9 +132,11 @@ class CustodyTransferIntegrationTest extends AbstractIntegrationTest {
         JsonNode listed = JSON.readTree(call(OWNER, HttpMethod.GET, ROUTE + "?stockCode=ACME", null).getBody());
         assertThat(listed.size()).isEqualTo(1);
         assertThat(listed.get(0).get("id").asString()).isEqualTo(transferId);
+        assertThat(listed.get(0).get("accountHolderName").asString()).isEqualTo("Self");
         ResponseEntity<String> undone = call(OWNER, HttpMethod.DELETE, ROUTE + "/" + transferId, null);
         assertThat(undone.getStatusCode().value()).as(undone.getBody()).isEqualTo(200);
         assertThat(JSON.readTree(undone.getBody()).get("voided").asBoolean()).isTrue();
+        assertThat(JSON.readTree(undone.getBody()).get("accountHolderName").asString()).isEqualTo("Self");
         AssetEntity restored = portfolioRepository.findById(source.getId()).orElseThrow();
         assertThat(restored.getQuantity()).isEqualTo(10.0);
         assertThat(restored.getBrokerCharges()).isEqualTo(100.0);

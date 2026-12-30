@@ -140,6 +140,7 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
                 .expectStatus().isEqualTo(200);
         setStartFor("Holder Two", "2024-04-01");
         importCoveredFileFor("Holder Two", tradebook(), "2024-04-01", "2024-06-30").expectStatus().isEqualTo(200);
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Acme Ltd' WHERE stock_code = 'ACME'");
 
         // When
         DocumentContext all = JsonPath.parse(send(HttpRequest.newBuilder(URI.create(serverUrl
@@ -151,6 +152,8 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
         String first = "$[?(@.accountHolderId=='" + holderId(USER, HOLDER) + "')].coverage";
         String second = "$[?(@.accountHolderId=='" + holderId(USER, "Holder Two") + "')].coverage";
         assertThat(all.<List<Object>>read(first)).containsExactly(readCoverage().<Object>read("$"));
+        assertThat(all.<List<Object>>read("$[?(@.accountHolderId=='" + holderId(USER, "Holder Two") + "')].accountHolderName")).containsExactly("Holder Two");
+        assertThat(all.<List<Object>>read(first + ".blockingGaps[*].heldSales[*].stockName")).containsExactly("Acme Ltd");
         assertThat(all.<List<Object>>read(first + ".blockingGaps[*].heldSales[*].stockCode")).containsExactly("ACME");
         assertThat(all.<List<Object>>read(second + ".islands[*]")).containsExactly(coverageRange("2024-04-01", "2024-06-30"));
         assertThat(all.<List<Object>>read(second + ".blockingGaps[*]")).isEmpty();
