@@ -59,6 +59,17 @@ class TradeValidityTest {
                 refused(trade -> trade.setPrice(-1.0), TradeRefusalReason.PRICE_BELOW_NIL, "price"),
                 refused(trade -> trade.setStockCode("INFY "), TradeRefusalReason.STOCK_CODE_HAS_SPACES, "stockCode"),
                 refused(trade -> trade.setTransactionDate(LocalDate.of(2026, 12, 30)), TradeRefusalReason.DATED_IN_THE_FUTURE, "transactionDate"),
+                refused(trade -> trade.setQuantity(1_000_000_000_001.0), TradeRefusalReason.AMOUNT_TOO_LARGE, "quantity"),
+                refused(trade -> trade.setQuantity(Double.NaN), TradeRefusalReason.AMOUNT_TOO_LARGE, "quantity"),
+                refused(trade -> trade.setPrice(Double.POSITIVE_INFINITY), TradeRefusalReason.AMOUNT_TOO_LARGE, "price"),
+                refused(trade -> trade.setBrokerCharges(1e300), TradeRefusalReason.AMOUNT_TOO_LARGE, "brokerCharges"),
+                refused(trade -> trade.setMiscCharges(-1e300), TradeRefusalReason.AMOUNT_TOO_LARGE, "miscCharges"),
+                refused(trade -> trade.setTransactionDate(LocalDate.of(1899, 12, 31)), TradeRefusalReason.DATED_TOO_EARLY, "transactionDate"),
+                refused(trade -> trade.setMaturityDate(LocalDate.of(1, 1, 1)), TradeRefusalReason.DATED_TOO_EARLY, "maturityDate"),
+                refused(trade -> trade.setTimezoneId("Mars/Base"), TradeRefusalReason.TIME_ZONE_NOT_KNOWN, "timezoneId"),
+                refused(trade -> trade.setOrderId("1".repeat(201)), TradeRefusalReason.TEXT_TOO_LONG, "orderId"),
+                refused(trade -> trade.setStockName("x".repeat(1001)), TradeRefusalReason.TEXT_TOO_LONG, "stockName"),
+                refused(trade -> trade.setComment("x".repeat(1001)), TradeRefusalReason.TEXT_TOO_LONG, "comment"),
                 refused(trade -> trade.setAssetType(AssetType.LAND_OR_BUILDING), TradeRefusalReason.NOT_A_BROKER_TRADE, "assetType"),
                 refused(trade -> trade.setAssetType(null), TradeRefusalReason.FIELD_MISSING, "assetType"),
                 refused(trade -> trade.setAssetType(AssetType.GOLD_BOND), TradeRefusalReason.FIELD_MISSING, "maturityDate"),
@@ -104,6 +115,22 @@ class TradeValidityTest {
     void validate_whenEveryFieldFits_refusesNothing() {
         // When / Then
         assertThatCode(() -> validity().validate(USER, goodTrade())).doesNotThrowAnyException();
+    }
+
+    @Test
+    void validate_whenEveryFieldIsAtItsLimit_refusesNothing() {
+        // Given — a refund is a charge below nil, and a row of the template may leave its time zone out
+        AssetRequest trade = goodTrade();
+        trade.setQuantity(1_000_000_000_000.0);
+        trade.setPrice(1_000_000_000_000.0);
+        trade.setMiscCharges(-100);
+        trade.setTransactionDate(LocalDate.of(1900, 1, 1));
+        trade.setOrderId("1".repeat(200));
+        trade.setComment("x".repeat(1000));
+        trade.setTimezoneId(null);
+
+        // When / Then
+        assertThatCode(() -> validity().validate(USER, trade)).doesNotThrowAnyException();
     }
 
     private TradeValidity validity() {

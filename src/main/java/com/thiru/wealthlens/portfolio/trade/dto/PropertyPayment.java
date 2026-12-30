@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PaymentMode;
+import com.thiru.wealthlens.shared.dto.AmountLimit;
+import com.thiru.wealthlens.shared.dto.EntryDate;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
@@ -15,5 +17,5 @@ import org.springframework.modulith.NamedInterface;
  * @param mode how it was paid
  */
 @NamedInterface(name = "gains", propagate = false)
-public record PropertyPayment(@NotNull LocalDate paidOn, @Positive double rupees, @NotNull PaymentMode mode) {
+public record PropertyPayment(@NotNull @EntryDate LocalDate paidOn, @Positive @AmountLimit double rupees, @NotNull PaymentMode mode) {
 }

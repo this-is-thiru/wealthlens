@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.importing.dto;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.shared.exception.RefusalFacts;
 import java.util.Optional;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Why a broker's file could not be read, as facts beside the sentence (W-823).
@@ -14,6 +15,8 @@ import java.util.Optional;
 public record FileRefusal(Reason reason, Optional<String> sheet, Optional<Integer> row, Optional<String> column) implements RefusalFacts {
 
     public enum Reason {
+        /** The file holds nothing at all, not even a header (W-953). */
+        FILE_EMPTY,
         /** The file's type, sheets, title or header are not those the chosen broker writes. */
         NOT_THIS_BROKERS_FILE,
         /** The header has no trade or holding below it. */
@@ -27,6 +30,12 @@ public record FileRefusal(Reason reason, Optional<String> sheet, Optional<Intege
         EXCHANGE_NEEDED,
         /** An exchange was sent with a file whose rows name their own. */
         EXCHANGE_NOT_TAKEN
+    }
+
+    public static void requireContent(MultipartFile file) {
+        if (file.isEmpty()) {
+            throw of(Reason.FILE_EMPTY, "The file is empty; export it from the broker again");
+        }
     }
 
     public static ExplainedRefusalException of(Reason reason, String message) {

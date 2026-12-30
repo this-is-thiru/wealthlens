@@ -3,6 +3,9 @@ package com.thiru.wealthlens.portfolio.holding.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.shared.dto.AmountLimit;
+import com.thiru.wealthlens.shared.dto.EntryDate;
+import com.thiru.wealthlens.shared.dto.NoteLength;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,9 +24,9 @@ public record CustodyTransferRequest(
         @NotBlank String stockCode,
         String stockName,
         String isin,
-        @NotNull Double quantity,
-        @NotNull @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate transferDate,
-        Double dpCharge,
-        String notes,
+        @NotNull @AmountLimit Double quantity,
+        @NotNull @EntryDate @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate transferDate,
+        @AmountLimit Double dpCharge,
+        @NoteLength String notes,
         List<String> sourceLotIds) {
 }

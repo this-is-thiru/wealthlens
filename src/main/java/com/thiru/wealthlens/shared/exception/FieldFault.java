@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.shared.exception;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -27,6 +28,8 @@ public record FieldFault(String field, Reason reason, String needs, List<String>
         TOO_LARGE,
         TOO_MANY_DIGITS,
         TOO_LONG,
+        /** A date before the first one an entry may have (W-952). */
+        TOO_EARLY,
         /** The text holds a zero character, which no table can store (W-906). */
         ZERO_CHARACTER,
         /** The request takes no such field. */
@@ -69,6 +72,7 @@ public record FieldFault(String field, Reason reason, String needs, List<String>
             case "Max", "DecimalMax" -> Reason.TOO_LARGE;
             case "Digits" -> Reason.TOO_MANY_DIGITS;
             case "Size" -> Reason.TOO_LONG;
+            case "EntryDate" -> Reason.TOO_EARLY;
             case null, default -> Reason.NOT_VALID;
         };
     }
@@ -78,7 +82,7 @@ public record FieldFault(String field, Reason reason, String needs, List<String>
         if (type.isEnum()) {
             return "one of " + Arrays.toString(type.getEnumConstants());
         }
-        if (type == double.class || type == Double.class) {
+        if (type == double.class || type == Double.class || type == BigDecimal.class) {
             return "a number";
         }
         if (type == int.class || type == Integer.class) {

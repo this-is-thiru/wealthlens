@@ -61,6 +61,9 @@ public class AssetRequestParserImpl implements ExcelParser {
                     inputRecords.getRecords().add(inputRecord);
                 }
             }
+            if (inputRecords.getHeaders() == null && excelWorkbook.getSheet(quarter) == null) {
+                throw SheetRefusal.of(Reason.QUARTER_SHEET_MISSING, "The workbook has no sheet for " + quarter + "; fill in the template's own sheets");
+            }
             log.info("Read {} rows of a template's {} sheet", inputRecords.getRecords().size(), quarter);
 
             return inputRecords;
