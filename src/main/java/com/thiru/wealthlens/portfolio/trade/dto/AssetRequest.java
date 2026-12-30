@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.trade.entity.TransactionEntity;
+import com.thiru.wealthlens.shared.dto.NameLength;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
@@ -48,6 +49,7 @@ public class AssetRequest {
      * genuinely identical trades submitted seconds apart both be accepted, which the fingerprint
      * fallback cannot distinguish from a retry.
      */
+    @NameLength
     private String idempotencyKey;
     private String email;
     private String stockCode;

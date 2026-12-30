@@ -22,7 +22,7 @@ public record CustodyTransferRequest(
         @NotNull BrokerName toBroker,
         @NotNull AssetType assetType,
         @NotBlank String stockCode,
-        String stockName,
+        @NoteLength String stockName,
         String isin,
         @NotNull @AmountLimit Double quantity,
         @NotNull @EntryDate @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate transferDate,

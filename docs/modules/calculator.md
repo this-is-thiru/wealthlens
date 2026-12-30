@@ -104,6 +104,7 @@ decimals.
 
 **`ChitMonthlyRequest`** (`portfolio/calculator/chit/ChitMonthlyRequest.java`) — a single full-ticket monthly INR chit:
 - `grossAmount` (the full-ticket prize basis) and `defaultMonthlyAmount`, each above 0 (`@DecimalMin("0.01")`), in rupees exact to paise.
+  Every amount has at most 11 digits before the point and 2 after it, and every day is 1900-01-01 or later, refused naming the field (W-955).
 - The length is `instalmentCount`, or `durationYears` plus `durationMonths`; both, if given, must agree (`ChitMonthlyCalculator.java`).
 - `firstInstalmentDate` anchors the monthly dates; a day the month lacks is that month's last day and the anchor day returns after
   (`ChitMonthlyCalculator.monthlyDates`).

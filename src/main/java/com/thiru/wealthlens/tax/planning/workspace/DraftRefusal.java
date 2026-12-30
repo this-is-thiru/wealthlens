@@ -37,6 +37,8 @@ public record DraftRefusal(Reason reason, Optional<Integer> revision, List<Strin
         NO_SUCH_DRAFT,
         LABEL_MISSING,
         STATUS_MISSING,
+        /** The save does not say which revision it was made against. */
+        REVISION_MISSING,
         /** A regime is elected only when acting on the draft. */
         REGIME_BEFORE_ACTING,
         REGIME_MISSING,

@@ -271,6 +271,7 @@ class ProfitAndLossGapAuditIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(400);
         assertThat(JSON.readTree(response.getBody()).get("detail").asString())
-                .isEqualTo("currentPrices names TCS more than once; give one price per stock");
+                .isEqualTo("Field 'currentPrices' names TCS more than once; give one price per stock");
+        assertThat(JSON.readTree(response.getBody()).at("/refusal/fields/0/field").asString()).isEqualTo("currentPrices");
     }
 }

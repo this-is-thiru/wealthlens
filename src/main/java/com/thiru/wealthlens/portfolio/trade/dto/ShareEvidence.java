@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.portfolio.trade.dto;
 
 import com.thiru.wealthlens.portfolio.trade.dto.ShareEvidenceRefusal.Reason;
+import com.thiru.wealthlens.shared.dto.AmountLimit;
+import com.thiru.wealthlens.shared.dto.EntryDate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,8 +20,8 @@ public record ShareEvidence(@Valid Offer offer, @Valid AcquisitionHistory acquis
     }
 
     /** The value is the prescribed transfer-date value evidenced by the seller, in rupees per share. */
-    public record Offer(@NotNull LocalDate transferredOn, @NotNull LocalDate listedOn, @NotBlank String listingExchange,
-                        @NotNull LocalDate valuedOn, @NotNull @Positive BigDecimal valuePerUnitRupees) {
+    public record Offer(@NotNull @EntryDate LocalDate transferredOn, @NotNull @EntryDate LocalDate listedOn, @NotBlank String listingExchange,
+                        @NotNull @EntryDate LocalDate valuedOn, @NotNull @Positive @AmountLimit BigDecimal valuePerUnitRupees) {
         public Offer {
             if (transferredOn != null && (!transferredOn.equals(valuedOn) || listedOn == null || !listedOn.isAfter(transferredOn))) {
                 throw ShareEvidenceRefusal.of(Reason.OFFER_DAYS_DO_NOT_FIT, "An IPO offer needs a transfer-day valuation and a later listing");
@@ -32,9 +34,9 @@ public record ShareEvidence(@Valid Offer offer, @Valid AcquisitionHistory acquis
     }
 
     /** Receipt is separate from the previous owner's acquisition. Values are on the units outstanding on the stated date. */
-    public record AcquisitionHistory(@NotNull LocalDate acquiredOn, LocalDate receivedOn, Boolean taxedOnReceipt,
+    public record AcquisitionHistory(@NotNull @EntryDate LocalDate acquiredOn, @EntryDate LocalDate receivedOn, Boolean taxedOnReceipt,
                                      @NotNull Choice choice,
-                                     LocalDate valuedOn, @Positive BigDecimal valuePerUnitRupees) {
+                                     @EntryDate LocalDate valuedOn, @Positive @AmountLimit BigDecimal valuePerUnitRupees) {
         public AcquisitionHistory {
             if (choice == Choice.FAIR_MARKET_VALUE ? valuedOn == null || valuePerUnitRupees == null
                     : valuedOn != null || valuePerUnitRupees != null) {

@@ -167,7 +167,7 @@ public class SalaryImportService {
             throw SalaryImportRefusal.of(Reason.EVERY_ROW_LEFT_OUT, "Nothing to import: every row was left out");
         }
         if (decisions.employment().has("components")) {
-            throw new BadRequestException("The employment's pay lines are the workbook's: send it without components");
+            throw SalaryImportRefusal.of(Reason.PAY_LINES_SENT, "The employment's pay lines are the workbook's: send it without components");
         }
         ObjectNode employment = decisions.employment().deepCopy();
         employment.set("components", lines);
