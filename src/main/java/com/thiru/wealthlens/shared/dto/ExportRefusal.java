@@ -18,7 +18,7 @@ public record ExportRefusal(Reason reason, List<String> unknown, List<String> ac
         LIST_MISSING,
         LIST_NOT_KNOWN,
         COLUMN_NOT_KNOWN,
-        /** The list is downloaded whole, so it takes no filters. */
+        /** The list is not narrowed by the filters sent. */
         FILTERS_NOT_TAKEN
     }
 

@@ -459,4 +459,30 @@ class CorporateActionCorrectionIntegrationTest extends AbstractIntegrationTest {
             throw new IllegalStateException(failure);
         }
     }
+
+    @Test
+    void record_whenAskedForTheAction_answersItWithItsIdAndTheSameAfterACorrection() {
+        // When
+        HttpResponse<String> added = send("POST", ROUTE + "/entries", bonus("ACME", "1:1", "2024-06-03"));
+
+        // Then
+        assertThat(added.statusCode()).as(added.body()).isEqualTo(201);
+        JsonNode action = JSON.readTree(added.body());
+        String id = action.get("id").asString();
+        assertThat(action.get("ratio").asString()).isEqualTo("1:1");
+        assertThat(action.get("legs").size()).isEqualTo(1);
+        assertThat(action).isEqualTo(answered(id));
+
+        // When
+        HttpResponse<String> corrected = send("PUT", ROUTE + "/entries/" + id, bonus("ACME", "2:1", "2024-06-05"));
+
+        // Then
+        assertThat(corrected.statusCode()).as(corrected.body()).isEqualTo(200);
+        JsonNode now = JSON.readTree(corrected.body());
+        assertThat(now.get("id").asString()).isEqualTo(id);
+        assertThat(now.get("ratio").asString()).isEqualTo("2:1");
+        assertThat(now.at("/legs/0/ratio").asString()).isEqualTo("2:1");
+        assertThat(now).isEqualTo(answered(id));
+        assertThat(corporateActionRepository.count()).isEqualTo(1);
+    }
 }

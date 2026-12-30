@@ -7,10 +7,8 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.dto.DatePeriod;
 import java.time.LocalDate;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 import org.springframework.format.annotation.DateTimeFormat;
 
 /**
@@ -26,8 +24,6 @@ public record HoldingEntryFilter(String stockCode, BrokerName brokerName, String
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, InstrumentKind instrumentKind,
         String search, TransactionType side, Boolean fromCorporateAction) {
 
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
-
     /** @throws com.thiru.wealthlens.shared.exception.BadRequestException if the days are not a period (see {@link DatePeriod#of}) */
     public Predicate<HoldingEntry> matchingEntryFields() {
         Optional<DatePeriod> period = DatePeriod.of(from, to);
@@ -35,17 +31,9 @@ public record HoldingEntryFilter(String stockCode, BrokerName brokerName, String
                 && (kind == null || kind == entry.kind())
                 && period.map(days -> days.contains(entry.date())).orElse(true)
                 && isInAccount(entry)
-                && holdsSearch(entry)
+                && new StockWords(search).areIn(entry.stockCode(), entry.stockName())
                 && (side == null || entry instanceof HoldingEntry.Trade(var trade, _) && trade.getTransactionType() == side)
                 && (fromCorporateAction == null || fromCorporateAction == isFromCorporateAction(entry));
-    }
-
-    private boolean holdsSearch(HoldingEntry entry) {
-        if (search == null || search.isBlank()) {
-            return true;
-        }
-        String stock = (entry.stockCode() + "\n" + entry.stockName()).toLowerCase(Locale.ROOT);
-        return WHITESPACE.splitAsStream(search.strip().toLowerCase(Locale.ROOT)).allMatch(stock::contains);
     }
 
     private static boolean isFromCorporateAction(HoldingEntry entry) {

@@ -73,6 +73,15 @@ public class PropertySaleService {
      * @throws BadRequestException if the sale is malformed or already recorded
      */
     public String recordSale(UserMail userMail, PropertySaleRequest request) {
+        return "Property sale recorded: " + saved(userMail, request).getStockCode();
+    }
+
+    /** {@link #recordSale}, answering the sale as it is listed (W-933). */
+    public PropertySaleResponse record(UserMail userMail, PropertySaleRequest request) {
+        return PropertySaleResponse.from(saved(userMail, request));
+    }
+
+    private TradeOutcomeEntity saved(UserMail userMail, PropertySaleRequest request) {
         requireWellFormed(request);
         if (request.getTransferredOn().isAfter(LocalDate.now(clock))) {
             throw EntryRefusal.of(EntryRefusalReason.DATED_IN_THE_FUTURE,
@@ -86,7 +95,7 @@ public class PropertySaleService {
         }
         tradeOutcomeRepository.save(row);
         log.info("Recorded a property sale: {}", row.getId());
-        return "Property sale recorded: " + row.getStockCode();
+        return row;
     }
 
     /** The user's property sales that hold {@code search} and were acquired in {@code acquisitionMode}, where given (W-729): the latest sale first, the id breaking a tie. */
@@ -111,12 +120,28 @@ public class PropertySaleService {
      * @throws BadRequestException if the user has no property sale with that id
      */
     public String removeSale(UserMail userMail, String id) {
-        TradeOutcomeEntity row = tradeOutcomeRepository
+        TradeOutcomeEntity row = owned(userMail, id);
+        delete(row);
+        return "Property sale removed: " + row.getStockCode();
+    }
+
+    /** {@link #removeSale}, answering the sale as it was listed (W-933). */
+    public PropertySaleResponse remove(UserMail userMail, String id) {
+        TradeOutcomeEntity row = owned(userMail, id);
+        PropertySaleResponse removed = PropertySaleResponse.from(row);
+        delete(row);
+        return removed;
+    }
+
+    private TradeOutcomeEntity owned(UserMail userMail, String id) {
+        return tradeOutcomeRepository
                 .findByIdAndEmailAndAssetType(id, userMail.getEmail(), AssetType.LAND_OR_BUILDING)
                 .orElseThrow(() -> PropertySaleRefusal.of(PropertySaleRefusalReason.NOT_ON_FILE, "No property sale " + id + " of yours"));
+    }
+
+    private void delete(TradeOutcomeEntity row) {
         tradeOutcomeRepository.delete(row);
         log.info("Removed a property sale: {}", row.getId());
-        return "Property sale removed: " + row.getStockCode();
     }
 
     private static void requireWellFormed(PropertySaleRequest request) {

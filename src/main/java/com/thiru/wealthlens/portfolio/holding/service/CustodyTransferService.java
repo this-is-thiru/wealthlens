@@ -140,15 +140,19 @@ public class CustodyTransferService {
     @Transactional(readOnly = true)
     public List<CustodyTransferResponse> list(UserMail userMail, String accountHolderId, String stockCode,
                                               boolean includeVoided) {
-        return named(custodyTransferRepository.findByEmail(userMail.getEmail()).stream()
+        List<CustodyTransferEntity> transfers = custodyTransferRepository.findByEmail(userMail.getEmail()).stream()
                 .filter(transfer -> includeVoided || !transfer.isVoided())
                 .filter(transfer -> !present(accountHolderId) || accountHolderId.equals(transfer.getAccountHolderId()))
                 .filter(transfer -> !present(stockCode) || stockCode.equals(transfer.getStockCode()))
                 .sorted(Comparator.comparing(CustodyTransferEntity::getTransferDate)
                         .thenComparing(CustodyTransferEntity::getId).reversed())
-                .map(transfer -> CustodyTransferResponse.from(transfer,
-                        custodyTransferLotRepository.findByTransferId(transfer.getId())))
-                .toList());
+                .toList();
+        // One read for the whole list: a query for each transfer grew with the list (W-935)
+        Map<String, List<CustodyTransferLotEntity>> lots = custodyTransferLotRepository
+                .findByTransferIdIn(transfers.stream().map(CustodyTransferEntity::getId).toList()).stream()
+                .collect(Collectors.groupingBy(CustodyTransferLotEntity::getTransferId));
+        return named(transfers.stream()
+                .map(transfer -> CustodyTransferResponse.from(transfer, lots.getOrDefault(transfer.getId(), List.of()))).toList());
     }
 
     /** The answers with their holders' names, all read together (W-929). */

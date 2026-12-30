@@ -442,4 +442,26 @@ class BrokerHolderResetIntegrationTest extends AbstractIntegrationTest {
         return exchange(URI.create(serverUrl + path), method,
                 new HttpEntity<>(body, headers), String.class);
     }
+
+    @Test
+    void resetPortfolio_whenTheUserHasRecords_answersWhatThePreviewCountedAndLeavesOtherUsersRecords() {
+        // Given
+        seedTwoBrokerTrades(USER, ownHolderId(USER));
+        buy(OTHER_USER, ownHolderId(OTHER_USER), "ZERODHA", "INFY", 10, 100, "2023-04-10");
+        JsonNode counted = deletionPreview(USER);
+        JsonNode others = deletionPreview(OTHER_USER);
+
+        // When
+        ResponseEntity<String> reset = call(USER, HttpMethod.POST, "/api/v1/me/portfolio/reset", null);
+
+        // Then
+        assertThat(reset.getStatusCode().value()).as(reset.getBody()).isEqualTo(200);
+        JsonNode deleted = JSON.readTree(reset.getBody());
+        assertThat(deleted.get("transactions").asLong()).isEqualTo(4L);
+        assertThat(deleted.get("tradeOutcomes").asLong()).isEqualTo(2L);
+        assertThat(deleted).isEqualTo(counted);
+        assertThat(deletionPreview(USER).valueStream().mapToLong(JsonNode::asLong).sum()).isZero();
+        assertThat(others.get("transactions").asLong()).isEqualTo(1L);
+        assertThat(deletionPreview(OTHER_USER)).isEqualTo(others);
+    }
 }

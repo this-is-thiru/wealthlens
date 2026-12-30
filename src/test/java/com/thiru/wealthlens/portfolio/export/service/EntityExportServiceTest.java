@@ -3,13 +3,14 @@ package com.thiru.wealthlens.portfolio.export.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.thiru.wealthlens.portfolio.export.dto.EntityExportRequest;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.importing.service.parser.AssetRequestParser;
 import com.thiru.wealthlens.portfolio.importing.service.parser.model.SheetRow;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.service.PortfolioQueryService;
 import com.thiru.wealthlens.portfolio.trade.service.TransactionService;
-import com.thiru.wealthlens.shared.dto.EntityExportRequest;
 import com.thiru.wealthlens.shared.dto.ExportRefusal;
 import com.thiru.wealthlens.shared.dto.ExportRefusal.Reason;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -88,5 +89,22 @@ class EntityExportServiceTest {
         request.setSelectedColumns(columns);
         request.setQueryFilters(filters);
         return RefusalFacts.of(() -> service.export(UserMail.from("owner@example.com"), request));
+    }
+
+    @Test
+    void export_whenAnotherListIsNarrowedByWordsOrKind_saysItTakesNeither() {
+        // Given
+        EntityExportRequest words = new EntityExportRequest();
+        words.setEntityName("transactions");
+        words.setSearch("infosys");
+        EntityExportRequest kind = new EntityExportRequest();
+        kind.setEntityName("holding-entries");
+        kind.setInstrumentKind(InstrumentKind.COMPANY_SHARE);
+
+        // When / Then
+        for (EntityExportRequest request : List.of(words, kind)) {
+            assertThat((Object) RefusalFacts.of(() -> service.export(UserMail.from("owner@example.com"), request)))
+                    .isEqualTo(new ExportRefusal(Reason.FILTERS_NOT_TAKEN, List.of(), List.of()));
+        }
     }
 }

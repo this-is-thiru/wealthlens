@@ -90,6 +90,12 @@ public class PortfolioController {
         return "Your records and transactions were deleted successfully";
     }
 
+    /** The same erasure as {@link #deleteAllRecords}, answering how many rows of each table went (W-936). */
+    @PostMapping("/reset")
+    public UserRecordCounts resetPortfolio(@CallerEmail String email) {
+        return userRecordsErasureService.reset(UserMail.from(email));
+    }
+
     @GetMapping("/stocks")
     public ResponseEntity<List<AssetResponse>> getAllStocks(@CallerEmail String email) {
         return withHeldTrades(email, portfolioQueryService.getAllStocks(UserMail.from(email)));

@@ -11,6 +11,7 @@ import com.thiru.wealthlens.portfolio.holding.service.HoldingCorrectionService;
 import com.thiru.wealthlens.portfolio.holding.service.SecurityMovementService;
 import com.thiru.wealthlens.portfolio.importing.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.profitloss.service.ProfitAndLossService;
+import com.thiru.wealthlens.portfolio.trade.dto.UserRecordCounts;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -58,6 +59,7 @@ public class UserRecordsErasureService {
     private final TradeAmendmentService tradeAmendmentService;
     private final SecurityMovementService securityMovementService;
     private final CustodyTransferService custodyTransferService;
+    private final UserRecordTotals userRecordTotals;
 
     /**
      * Clears every table this user owns, holdings first and charges last, the order they were written in. Nothing depends on
@@ -83,5 +85,12 @@ public class UserRecordsErasureService {
         heldTradeService.deleteByEmail(email);
         accountHolders.deleteByEmail(email);
         log.info("Deleted all records of user: {}", email);
+    }
+
+    /** {@link #erase}, answering how many rows of each table were deleted: those on file as the transaction began to delete (W-936). */
+    public UserRecordCounts reset(UserMail userMail) {
+        UserRecordCounts deleted = userRecordTotals.of(userMail.getEmail());
+        erase(userMail);
+        return deleted;
     }
 }
