@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.event.service;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.ExchangeFileRefusal;
+import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionFilter;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionResponse;
 import com.thiru.wealthlens.portfolio.event.dto.StagedSourceKey;
@@ -59,14 +60,12 @@ public class StagedCorporateActionService {
     private final HeldInstrumentsLookup heldInstrumentsLookup;
     private final InstrumentAliasService instrumentAliasService;
 
-    /** A page of staged rows, optionally by status; newest ex-date first, then id. */
+    /** A page of the staged rows the filter keeps; newest ex-date first, then id. */
     @Transactional(readOnly = true)
-    public Page<StagedCorporateActionResponse> staged(StagedCorporateActionStatus status, Pageable pageable) {
+    public Page<StagedCorporateActionResponse> staged(StagedCorporateActionFilter filter, Pageable pageable) {
         Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Direction.DESC, "exDate").and(Sort.by("id")));
-        Page<StagedCorporateActionEntity> rows = status == null
-                ? stagedCorporateActionRepository.findAll(ordered)
-                : stagedCorporateActionRepository.findByStatus(status, ordered);
+        Page<StagedCorporateActionEntity> rows = stagedCorporateActionRepository.findAll(filter.matching(), ordered);
         RegisteredAliases aliases = instrumentAliasService.registeredAliases();
         return rows.map(row -> response(row, aliases));
     }

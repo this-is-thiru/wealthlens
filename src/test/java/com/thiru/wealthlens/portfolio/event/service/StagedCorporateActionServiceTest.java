@@ -3,7 +3,6 @@ package com.thiru.wealthlens.portfolio.event.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -12,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionRefusal;
 import com.thiru.wealthlens.portfolio.event.dto.ExchangeFileRefusal;
+import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionFilter;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionResponse;
 import com.thiru.wealthlens.portfolio.event.dto.StagedSourceKey;
@@ -47,6 +47,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.mock.web.MockMultipartFile;
 
 /** The review queue's transitions (W-540q1): promotion records an action but does not perform it; rejection keeps its note. */
@@ -254,16 +255,20 @@ class StagedCorporateActionServiceTest {
         verify(stagedCorporateActionRepository, never()).save(any());
     }
 
+    private static StagedCorporateActionFilter filterOf(StagedCorporateActionStatus status) {
+        return new StagedCorporateActionFilter(status, null, null, null, null, null);
+    }
+
     @Test
-    void staged_whenStatusIsGiven_queriesThatStatusNewestExDateFirst() {
+    void staged_whenRowsAreKept_answersThemNewestExDateFirst() {
         // Given
         registered(nseSymbol("ACME", "ACMENEW"));
         StagedCorporateActionEntity staged = pendingRow();
-        when(stagedCorporateActionRepository.findByStatus(eq(StagedCorporateActionStatus.PENDING_REVIEW), any(Pageable.class)))
+        when(stagedCorporateActionRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(staged)));
 
         // When
-        var answer = service.staged(StagedCorporateActionStatus.PENDING_REVIEW, PageRequest.of(0, 20, Sort.by("id")));
+        var answer = service.staged(filterOf(StagedCorporateActionStatus.PENDING_REVIEW), PageRequest.of(0, 20, Sort.by("id")));
 
         // Then
         assertThat(answer.getContent()).singleElement().satisfies(row -> {
@@ -273,7 +278,7 @@ class StagedCorporateActionServiceTest {
             assertThat(row.stockCode()).isEqualTo("ACMENEW");
         });
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(stagedCorporateActionRepository).findByStatus(eq(StagedCorporateActionStatus.PENDING_REVIEW), pageable.capture());
+        verify(stagedCorporateActionRepository).findAll(any(Specification.class), pageable.capture());
         assertThat(pageable.getValue().getPageNumber()).isZero();
         assertThat(pageable.getValue().getPageSize()).isEqualTo(20);
         assertThat(pageable.getValue().getSort().getOrderFor("exDate").getDirection()).isEqualTo(Sort.Direction.DESC);
@@ -281,19 +286,17 @@ class StagedCorporateActionServiceTest {
     }
 
     @Test
-    void staged_whenStatusIsAbsent_queriesEveryStatusNewestExDateFirst() {
+    void staged_whenTheStockIsNotOnFile_answersNoStockCode() {
         // Given
         registered();
         StagedCorporateActionEntity staged = pendingRow();
-        when(stagedCorporateActionRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(staged)));
+        when(stagedCorporateActionRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(staged)));
 
         // When
-        var answer = service.staged(null, PageRequest.of(0, 50));
+        var answer = service.staged(filterOf(null), PageRequest.of(0, 50));
 
         // Then
         assertThat(answer.getContent()).singleElement().satisfies(row -> assertThat(row.stockCode()).isNull());
-        verify(stagedCorporateActionRepository).findAll(any(Pageable.class));
-        verify(stagedCorporateActionRepository, never()).findByStatus(any(), any());
     }
 
     @Test
@@ -453,13 +456,13 @@ class StagedCorporateActionServiceTest {
     @Test
     void staged_whenTheRowStatesNoIsin_showsTheStocksOnlyWhenOneWasInForce() {
         // Given
-        when(stagedCorporateActionRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(pendingRow())));
+        when(stagedCorporateActionRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(pendingRow())));
 
         // When / Then — one, then two whose days are not set
         registered(nseSymbol("ACME", "ACME"), isin("INE009A01021", "ACME"));
-        assertThat(service.staged(null, PageRequest.of(0, 50)).getContent().getFirst().isin()).isEqualTo("INE009A01021");
+        assertThat(service.staged(filterOf(null), PageRequest.of(0, 50)).getContent().getFirst().isin()).isEqualTo("INE009A01021");
         registered(nseSymbol("ACME", "ACME"), isin("INE009A01021", "ACME"), isin("INE009A01013", "ACME"));
-        assertThat(service.staged(null, PageRequest.of(0, 50)).getContent().getFirst().isin()).isNull();
+        assertThat(service.staged(filterOf(null), PageRequest.of(0, 50)).getContent().getFirst().isin()).isNull();
     }
 
     @Test

@@ -62,6 +62,6 @@ public class CapitalGainsViewService {
     private static CapitalGainsView.HeldLot heldLot(HeldAssetsView.Lot lot) {
         return new CapitalGainsView.HeldLot(lot.stockCode(), lot.quantity(), lot.acquiredOn(), lot.term(), lot.termRow(),
                 lot.monthsRead(), lot.term() == null ? lot.note() : null, lot.term() == null ? lot.noteReason() : null,
-                lot.estimatedFromYear());
+                lot.estimatedFromYear(), lot.broker(), lot.accountHolder(), lot.stockName(), lot.instrumentKind());
     }
 }

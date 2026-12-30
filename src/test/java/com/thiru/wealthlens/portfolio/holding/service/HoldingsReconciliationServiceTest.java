@@ -21,9 +21,12 @@ import com.thiru.wealthlens.portfolio.holding.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingRebuildDryRun;
 import com.thiru.wealthlens.portfolio.importing.dto.FileRefusal;
+import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentLabel;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.StockLastTrade;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.repository.PendingTradeRepository;
@@ -40,7 +43,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -64,6 +69,9 @@ class HoldingsReconciliationServiceTest {
 
     @Mock
     private InstrumentAliasService instrumentAliasService;
+
+    @Mock
+    private InstrumentService instrumentService;
 
     @Mock
     private PortfolioRepository portfolioRepository;
@@ -183,6 +191,8 @@ class HoldingsReconciliationServiceTest {
                 new StockLastTrade("ACME", LocalDate.of(2026, 6, 1)), new StockLastTrade("GAMMA", LocalDate.of(2026, 11, 15))));
         when(transactionRepository.findTradeDatesAfter(EMAIL, BrokerName.FYERS, HOLDER_ID, STATEMENT_DATE))
                 .thenReturn(List.of(LocalDate.of(2026, 11, 15)));
+        when(instrumentService.labelsOf(Set.of("ACME", "BETA", "EPSILON", "GAMMA"))).thenReturn(Map.of(
+                "ACME", new InstrumentLabel("Acme Limited", InstrumentKind.COMPANY_SHARE), "GAMMA", new InstrumentLabel("Gamma Trust", InstrumentKind.REIT)));
         MockMultipartFile file = fyers(holding("ACME", "10.00", "100.00", "1,000.00", "INE000A01011"),
                 holding("BETA", "4.00", "190.00", "760.00", "INE000B01011"),
                 holding("ZETA", "1.00", "10.00", "10.00", "INE000Z01011"),
@@ -219,6 +229,10 @@ class HoldingsReconciliationServiceTest {
         assertThat(gamma.stockCode()).contains("GAMMA");
         assertThat(gamma.broker()).isEmpty();
         assertMoney(-5.0, gamma.quantityGap().orElseThrow());
+        assertThat(answer.lines()).extracting(Line::stockName).containsExactly(Optional.of("Acme Limited"), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.of("Gamma Trust"));
+        assertThat(gamma.instrumentKind()).contains(InstrumentKind.REIT);
+        assertThat(answer.lines()).extracting(Line::isinMismatch).containsOnly(Optional.empty());
     }
 
     @Test
@@ -368,6 +382,7 @@ class HoldingsReconciliationServiceTest {
         assertThat(acme.status()).isEqualTo(ReconciliationStatus.EQUAL);
         assertThat(acme.isinNotice()).isPresent();
         assertThat(acme.isinNotice().orElseThrow()).contains("INE000A01011", "2026-11-01", "INE000A01029");
+        assertThat(acme.isinMismatch()).contains(new HoldingsReconciliation.IsinMismatch("INE000A01011", Optional.of("INE000A01029")));
     }
 
     @Test
@@ -387,5 +402,6 @@ class HoldingsReconciliationServiceTest {
         assertThat(acme.status()).isEqualTo(ReconciliationStatus.EQUAL);
         assertThat(acme.isinNotice()).isPresent();
         assertThat(acme.isinNotice().orElseThrow()).contains("INE000A01011", "2026-11-01", "no ISIN is in force");
+        assertThat(acme.isinMismatch()).contains(new HoldingsReconciliation.IsinMismatch("INE000A01011", Optional.empty()));
     }
 }

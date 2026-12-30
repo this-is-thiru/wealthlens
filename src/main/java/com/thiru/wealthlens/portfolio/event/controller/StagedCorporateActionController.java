@@ -1,14 +1,15 @@
 package com.thiru.wealthlens.portfolio.event.controller;
 
 import com.thiru.wealthlens.portfolio.event.dto.CorporateActionDto;
+import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionFilter;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionRejectRequest;
 import com.thiru.wealthlens.portfolio.event.dto.StagedCorporateActionResponse;
-import com.thiru.wealthlens.portfolio.event.dto.enums.StagedCorporateActionStatus;
 import com.thiru.wealthlens.portfolio.event.service.StagedCorporateActionService;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -41,9 +42,8 @@ public class StagedCorporateActionController {
 
     @PreAuthorize("hasRole('SUPER_USER')")
     @GetMapping
-    public PagedModel<StagedCorporateActionResponse> staged(@RequestParam(required = false) StagedCorporateActionStatus status,
-                                                            Pageable pageable) {
-        return new PagedModel<>(stagedCorporateActionService.staged(status, pageable));
+    public PagedModel<StagedCorporateActionResponse> staged(@ParameterObject StagedCorporateActionFilter filter, Pageable pageable) {
+        return new PagedModel<>(stagedCorporateActionService.staged(filter, pageable));
     }
 
     @PreAuthorize("hasRole('SUPER_USER')")
