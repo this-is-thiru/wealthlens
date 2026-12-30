@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. The current release is `m1.115` (master 8fa058943), at Flyway v86; it needs no SQL and no migration.
+hosted. The current release is `m1.116` (master d165a6b77), at Flyway v86; it needs no SQL and no migration.
 
 | § | What | When |
 |---|---|---|
@@ -950,3 +950,4 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-29 | dev, staging, prod | `m1.113` (01aa64cb9; PR #246: W-869, the pipeline only; PR #247: W-887 to W-889, W-910, W-911; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #247 green, and no file under `src/main/resources` differs from `m1.112`; §1.92 not run |
 | 2026-12-30 | dev, staging, prod | `m1.114` (5986a7926; PR #248: W-890 to W-894; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #248 green. Under `src/main/resources` only `application.yaml` differs from `m1.113`: `logServerErrorDetail: false`, read at the next start. §1.92 not run; §1.98 is looked at again after that start |
 | 2026-12-30 | dev, staging, prod | `m1.115` (8fa058943; PR #249: W-912 to W-916; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #249 green, and no file under `src/main/resources` differs from `m1.114`; §1.92 not run |
+| 2026-12-30 | dev, staging, prod | `m1.116` (d165a6b77; PR #250: W-895 to W-899; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #250 green, and no file under `src/main/resources` differs from `m1.115`; §1.92 not run |
