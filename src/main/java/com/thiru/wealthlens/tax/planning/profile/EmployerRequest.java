@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.profile;
 
 import com.thiru.wealthlens.shared.dto.NameLength;
+import com.thiru.wealthlens.shared.dto.NoteLength;
 import com.thiru.wealthlens.tax.planning.enums.EmployerType;
 
 /**
@@ -10,7 +11,7 @@ import com.thiru.wealthlens.tax.planning.enums.EmployerType;
  * @param pan left out or blank, the PAN on file stays (W-740)
  * @param removePan true to remove the PAN on file
  */
-public record EmployerRequest(@NameLength String name, String tan, String pan, EmployerType type, String address, Boolean removePan) implements ProfileReferenceRequest<Employer> {
+public record EmployerRequest(@NameLength String name, String tan, String pan, EmployerType type, @NoteLength String address, Boolean removePan) implements ProfileReferenceRequest<Employer> {
 
     @Override
     public Employer applyTo(Employer record) {

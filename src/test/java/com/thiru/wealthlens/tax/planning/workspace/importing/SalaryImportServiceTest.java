@@ -329,7 +329,8 @@ class SalaryImportServiceTest {
                 .hasMessage("Nothing to import: every row was left out");
         assertThatThrownBy(() -> service().apply("owner@example.com", "draft-1", 7, CTC,
                 new SalaryImportDecisions(List.of(new SalaryImportDecisions.Mapping(3, "CONVEYANCE_ALLOWANCE")), List.of(4), withComponents)))
-                .hasMessage("The employment's pay lines are the workbook's: send it without components");
+                .hasMessage("The employment's pay lines are the workbook's: send it without components")
+                .extracting("facts").isEqualTo(new SalaryImportRefusal(Reason.PAY_LINES_SENT, List.of()));
     }
 
     @Test

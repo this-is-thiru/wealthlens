@@ -64,9 +64,12 @@
 - A `page` past the last one the database can count to, 10737418 at 200 rows a page, is a 400 (`web/PageNumberGuard`, W-907).
 - A name a person types for a person, taxpayer, family member, employer, landlord, lender or draft is at most 200 characters (`dto/NameLength`, W-909).
 - A number in a JSON body that is none, "NaN", "Infinity" or a figure past the largest double, is a 400 naming the field (`config/FiniteNumbers`, W-951). A tax
-  draft's patch is not bound to a type, so it is not covered.
+  draft's amounts are `Money`, a decimal that can hold none of these, so its patch needs no such check (W-955).
 - An entry's quantities, prices and amounts are at most 1,000,000,000,000 (`dto/AmountLimit`), its dates 1900-01-01 or later (`dto/EntryDate`, code
   `TOO_EARLY`), its notes and reasons at most 1,000 characters (`dto/NoteLength`) (W-952, W-954).
+  W-955 put the same limits on what was left: a taxpayer's and a family member's days, an import's start, a demat account's opening, a chit's days,
+  share evidence, prices given for the yearly return, a charge simulation, addresses, a bank's name, a stock's name on a movement or a transfer
+  and a trade's `idempotencyKey` (200). A grievance or its answer is at most 10,000 characters. The calculators keep their own limit of 11 digits.
 - A list that cannot be narrowed as asked gives `refusal` (`FilterRefusal`, W-910): a `reason`, the `field` as the caller names it, and `accepted`, the
   values a field takes where it takes only some. It covers `from` and `to` (`DatePeriod`) and `queryFilters` (`QueryBuilder`).
 

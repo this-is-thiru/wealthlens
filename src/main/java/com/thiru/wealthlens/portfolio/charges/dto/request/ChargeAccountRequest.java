@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.charges.dto.enums.AmcChargeFrequency;
 import com.thiru.wealthlens.portfolio.charges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
+import com.thiru.wealthlens.shared.dto.EntryDate;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,7 +19,7 @@ import java.time.LocalDate;
 // The broker and demat id key the account and name its AMC charge; the frequency picks the cycle that bills it (W-358d4)
 public record ChargeAccountRequest(String accountHolderId, @NotNull BrokerName brokerName, @NotBlank
         @Pattern(regexp = "\\d{16}|IN\\d{14}", message = "must be 16 digits, or IN and 14 digits") String dematAccountId, String planCode,
-        LocalDate openedOn, @NotNull AmcChargeFrequency amcFrequency, EntityStatus status) {
+        @EntryDate LocalDate openedOn, @NotNull AmcChargeFrequency amcFrequency, EntityStatus status) {
 
     /** The account to register for {@code email}, the caller, held by {@code holder} (the one its id names, W-502a). */
     public ChargeAccountEntity asAccount(String email, AccountHolderEntity holder) {

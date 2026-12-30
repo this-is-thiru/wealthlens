@@ -1,9 +1,10 @@
 package com.thiru.wealthlens.tax.planning.profile;
 
+import com.thiru.wealthlens.shared.dto.NameLength;
 import java.util.regex.Pattern;
 
 /** What a client sends to create or replace a {@link BankAccount}. */
-public record BankAccountRequest(String bankName, String ifsc, String maskedNumber, AccountKind kind, Boolean nominatedForRefund) implements ProfileReferenceRequest<BankAccount> {
+public record BankAccountRequest(@NameLength String bankName, @NameLength String ifsc, @NameLength String maskedNumber, AccountKind kind, Boolean nominatedForRefund) implements ProfileReferenceRequest<BankAccount> {
 
     /** Only a masked number is held ({@code DR 15} F4), whose shape F4 leaves open: the owner chose this one (W-482, D-1270). */
     private static final Pattern MASKED = Pattern.compile("[Xx*]{4,}[0-9]{0,4}");

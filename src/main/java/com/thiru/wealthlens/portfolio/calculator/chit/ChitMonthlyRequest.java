@@ -1,7 +1,9 @@
 package com.thiru.wealthlens.portfolio.calculator.chit;
 
+import com.thiru.wealthlens.shared.dto.EntryDate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -17,17 +19,17 @@ import java.util.List;
  * {@code difference} explains why the payout is below the gross prize basis.
  */
 public record ChitMonthlyRequest(
-        @NotNull @DecimalMin("0.01") BigDecimal grossAmount,
+        @NotNull @DecimalMin("0.01") @Digits(integer = 11, fraction = 2) BigDecimal grossAmount,
         @Min(1) Integer instalmentCount,
         @Min(0) @Max(100) Integer durationYears,
         @Min(0) @Max(1200) Integer durationMonths,
-        @NotNull LocalDate firstInstalmentDate,
-        @NotNull @DecimalMin("0.01") BigDecimal defaultMonthlyAmount,
+        @NotNull @EntryDate LocalDate firstInstalmentDate,
+        @NotNull @DecimalMin("0.01") @Digits(integer = 11, fraction = 2) BigDecimal defaultMonthlyAmount,
         List<@NotNull @Valid MonthlyOverride> overrides,
         @NotNull @Valid Payout payout,
         @Valid Difference difference,
         BigDecimal benchmark,
-        LocalDate valuationDate,
+        @EntryDate LocalDate valuationDate,
         @Valid MirrAssumptions mirrAssumptions) {
 
     /** Annual funding and reinvestment rates, expressed as decimal fractions. */
@@ -38,27 +40,27 @@ public record ChitMonthlyRequest(
 
     /** One instalment's replacement planned amount; zero is allowed and is a real entry. */
     public record MonthlyOverride(@NotNull @Min(1) Integer instalmentNumber,
-                                  @NotNull @DecimalMin("0.00") BigDecimal amount) {
+                                  @NotNull @DecimalMin("0.00") @Digits(integer = 11, fraction = 2) BigDecimal amount) {
     }
 
     /** The payout: its net cash amount, and exactly one of a month number or an explicit date. */
-    public record Payout(@NotNull @DecimalMin("0.01") BigDecimal amount, @Min(1) Integer monthNumber, LocalDate date) {
+    public record Payout(@NotNull @DecimalMin("0.01") @Digits(integer = 11, fraction = 2) BigDecimal amount, @Min(1) Integer monthNumber, @EntryDate LocalDate date) {
     }
 
     /** Why the payout is below the gross prize basis; a missing part is left unexplained. */
-    public record Difference(@DecimalMin("0.00") BigDecimal auctionDiscount, @Valid Deferred deferred,
+    public record Difference(@DecimalMin("0.00") @Digits(integer = 11, fraction = 2) BigDecimal auctionDiscount, @Valid Deferred deferred,
                              List<@NotNull @Valid Offset> offsets, @Valid Credit subscriberCredit) {
     }
 
     /** Cash received later than the primary payout. */
-    public record Deferred(@NotNull @DecimalMin("0.01") BigDecimal amount, @NotNull LocalDate date) {
+    public record Deferred(@NotNull @DecimalMin("0.01") @Digits(integer = 11, fraction = 2) BigDecimal amount, @NotNull @EntryDate LocalDate date) {
     }
 
     /** A non-cash amount that satisfies one instalment's subscription. */
-    public record Offset(@NotNull @Min(1) Integer month, @NotNull @DecimalMin("0.01") BigDecimal amount) {
+    public record Offset(@NotNull @Min(1) Integer month, @NotNull @DecimalMin("0.01") @Digits(integer = 11, fraction = 2) BigDecimal amount) {
     }
 
     /** The subscriber's share of the discount, credited against one instalment. */
-    public record Credit(@NotNull @Min(1) Integer month, @NotNull @DecimalMin("0.01") BigDecimal amount) {
+    public record Credit(@NotNull @Min(1) Integer month, @NotNull @DecimalMin("0.01") @Digits(integer = 11, fraction = 2) BigDecimal amount) {
     }
 }

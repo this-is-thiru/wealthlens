@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.event.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
+import com.thiru.wealthlens.shared.dto.AmountLimit;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -59,9 +60,11 @@ public class ChargeSimulationRequest {
     /** Set when the trade arose from a corporate action, which rules must opt in to charging. */
     private CorporateActionType corporateActionType;
 
+    @AmountLimit
     private double quantity;
 
     /** Required, and 0 is a real price: bonus shares and split allotments are issued free (W-365). */
+    @AmountLimit
     private Double price;
 
     /** 1 for cash-segment instruments; unset is read as 1 rather than as zero. */
