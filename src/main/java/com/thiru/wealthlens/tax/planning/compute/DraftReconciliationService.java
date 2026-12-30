@@ -24,6 +24,7 @@ import com.thiru.wealthlens.tax.planning.documents.store.StoredParseAttempt;
 import com.thiru.wealthlens.tax.planning.documents.store.StoredParseAttemptRepository;
 import com.thiru.wealthlens.tax.planning.protection.ReadSubject;
 import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
+import com.thiru.wealthlens.tax.planning.workspace.DraftRefusal;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.FilingDraft;
 import java.time.Clock;
@@ -77,7 +78,8 @@ public class DraftReconciliationService {
         List<ConfirmedCertificate> used = certificates.stream().map(StoredDocument::getId).filter(confirmed::containsKey)
                 .map(confirmed::get).toList();
         if (used.isEmpty()) {
-            throw new BadRequestException("No certificate of this draft's tax year is confirmed yet: confirm one to reconcile it");
+            throw DraftRefusal.of(DraftRefusal.Reason.NO_PAPER_CONFIRMED,
+                    "No certificate of this draft's tax year is confirmed yet: confirm one to reconcile it");
         }
         CertificateLayout layout = onlyForm(certificates, year);
         SalaryCertificateLaw law = taxLaw.salaryCertificateLaw(year);

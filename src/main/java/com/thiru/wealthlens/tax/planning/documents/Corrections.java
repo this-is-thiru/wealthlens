@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.tax.planning.documents;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.documents.ConfirmationRefusal.Reason;
 import com.thiru.wealthlens.tax.planning.documents.ingest.ExtractedValue;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -34,12 +34,13 @@ final class Corrections {
                 case "YES_NO" -> flag(path, written);
                 case "PERIOD" -> period(path, written);
                 case "TEXT" -> new ExtractedValue.TextRead(written);
-                default -> throw new BadRequestException(path + " holds no value that can be written");
+                default -> throw ConfirmationRefusal.at(path, Reason.LINE_NOT_WRITABLE, path + " holds no value that can be written");
             };
         } catch (NumberFormatException e) {
-            throw new BadRequestException(path + ": '" + written + "' is not an amount in rupees, e.g. 950000 or 950000.50");
+            throw ConfirmationRefusal.at(path, Reason.NOT_AN_AMOUNT,
+                    path + ": '" + written + "' is not an amount in rupees, e.g. 950000 or 950000.50");
         } catch (DateTimeParseException e) {
-            throw new BadRequestException(path + ": '" + written + "' is not a period as yyyy-MM-dd/yyyy-MM-dd");
+            throw ConfirmationRefusal.at(path, Reason.NOT_A_PERIOD, path + ": '" + written + "' is not a period as yyyy-MM-dd/yyyy-MM-dd");
         }
     }
 
@@ -47,14 +48,14 @@ final class Corrections {
         return switch (written.toLowerCase(Locale.ROOT)) {
             case "yes" -> new ExtractedValue.FlagRead(true);
             case "no" -> new ExtractedValue.FlagRead(false);
-            default -> throw new BadRequestException(path + ": '" + written + "' is not yes or no");
+            default -> throw ConfirmationRefusal.at(path, Reason.NOT_YES_OR_NO, path + ": '" + written + "' is not yes or no");
         };
     }
 
     private static ExtractedValue period(String path, String written) {
         String[] days = written.split("/");
         if (days.length != 2) {
-            throw new BadRequestException(path + ": '" + written + "' is not a period as yyyy-MM-dd/yyyy-MM-dd");
+            throw ConfirmationRefusal.at(path, Reason.NOT_A_PERIOD, path + ": '" + written + "' is not a period as yyyy-MM-dd/yyyy-MM-dd");
         }
         return new ExtractedValue.PeriodRead(LocalDate.parse(days[0].trim()), LocalDate.parse(days[1].trim()));
     }

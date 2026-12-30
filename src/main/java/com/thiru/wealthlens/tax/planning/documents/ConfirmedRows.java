@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.tax.planning.documents;
 
-import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.api.CertificateLayout;
+import com.thiru.wealthlens.tax.planning.documents.ConfirmationRefusal.Reason;
 import com.thiru.wealthlens.tax.planning.documents.ingest.ExtractedField;
 import com.thiru.wealthlens.tax.planning.documents.ingest.ExtractedValue;
 import com.thiru.wealthlens.tax.planning.documents.ingest.ParseAttempt;
@@ -27,18 +27,19 @@ final class ConfirmedRows {
         Map<String, ExtractedValue> accepted = new LinkedHashMap<>();
         for (String path : request.accepted()) {
             ExtractedValue value = Optional.ofNullable(read.get(path)).flatMap(ExtractedField::interpretedValue).orElseThrow(
-                    () -> new BadRequestException(path + " was not read, so it cannot be accepted: correct it instead"));
+                    () -> ConfirmationRefusal.at(path, Reason.LINE_NOT_READ,
+                            path + " was not read, so it cannot be accepted: correct it instead"));
             accepted.put(path, value);
         }
         request.corrected().forEach((path, text) -> {
             if (accepted.containsKey(path)) {
-                throw new BadRequestException(path + " is both accepted and corrected");
+                throw ConfirmationRefusal.at(path, Reason.ACCEPTED_AND_CORRECTED, path + " is both accepted and corrected");
             }
             accepted.put(path, Corrections.read(path, kindOf(path, read, layout), text));
         });
         for (String path : request.rejected()) {
             if (!read.containsKey(path)) {
-                throw new BadRequestException(path + " was not read, so it cannot be rejected");
+                throw ConfirmationRefusal.at(path, Reason.LINE_NOT_READ, path + " was not read, so it cannot be rejected");
             }
         }
         return accepted;
@@ -51,6 +52,7 @@ final class ConfirmedRows {
         }
         return layout.lines().stream().filter(line -> line.path().equals(path) && line.columns().isEmpty()).findFirst()
                 .map(CertificateLayout.PrintedLine::kind)
-                .orElseThrow(() -> new BadRequestException(path + " is not a row of " + layout.code() + " that can be written"));
+                .orElseThrow(() -> ConfirmationRefusal.at(path, Reason.LINE_NOT_WRITABLE,
+                        path + " is not a row of " + layout.code() + " that can be written"));
     }
 }

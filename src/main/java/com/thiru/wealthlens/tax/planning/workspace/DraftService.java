@@ -59,7 +59,7 @@ public class DraftService {
     public TaxYearWorkspace workspace(String email, String profileId, int taxYearStart) {
         taxProfileService.owned(email, profileId);
         return workspaceRepository.findByProfileIdAndTaxYearStart(profileId, taxYearStart)
-                .orElseThrow(() -> new BadRequestException("This profile has no workspace for that year"));
+                .orElseThrow(() -> DraftRefusal.of(DraftRefusal.Reason.YEAR_NOT_STARTED, "This profile has no workspace for that year"));
     }
 
     /** The workspace a new draft goes into, made with the year's first draft. */
@@ -185,7 +185,7 @@ public class DraftService {
 
     private static void requireLabel(String label) {
         if (label == null || label.isBlank()) {
-            throw new BadRequestException("A draft needs a label");
+            throw DraftRefusal.of(DraftRefusal.Reason.LABEL_MISSING, "A draft needs a label");
         }
     }
 
@@ -420,10 +420,10 @@ public class DraftService {
     public DraftView changeStatus(String email, String draftId, DraftStatusRequest request) {
         FilingDraft draft = owned(email, draftId);
         if (request.status() == null) {
-            throw new BadRequestException("A status change needs a status");
+            throw DraftRefusal.of(DraftRefusal.Reason.STATUS_MISSING, "A status change needs a status");
         }
         if (request.regimeCode() != null && request.status() != DraftStatus.ACTED_ON) {
-            throw new BadRequestException("A regime is elected only when acting on a draft");
+            throw DraftRefusal.of(DraftRefusal.Reason.REGIME_BEFORE_ACTING, "A regime is elected only when acting on a draft");
         }
         if (!draft.getStatus().canBecome(request.status())) {
             throw DraftRefusal.cannotFollow(draft.getStatus(), request.status());
@@ -508,8 +508,12 @@ public class DraftService {
 
     private FilingDraft owned(String email, String draftId) {
         FilingDraft draft = draftRepository.findById(draftId)
-                .orElseThrow(() -> new BadRequestException("This account holds no such draft"));
-        taxProfileService.owned(email, draft.getProfileId());
+                .orElseThrow(() -> DraftRefusal.of(DraftRefusal.Reason.NO_SUCH_DRAFT, "This account holds no such draft"));
+        try {
+            taxProfileService.owned(email, draft.getProfileId());
+        } catch (BadRequestException notTheCallers) {
+            throw DraftRefusal.of(DraftRefusal.Reason.NO_SUCH_DRAFT, notTheCallers.getMessage());
+        }
         return draft;
     }
 

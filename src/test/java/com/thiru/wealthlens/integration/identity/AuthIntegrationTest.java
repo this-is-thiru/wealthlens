@@ -16,13 +16,17 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.*;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+@ExtendWith(OutputCaptureExtension.class)
 public class AuthIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
@@ -169,7 +173,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void register_whenThePasswordIsFourteenCharacters_expected400NamingTheRuleAndNoAccount() {
+    void register_whenThePasswordIsFourteenCharacters_expected400NamingTheRuleAndNoAccount(CapturedOutput output) {
         // GIVEN — W-380f: a sole factor needs 15 (NIST SP 800-63B, Sec. 3.1.1.2 item 1)
         RegistrationRequest request = registration("shortpassword@test.com");
         request.setPassword("fourteen-chars");
@@ -179,10 +183,11 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
                 .expectStatus().isEqualTo(400)
                 .expectBody().jsonPath("$.detail").isEqualTo("Field 'password' must be from 15 to 64 characters long");
         assertNull(storedLogin("shortpassword@test.com"));
+        assertThat(output.getAll()).contains("Field 'password' must be from 15 to 64 characters long").doesNotContain("fourteen-chars");
     }
 
     @Test
-    void changePassword_whenTheNewPasswordIsFourteenCharacters_expected400AndTheOldStillStored() {
+    void changePassword_whenTheNewPasswordIsFourteenCharacters_expected400AndTheOldStillStored(CapturedOutput output) {
         // GIVEN — W-380f
         String email = "shortnew@test.com";
         UserDetail user = new UserDetail();
@@ -198,6 +203,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         assertEquals(400, response.getStatusCode().value());
         assertTrue(response.getBody().contains("Field 'newPassword' must be from 15 to 64 characters long"), response.getBody());
         assertTrue(passwordEncoder.matches("oldpassword", storedLogin(email).getPassword()));
+        assertThat(output.getAll()).contains("Field 'newPassword' must be from 15 to 64 characters long").doesNotContain("fourteen-chars");
     }
 
     private ResponseEntity<String> changePassword(String email, String body) {

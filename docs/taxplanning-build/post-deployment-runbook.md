@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.98 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.99 for session A; §1.81 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -179,7 +179,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| None yet | | | |
+| W-890 to W-894: people's values out of the log, reason codes for tax papers and drafts | A, `m1.127` | none | nothing in a database; a setting in `application.yaml` ships in the JAR. Saved log files: §1.98 |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -374,6 +374,20 @@ EOF
 Expect no matches on V85 and three nullable text columns on V86. Flyway applies V86 once. Repeating the check is safe.
 No backfill or seed is needed. An earlier binary ignores these columns. Preserve them on rollback and suspend affected
 calculations until the evidence is read again. Restore the backup if a database rollback is required.
+
+### 1.98 W-890, W-891 (D-1850, D-1851) — saved log files that may hold a refused value · owner · **this Mac · once, after the build with W-891 first starts**
+
+**Where it stands (2026-12-30).** `~/wealthlens-runs` read by session A: no file matches. Look again once no older build will be started.
+
+Builds before W-891 logged a refused field with its value, a password included, and builds before W-890 logged a failed write with its row. Look for
+such lines; this prints only the names of files, and changes nothing:
+
+```zsh
+grep -rlaE 'rejected value \[|Batch entry [0-9]+ |Failing row contains' ~/wealthlens-runs
+```
+
+Expect no name. Where one is printed, delete that file; if a password was in it, change that password too. The check again then prints nothing. A second
+run is safe. There is no way back and none is needed: a log file is read by nothing.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 

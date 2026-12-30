@@ -16,6 +16,8 @@ spring:
         # Bound a silent PostgreSQL socket per read (seconds, W-595).
         # Flyway uses this data source too, so a silent migration statement must finish within that window.
         socketTimeout: 30
+        # A failed write's error names the broken rule, never the row: with the detail on, the log held whole tax drafts (W-890)
+        logServerErrorDetail: false
   jpa:
     # Each transaction gets its own persistence context; a shared one made every auto-flush check every row the request had touched (D-1478, D-1483).
     open-in-view: false

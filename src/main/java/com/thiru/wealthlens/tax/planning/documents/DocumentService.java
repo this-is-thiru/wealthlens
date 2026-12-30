@@ -5,6 +5,7 @@ import com.thiru.wealthlens.tax.engine.api.CertificateLayout;
 import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.rules.id.CertificateCode;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
+import com.thiru.wealthlens.tax.planning.documents.ConfirmationRefusal.Reason;
 import com.thiru.wealthlens.tax.planning.documents.ingest.DocumentConfirmation;
 import com.thiru.wealthlens.tax.planning.documents.ingest.DocumentType;
 import com.thiru.wealthlens.tax.planning.documents.ingest.ExtractedField;
@@ -22,6 +23,7 @@ import com.thiru.wealthlens.tax.planning.documents.store.StoredDocument;
 import com.thiru.wealthlens.tax.planning.documents.store.StoredDocumentRepository;
 import com.thiru.wealthlens.tax.planning.documents.store.StoredParseAttempt;
 import com.thiru.wealthlens.tax.planning.documents.store.StoredParseAttemptRepository;
+import com.thiru.wealthlens.tax.planning.documents.store.UploadRefusal;
 import com.thiru.wealthlens.tax.planning.jobs.ParseRequests;
 import com.thiru.wealthlens.tax.planning.profile.TaxProfileService;
 import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfile;
@@ -73,9 +75,12 @@ public class DocumentService {
         profiles.owned(email, profileId);
         TaxYearId year = TaxYearId.of(taxYear);
         if (!parsers.byType().containsKey(type)) {
-            throw new BadRequestException("No parser reads " + type);
+            throw UploadRefusal.typeNotRead(type);
         }
-        layout(year, type).orElseThrow(() -> new BadRequestException(type + " has no layout for tax year " + year.label()));
+        layout(year, type).orElseThrow(() -> UploadRefusal.yearNotRead(type, year));
+        if (file.length == 0) {
+            throw UploadRefusal.empty();
+        }
         DocumentContent content = new DocumentContent(file);
         Optional<StoredDocument> stored = documents.findByProfileIdAndSha256(profileId, content.sha256());
         if (stored.isPresent()) {
@@ -111,26 +116,33 @@ public class DocumentService {
             throw new BadRequestException("A confirmation needs the attemptId of the reading it confirms");
         }
         ParseAttempt attempt = latest(documentId).filter(read -> read.attemptId().equals(request.attemptId()))
-                .orElseThrow(() -> new BadRequestException("Only the latest reading of this document can be confirmed"));
+                .orElseThrow(() -> ConfirmationRefusal.of(Reason.NOT_THE_LATEST_READING,
+                        "Only the latest reading of this document can be confirmed"));
         if (attempt.outcome() == ParseOutcome.FAILED) {
-            throw new BadRequestException("A reading that failed has nothing to confirm");
+            throw ConfirmationRefusal.of(Reason.READING_FAILED, "A reading that failed has nothing to confirm");
         }
         if (confirmations.existsById(attempt.attemptId())) {
-            throw new BadRequestException("This reading is already confirmed");
+            throw ConfirmationRefusal.of(Reason.ALREADY_CONFIRMED, "This reading is already confirmed");
         }
         CertificateLayout layout = layout(document.toRecord().taxYear(), document.getDocumentType()).orElseThrow();
         Map<String, ExtractedValue> accepted = ConfirmedRows.accepted(attempt, layout, request);
         CertificateLayout.PrintedLine panLine = panLine(layout);
-        if (panCheck(accepted.get(panLine.path()), profile) != ParseView.PanCheck.MATCHES) {
-            throw new BadRequestException(accepted.containsKey(panLine.path())
-                    ? "This document is for another PAN than the profile's"
-                    : "The document's PAN (" + panLine.label() + ") is not read: correct it to confirm");
-        }
+        requireProfilesPan(accepted, panLine, profile);
         confirmations.save(StoredConfirmation.of(new DocumentConfirmation(attempt.attemptId(), email, now(), accepted,
                 Set.copyOf(request.rejected()))));
         log.info("Confirmed reading {} of document {}", attempt.attemptId(), documentId);
         accessLog.record(email, ReadSubject.DOCUMENT, documentId);
         return view(document, profile);
+    }
+
+    private static void requireProfilesPan(Map<String, ExtractedValue> accepted, CertificateLayout.PrintedLine panLine, TaxpayerProfile profile) {
+        if (panCheck(accepted.get(panLine.path()), profile) == ParseView.PanCheck.MATCHES) {
+            return;
+        }
+        throw accepted.containsKey(panLine.path())
+                ? ConfirmationRefusal.at(panLine.path(), Reason.PAN_OF_ANOTHER, "This document is for another PAN than the profile's")
+                : ConfirmationRefusal.at(panLine.path(), Reason.PAN_NOT_READ,
+                        "The document's PAN (" + panLine.label() + ") is not read: correct it to confirm");
     }
 
     private ParseView view(StoredDocument document, TaxpayerProfile profile) {

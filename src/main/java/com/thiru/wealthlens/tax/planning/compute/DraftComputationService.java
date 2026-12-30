@@ -87,7 +87,7 @@ public class DraftComputationService {
     /** Computes the draft under {@code regimeCode} and stores the result. */
     public DraftComputationView compute(String email, String draftId, String regimeCode) {
         if (regimeCode == null || regimeCode.isBlank()) {
-            throw new BadRequestException("A computation needs a regime");
+            throw DraftRefusal.of(DraftRefusal.Reason.REGIME_MISSING, "A computation needs a regime");
         }
         return computeAndStore(email, draftId, assembler.assemble(email, draftId, new RegimeCode(regimeCode), LocalDate.now(clock)));
     }
@@ -194,7 +194,7 @@ public class DraftComputationService {
     @Transactional(readOnly = true)
     public ItrFormChoice chooseForm(String email, String draftId, String regimeCode, String returnKind) {
         if (regimeCode == null || regimeCode.isBlank()) {
-            throw new BadRequestException("A form choice needs a regime, since total income depends on it");
+            throw DraftRefusal.of(DraftRefusal.Reason.REGIME_MISSING, "A form choice needs a regime, since total income depends on it");
         }
         if (returnKind == null || returnKind.isBlank()) {
             throw new BadRequestException("A form choice needs a returnKind, the provision the return is furnished under,"

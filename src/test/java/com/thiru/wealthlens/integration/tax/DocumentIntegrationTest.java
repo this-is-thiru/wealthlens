@@ -179,7 +179,31 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(oldYear.getBody()).contains("FORM_130 has no layout for tax year 2025-26");
         assertThat(noParser.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(noParser.getBody()).contains("No parser reads FORM_122").doesNotContain("yet");
+        assertThat(refusal(oldYear)).isEqualTo("YEAR_NOT_READ");
+        assertThat(refusal(noParser)).isEqualTo("TYPE_NOT_READ");
         assertThat(documents.findAll()).isEmpty();
+    }
+
+    @Test
+    void upload_whenTheFileIsEmptyOrNoPdf_answersTheReason() {
+        // When
+        ResponseEntity<String> empty = upload(OWNER, profileId, 2026, "FORM_130", new byte[0]);
+        ResponseEntity<String> noPdf = upload(OWNER, profileId, 2026, "FORM_130", "PK zip".getBytes(StandardCharsets.US_ASCII));
+
+        // Then
+        assertThat(empty.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refusal(empty)).isEqualTo("EMPTY");
+        assertThat(noPdf.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refusal(noPdf)).isEqualTo("NOT_A_PDF");
+        assertThat(documents.findAll()).isEmpty();
+    }
+
+    private static String refusal(ResponseEntity<String> refused) {
+        return JsonMapper.builder().build().readTree(refused.getBody()).at("/refusal/reason").asString();
+    }
+
+    private static String refusedLine(ResponseEntity<String> refused) {
+        return JsonMapper.builder().build().readTree(refused.getBody()).at("/refusal/line").asString();
     }
 
     @Test
@@ -228,6 +252,8 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(refused.getBody()).contains("The document's PAN (Permanent Account Number (PAN)) is not read: correct it to confirm");
+        assertThat(refusal(refused)).isEqualTo("PAN_NOT_READ");
+        assertThat(refusedLine(refused)).isEqualTo("partA.pan");
         assertThat(confirmations.findById(attemptId)).isEmpty();
     }
 
@@ -244,6 +270,7 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).contains("This file failed the malware scan and was not stored");
+        assertThat(refusal(response)).isEqualTo("MALWARE_FOUND");
         assertThat(documents.findAll()).isEmpty();
         assertThat(documentBytesRows.count()).isZero();
     }
@@ -410,6 +437,26 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(stored.toRecord().confirmedBy()).isEqualTo(OWNER);
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(again.getBody()).contains("This reading is already confirmed");
+        assertThat(refusal(again)).isEqualTo("ALREADY_CONFIRMED");
+    }
+
+    @Test
+    void confirm_whenTheReadingIsAnOlderOneOrFailed_answersTheReason() {
+        // Given — the document's one reading failed
+        upload(OWNER, profileId, 2026, "FORM_130", TestPdfs.pages(1));
+        String documentId = storedDocumentId();
+        attempts.save(StoredParseAttempt.of(new ParseAttempt("failed-attempt", documentId, new ParserRun("FORM_130", "1",
+                LocalDateTime.parse("2027-06-01T09:01:00"), LocalDateTime.parse("2027-06-01T09:02:00")), ParseOutcome.FAILED,
+                List.of(), List.of(), List.of("The PDF could not be read"))));
+
+        // When
+        ResponseEntity<String> failed = call(HttpMethod.POST, OWNER, "/documents/" + documentId + "/confirm", "{\"attemptId\": \"failed-attempt\"}");
+        ResponseEntity<String> older = call(HttpMethod.POST, OWNER, "/documents/" + documentId + "/confirm", "{\"attemptId\": \"an-older-one\"}");
+
+        // Then
+        assertThat(refusal(failed)).isEqualTo("READING_FAILED");
+        assertThat(refusal(older)).isEqualTo("NOT_THE_LATEST_READING");
+        assertThat(confirmations.findAll()).isEmpty();
     }
 
     @Test
@@ -444,6 +491,7 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).contains("This document is for another PAN than the profile's");
+        assertThat(refusal(response)).isEqualTo("PAN_OF_ANOTHER");
         assertThat(confirmations.findById(attemptId)).isEmpty();
     }
 
@@ -462,6 +510,8 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).contains("partC.annexureI.row12");
+        assertThat(refusal(response)).isEqualTo("NOT_AN_AMOUNT");
+        assertThat(refusedLine(response)).isEqualTo("partC.annexureI.row12");
     }
 
     @Test
