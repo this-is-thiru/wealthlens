@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -36,10 +37,12 @@ public record HeldAssetsView(LocalDate asOf, List<Lot> lots, List<StockTotal> to
      * @param estimatedFromYear the earlier year, such as {@code 2025-2026}, whose fund shares were read since the year's own are not
      *     registered (W-650a): the term may change once they are; null where nothing was estimated
      * @param saleRoutes a gold bond's term each way it can leave the holder; null for any other asset
+     * @param stockName the stock's name on file (W-917); null while it has none
+     * @param instrumentKind what the stock is, as on file now (W-917); null while its kind is not on file
      */
     public record Lot(String stockCode, String broker, String accountHolder, double quantity, LocalDate acquiredOn, String term,
             String termRow, Integer monthsRead, LocalDate longTermFrom, String note, HeldLotNoteReason noteReason,
-            String estimatedFromYear, SaleRoutes saleRoutes) {
+            String estimatedFromYear, SaleRoutes saleRoutes, String stockName, InstrumentKind instrumentKind) {
     }
 
     /**
@@ -57,7 +60,10 @@ public record HeldAssetsView(LocalDate asOf, List<Lot> lots, List<StockTotal> to
      * One stock's held quantity by term.
      *
      * @param quantityWithoutTerm what the rows give no term for, so the three add up to all that is held
+     * @param stockName as {@link Lot} gives it
+     * @param instrumentKind as {@link Lot} gives it
      */
-    public record StockTotal(String stockCode, double longTermQuantity, double shortTermQuantity, double quantityWithoutTerm) {
+    public record StockTotal(String stockCode, double longTermQuantity, double shortTermQuantity, double quantityWithoutTerm,
+            String stockName, InstrumentKind instrumentKind) {
     }
 }

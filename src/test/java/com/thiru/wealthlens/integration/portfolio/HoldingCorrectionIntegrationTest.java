@@ -17,6 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -87,6 +88,38 @@ class HoldingCorrectionIntegrationTest extends AbstractIntegrationTest {
         assertThat(corrections("?stockCode=TCS").size()).isZero();
         assertThat(corrections("?brokerName=UPSTOX").size()).isZero();
         assertThat(corrections("?accountHolderId=" + holderId(EMAIL, "Ravi")).size()).isZero();
+    }
+
+    /** The app's day is India's: 30 December runs from 18:30 UTC on the 29th to 18:30 UTC on the 30th. */
+    @Test
+    void corrections_whenDaysAreGiven_keepsThoseMadeOnThemInIndiaAndNamesTheStock() {
+        // Given: one correction, made in the first minute of 30 December in India
+        trade("BUY", 10, 1000, "2024-01-01");
+        trade("SELL", 4, 1200, "2024-03-01");
+        TradeOutcomeEntity altered = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
+        altered.setNetProfit(altered.getNetProfit() + 1);
+        tradeOutcomeRepository.save(onFile(altered));
+        assertThat(ok(rebuild()).get("status").asString()).isEqualTo("REBUILT");
+        JdbcTemplate database = new JdbcTemplate(postgresDataSource);
+        database.update("UPDATE portfolio.instruments SET name = 'Infosys Limited' WHERE stock_code = 'INFY'");
+        madeAt(database, "2026-12-29 18:30:00");
+
+        // When / Then
+        JsonNode onTheDay = corrections("?from=2026-12-30&to=2026-12-30");
+        assertThat(onTheDay.size()).isEqualTo(1);
+        assertThat(onTheDay.get(0).get("stockName").asString()).isEqualTo("Infosys Limited");
+        assertThat(onTheDay.get(0).get("instrumentKind").asString()).isEqualTo("COMPANY_SHARE");
+        assertThat(corrections("?from=2026-12-28&to=2026-12-29").size()).isZero();
+        assertThat(corrections("?stockCode=TCS&from=2026-12-30&to=2026-12-30").size()).isZero();
+        madeAt(database, "2026-12-30 18:30:00");
+        assertThat(corrections("?from=2026-12-30&to=2026-12-30").size()).isZero();
+        ResponseEntity<String> oneEnd = call(HttpMethod.GET, CORRECTIONS + "?from=2026-12-30", "USER", null);
+        assertThat(oneEnd.getStatusCode().value()).isEqualTo(400);
+        assertThat(JSON.readTree(oneEnd.getBody()).at("/refusal/reason").asString()).isEqualTo("DAY_MISSING");
+    }
+
+    private static void madeAt(JdbcTemplate database, String utc) {
+        database.update("UPDATE portfolio.holding_corrections SET created_at = CAST(? AS timestamp) WHERE email = ?", utc, EMAIL);
     }
 
     @Test

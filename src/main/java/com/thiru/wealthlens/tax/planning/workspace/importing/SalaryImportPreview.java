@@ -53,7 +53,22 @@ public record SalaryImportPreview(String draftId, String taxYear, List<ImportedL
      *
      * @param annualAmount as on {@link ImportedLine}; empty where the row gives none
      * @param why why it came back, in words
+     * @param code the same as a code, so a page can say it in its own words (W-920)
      */
-    public record ReturnedRow(int row, String label, Optional<Money> annualAmount, boolean fromMonthly, String why) {
+    public record ReturnedRow(int row, String label, Optional<Money> annualAmount, boolean fromMonthly, String why, ReturnedReason code) {
+    }
+
+    /** Why a row came back to the user. */
+    public enum ReturnedReason {
+        /** It has an amount and no name. */
+        NO_NAME,
+        /** Its amount is no rupee figure. */
+        AMOUNT_NOT_A_FIGURE,
+        /** It is named a total and is not the sum of the rows above it. */
+        NOT_THE_SUM,
+        /** No pay-line component of the draft's year has its name. */
+        NAME_NOT_KNOWN,
+        /** It names a component and gives no amount. */
+        NO_AMOUNT
     }
 }

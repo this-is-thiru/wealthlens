@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.charges.dto.response;
 
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.portfolio.charges.dto.enums.NotComparedReason;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ public record ChargeReconciliationResponse(
     /**
      * @param stockName the stock's name on file, null when it has none (W-874)
      * @param entered the charge entered, null when none was: a file that brings no charge, or a trade no longer on file
+     * @param notComparedReason the {@code note} as a code (W-921); null where the two figures are compared
      */
     public record Row(
             String transactionId,
@@ -40,5 +42,6 @@ public record ChargeReconciliationResponse(
             Double entered,
             Double delta,
             boolean comparable,
-            String note) {}
+            String note,
+            NotComparedReason notComparedReason) {}
 }

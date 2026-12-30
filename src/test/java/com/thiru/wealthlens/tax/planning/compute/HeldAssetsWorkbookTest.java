@@ -2,6 +2,7 @@ package com.thiru.wealthlens.tax.planning.compute;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,10 +28,11 @@ class HeldAssetsWorkbookTest {
                 new HeldAssetsView.Lot("HELD", "ZERODHA", "Asha", 10, LocalDate.of(2025, 6, 1), "LONG_TERM", "CG-TERM-LISTED-SECURITY",
                         12, LocalDate.of(2026, 6, 2), null, null, "2025-2026", new HeldAssetsView.SaleRoutes(
                                 new HeldAssetsView.RouteTerm("LONG_TERM", "CG-TERM-GOLD-BOND-LISTED", 12, LocalDate.of(2026, 6, 2), null, null),
-                                new HeldAssetsView.RouteTerm("SHORT_TERM", "CG-TERM-GOLD-BOND-OTHER", 24, LocalDate.of(2027, 6, 2), null, null))),
+                                new HeldAssetsView.RouteTerm("SHORT_TERM", "CG-TERM-GOLD-BOND-OTHER", 24, LocalDate.of(2027, 6, 2), null, null)),
+                        "Held Limited", InstrumentKind.COMPANY_SHARE),
                 new HeldAssetsView.Lot("HELD", null, null, 2, LocalDate.of(2025, 1, 1), null, null, null, null, "No row covers this lot",
-                        HeldLotNoteReason.OTHER, null, null)),
-                List.of(new HeldAssetsView.StockTotal("HELD", 10, 0, 2)));
+                        HeldLotNoteReason.OTHER, null, null, null, null)),
+                List.of(new HeldAssetsView.StockTotal("HELD", 10, 0, 2, "Held Limited", InstrumentKind.COMPANY_SHARE)));
 
         // When
         try (XSSFWorkbook workbook = new XSSFWorkbook(HeldAssetsWorkbook.of(view))) {

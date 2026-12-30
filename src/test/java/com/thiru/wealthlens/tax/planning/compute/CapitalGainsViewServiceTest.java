@@ -91,9 +91,9 @@ class CapitalGainsViewServiceTest {
         LocalDate asOf = LocalDate.of(2026, 11, 6);
         when(heldAssetsViewService.lots(any(), any(), any(), eq(asOf))).thenReturn(List.of(
                 new HeldAssetsView.Lot("FUND", null, null, 4, LocalDate.of(2025, 6, 1), null, null, null, null, "not registered",
-                        HeldLotNoteReason.FUND_SHARES_NOT_REGISTERED, null, null),
+                        HeldLotNoteReason.FUND_SHARES_NOT_REGISTERED, null, null, null, null),
                 new HeldAssetsView.Lot("DEBT", null, null, 4, LocalDate.of(2025, 6, 1), "SHORT_TERM", "ROW", null, null, "always short",
-                        HeldLotNoteReason.ALWAYS_SHORT_TERM, null, null)));
+                        HeldLotNoteReason.ALWAYS_SHORT_TERM, null, null, null, null)));
 
         // When
         CapitalGainsView view = service.view("user@example.com", "p1", 2026, Optional.of(asOf));

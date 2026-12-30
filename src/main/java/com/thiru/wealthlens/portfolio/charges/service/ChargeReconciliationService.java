@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.charges.service;
 
+import com.thiru.wealthlens.portfolio.charges.dto.enums.NotComparedReason;
 import com.thiru.wealthlens.portfolio.charges.dto.enums.ReconciliationRowKind;
 import com.thiru.wealthlens.portfolio.charges.dto.response.ChargeReconciliationResponse;
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
@@ -135,14 +136,18 @@ public class ChargeReconciliationService {
         Double entered = Optional.ofNullable(transaction).flatMap(ChargeReconciliationService::entered).orElse(null);
         Double delta = null;
         String note = null;
+        NotComparedReason notCompared = null;
 
         if (unresolved) {
             // The entered figure is still shown — it is the only figure this trade has — but the
             // difference is withheld, because the engine did not claim a number to differ by.
+            notCompared = NotComparedReason.CHARGES_NOT_WORKED_OUT;
             note = "not compared: the computation resolved as " + computation.getResolution();
         } else if (transaction == null) {
+            notCompared = NotComparedReason.TRADE_NOT_ON_FILE;
             note = "not compared: no transaction " + computation.getTransactionId() + " on file";
         } else if (entered == null) {
+            notCompared = NotComparedReason.NO_CHARGE_ENTERED;
             note = "not compared: no charge was entered for this trade";
         } else {
             delta = scaled(BigDecimal.valueOf(computation.getTotalCharges())
@@ -163,7 +168,8 @@ public class ChargeReconciliationService {
                 entered,
                 delta,
                 delta != null,
-                note);
+                note,
+                notCompared);
     }
 
     /** Delegates so there is one paise rounding in the codebase, not three (TL-8). */
