@@ -334,7 +334,7 @@ class GrandfatheredCapitalGainsTest {
         }
         CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, fundShares,
                 mock(InstrumentService.class), Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
-        return new CapitalGainsAdapter(summary, mock(HeldTradeService.class))
+        return new CapitalGainsAdapter(summary, mock(HeldTradeService.class), mock(InstrumentService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
     }
 

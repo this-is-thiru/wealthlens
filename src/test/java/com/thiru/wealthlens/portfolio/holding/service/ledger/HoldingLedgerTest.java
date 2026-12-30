@@ -19,6 +19,7 @@ import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferLotRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeNature;
@@ -62,6 +63,9 @@ class HoldingLedgerTest {
     private CustodyTransferLotRepository custodyTransferLotRepository;
     @Mock
     private UserChargeService userChargeService;
+
+    @Mock
+    private AccountHolders accountHolders;
 
     @InjectMocks
     private HoldingLedger ledger;

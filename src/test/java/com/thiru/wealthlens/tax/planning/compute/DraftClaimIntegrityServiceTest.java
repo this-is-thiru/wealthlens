@@ -124,7 +124,7 @@ class DraftClaimIntegrityServiceTest {
             assertThat(row.missing()).containsExactly(new MissingProof(EvidenceKind.RENT_RECEIPTS,
                     new Outstanding(Optional.empty(), Optional.of(4L))));
             assertThat(row.unsupportedTenancies()).containsExactly(new UnsupportedTenancy("t0", LocalDate.of(2026, 4, 1),
-                    LocalDate.of(2027, 3, 31), LandlordGap.NOT_LINKED));
+                    LocalDate.of(2027, 3, 31), LandlordGap.NOT_LINKED, "BENGALURU"));
         });
     }
 
@@ -168,7 +168,7 @@ class DraftClaimIntegrityServiceTest {
             assertThat(row.says()).containsExactly("Fully evidenced.",
                     "Your landlord's name, address and PAN are not all on file for the tenancy from 1 October 2026 to 31 March 2027.");
             assertThat(row.unsupportedTenancies()).containsExactly(new UnsupportedTenancy("t1", LocalDate.of(2026, 10, 1),
-                    LocalDate.of(2027, 3, 31), LandlordGap.PARTICULARS_NOT_ON_FILE));
+                    LocalDate.of(2027, 3, 31), LandlordGap.PARTICULARS_NOT_ON_FILE, "BENGALURU"));
         });
     }
 

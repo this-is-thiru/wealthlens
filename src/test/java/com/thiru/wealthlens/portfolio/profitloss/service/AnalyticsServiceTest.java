@@ -112,7 +112,7 @@ class AnalyticsServiceTest {
     @BeforeEach
     void setUp() {
         HoldingLedger holdingLedger = new HoldingLedger(transactionRepository, mock(TradeAmendmentRepository.class), securityMovementRepository, custodyTransferRepository,
-                custodyTransferLotRepository, userChargeService, instrumentService);
+                custodyTransferLotRepository, userChargeService, instrumentService, accountHolders);
         analyticsService = new AnalyticsService(portfolioRepository, holdingLedger, profitAndLossRepository, tradeOutcomeRepository,
                 accountHolders, clock, instrumentService);
     }

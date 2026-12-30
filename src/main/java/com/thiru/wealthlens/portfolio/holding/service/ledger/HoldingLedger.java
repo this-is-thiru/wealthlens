@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferLotRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.holding.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
@@ -61,6 +62,7 @@ public class HoldingLedger {
     private final CustodyTransferLotRepository custodyTransferLotRepository;
     private final UserChargeService userChargeService;
     private final InstrumentService instrumentService;
+    private final AccountHolders accountHolders;
 
     /** Every live entry, oldest first; within a day movements, then transfers, then trades in the order they were made. */
     public List<HoldingEntry> entriesOf(String email) {
@@ -98,12 +100,19 @@ public class HoldingLedger {
     /** The entries as an answer gives them, each with what its stock is, the kinds read together (W-913). */
     public Page<HoldingEntryResponse> withKinds(Page<HoldingEntry> entries) {
         Map<String, InstrumentKind> kinds = kindsOf(entries.getContent());
-        return entries.map(entry -> HoldingEntryResponse.from(entry, Optional.ofNullable(kinds.get(entry.stockCode()))));
+        Map<String, String> holders = holdersOf(entries.getContent());
+        return entries.map(entry -> HoldingEntryResponse.from(entry, Optional.ofNullable(kinds.get(entry.stockCode())))
+                .withAccountHolderName(holders.get(entry.accountHolderId())));
     }
 
     /** One entry, as {@link #withKinds} gives a page of them. */
     public HoldingEntryResponse withKind(HoldingEntry entry) {
-        return HoldingEntryResponse.from(entry, Optional.ofNullable(kindsOf(List.of(entry)).get(entry.stockCode())));
+        return HoldingEntryResponse.from(entry, Optional.ofNullable(kindsOf(List.of(entry)).get(entry.stockCode())))
+                .withAccountHolderName(holdersOf(List.of(entry)).get(entry.accountHolderId()));
+    }
+
+    private Map<String, String> holdersOf(List<HoldingEntry> entries) {
+        return accountHolders.names(entries.stream().map(HoldingEntry::accountHolderId).collect(Collectors.toSet()));
     }
 
     private Map<String, InstrumentKind> kindsOf(List<HoldingEntry> entries) {
@@ -126,14 +135,15 @@ public class HoldingLedger {
         List<HoldingEntry> entries = matching(oldestFirst(email, securityMovementRepository.findByEmailAndVoidedTrue(email),
                 custodyTransferRepository.findByEmailAndVoidedTrue(email), transactionRepository.findByEmailAndVoidedAtIsNotNull(email)), filter);
         Map<String, InstrumentKind> kinds = kindsOf(entries);
+        Map<String, String> holders = holdersOf(entries);
         List<RemovedEntryResponse> removed = entries.reversed().stream()
-                .map(entry -> removedEntry(entry, tradeReasons, Optional.ofNullable(kinds.get(entry.stockCode()))))
+                .map(entry -> removedEntry(entry, tradeReasons, HoldingEntryResponse.from(entry, Optional.ofNullable(kinds.get(entry.stockCode())))
+                        .withAccountHolderName(holders.get(entry.accountHolderId()))))
                 .sorted(Comparator.comparing(RemovedEntryResponse::removedAt, Comparator.nullsLast(Comparator.reverseOrder()))).toList();
         return new PageImpl<>(removed.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList(), pageable, removed.size());
     }
 
-    private static RemovedEntryResponse removedEntry(HoldingEntry entry, Map<String, String> tradeReasons, Optional<InstrumentKind> kind) {
-        HoldingEntryResponse response = HoldingEntryResponse.from(entry, kind);
+    private static RemovedEntryResponse removedEntry(HoldingEntry entry, Map<String, String> tradeReasons, HoldingEntryResponse response) {
         return switch (entry) {
             case HoldingEntry.Trade(var row, _) -> new RemovedEntryResponse(response, row.getVoidedAt(), tradeReasons.get(row.getId()));
             case HoldingEntry.Movement(var row) -> new RemovedEntryResponse(response, row.getVoidedAt(), row.getVoidReason());

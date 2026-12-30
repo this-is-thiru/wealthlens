@@ -179,7 +179,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| None yet | | | |
+| W-927 to W-931 — names of stocks, people and homes in refusals, imports, histories and missing proof | B | none | nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

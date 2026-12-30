@@ -63,8 +63,9 @@ public record DraftDocumentChecklist(LocalDate asOf, String regime, int revision
      *
      * @param houseId the id the draft gives its house
      * @param loanId the id the draft gives it
+     * @param houseName the name the person gave the house (W-931); empty where they gave none
      */
-    public record UnsupportedLoan(String houseId, String loanId, LocalDate borrowedOn, LenderGap gap) {
+    public record UnsupportedLoan(String houseId, String loanId, LocalDate borrowedOn, LenderGap gap, Optional<String> houseName) {
     }
 
     /** What a loan lacks. */

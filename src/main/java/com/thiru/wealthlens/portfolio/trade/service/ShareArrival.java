@@ -30,13 +30,13 @@ public class ShareArrival {
     public SecurityMovementResponse record(UserMail user, SecurityMovementRequest request) {
         List<String> waiting = waitingIds(user, request.stockCode());
         SecurityMovementResponse movement = securityMovementService.record(user, request);
-        return movement.withReleased(released(user, waiting));
+        return securityMovementService.named(List.of(movement)).getFirst().withReleased(released(user, waiting));
     }
 
     public CustodyTransferResponse record(UserMail user, CustodyTransferRequest request) {
         List<String> waiting = waitingIds(user, request.stockCode());
         CustodyTransferResponse transfer = custodyTransferService.record(user, request);
-        return transfer.withReleased(released(user, waiting));
+        return custodyTransferService.named(List.of(transfer)).getFirst().withReleased(released(user, waiting));
     }
 
     private List<String> waitingIds(UserMail user, String stockCode) {

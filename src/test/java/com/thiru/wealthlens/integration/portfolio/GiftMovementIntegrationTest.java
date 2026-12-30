@@ -204,6 +204,8 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         JsonNode movement = JSON.readTree(response.getBody());
         assertThat(movement.get("direction").asString()).isEqualTo("DEBIT");
         assertThat(movement.get("counterpartyHolderId").asString()).isEqualTo(receiverId);
+        assertThat(movement.get("accountHolderName").asString()).isEqualTo("Self");
+        assertThat(movement.get("counterpartyHolderName").asString()).isEqualTo("Receiver");
         AssetEntity giverLot = portfolioRepository.findById(saved.getId()).orElseThrow();
         assertThat(giverLot.getQuantity()).isEqualTo(6.0);
         assertMoney(0.05, giverLot.getBrokerCharges());
@@ -246,6 +248,7 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
 
         // Then — both halves are voided and the giver has the whole lot back
         assertThat(voided.getStatusCode().value()).as(voided.getBody()).isEqualTo(200);
+        assertThat(JSON.readTree(voided.getBody()).get("counterpartyHolderName").asString()).isEqualTo("Receiver");
         List<SecurityMovementEntity> rows = securityMovementRepository.findByEmail(OWNER);
         assertThat(rows).hasSize(2).allSatisfy(row -> assertThat(row.isVoided()).isTrue());
         List<AssetEntity> giverLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(

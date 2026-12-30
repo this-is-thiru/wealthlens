@@ -421,6 +421,11 @@ public final class DraftEntryIds {
             return at >= 0 && at < houses.size() ? houses.get(at).id() : null;
         }
 
+        /** The name the user gave the house property at {@code at} in the entered facts; empty where they gave none. */
+        public Optional<String> houseName(int at) {
+            return at >= 0 && at < houses.size() ? houses.get(at).name() : Optional.empty();
+        }
+
         /** The id of the loan at {@code loan} of the house property at {@code house}, or null where the facts hold none. */
         public String loanId(int house, int loan) {
             List<String> loanIds = house >= 0 && house < houses.size() ? houses.get(house).loanIds() : List.of();

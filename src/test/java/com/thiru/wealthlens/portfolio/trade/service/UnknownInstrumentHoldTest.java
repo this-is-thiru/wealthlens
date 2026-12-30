@@ -44,6 +44,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.InstrumentAliasesRegistered
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.instrument.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.trade.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.trade.dto.PendingTradeReleaseResponse;
@@ -72,6 +73,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -96,6 +98,8 @@ class UnknownInstrumentHoldTest {
     private BrokerTradebookRegistry registry;
     @Mock
     private InstrumentAliasService aliasService;
+    @Mock
+    private InstrumentService instrumentService;
     @Mock
     private BrokerImportStartService startService;
     @Mock
@@ -148,7 +152,7 @@ class UnknownInstrumentHoldTest {
         ImportFileReads reads = new ImportFileReads(corporateActionRepository);
         BrokerCreditImport creditImport = new BrokerCreditImport(aliasService, stockRenameService, heldTradeService, securityMovementService,
                 securityMovementRepository, transactionRepository, holdingKeyLock);
-        importer = new BrokerTradebookImport(tradeCollisionRetry, startService, aliasService, heldTradeService,
+        importer = new BrokerTradebookImport(tradeCollisionRetry, startService, aliasService, instrumentService, heldTradeService,
                 accountHolders, registry, portfolioService, creditImport, holdingKeyLock, txManager, tenderPairOrder,
                 new SameDaySetOff(reads, heldTradeService), reads, holdingRebuildDryRun, coveredPeriods, pendingTradeRelease, openingSuggestions);
 
@@ -269,6 +273,8 @@ class UnknownInstrumentHoldTest {
             return "Recorded";
         });
 
+        when(instrumentService.namesOf(Set.of("BETA"))).thenReturn(Map.of("BETA", "Beta Limited"));
+
         // When
         TradebookImportAnswer answer = importer.importTrades(USER, BrokerName.FYERS, Optional.empty(), Optional.of("NSE"), List.of(),
                 new MockMultipartFile("file", "fyers.csv", "text/csv", new byte[1]), UNSTATED);
@@ -276,7 +282,7 @@ class UnknownInstrumentHoldTest {
         // Then
         assertThat(answer.recorded()).isEqualTo(1);
         assertThat(answer.refusals()).singleElement().asString().startsWith("BETA: row 10: the reason");
-        assertThat(answer.refusedStocks()).containsExactly(new RefusedStock("BETA", 10, 1, TradeRefusalReason.SAME_DAY_SALE_WITHOUT_BUY));
+        assertThat(answer.refusedStocks()).containsExactly(new RefusedStock("BETA", 10, 1, TradeRefusalReason.SAME_DAY_SALE_WITHOUT_BUY, "Beta Limited"));
     }
 
     @Test

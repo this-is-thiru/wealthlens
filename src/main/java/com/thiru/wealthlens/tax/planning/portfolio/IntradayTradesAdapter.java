@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.planning.portfolio;
 
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
 import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.trade.service.IntradayTradesService;
@@ -12,6 +13,8 @@ import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.planning.workspace.ComputationRefusal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +27,7 @@ import org.springframework.stereotype.Component;
 public class IntradayTradesAdapter {
 
     private final IntradayTradesService intradayTradesService;
+    private final InstrumentService instrumentService;
 
     /**
      * The intraday trades of {@code email} that {@code holder} takes for {@code year}.
@@ -33,13 +37,14 @@ public class IntradayTradesAdapter {
      */
     public List<IntradayTrade> tradesFor(String email, TradeHolder holder, TaxYearId year) {
         return intradayTradesService.tradesFor(email, new FinancialYear(year.startYear()).label(), holder).stream()
-                .map(IntradayTradesAdapter::engineTrade)
+                .map(this::engineTrade)
                 .toList();
     }
 
-    private static IntradayTrade engineTrade(IntradayTradeDay day) {
+    private IntradayTrade engineTrade(IntradayTradeDay day) {
         if (!DoubleUtil.equal(day.quantityBought(), day.quantitySold())) {
-            throw ComputationRefusal.notMatched(day);
+            throw ComputationRefusal.notMatched(day,
+                    Optional.ofNullable(instrumentService.namesOf(Set.of(day.stockCode())).get(day.stockCode())));
         }
         List<Charge> charges = new ArrayList<>(CapitalGainsAdapter.chargesOf(ChargeSide.ACQUISITION, day.acquisition()));
         charges.addAll(CapitalGainsAdapter.chargesOf(ChargeSide.TRANSFER, day.transfer()));

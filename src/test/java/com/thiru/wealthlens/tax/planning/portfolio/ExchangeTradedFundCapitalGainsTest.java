@@ -169,7 +169,7 @@ class ExchangeTradedFundCapitalGainsTest {
         when(shares.sharesFor(STOCK, new FinancialYear(year))).thenReturn(fundShares);
         CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, shares, instruments, Clock.systemUTC(),
                 mock(InstrumentValuationService.class), mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
-        return (CapitalGainsHead) CapitalGainsHarness.run(year, new CapitalGainsAdapter(summary, mock(HeldTradeService.class))
+        return (CapitalGainsHead) CapitalGainsHarness.run(year, new CapitalGainsAdapter(summary, mock(HeldTradeService.class), mock(InstrumentService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year))).value();
     }
 }

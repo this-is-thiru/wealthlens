@@ -237,7 +237,7 @@ class BusinessTrustCapitalGainsTest {
                 .thenReturn(valuation == null ? Map.of() : Map.of(STOCK, List.of(valuation)));
         CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, mock(InstrumentFundSharesService.class),
                 trusts, Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
-        return new CapitalGainsAdapter(summary, mock(HeldTradeService.class))
+        return new CapitalGainsAdapter(summary, mock(HeldTradeService.class), mock(InstrumentService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
     }
 }

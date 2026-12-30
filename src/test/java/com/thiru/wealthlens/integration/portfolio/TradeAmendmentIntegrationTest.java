@@ -207,6 +207,7 @@ class TradeAmendmentIntegrationTest extends AbstractIntegrationTest {
                 .filter(row -> row.getTransactionType() == TransactionType.BUY).findFirst().orElseThrow().getId();
 
         // When — the preview and the correction refuse alike
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.instruments SET name = 'Infosys Limited' WHERE stock_code = 'INFY'");
         for (String path : List.of("/amendments/preview", "/amendments")) {
             ResponseEntity<String> answer = call(HttpMethod.POST, PATH + "/" + buyId + path, EMAIL, Map.of("kind", "VOID", "reason", "not mine"));
 
@@ -218,6 +219,7 @@ class TradeAmendmentIntegrationTest extends AbstractIntegrationTest {
             JsonNode sale = problem.get("refusal").get("shortSales").get(0);
             assertThat(sale.get("transactionId").asString()).isEqualTo(saleId);
             assertThat(sale.get("stockCode").asString()).isEqualTo("INFY");
+            assertThat(sale.get("stockName").asString()).isEqualTo("Infosys Limited");
             assertThat(sale.get("date").asString()).isEqualTo("2024-05-02");
             assertMoney(0.0, sale.get("heldQuantity").asDouble());
             assertMoney(4.0, sale.get("soldQuantity").asDouble());

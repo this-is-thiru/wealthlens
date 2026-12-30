@@ -10,6 +10,7 @@ import com.thiru.wealthlens.portfolio.holding.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.holding.entity.CoveredPeriodEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Resolved;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,6 +41,7 @@ public class CoveredPeriods {
     private final CoveredPeriodRepository coveredPeriodRepository;
     private final AccountHolders accountHolders;
     private final PendingTradeRepository pendingTradeRepository;
+    private final InstrumentService instrumentService;
 
     private final ApplicationEventPublisher events;
 
@@ -68,7 +71,7 @@ public class CoveredPeriods {
         String resolvedHolder = accountHolders.resolve(email, holderId).getId();
         List<Resolved> stored = periods(email, broker, resolvedHolder);
         List<PendingTradeEntity> held = CoverageTimeline.blockingGaps(stored).isEmpty() ? List.of() : salesWithoutShares(email);
-        return answerOf(new BrokerHolder(broker, resolvedHolder), stored, held);
+        return answerOf(new BrokerHolder(broker, resolvedHolder), stored, held, stockNames(held));
     }
 
     /** Every broker and holder of the user's with a file on record, by broker then holder (W-723). */
@@ -78,9 +81,11 @@ public class CoveredPeriods {
                 row -> new BrokerHolder(row.getBrokerName(), row.getAccountHolderId()),
                 Collectors.mapping(CoveredPeriods::periodOf, Collectors.toList())));
         List<PendingTradeEntity> held = stored.isEmpty() ? List.of() : salesWithoutShares(email);
+        Map<String, String> stocks = stockNames(held);
+        Map<String, String> holders = accountHolders.names(stored.keySet().stream().map(BrokerHolder::holderId).collect(Collectors.toSet()));
         return stored.entrySet().stream()
                 .map(account -> new AccountCoverage(account.getKey().broker(), account.getKey().holderId(),
-                        answerOf(account.getKey(), account.getValue(), held)))
+                        answerOf(account.getKey(), account.getValue(), held, stocks), holders.get(account.getKey().holderId())))
                 .sorted(Comparator.comparing((AccountCoverage account) -> account.brokerName().name())
                         .thenComparing(AccountCoverage::accountHolderId))
                 .toList();
@@ -91,7 +96,13 @@ public class CoveredPeriods {
                 email, PendingTradeStatus.PENDING, PendingReasonCode.EXCEEDS_HOLDING);
     }
 
-    private static CoverageTimelineAnswer answerOf(BrokerHolder account, List<Resolved> stored, List<PendingTradeEntity> held) {
+    private Map<String, String> stockNames(List<PendingTradeEntity> held) {
+        Set<String> codes = held.stream().map(PendingTradeEntity::getStockCode).filter(Objects::nonNull).collect(Collectors.toSet());
+        return codes.isEmpty() ? Map.of() : instrumentService.namesOf(codes);
+    }
+
+    private static CoverageTimelineAnswer answerOf(BrokerHolder account, List<Resolved> stored, List<PendingTradeEntity> held,
+            Map<String, String> stockNames) {
         CoverageTimeline merged = CoverageTimeline.merge(stored.stream().map(Resolved::range).toList());
         List<Range> blocking = CoverageTimeline.blockingGaps(stored);
         Map<Range, List<HeldSale>> heldByGap = new LinkedHashMap<>();
@@ -103,7 +114,8 @@ public class CoveredPeriods {
             }
             CoverageTimeline.blockingGapBefore(blocking, row.getTransactionDate())
                     .ifPresent(gap -> heldByGap.get(gap).add(new HeldSale(
-                            row.getId(), row.getStockCode(), row.getTransactionDate(), row.getQuantity())));
+                            row.getId(), row.getStockCode(), row.getTransactionDate(), row.getQuantity(),
+                            row.getStockCode() == null ? null : stockNames.get(row.getStockCode()))));
         }
         List<BlockingGap> blockingGaps = heldByGap.entrySet().stream()
                 .map(entry -> new BlockingGap(entry.getKey().coversFrom(), entry.getKey().coversTo(), entry.getValue()))

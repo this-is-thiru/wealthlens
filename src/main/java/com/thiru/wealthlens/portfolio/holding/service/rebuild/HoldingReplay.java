@@ -858,7 +858,7 @@ public final class HoldingReplay {
                         .orElseGet(() -> held + " " + trade.getSegment() + " held on " + trade.getTransactionDate()
                                 + ", " + sold + " sold");
                 refusedSales.put(trade.getId(), reason);
-                shortSales.add(new ShortSale(trade.getId(), trade.getStockCode(), trade.getBrokerName(), trade.getTransactionDate(), held, sold));
+                shortSales.add(new ShortSale(trade.getId(), trade.getStockCode(), trade.getBrokerName(), trade.getTransactionDate(), held, sold, null));
                 return;
             }
             List<MatchedLot> matched = SaleApportionment.match(eligible, sold, trade.getId());

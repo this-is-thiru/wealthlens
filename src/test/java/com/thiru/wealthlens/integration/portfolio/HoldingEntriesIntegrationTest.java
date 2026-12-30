@@ -239,6 +239,12 @@ class HoldingEntriesIntegrationTest extends AbstractIntegrationTest {
         assertThat(removed.get(1).get("reason").asString()).isEqualTo("entered twice");
         assertThat(removed.get(2).path("reason").isString()).isFalse();
         assertThat(removed.valueStream().map(row -> row.at("/entry/instrumentKind").asString())).containsOnly("COMPANY_SHARE");
+        assertThat(removed.valueStream().map(row -> row.at("/entry/accountHolderName").asString())).containsOnly("Self");
+        assertThat(get(PORTFOLIO + "/holding-entries").at("/content/0/accountHolderName").asString()).isEqualTo("Self");
+        for (String list : List.of("/custody-transfers?includeVoided=true", "/movements", "/transactions/amendments")) {
+            JsonNode answer = get(PORTFOLIO + list);
+            assertThat((answer.has("content") ? answer.get("content") : answer).get(0).get("accountHolderName").asString()).as(list).isEqualTo("Self");
+        }
         assertThat(removed.get(1).get("removedAt").asString()).endsWith("Z");
         assertThat(get(PORTFOLIO + "/holding-entries/removed?kind=TRADE").get("content").size()).isOne();
         assertThat(json(call("someone-else@example.com", HttpMethod.GET, PORTFOLIO + "/holding-entries/removed", null, String.class))

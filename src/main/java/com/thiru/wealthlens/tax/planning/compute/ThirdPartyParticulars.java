@@ -123,7 +123,7 @@ record ThirdPartyParticulars(DraftInputs.ThirdParties links, DraftEntryIds.Entry
             if (!tenancy.ownedByAssessee() && !isTenancySupported(i)) {
                 unsupported.add(new UnsupportedTenancy(entryIds.tenancyId(i), tenancy.occupiedFrom(),
                         tenancy.occupiedUntil().orElse(yearEndsOn), links.landlordsOf(entryIds.tenancyId(i)).isEmpty()
-                                ? LandlordGap.NOT_LINKED : LandlordGap.PARTICULARS_NOT_ON_FILE));
+                                ? LandlordGap.NOT_LINKED : LandlordGap.PARTICULARS_NOT_ON_FILE, tenancy.location()));
             }
         }
         return unsupported;
@@ -151,7 +151,8 @@ record ThirdPartyParticulars(DraftInputs.ThirdParties links, DraftEntryIds.Entry
                     String houseId = entryIds.houseId(house);
                     String loanId = entryIds.loanId(house, loan);
                     unsupported.add(new UnsupportedLoan(houseId, loanId, loans.get(loan).borrowedOn(),
-                            links.lendersOf(houseId, loanId).isEmpty() ? LenderGap.NOT_LINKED : LenderGap.PARTICULARS_NOT_ON_FILE));
+                            links.lendersOf(houseId, loanId).isEmpty() ? LenderGap.NOT_LINKED : LenderGap.PARTICULARS_NOT_ON_FILE,
+                            entryIds.houseName(house)));
                 }
             }
         }

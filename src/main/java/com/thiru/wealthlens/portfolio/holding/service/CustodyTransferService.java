@@ -53,6 +53,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
@@ -139,7 +140,7 @@ public class CustodyTransferService {
     @Transactional(readOnly = true)
     public List<CustodyTransferResponse> list(UserMail userMail, String accountHolderId, String stockCode,
                                               boolean includeVoided) {
-        return custodyTransferRepository.findByEmail(userMail.getEmail()).stream()
+        return named(custodyTransferRepository.findByEmail(userMail.getEmail()).stream()
                 .filter(transfer -> includeVoided || !transfer.isVoided())
                 .filter(transfer -> !present(accountHolderId) || accountHolderId.equals(transfer.getAccountHolderId()))
                 .filter(transfer -> !present(stockCode) || stockCode.equals(transfer.getStockCode()))
@@ -147,7 +148,14 @@ public class CustodyTransferService {
                         .thenComparing(CustodyTransferEntity::getId).reversed())
                 .map(transfer -> CustodyTransferResponse.from(transfer,
                         custodyTransferLotRepository.findByTransferId(transfer.getId())))
-                .toList();
+                .toList());
+    }
+
+    /** The answers with their holders' names, all read together (W-929). */
+    @Transactional(readOnly = true)
+    public List<CustodyTransferResponse> named(List<CustodyTransferResponse> transfers) {
+        Map<String, String> holders = accountHolders.names(transfers.stream().map(CustodyTransferResponse::accountHolderId).collect(Collectors.toSet()));
+        return transfers.stream().map(transfer -> transfer.withAccountHolderName(holders.get(transfer.accountHolderId()))).toList();
     }
 
     /**
@@ -185,7 +193,7 @@ public class CustodyTransferService {
             rebuildOrRefuse(userMail, toKey, transfer.getTransferDate(), "undone");
         }
         log.info("Undid custody transfer {}", id);
-        return CustodyTransferResponse.from(transfer, links);
+        return named(List.of(CustodyTransferResponse.from(transfer, links))).getFirst();
     }
 
     /** Erases the user's custody transfers, with the rest of their records. */

@@ -23,6 +23,7 @@ public record CoverageTimelineAnswer(List<Range> islands, List<Range> gaps, List
         }
     }
 
-    public record HeldSale(String pendingTradeId, String stockCode, LocalDate saleDate, double quantity) {
+    /** @param stockName the stock's name on file (W-928); null while it has none */
+    public record HeldSale(String pendingTradeId, String stockCode, LocalDate saleDate, double quantity, String stockName) {
     }
 }

@@ -75,6 +75,7 @@ class ChargesByCodeIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
         // Then
         assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(200);
+        assertThat(answer.getBody()).contains("\"accountHolderName\":\"Self\"");
         assertThat(rowOf(10).getSellChargeBreakup()).containsEntry("BROKERAGE", 4.0).containsEntry("GST", 1.0);
         assertThat(tradeAmendmentRepository.findAll()).hasSize(2);
     }

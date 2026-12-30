@@ -140,7 +140,7 @@ class DraftDocumentChecklistServiceTest {
         assertThat(landlord.says())
                 .isEqualTo("No landlord is linked to the tenancy from 1 April 2026 to 31 March 2027; link the landlord who lets it.");
         assertThat(landlord.unsupportedTenancies()).containsExactly(new UnsupportedTenancy("t0", LocalDate.of(2026, 4, 1),
-                LocalDate.of(2027, 3, 31), LandlordGap.NOT_LINKED));
+                LocalDate.of(2027, 3, 31), LandlordGap.NOT_LINKED, "BENGALURU"));
         assertThat(landlord.unsupportedLoans()).isEmpty();
         assertThat(receipts.unsupportedTenancies()).isEmpty();
     }
@@ -200,7 +200,7 @@ class DraftDocumentChecklistServiceTest {
         assertThat(particulars.from()).isEqualTo("LENDER");
         assertThat(particulars.says()).isEqualTo("No lender is linked to the loan taken on 1 May 2022; link the lender who made it.");
         assertThat(particulars.unsupportedLoans())
-                .containsExactly(new UnsupportedLoan("h0", "l0-0", LocalDate.of(2022, 5, 1), LenderGap.NOT_LINKED));
+                .containsExactly(new UnsupportedLoan("h0", "l0-0", LocalDate.of(2022, 5, 1), LenderGap.NOT_LINKED, Optional.empty()));
         assertThat(particulars.unsupportedTenancies()).isEmpty();
     }
 
@@ -215,7 +215,8 @@ class DraftDocumentChecklistServiceTest {
         EnteredFacts entered = EnteredFacts.none().withEmployments(List.of(pay("1000000", "0")))
                 .withHouseProperties(List.of(home));
         ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of(), List.of("B1"),
-                List.of(), List.of(new DraftInputs.ThirdParties.LoanLender("h0", "l0-0", "B1"))), EntryIds.of(0, 1),
+                List.of(), List.of(new DraftInputs.ThirdParties.LoanLender("h0", "l0-0", "B1"))),
+                new EntryIds(List.of(), List.of(), List.of(new EntryIds.House("h0", Optional.of("Lake View"), List.of("l0-0")))),
                 Set.of(), Set.of());
 
         // When
@@ -227,7 +228,7 @@ class DraftDocumentChecklistServiceTest {
         assertThat(lender.says())
                 .isEqualTo("Add your lender's name, address and PAN to your profile for the loan taken on 1 May 2022.");
         assertThat(lender.unsupportedLoans())
-                .containsExactly(new UnsupportedLoan("h0", "l0-0", LocalDate.of(2022, 5, 1), LenderGap.PARTICULARS_NOT_ON_FILE));
+                .containsExactly(new UnsupportedLoan("h0", "l0-0", LocalDate.of(2022, 5, 1), LenderGap.PARTICULARS_NOT_ON_FILE, Optional.of("Lake View")));
     }
 
     @Test

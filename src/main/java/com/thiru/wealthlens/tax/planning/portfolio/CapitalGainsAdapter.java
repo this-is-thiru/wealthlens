@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.PropertyKind;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSales;
@@ -36,6 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
@@ -84,6 +86,7 @@ public class CapitalGainsAdapter {
 
     private final CapitalGainsSummaryService capitalGainsSummaryService;
     private final HeldTradeService heldTradeService;
+    private final InstrumentService instrumentService;
 
     /**
      * The capital gains of {@code email}'s trades that {@code holder} takes (W-485) for {@code year}, pinned to the summary they were read from; refused while a trade is held
@@ -93,7 +96,9 @@ public class CapitalGainsAdapter {
     public CapitalGainsInput inputFor(String email, TradeHolder holder, TaxYearId year) {
         PortfolioGains gains = gainsFor(email, holder, year);
         if (!gains.salesWithoutFacts().isEmpty()) {
-            throw ComputationRefusal.of(gains.salesWithoutFacts().getFirst());
+            SaleWithoutFacts sale = gains.salesWithoutFacts().getFirst();
+            throw ComputationRefusal.of(sale, Optional.ofNullable(sale.stockCode())
+                    .map(code -> instrumentService.namesOf(Set.of(code)).get(code)).or(sale::stockName));
         }
         return gains.input();
     }

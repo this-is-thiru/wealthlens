@@ -52,6 +52,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -188,7 +189,7 @@ public class SecurityMovementService {
                 .filter(row -> email.equals(row.getEmail()))
                 .orElseThrow(() -> EntryRefusal.of(EntryRefusalReason.NOT_ON_FILE, "No security movement found with id: " + id));
         if (movement.isVoided()) {
-            return SecurityMovementResponse.from(movement);
+            return named(List.of(SecurityMovementResponse.from(movement))).getFirst();
         }
         if (movement.getCounterpartyHolderId() != null) {
             return voidTrackedGift(userMail, movement, why);
@@ -202,7 +203,7 @@ public class SecurityMovementService {
             eventPublisher.publishEvent(new PendingTradeRelease.OpeningVoided(key));
         }
         log.info("Voided a {} movement: {}", movement.getReasonCode(), movement.getId());
-        return SecurityMovementResponse.from(movement);
+        return named(List.of(SecurityMovementResponse.from(movement))).getFirst();
     }
 
     /** Voids both halves of a tracked gift and rebuilds the giver's and receiver's holdings together (W-576). */
@@ -240,7 +241,7 @@ public class SecurityMovementService {
             requireRebuilt(userMail, receiverKey, debit.getMovementDate());
         }
         log.info("Voided a {} gift: movement {}", debit.getReasonCode(), debit.getId());
-        return SecurityMovementResponse.from(movement);
+        return named(List.of(SecurityMovementResponse.from(movement))).getFirst();
     }
 
     private static void markVoided(SecurityMovementEntity movement, Optional<String> why) {
@@ -315,14 +316,14 @@ public class SecurityMovementService {
         securityMovementRepository.save(opening);
         rebuildOrRefuse(userMail, key, opening.getMovementDate(), List.of(), "Cost not recorded: ");
         log.info("Recorded the cost of an opening position: movement {}", opening.getId());
-        return SecurityMovementResponse.from(opening);
+        return named(List.of(SecurityMovementResponse.from(opening))).getFirst();
     }
 
     /** The caller's movements, newest credit first, narrowed by any filter given. */
     @Transactional(readOnly = true)
     public List<SecurityMovementResponse> list(UserMail userMail, String accountHolderId, BrokerName brokerName,
                                                String stockCode, MovementReasonCode reasonCode) {
-        return securityMovementRepository.findByEmail(userMail.getEmail()).stream()
+        return named(securityMovementRepository.findByEmail(userMail.getEmail()).stream()
                 .filter(movement -> !present(accountHolderId) || accountHolderId.equals(movement.getAccountHolderId()))
                 .filter(movement -> brokerName == null || brokerName == movement.getBrokerName())
                 .filter(movement -> !present(stockCode) || stockCode.equals(movement.getStockCode()))
@@ -330,7 +331,16 @@ public class SecurityMovementService {
                 .sorted(Comparator.comparing(SecurityMovementEntity::getMovementDate)
                         .thenComparing(SecurityMovementEntity::getId).reversed())
                 .map(SecurityMovementResponse::from)
-                .toList();
+                .toList());
+    }
+
+    /** The answers with the names of their people, all read together (W-929). */
+    @Transactional(readOnly = true)
+    public List<SecurityMovementResponse> named(List<SecurityMovementResponse> movements) {
+        Map<String, String> holders = accountHolders.names(movements.stream()
+                .flatMap(movement -> Stream.of(movement.accountHolderId(), movement.counterpartyHolderId())).filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        return movements.stream().map(movement -> movement.named(holders)).toList();
     }
 
     /** Whether a filter names something; a blank one is not given. */

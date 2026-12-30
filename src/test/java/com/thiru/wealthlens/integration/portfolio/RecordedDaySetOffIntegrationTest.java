@@ -54,6 +54,7 @@ class RecordedDaySetOffIntegrationTest extends AbstractChargeAuditIntegrationTes
 
         // Then -- 8,000 less 30.34 and 54.65, no lot, no sale row, one log row a trade
         assertThat(answer.get("intradayQuantity").asDouble()).isEqualTo(100);
+        assertThat(answer.get("corrections").valueStream().map(row -> row.get("accountHolderName").asString())).hasSize(2).containsOnly("Self");
         assertThat(trades()).hasSize(2).allSatisfy(trade -> assertThat(trade.getTradeNature()).isEqualTo(TradeNature.INTRADAY));
         assertMoney(84.99, profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(EMAIL, ownHolderId(EMAIL),
                 FinancialYear.parse("2026-2027").label()).orElseThrow().getRealisedProfits().getYearlyChargeSummary().getTotalCharges());

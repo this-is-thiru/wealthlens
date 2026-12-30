@@ -73,7 +73,7 @@ class OpeningSuggestionsTest {
     @BeforeEach
     void setUp() {
         service = new OpeningSuggestions(pendingTradeRepository, new HoldingLedger(transactionRepository, mock(TradeAmendmentRepository.class), securityMovementRepository,
-                custodyTransferRepository, custodyTransferLotRepository, userChargeService, instrumentService), corporateActionRepository,
+                custodyTransferRepository, custodyTransferLotRepository, userChargeService, instrumentService, mock(AccountHolders.class)), corporateActionRepository,
                 coveredPeriods, securityMovementService, instrumentService);
         lenient().when(coveredPeriods.blockingGaps(USER, BrokerName.ZERODHA, HOLDER)).thenReturn(List.of());
         lenient().when(transactionRepository.findRecordedInTradeOrder(USER)).thenReturn(List.of());

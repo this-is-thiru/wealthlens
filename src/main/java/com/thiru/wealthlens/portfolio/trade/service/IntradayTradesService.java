@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.trade.service;
 
 import com.thiru.wealthlens.portfolio.charges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.charges.service.UserChargeService;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.profitloss.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.trade.dto.IntradayChargesRefusal;
@@ -42,6 +43,7 @@ public class IntradayTradesService {
 
     private final TransactionRepository transactionRepository;
     private final UserChargeService userChargeService;
+    private final InstrumentService instrumentService;
 
     /**
      * Each stock's intraday trades by broker and day, oldest first; empty when the year has none.
@@ -131,12 +133,13 @@ public class IntradayTradesService {
     }
 
     /** A charge read as nil because no card priced it would overstate the profit silently, so the year is refused (W-615 C1a). */
-    private static void requirePriced(List<TransactionEntity> trades, Map<String, UserChargeEntity> charges) {
+    private void requirePriced(List<TransactionEntity> trades, Map<String, UserChargeEntity> charges) {
         List<TransactionEntity> unpriced = trades.stream().filter(trade -> !isPriced(charges.get(trade.getId()))).toList();
         if (!unpriced.isEmpty()) {
             TransactionEntity trade = unpriced.getFirst();
             UserChargeEntity charge = charges.get(trade.getId());
-            throw IntradayChargesRefusal.of(unpriced.stream().map(IntradayTradesService::named).toList(), "The intraday " + trade.getTransactionType() + " of " + trade.getStockCode() + " on "
+            Map<String, String> names = instrumentService.namesOf(unpriced.stream().map(TransactionEntity::getStockCode).collect(Collectors.toSet()));
+            throw IntradayChargesRefusal.of(unpriced.stream().map(row -> named(row, names.get(row.getStockCode()))).toList(), "The intraday " + trade.getTransactionType() + " of " + trade.getStockCode() + " on "
                     + trade.getTransactionDate() + " at " + trade.getBrokerName() + " has no complete charges ("
                     + (charge == null ? "none recorded" : charge.getResolution())
                     + "), so its profit for the year cannot be computed");
@@ -147,9 +150,9 @@ public class IntradayTradesService {
         return charge != null && charge.getResolution() != null && !charge.getResolution().isUnresolved();
     }
 
-    private static IntradayChargesRefusal.UnpricedTrade named(TransactionEntity trade) {
+    private static IntradayChargesRefusal.UnpricedTrade named(TransactionEntity trade, String stockName) {
         return new IntradayChargesRefusal.UnpricedTrade(trade.getId(), trade.getStockCode(), trade.getTransactionDate(), trade.getBrokerName(),
-                trade.getTransactionType());
+                trade.getTransactionType(), stockName);
     }
 
     private static IntradayTradeDay dayOf(DayKey key, List<TransactionEntity> trades, Map<String, UserChargeEntity> charges) {

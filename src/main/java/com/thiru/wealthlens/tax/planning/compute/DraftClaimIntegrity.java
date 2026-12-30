@@ -66,8 +66,9 @@ public record DraftClaimIntegrity(LocalDate asOf, String regime, int revision, L
      * @param tenancyId the id the draft gives it
      * @param from the day it was occupied from
      * @param to the day it was occupied until, the year's end where none is stated
+     * @param location the place entered for it, a code of the year's HRA table or {@code ANY_OTHER_PLACE} (W-931)
      */
-    public record UnsupportedTenancy(String tenancyId, LocalDate from, LocalDate to, LandlordGap gap) {
+    public record UnsupportedTenancy(String tenancyId, LocalDate from, LocalDate to, LandlordGap gap, String location) {
     }
 
     /** What a tenancy lacks. */

@@ -313,7 +313,7 @@ class UnlistedGrandfatheredCostTest {
         when(valuations.forStocks(Set.of(STOCK))).thenReturn(Map.of(STOCK, List.of(valuation)));
         CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, mock(InstrumentFundSharesService.class),
                 mock(InstrumentService.class), Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
-        CapitalGainsInput input = new CapitalGainsAdapter(summary, mock(HeldTradeService.class))
+        CapitalGainsInput input = new CapitalGainsAdapter(summary, mock(HeldTradeService.class), mock(InstrumentService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
         return (CapitalGainsHead) CapitalGainsHarness.run(year, input).value();
     }

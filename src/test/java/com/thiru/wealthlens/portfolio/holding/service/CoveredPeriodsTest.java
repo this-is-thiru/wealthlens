@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.holding.entity.CoveredPeriodEntity;
 import com.thiru.wealthlens.portfolio.holding.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.holding.service.CoveredPeriods.BrokerHolder;
 import com.thiru.wealthlens.portfolio.importing.dto.BrokerImportPeriod.Source;
+import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.PendingTradeStatus;
@@ -22,6 +23,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,13 +49,16 @@ class CoveredPeriodsTest {
     private PendingTradeRepository pendingTradeRepository;
 
     @Mock
+    private InstrumentService instrumentService;
+
+    @Mock
     private ApplicationEventPublisher events;
 
     private CoveredPeriods coveredPeriods;
 
     @BeforeEach
     void setUp() {
-        coveredPeriods = new CoveredPeriods(coveredPeriodRepository, accountHolders, pendingTradeRepository, events);
+        coveredPeriods = new CoveredPeriods(coveredPeriodRepository, accountHolders, pendingTradeRepository, instrumentService, events);
         AccountHolderEntity holderEntity = new AccountHolderEntity();
         holderEntity.setId(HOLDER);
         lenient().when(accountHolders.resolve(EMAIL, Optional.of(HOLDER))).thenReturn(holderEntity);
@@ -73,6 +78,8 @@ class CoveredPeriodsTest {
                         heldSale("p1", "INFY", "2021-06-10", 10.0, HOLDER),
                         heldSale("p2", "TCS", "2021-07-12", 5.0, HOLDER),
                         heldSale("p3", "WIPRO", "2021-08-01", 3.0, OTHER_HOLDER)));
+        // One stock has a name on file, the other none
+        when(instrumentService.namesOf(Set.of("INFY", "TCS", "WIPRO"))).thenReturn(Map.of("INFY", "Infosys Limited"));
 
         // When
         CoverageTimelineAnswer answer = coveredPeriods.timeline(EMAIL, BrokerName.ZERODHA, Optional.of(HOLDER));
@@ -81,8 +88,8 @@ class CoveredPeriodsTest {
         assertThat(answer.blockingGaps()).containsExactly(
                 new BlockingGap(LocalDate.parse("2018-04-01"), LocalDate.parse("2019-03-31"), List.of()),
                 new BlockingGap(LocalDate.parse("2020-04-01"), LocalDate.parse("2021-03-31"), List.of(
-                        new HeldSale("p1", "INFY", LocalDate.parse("2021-06-10"), 10.0),
-                        new HeldSale("p2", "TCS", LocalDate.parse("2021-07-12"), 5.0))));
+                        new HeldSale("p1", "INFY", LocalDate.parse("2021-06-10"), 10.0, "Infosys Limited"),
+                        new HeldSale("p2", "TCS", LocalDate.parse("2021-07-12"), 5.0, null))));
     }
 
     @Test
