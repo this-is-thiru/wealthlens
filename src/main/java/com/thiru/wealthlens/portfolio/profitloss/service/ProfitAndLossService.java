@@ -168,7 +168,8 @@ public class ProfitAndLossService {
 
 	private static UnknownCostSale unknownSaleOf(TradeOutcomeYearRow row) {
 		double quantity = row.sellQuantity() == null ? 0.0 : row.sellQuantity();
-		return new UnknownCostSale(row.id(), row.stockCode(), row.sellDate(), quantity, row.totalSellValue());
+		return new UnknownCostSale(row.id(), row.stockCode(), row.sellDate(), quantity, row.totalSellValue(),
+				row.stockName(), row.brokerName(), row.accountHolderId());
 	}
 
 	public void deleteProfitAndLoss(UserMail userMail) {

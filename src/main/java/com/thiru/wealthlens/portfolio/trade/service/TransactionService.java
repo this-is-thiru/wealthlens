@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.service;
 
 import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.service.ChargeViewAssembler;
 
@@ -23,7 +24,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
@@ -138,7 +141,8 @@ public class TransactionService {
     /** The user's trades, or with a search those {@link TradeSearch} matches; a blank search is none. */
     public Page<TransactionResponse> getAllUserTransactions(UserMail userMail, Optional<String> search, Pageable pageable) {
         Page<TransactionEntity> trades = search.filter(typed -> !typed.isBlank())
-                .map(typed -> transactionRepository.findAll(new TradeSearch(userMail, typed).matching(), newestFirst(pageable)))
+                .map(typed -> transactionRepository.findAll(new TradeSearch<TransactionEntity>(userMail, TransactionEntity.SEARCHABLE_FIELDS, typed)
+                        .matching(), newestFirst(pageable)))
                 .orElseGet(() -> transactionRepository.findByEmail(userMail.getEmail(), newestFirst(pageable)));
         return withCharges(userMail, trades);
     }
@@ -169,10 +173,13 @@ public class TransactionService {
                 chargeViewAssembler.forTransactions(userMail.getEmail(), transactionIds);
 
         Map<String, String> names = accountHolders.names(TCollectionUtil.map(transactions, TransactionEntity::getAccountHolderId));
+        Map<String, InstrumentKind> kinds = instrumentService.kindsOf(transactions.stream().map(TransactionEntity::getStockCode)
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<String, Double> intradayProfits = intradayTradesService.dayProfits(userMail.getEmail(), transactions);
         return transactions.stream().map(transaction -> {
             TransactionResponse response = TJsonMapper.copy(transaction, TransactionResponse.class);
             response.setTransactionId(transaction.getId());
+            response.setInstrumentKind(kinds.get(transaction.getStockCode()));
             response.setAccountHolder(names.get(transaction.getAccountHolderId()));
             response.setCharges(chargeViewAssembler.transactionNote(lookup, transaction.getId()));
             response.setIntradayProfit(intradayProfits.get(transaction.getId()));

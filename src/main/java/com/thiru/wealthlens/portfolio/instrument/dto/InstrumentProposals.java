@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.instrument.dto;
 
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.UnsettledReason;
 import com.thiru.wealthlens.portfolio.instrument.entity.InstrumentEntity;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,19 @@ public record InstrumentProposals(List<InstrumentConfirmationRequest> proposals,
         }
     }
 
-    public record Unsettled(String stockCode, String reason) {
+    /**
+     * An instrument the lists cannot settle.
+     *
+     * @param stockCode its stock code, or the ISIN a held trade names
+     * @param reason why, as a sentence
+     * @param code the same as a code, so a page can say it in its own words (W-915)
+     * @param kinds the kinds that disagree, the one on file among them; empty for another reason
+     * @param takenStockCode the stock on file that already has the code the lists give; empty for another reason
+     */
+    public record Unsettled(String stockCode, String reason, UnsettledReason code, List<InstrumentKind> kinds, Optional<String> takenStockCode) {
+
+        public static Unsettled of(String stockCode, UnsettledReason code, String reason) {
+            return new Unsettled(stockCode, reason, code, List.of(), Optional.empty());
+        }
     }
 }

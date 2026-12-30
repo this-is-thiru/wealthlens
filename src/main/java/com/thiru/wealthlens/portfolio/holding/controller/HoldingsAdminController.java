@@ -48,6 +48,6 @@ public class HoldingsAdminController {
     @GetMapping("/holding-entries")
     public PagedModel<HoldingEntryResponse> holdingEntries(@PathVariable String email, @ParameterObject HoldingEntryFilter filter,
             Pageable pageable) {
-        return new PagedModel<>(holdingLedger.newestFirst(UserMail.from(email).getEmail(), filter, pageable).map(HoldingEntryResponse::from));
+        return new PagedModel<>(holdingLedger.withKinds(holdingLedger.newestFirst(UserMail.from(email).getEmail(), filter, pageable)));
     }
 }

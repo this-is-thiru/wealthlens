@@ -16,6 +16,7 @@ import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.Underlying;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.UnsettledReason;
 import com.thiru.wealthlens.portfolio.instrument.repository.InstrumentRepository;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentConfirmationService;
@@ -391,9 +392,11 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
                 new InstrumentConfirmationRequest("NEW", "New Limited", InstrumentKind.COMPANY_SHARE, null, null,
                         List.of(new Identifier(InstrumentAliasKind.ISIN, null, isinFor("NEWCO"), null, null), nse("NEW")), null, null));
         assertThat(first.unsettled()).containsExactly(
-                new Unsettled("CLASH", "Its kind is given as each of [COMPANY_SHARE, MUTUAL_FUND]"),
-                new Unsettled("GONE", "None of its ISINs is in the lists sent"),
-                new Unsettled(isinFor("NOWHERE"), "A held trade names this ISIN, and neither NSE's nor AMFI's lists sent do"));
+                new Unsettled("CLASH", "Its kind is given as each of [COMPANY_SHARE, MUTUAL_FUND]", UnsettledReason.KINDS_DIFFER,
+                        List.of(InstrumentKind.COMPANY_SHARE, InstrumentKind.MUTUAL_FUND), Optional.empty()),
+                Unsettled.of("GONE", UnsettledReason.NOT_LISTED, "None of its ISINs is in the lists sent"),
+                Unsettled.of(isinFor("NOWHERE"), UnsettledReason.HELD_ISIN_NOT_LISTED,
+                        "A held trade names this ISIN, and neither NSE's nor AMFI's lists sent do"));
 
         assertThat(first.onFile()).containsOnlyKeys("FUND", "GBOND", "ONLYBSE", "SHARE", "SILVER")
                 .containsEntry("GBOND", new OnFile(Optional.of("My gold bond"), Optional.of(InstrumentKind.GOLD_BOND), Optional.empty(),
@@ -409,6 +412,22 @@ class InstrumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(second.proposals()).isEmpty();
         assertThat(second.onFile()).isEmpty();
         assertThat(second.unchanged()).isEqualTo(6);
+    }
+
+    @Test
+    void propose_whenAHeldIsinIsListedUnderACodeOnFile_namesTheStockThatHasIt() {
+        // Given — SHARE is on file with an ISIN of its own; NSE gives that code to the held trade's ISIN too
+        registerIsins("SHARE");
+        held(new JdbcTemplate(postgresDataSource), "p1", isinFor("NEWCO"));
+
+        // When
+        InstrumentProposals answer = instrumentProposalService.propose(List.of(
+                list("SYMBOL,NAME OF COMPANY, SERIES, ISIN NUMBER\nSHARE,New Limited,EQ,%s\n", "NEWCO")));
+
+        // Then
+        assertThat(answer.unsettled()).contains(new Unsettled(isinFor("NEWCO"), "A held trade names this ISIN; the lists call it SHARE, which is on"
+                + " file with another", UnsettledReason.STOCK_CODE_TAKEN, List.of(), Optional.of("SHARE")));
+        assertThat(answer.proposals()).isEmpty();
     }
 
     /** A trade held since its ISIN is not on file. */

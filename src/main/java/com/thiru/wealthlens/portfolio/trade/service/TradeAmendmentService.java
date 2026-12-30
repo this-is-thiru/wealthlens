@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.trade.service;
 
 import com.thiru.wealthlens.portfolio.holding.dto.EntryRefusal;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrectionFilter;
 import com.thiru.wealthlens.portfolio.holding.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.EntryRefusalReason;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.HoldingRebuildStatus;
@@ -109,8 +110,9 @@ public class TradeAmendmentService {
     }
 
     @Transactional(readOnly = true)
-    public Page<TradeAmendmentResponse> amendments(UserMail userMail, Pageable pageable) {
-        Page<TradeAmendmentEntity> page = tradeAmendmentRepository.findByEmailOrderByAuditMetadataCreatedAtDesc(userMail.getEmail(), pageable);
+    public Page<TradeAmendmentResponse> amendments(UserMail userMail, HoldingCorrectionFilter filter, Pageable pageable) {
+        Page<TradeAmendmentEntity> page = tradeAmendmentRepository.pageForEmail(userMail.getEmail(), filter.stockCode(), filter.brokerName(),
+                filter.accountHolderId(), pageable);
         Map<String, TransactionEntity> trades = transactionRepository.findAllById(page.stream().map(TradeAmendmentEntity::getTransactionId).toList())
                 .stream().collect(Collectors.toMap(TransactionEntity::getId, Function.identity()));
         return page.map(row -> TradeAmendmentResponse.from(row, trades.get(row.getTransactionId())));

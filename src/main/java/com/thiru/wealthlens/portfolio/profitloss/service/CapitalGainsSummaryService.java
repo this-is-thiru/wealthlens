@@ -297,7 +297,7 @@ public class CapitalGainsSummaryService {
 
     private static SaleWithoutFacts saleWithoutFacts(TradeOutcomeEntity row, String missing, MissingSaleFact reason) {
         return new SaleWithoutFacts(row.getAssetType(), row.getStockCode(), BucketKey.transferredOnOf(row), row.getSellQuantity(), missing,
-                reason, Optional.ofNullable(row.getSourceSellTransactionId()));
+                reason, Optional.ofNullable(row.getSourceSellTransactionId()), Optional.ofNullable(row.getStockName()));
     }
 
     /** What is on file of the instruments sold in one year, by stock code; a kind only of those traded as a share. */
@@ -337,7 +337,8 @@ public class CapitalGainsSummaryService {
             return new SaleWithoutFacts(first.getAssetType(), first.getStockCode(), BucketKey.transferredOnOf(first), quantity,
                     "The sale of " + SaleShortfall.wholeOrDecimal(quantity) + " " + first.getStockCode() + " on " + first.getSellDate()
                             + " rests on an opening of unknown cost; state its cost to compute this year",
-                    MissingSaleFact.COST_NOT_KNOWN, Optional.ofNullable(first.getSourceSellTransactionId()));
+                    MissingSaleFact.COST_NOT_KNOWN, Optional.ofNullable(first.getSourceSellTransactionId()),
+                    Optional.ofNullable(first.getStockName()));
         }).toList();
     }
 
@@ -369,7 +370,8 @@ public class CapitalGainsSummaryService {
                 sale.stream().mapToDouble(TradeOutcomeEntity::getSellQuantity).sum(), "The sale of " + first.getStockCode() + " on "
                 + first.getSellDate() + " bore charges recorded without a breakdown, ₹" + bought + " on its purchase and ₹" + sold
                 + " on its sale, so which of them reduce the gain is unknown" + where,
-                MissingSaleFact.CHARGES_WITHOUT_BREAKDOWN, Optional.ofNullable(first.getSourceSellTransactionId()));
+                MissingSaleFact.CHARGES_WITHOUT_BREAKDOWN, Optional.ofNullable(first.getSourceSellTransactionId()),
+                Optional.ofNullable(first.getStockName()));
     }
 
     private static boolean withoutBreakup(TradeOutcomeEntity row) {

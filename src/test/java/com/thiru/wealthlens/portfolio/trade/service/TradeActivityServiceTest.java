@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.holding.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingEntry;
 import com.thiru.wealthlens.portfolio.holding.service.ledger.HoldingLedger;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.instrument.service.InstrumentService;
 import com.thiru.wealthlens.portfolio.profitloss.dto.analytics.StockRealisedProfit;
 import com.thiru.wealthlens.portfolio.trade.dto.IntradayDayProfit;
@@ -115,6 +116,7 @@ class TradeActivityServiceTest {
         withoutSaleId.setId("row-1");
         when(holdingLedger.entriesOf(EMAIL)).thenReturn(List.of());
         when(instrumentService.namesOf(Set.of("WIPRO"))).thenReturn(Map.of("WIPRO", "Wipro"));
+        when(instrumentService.kindsOf(Set.of("INFY", "TCS", "WIPRO"))).thenReturn(Map.of("INFY", InstrumentKind.EXCHANGE_TRADED_FUND));
         when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of(withoutSaleId, sale("INFY", "sale-1", 700, 100, MAY),
                 sale("INFY", "sale-1", 800, 65, MAY), unknownCost, land));
 
@@ -123,8 +125,8 @@ class TradeActivityServiceTest {
 
         // Then
         assertThat(activity.profitByStock()).containsExactly(
-                new StockRealisedProfit("INFY", "Name of INFY", AssetType.EQUITY, 1, 1500, 165),
-                new StockRealisedProfit("TCS", "Name of TCS", AssetType.EQUITY, 1, 400, -50));
+                new StockRealisedProfit("INFY", "Name of INFY", AssetType.EQUITY, 1, 1500, 165, InstrumentKind.EXCHANGE_TRADED_FUND),
+                new StockRealisedProfit("TCS", "Name of TCS", AssetType.EQUITY, 1, 400, -50, null));
         assertThat(activity.stocksWithoutProfit()).containsExactly("WIPRO");
         assertThat(activity.stockNames()).containsExactly(Map.entry("WIPRO", "Wipro"));
         assertThat(activity.firstTradeOn()).isNull();

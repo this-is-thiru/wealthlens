@@ -1137,6 +1137,9 @@ class ProfitAndLossServiceTest {
         // Given — W-586c figure 1: INFY 150 sold on 2021-06-10 at ₹1,500, UNKNOWN_COST, ON_OR_BEFORE
         TradeOutcomeEntity unknown = outcomeRow("row-infy", "INFY", LocalDate.of(2021, 6, 10),
                 150.0, 0.0, 1500.0, CostEvidence.UNKNOWN_COST);
+        unknown.setStockName("Infosys");
+        unknown.setBrokerName(BrokerName.UPSTOX);
+        unknown.setAccountHolderId(ACCOUNT_HOLDER);
         unknown.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
         ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2021-2022");
         when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2021-2022"))
@@ -1150,7 +1153,8 @@ class ProfitAndLossServiceTest {
                 UserMail.from(TEST_EMAIL), ACCOUNT_HOLDER, "2021-2022");
 
         // Then — profit excludes it; year and EQUITY/DELIVERY both list unknownCostSales and costEvidence = {UNKNOWN_COST}
-        UnknownCostSale expected = new UnknownCostSale("row-infy", "INFY", LocalDate.of(2021, 6, 10), 150.0, 225000.0);
+        UnknownCostSale expected = new UnknownCostSale("row-infy", "INFY", LocalDate.of(2021, 6, 10), 150.0, 225000.0,
+                "Infosys", BrokerName.UPSTOX, ACCOUNT_HOLDER);
         assertEquals(Set.of(CostEvidence.UNKNOWN_COST), response.getCostEvidence());
         assertEquals(List.of(expected), response.getUnknownCostSales());
         FinancialReportResponse delivery = response.getRealisedProfits().getGainsByAssetAndSegment()
