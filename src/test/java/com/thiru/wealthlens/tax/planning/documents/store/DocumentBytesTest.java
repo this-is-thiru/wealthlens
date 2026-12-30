@@ -8,11 +8,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.shared.exception.ServiceUnavailableException;
 import com.thiru.wealthlens.tax.planning.documents.ingest.DocumentType;
 import com.thiru.wealthlens.tax.planning.documents.parser.DocumentContent;
 import com.thiru.wealthlens.tax.planning.documents.parser.IsolatedPdfRead;
+import com.thiru.wealthlens.tax.planning.documents.store.UploadRefusal.Reason;
 import com.thiru.wealthlens.testsupport.TestPdfs;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -20,6 +23,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.Period;
 import java.time.ZoneOffset;
+import java.util.Optional;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -52,7 +57,8 @@ class DocumentBytesTest {
 
         // When / Then
         assertThatThrownBy(() -> bytes(1000, 50).store("document-1", content)).isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Only a PDF can be uploaded");
+                .hasMessage("Only a PDF can be uploaded")
+                .satisfies(refused -> assertThat(refusalOf(refused)).isEqualTo(because(Reason.NOT_A_PDF)));
         verifyNoInteractions(repository);
     }
 
@@ -75,7 +81,9 @@ class DocumentBytesTest {
 
         // When / Then
         assertThatThrownBy(() -> bytes(file.length - 1, 50).store("document-1", new DocumentContent(file)))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("A document is at most " + (file.length - 1) + " bytes");
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("A document is at most " + (file.length - 1) + " bytes")
+                .satisfies(refused -> assertThat(refusalOf(refused))
+                        .isEqualTo(new UploadRefusal(Reason.TOO_LARGE, Optional.of(file.length - 1L), Optional.empty())));
         verifyNoInteractions(repository);
     }
 
@@ -105,7 +113,9 @@ class DocumentBytesTest {
 
         // When / Then
         assertThatThrownBy(() -> bytes(file.length, 2).store("document-1", new DocumentContent(file)))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("A document has at most 2 pages");
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("A document has at most 2 pages")
+                .satisfies(refused -> assertThat(refusalOf(refused))
+                        .isEqualTo(new UploadRefusal(Reason.TOO_MANY_PAGES, Optional.empty(), Optional.of(2))));
         verifyNoInteractions(repository);
     }
 
@@ -117,8 +127,35 @@ class DocumentBytesTest {
         // When / Then
         assertThatThrownBy(() -> bytes(file.length, 50).store("document-1", new DocumentContent(file)))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("The PDF is protected by a password: upload it without one (a password is never kept)");
+                .hasMessage("The PDF is protected by a password: upload it without one (a password is never kept)")
+                .satisfies(refused -> assertThat(refusalOf(refused)).isEqualTo(because(Reason.PASSWORD_PROTECTED)));
         verifyNoInteractions(repository);
+    }
+
+    @Test
+    void store_whenThePdfCannotBeOpenedOrHasNoPages_refusesSayingWhich() throws IOException {
+        // Given — a PDF's first bytes with nothing behind them, and a PDF of no pages
+        byte[] broken = "%PDF-1.7 and no more".getBytes(StandardCharsets.US_ASCII);
+        ByteArrayOutputStream saved = new ByteArrayOutputStream();
+        try (PDDocument noPages = new PDDocument()) {
+            noPages.save(saved);
+        }
+        byte[] blank = saved.toByteArray();
+
+        // When / Then
+        assertThatThrownBy(() -> bytes(1000, 50).store("document-1", new DocumentContent(broken)))
+                .satisfies(refused -> assertThat(refusalOf(refused)).isEqualTo(because(Reason.NOT_READABLE)));
+        assertThatThrownBy(() -> bytes(blank.length, 50).store("document-1", new DocumentContent(blank)))
+                .satisfies(refused -> assertThat(refusalOf(refused)).isEqualTo(because(Reason.NO_PAGES)));
+        verifyNoInteractions(repository);
+    }
+
+    private static Object refusalOf(Throwable refused) {
+        return ((ExplainedRefusalException) refused).getFacts();
+    }
+
+    private static UploadRefusal because(Reason reason) {
+        return new UploadRefusal(reason, Optional.empty(), Optional.empty());
     }
 
     @Test
@@ -154,11 +191,14 @@ class DocumentBytesTest {
 
         // When / Then
         assertThatThrownBy(() -> bytes(pdf.length + 100, 50).store("doc-pdf", new DocumentContent(pdf), DocumentType.TRACES_STATEMENT))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("UTF-8 text");
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("UTF-8 text")
+                .satisfies(refused -> assertThat(refusalOf(refused)).isEqualTo(because(Reason.NOT_TEXT)));
         assertThatThrownBy(() -> bytes(1024, 50).store("doc-bad", new DocumentContent(invalidUtf8), DocumentType.TRACES_STATEMENT))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("valid UTF-8");
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("valid UTF-8")
+                .satisfies(refused -> assertThat(refusalOf(refused)).isEqualTo(because(Reason.NOT_TEXT)));
         assertThatThrownBy(() -> bytes(1024, 50).store("doc-nul", new DocumentContent(withNul), DocumentType.TRACES_STATEMENT))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("NUL");
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("NUL")
+                .satisfies(refused -> assertThat(refusalOf(refused)).isEqualTo(because(Reason.NOT_TEXT)));
         verifyNoInteractions(repository);
     }
 }

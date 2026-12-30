@@ -81,8 +81,9 @@ public class ControllerAdviser {
         if (ex.getCause() != null && ex.getCause().getCause() instanceof ExplainedRefusalException explained) {
             return handleExplainedRefusal(explained, request);
         }
-        refused(ex);
-        return problem(HttpStatus.BAD_REQUEST.value(), unreadable(ex), request);
+        String needed = unreadable(ex);
+        refused(needed);
+        return problem(HttpStatus.BAD_REQUEST.value(), needed + butWas(ex), request);
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
@@ -95,10 +96,10 @@ public class ControllerAdviser {
     /** A value that is not of its parameter's type is the caller's to correct, so the answer names what is accepted (W-263). */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ProblemDetail> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
-        refused(ex);
         Class<?> type = ex.getParameter().nestedIfOptional().getNestedParameterType();
-        String message = "Parameter '" + ex.getName() + "' must be " + accepted(type) + ", but was '" + ex.getValue() + "'";
-        return problem(HttpStatus.BAD_REQUEST.value(), message, request);
+        String needed = "Parameter '" + ex.getName() + "' must be " + accepted(type);
+        refused(needed);
+        return problem(HttpStatus.BAD_REQUEST.value(), needed + butWas(ex.getValue()), request);
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)
@@ -160,13 +161,13 @@ public class ControllerAdviser {
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleInvalidBody(MethodArgumentNotValidException ex, HttpServletRequest request) {
-        refused(ex);
         Stream<String> fields = ex.getBindingResult().getFieldErrors().stream()
                 .sorted(Comparator.comparing(FieldError::getField))
                 .map(error -> "field '" + error.getField() + "' " + error.getDefaultMessage());
         Stream<String> wholeBody = ex.getBindingResult().getGlobalErrors().stream().map(ObjectError::getDefaultMessage);
         String errors = Stream.concat(fields, wholeBody).collect(Collectors.joining("; "));
         String message = errors.isEmpty() ? "The request body is not valid" : Character.toUpperCase(errors.charAt(0)) + errors.substring(1);
+        refused(message);
         return problem(HttpStatus.BAD_REQUEST.value(), message, request);
     }
 
@@ -244,6 +245,7 @@ public class ControllerAdviser {
         return ResponseEntity.status(status).body(problem);
     }
 
+    /** What the body needs, without the value sent: this sentence is logged too. */
     private static String unreadable(HttpMessageNotReadableException ex) {
         if (ex.getCause() == null) {
             return "The request body is missing";
@@ -256,7 +258,7 @@ public class ControllerAdviser {
             return "Field '" + path(unknown) + "' is not one this request accepts";
         }
         if (cause instanceof InvalidFormatException format) {
-            return "Field '" + path(format) + "' must be " + accepted(format.getTargetType()) + ", but was '" + format.getValue() + "'";
+            return "Field '" + path(format) + "' must be " + accepted(format.getTargetType());
         }
         if (cause instanceof MismatchedInputException mismatch && mismatch.getTargetType() != null) {
             return mismatch.getPath().isEmpty()
@@ -268,6 +270,15 @@ public class ControllerAdviser {
                     + malformed.getLocation().getColumnNr() + ")";
         }
         return "The request body could not be read";
+    }
+
+    private static String butWas(HttpMessageNotReadableException ex) {
+        return ex.getCause() instanceof InvalidFormatException format ? butWas(format.getValue()) : "";
+    }
+
+    /** The value sent, for the caller's answer alone: it may be a password or an amount, so no log line holds it (W-891). */
+    private static String butWas(Object value) {
+        return ", but was '" + value + "'";
     }
 
     private static boolean isList(Class<?> type) {
@@ -315,7 +326,12 @@ public class ControllerAdviser {
      * names no fault in the code, so its stack trace is noise, and ERROR is kept for what failed.
      */
     private static void refused(Exception ex) {
-        log.warn(ex.getMessage());
+        refused(ex.getMessage());
+    }
+
+    /** For a refusal whose own message quotes what was sent, as Spring's and Jackson's do: logged in our words, without it (W-891). */
+    private static void refused(String sentence) {
+        log.warn(sentence);
     }
 
     /** An unexpected failure (W-364): ERROR with its stack trace, the only place the cause is kept. */

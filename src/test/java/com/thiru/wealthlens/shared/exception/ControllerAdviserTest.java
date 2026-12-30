@@ -32,6 +32,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -502,6 +503,24 @@ class ControllerAdviserTest {
                     .contains("WARN A trade must name its stock code");
             assertThat(logs.errors()).isEmpty();
             assertThat(logs.withTrace()).isEmpty();
+        }
+    }
+
+    @Test
+    void refusal_whenItQuotesTheValueSent_isLoggedWithoutIt() throws Exception {
+        // Given — W-891: Spring's and Jackson's own messages quote the value, so a refused password was in the log
+        BeanPropertyBindingResult result = new BeanPropertyBindingResult(new Rule("hunter2", true), "rule");
+        result.addError(new FieldError("rule", "code", "hunter2", false, null, null, "must be longer"));
+        try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
+            // When — a refused field, an unreadable field, a body that is not JSON and a wrong parameter
+            new ControllerAdviser().handleInvalidBody(invalid(result), new MockHttpServletRequest("POST", "/order"));
+            expectBodyRefusal("/order", "{\"price\":\"hunter2\"}", "Field 'price' must be a number, but was 'hunter2'");
+            mvc.perform(post("/order").contentType(MediaType.APPLICATION_JSON).content("hunter2")).andExpect(status().isBadRequest());
+            expectRefusal("/bound?dryRun=hunter2", "Parameter 'dryRun' must be true or false, but was 'hunter2'");
+
+            // Then
+            assertThat(logs.messages()).hasSize(4).noneMatch(line -> line.contains("hunter2")).contains("WARN Field 'code' must be longer",
+                    "WARN Field 'price' must be a number", "WARN Parameter 'dryRun' must be true or false");
         }
     }
 

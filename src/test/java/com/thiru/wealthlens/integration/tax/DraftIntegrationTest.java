@@ -33,9 +33,12 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -49,6 +52,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** A draft over HTTP and into PostgreSQL: its revisions, its locking, its freeze and its election (W-099, W-100, W-108, W-110, W-082d; D-441). */
+@ExtendWith(OutputCaptureExtension.class)
 class DraftIntegrationTest extends AbstractIntegrationTest {
 
     private static final String OWNER = "drafter@example.com";
@@ -194,6 +198,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(read.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(read.getBody()).contains("This profile has no workspace for that year");
+        assertThat(refusal(read).get("reason").asString()).isEqualTo("YEAR_NOT_STARTED");
         assertThat(workspaces.findAll()).extracting(TaxYearWorkspace::getTaxYearStart).containsExactly(2026);
     }
 
@@ -640,6 +645,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(refused.getBody()).contains("A regime is elected only when acting on a draft");
+        assertThat(refusal(refused).get("reason").asString()).isEqualTo("REGIME_BEFORE_ACTING");
         assertThat(elections.findAll()).isEmpty();
     }
 
@@ -651,6 +657,31 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(refused.getBody()).contains("A status change needs a status");
+        assertThat(refusal(refused).get("reason").asString()).isEqualTo("STATUS_MISSING");
+    }
+
+    @Test
+    void createDraft_whenTheLabelIsBlank_answersTheReason() {
+        // When
+        ResponseEntity<String> refused = call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \" \"}", null);
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refusal(refused).get("reason").asString()).isEqualTo("LABEL_MISSING");
+        assertThat(drafts.findAll()).hasSize(1);
+    }
+
+    @Test
+    void computeAndChooseForm_whenTheRegimeIsMissing_answerTheReason() {
+        // When
+        ResponseEntity<String> computed = call(HttpMethod.POST, OWNER, "/drafts/" + draftId + "/compute", "{}", null);
+        ResponseEntity<String> chosen = call(HttpMethod.POST, OWNER, "/drafts/" + draftId + "/itr-form", "{\"returnKind\": \"S263_1\"}", null);
+
+        // Then
+        assertThat(computed.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refusal(computed).get("reason").asString()).isEqualTo("REGIME_MISSING");
+        assertThat(chosen.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refusal(chosen).get("reason").asString()).isEqualTo("REGIME_MISSING");
     }
 
     @Test
@@ -710,7 +741,12 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
     @Test
     void anyRoute_whenAnotherAccountNamesTheDraftUnderItsOwnPath_expected400() {
         // When / Then
-        assertThat(call(HttpMethod.GET, OTHER, "/drafts/" + draftId, null, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        ResponseEntity<String> read = call(HttpMethod.GET, OTHER, "/drafts/" + draftId, null, null);
+        assertThat(read.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refusal(read).get("reason").asString()).isEqualTo("NO_SUCH_DRAFT");
+        ResponseEntity<String> absent = call(HttpMethod.GET, OWNER, "/drafts/no-such-draft", null, null);
+        assertThat(absent.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refusal(absent).get("reason").asString()).isEqualTo("NO_SUCH_DRAFT");
         assertThat(call(HttpMethod.PATCH, OTHER, "/drafts/" + draftId, ADD_EMPLOYMENT.formatted("1"), "\"rev-0\"")
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
@@ -795,6 +831,26 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(answer.getBody()).contains("Another save of this draft had not finished; read the draft and send again", "\"reason\":\"SAVE_NOT_FINISHED\"")
                 .doesNotContain("moved on to revision");
         assertThat(revisions.findAll()).hasSize(2);
+    }
+
+    @Test
+    void patch_whenItCollidesWithAnotherSave_logsTheFailureWithoutTheDraft(CapturedOutput output) throws Exception {
+        // Given — W-890: the failed insert was logged with its values, so the whole draft was in the log
+        ExecutorService threads = Executors.newSingleThreadExecutor();
+        CountDownLatch written = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Future<?> winner = threads.submit(() -> heldSave(written, release));
+        assertThat(written.await(10, TimeUnit.SECONDS)).isTrue();
+
+        // When
+        ResponseEntity<String> answer = save(ADD_EMPLOYMENT.formatted("7654321"), "\"rev-0\"");
+        release.countDown();
+        winner.get(10, TimeUnit.SECONDS);
+        threads.shutdown();
+
+        // Then — 55P03 is PostgreSQL's lock_not_available: the loser's wait on the winner's row timed out
+        assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(output.getAll()).contains("SQLState: 55P03").doesNotContain("7654321");
     }
 
     /** Writes revision 1 inside a transaction that stays open until released, so the race is the same on every run. */

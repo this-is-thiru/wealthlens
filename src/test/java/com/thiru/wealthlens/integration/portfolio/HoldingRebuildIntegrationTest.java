@@ -24,7 +24,10 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -35,6 +38,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Writes one holding from its replay through the admin route (W-540d2a). No rate cards: the hand-worked figures carry no charge. */
+@ExtendWith(OutputCaptureExtension.class)
 class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
 
     private static final String EMAIL = "holding-rebuild@example.com";
@@ -167,7 +171,7 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void rebuild_whenPnlWriteFails_rollsBackLotsOutcomesAndGains() {
+    void rebuild_whenPnlWriteFails_rollsBackLotsOutcomesAndGains(CapturedOutput output) {
         // Given
         alteredSaleStored();
         AssetEntity storedLot = portfolioRepository.findByEmail(EMAIL).getFirst();
@@ -184,6 +188,8 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(500);
+        // The cause is in the log, the year's gains the write held are not (W-890)
+        assertThat(output.getAll()).contains("forced holding rebuild failure").doesNotContain("gainsByAssetAndSegment");
         assertThat(portfolioRepository.findByEmail(EMAIL)).hasSize(1);
         assertThat(portfolioRepository.findByEmail(EMAIL).getFirst().getId()).isEqualTo(storedLot.getId());
         assertThat(portfolioRepository.findByEmail(EMAIL).getFirst().getQuantity()).isEqualTo(6.0);

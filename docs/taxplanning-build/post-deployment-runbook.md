@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. The current release is `m1.112` (master dd1989610), at Flyway v86; it needs no SQL and no migration.
+hosted. The current release is `m1.113` (master 01aa64cb9), at Flyway v86; it needs no SQL and no migration.
 
 | § | What | When |
 |---|---|---|
@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.98 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.99 for session A; §1.81 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -174,13 +174,12 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `dd1989610`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `01aa64cb9`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-869: the pipeline runs the tests in parts | A, `m1.126` | none | nothing: no change to the app |
-| W-887 to W-889, W-910, W-911 | B, `m1.75` | none | nothing: no SQL, no setting |
+| W-890 to W-894: people's values out of the log, reason codes for tax papers and drafts | A, `m1.127` | none | nothing in a database; a setting in `application.yaml` ships in the JAR. Saved log files: §1.98 |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -375,6 +374,20 @@ EOF
 Expect no matches on V85 and three nullable text columns on V86. Flyway applies V86 once. Repeating the check is safe.
 No backfill or seed is needed. An earlier binary ignores these columns. Preserve them on rollback and suspend affected
 calculations until the evidence is read again. Restore the backup if a database rollback is required.
+
+### 1.98 W-890, W-891 (D-1850, D-1851) — saved log files that may hold a refused value · owner · **this Mac · once, after the build with W-891 first starts**
+
+**Where it stands (2026-12-30).** `~/wealthlens-runs` read by session A: no file matches. Look again once no older build will be started.
+
+Builds before W-891 logged a refused field with its value, a password included, and builds before W-890 logged a failed write with its row. Look for
+such lines; this prints only the names of files, and changes nothing:
+
+```zsh
+grep -rlaE 'rejected value \[|Batch entry [0-9]+ |Failing row contains' ~/wealthlens-runs
+```
+
+Expect no name. Where one is printed, delete that file; if a password was in it, change that password too. The check again then prints nothing. A second
+run is safe. There is no way back and none is needed: a log file is read by nothing.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 
@@ -934,3 +947,4 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-29 | dev, staging, prod | `m1.110` (3f78cb10b; PR #243: W-877 to W-881; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #243 green, and no file under `src/main/resources` differs from `m1.109`; §1.92 not run |
 | 2026-12-29 | dev, staging, prod | `m1.111` (38e8fa933; PR #244: W-864 to W-868; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #244 green, and no file under `src/main/resources` differs from `m1.110`; §1.92 not run |
 | 2026-12-29 | dev, staging, prod | `m1.112` (dd1989610; PR #245: W-882 to W-886; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #245 green, and no file under `src/main/resources` differs from `m1.111`; §1.92 not run |
+| 2026-12-29 | dev, staging, prod | `m1.113` (01aa64cb9; PR #246: W-869, the pipeline only; PR #247: W-887 to W-889, W-910, W-911; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #247 green, and no file under `src/main/resources` differs from `m1.112`; §1.92 not run |

@@ -5,6 +5,7 @@ import com.thiru.wealthlens.tax.planning.documents.ingest.DocumentType;
 import com.thiru.wealthlens.tax.planning.documents.parser.DocumentContent;
 import com.thiru.wealthlens.tax.planning.documents.parser.IsolatedPdfRead;
 import com.thiru.wealthlens.tax.planning.documents.parser.PdfText;
+import com.thiru.wealthlens.tax.planning.documents.store.UploadRefusal.Reason;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -44,7 +45,7 @@ public record DocumentBytes(TaxDocumentBytesRepository repository, DocumentSetti
     public int store(String documentId, DocumentContent content, DocumentType type) {
         byte[] plain = content.bytes();
         if (plain.length > settings.maxBytes()) {
-            throw new IllegalArgumentException("A document is at most " + settings.maxBytes() + " bytes");
+            throw UploadRefusal.tooLarge(settings.maxBytes());
         }
         scan.requireClean(plain);
         int pages = type.isPlainText() ? checkPlainText(plain, type) : checkPdf(plain);
@@ -58,18 +59,18 @@ public record DocumentBytes(TaxDocumentBytesRepository repository, DocumentSetti
 
     private int checkPdf(byte[] plain) {
         if (plain.length < PDF_START.length || !Arrays.equals(plain, 0, PDF_START.length, PDF_START, 0, PDF_START.length)) {
-            throw new IllegalArgumentException("Only a PDF can be uploaded");
+            throw UploadRefusal.of(Reason.NOT_A_PDF, "Only a PDF can be uploaded");
         }
         return pagesOf(plain);
     }
 
     private static int checkPlainText(byte[] plain, DocumentType type) {
         if (plain.length >= PDF_START.length && Arrays.equals(plain, 0, PDF_START.length, PDF_START, 0, PDF_START.length)) {
-            throw new IllegalArgumentException("Only a UTF-8 text file can be uploaded for " + type + ", not a PDF");
+            throw UploadRefusal.of(Reason.NOT_TEXT, "Only a UTF-8 text file can be uploaded for " + type + ", not a PDF");
         }
         for (byte b : plain) {
             if (b == 0) {
-                throw new IllegalArgumentException("A text document cannot contain a NUL byte");
+                throw UploadRefusal.of(Reason.NOT_TEXT, "A text document cannot contain a NUL byte");
             }
         }
         try {
@@ -78,7 +79,7 @@ public record DocumentBytes(TaxDocumentBytesRepository repository, DocumentSetti
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(plain));
         } catch (CharacterCodingException e) {
-            throw new IllegalArgumentException("A text document must be valid UTF-8", e);
+            throw UploadRefusal.of(Reason.NOT_TEXT, "A text document must be valid UTF-8");
         }
         return 1;
     }
@@ -112,16 +113,17 @@ public record DocumentBytes(TaxDocumentBytesRepository repository, DocumentSetti
     private int pagesOf(byte[] plain) {
         PdfText read = reader.pages(new DocumentContent(plain));
         if (read.outcome() == PdfText.Outcome.PASSWORD) {
-            throw new IllegalArgumentException("The PDF is protected by a password: upload it without one (a password is never kept)");
+            throw UploadRefusal.of(Reason.PASSWORD_PROTECTED,
+                    "The PDF is protected by a password: upload it without one (a password is never kept)");
         }
         if (read.outcome() == PdfText.Outcome.UNREADABLE) {
-            throw new IllegalArgumentException("The PDF cannot be opened: " + read.reason());
+            throw UploadRefusal.of(Reason.NOT_READABLE, "The PDF cannot be opened: " + read.reason());
         }
         if (read.pages() < 1) {
-            throw new IllegalArgumentException("The PDF has no pages");
+            throw UploadRefusal.of(Reason.NO_PAGES, "The PDF has no pages");
         }
         if (read.pages() > settings.maxPages()) {
-            throw new IllegalArgumentException("A document has at most " + settings.maxPages() + " pages");
+            throw UploadRefusal.tooManyPages(settings.maxPages());
         }
         return read.pages();
     }

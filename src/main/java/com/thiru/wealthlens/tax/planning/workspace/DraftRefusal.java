@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Why a draft was not deleted, copied, shown at a version, moved to a status or imported into, as facts beside the sentence
- * (W-822, W-867).
+ * Why a draft was not made, found, deleted, copied, shown at a version, moved to a status, computed, compared or imported into, as
+ * facts beside the sentence (W-822, W-867, W-894).
  *
  * @param revision the revision that imported the workbook, or the latest there is where the one asked for is not there; empty
  *     for the other reasons
@@ -29,7 +29,23 @@ public record DraftRefusal(Reason reason, Optional<Integer> revision, List<Strin
         REVISION_TOO_OLD,
         REGIME_NOT_OFFERED,
         /** The return is late, or revises one filed under other rules. */
-        REGIME_CHOSEN_TOO_LATE
+        REGIME_CHOSEN_TOO_LATE,
+        /** The taxpayer has started nothing for the year. */
+        YEAR_NOT_STARTED,
+        /** There is none, or its taxpayer is not this account's or is being erased. */
+        NO_SUCH_DRAFT,
+        LABEL_MISSING,
+        STATUS_MISSING,
+        /** A regime is elected only when acting on the draft. */
+        REGIME_BEFORE_ACTING,
+        REGIME_MISSING,
+        /** Nothing to compare the draft with: none of the year's papers is confirmed. */
+        NO_PAPER_CONFIRMED
+    }
+
+    /** A refusal the reason says whole. */
+    public static ExplainedRefusalException of(Reason reason, String message) {
+        return new ExplainedRefusalException(message, because(reason));
     }
 
     public static ExplainedRefusalException filedIsKept() {

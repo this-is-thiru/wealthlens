@@ -274,7 +274,7 @@ class DraftReconciliationIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(refused.getBody()).contains("No certificate of this draft's tax year is confirmed yet");
+        assertThat(refused.getBody()).contains("No certificate of this draft's tax year is confirmed yet", "\"reason\":\"NO_PAPER_CONFIRMED\"");
     }
 
     @Test
