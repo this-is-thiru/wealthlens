@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
 import java.net.URI;
@@ -16,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.LinkedMultiValueMap;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -223,5 +225,113 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
         // When / Then
         assertAnswered(exchange(HttpMethod.POST, "/api/v1/me/portfolio/transactions/uploads?quarter=Q1", multipart, cutOff),
                 HttpStatus.BAD_REQUEST, "The upload could not be read as multipart form data");
+    }
+
+    private JsonNode answered(HttpMethod method, String path, Object body, HttpStatus status) {
+        ResponseEntity<String> response = exchange(method, path, MediaType.APPLICATION_JSON, body);
+        assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(status);
+        return JSON.readTree(response.getBody());
+    }
+
+    private static void assertFault(JsonNode answer, String field, String code) {
+        assertThat(answer.at("/refusal/reason").asString()).isEqualTo("FIELDS_NOT_VALID");
+        assertThat(answer.at("/refusal/fields")).extracting(fault -> fault.get("field").asString(), fault -> fault.get("reason").asString())
+                .containsExactly(tuple(field, code));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "/api/v1/me/portfolio/holding-entries?from=31-12-2026&to=2026-12-31|from|WRONG_FORMAT|a date as yyyy-MM-dd, but was '31-12-2026'",
+            "/api/v1/me/portfolio/holding-entries?fromCorporateAction=perhaps|fromCorporateAction|WRONG_FORMAT|true or false, but was 'perhaps'",
+            "/api/v1/me/charges/user-charges?from=June|from|WRONG_FORMAT|a date as yyyy-MM-dd, but was 'June'"})
+    void aListsFilter_whenItIsOfTheWrongType_expected400InOurWords(String path, String field, String code, String accepted) {
+        // When — W-905: Spring's text, naming its classes, reached the caller
+        JsonNode answer = answered(HttpMethod.GET, path, null, HttpStatus.BAD_REQUEST);
+
+        // Then
+        assertThat(answer.get("detail").asString()).isEqualTo("Parameter '" + field + "' must be " + accepted);
+        assertFault(answer, field, code);
+    }
+
+    @Test
+    void pendingTrades_whenTheBrokerIsNotOne_expected400ListingTheBrokers() {
+        // When
+        JsonNode answer = answered(HttpMethod.GET, "/api/v1/me/portfolio/pending-trades?brokerName=FOO", null, HttpStatus.BAD_REQUEST);
+
+        // Then
+        assertThat(answer.get("detail").asString()).startsWith("Parameter 'brokerName' must be one of [").endsWith("], but was 'FOO'");
+        assertFault(answer, "brokerName", "VALUE_NOT_ACCEPTED");
+        assertThat(answer.at("/refusal/fields/0/accepted")).extracting(JsonNode::asString).contains("ZERODHA");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/api/v1/me/portfolio/properties/sales?search=%00", "/api/v1/me/portfolio/pending-trades?search=Tata%00"})
+    void search_whenItHoldsAZeroCharacter_expected400NamingIt(String path) {
+        // When / Then — W-906: the database refused the text, a 500
+        assertFault(answered(HttpMethod.GET, path, null, HttpStatus.BAD_REQUEST), "search", "ZERO_CHARACTER");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"POST, /api/v1/me/portfolio/account-holders, name", "PATCH, /api/v1/me/tax/drafts/none, value",
+            "POST, /api/v1/public/auth/login, email"})
+    void body_whenATextHoldsAZeroCharacter_expected400NamingTheField(String method, String path, String field) {
+        // Given — read before the route's own type is bound, so any body is covered
+        String body = "{\"" + field + "\": \"a" + "\\" + "u0000" + "b\"}";
+
+        // When / Then
+        assertFault(answered(HttpMethod.valueOf(method), path, body, HttpStatus.BAD_REQUEST), field, "ZERO_CHARACTER");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"transactions, 10737419", "transactions, 99999999999999", "holding-entries, 2147483647"})
+    void aPagedList_whenThePageIsPastTheLast_expected400NamingIt(String list, String page) {
+        // When — W-907: 2,147,483,647 rows can be counted to, 200 a page, so page 10,737,418 is the last
+        JsonNode answer = answered(HttpMethod.GET, "/api/v1/me/portfolio/" + list + "?page=" + page, null, HttpStatus.BAD_REQUEST);
+
+        // Then
+        assertThat(answer.get("detail").asString()).isEqualTo("Parameter 'page' must be at most 10737418");
+        assertFault(answer, "page", "TOO_LARGE");
+    }
+
+    @Test
+    void aPagedList_whenThePageIsTheLastAllowed_isAnEmptyPage() {
+        assertThat(answered(HttpMethod.GET, "/api/v1/me/portfolio/transactions?page=10737418&size=200", null, HttpStatus.OK).get("content")).isEmpty();
+    }
+
+    @Test
+    void accountHolders_whenAskedForInXml_expected406() {
+        // Given
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(generateToken(OPERATOR, "SUPER_USER"));
+        headers.set(HttpHeaders.ACCEPT, "text/xml");
+
+        // When
+        ResponseEntity<String> response = exchange(URI.create(serverUrl + "/api/v1/me/portfolio/account-holders"), HttpMethod.GET,
+                new HttpEntity<>(null, headers), String.class);
+
+        // Then — W-907: a 500 until then
+        assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.NOT_ACCEPTABLE);
+        assertThat(JSON.readTree(response.getBody()).get("detail").asString())
+                .startsWith("This route does not answer in the format asked for").contains("application/json");
+    }
+
+    @Test
+    void loans_whenTwoFieldsAreWrong_expected400GivingEachWithItsCode() {
+        // When
+        JsonNode answer = answered(HttpMethod.POST, "/api/v1/public/finances/loans",
+                "{\"calculationType\":\"EMI\",\"principalAmount\":-5,\"rateOfInterest\":8,\"months\":0}", HttpStatus.BAD_REQUEST);
+
+        // Then — W-908: the sentence is as it was
+        assertThat(answer.get("detail").asString())
+                .isEqualTo("Field 'months' must be greater than or equal to 1; field 'principalAmount' must be greater than 0");
+        assertThat(answer.at("/refusal/fields")).extracting(fault -> fault.get("field").asString(), fault -> fault.get("reason").asString())
+                .containsExactly(tuple("months", "TOO_SMALL"), tuple("principalAmount", "TOO_SMALL"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/api/v1/me/portfolio/account-holders", "/api/v1/me/tax/profiles"})
+    void aName_whenItIsPastTwoHundredCharacters_expected400(String path) {
+        // When / Then — W-909
+        assertFault(answered(HttpMethod.POST, path, Map.of("name", "x".repeat(201)), HttpStatus.BAD_REQUEST), "name", "TOO_LONG");
     }
 }

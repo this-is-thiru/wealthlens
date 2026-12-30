@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.profile;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.thiru.wealthlens.shared.dto.NameLength;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.rules.condition.DisabilitySeverity;
 import com.thiru.wealthlens.tax.engine.rules.condition.ResidentialStatus;
@@ -11,7 +12,7 @@ import java.time.LocalDate;
  *
  * @param pan left out or blank, the PAN on file stays: it is only ever shown masked, so a form cannot send it back (W-760)
  */
-public record TaxpayerProfileRequest(String name, String pan, AssesseeKind kind, LocalDate dateOfBirth,
+public record TaxpayerProfileRequest(@NameLength String name, String pan, AssesseeKind kind, LocalDate dateOfBirth,
         ResidentialStatus residentialStatus, DisabilitySeverity disability, LocalDate dateOfDeath,
         String accountHolderId) {
 
