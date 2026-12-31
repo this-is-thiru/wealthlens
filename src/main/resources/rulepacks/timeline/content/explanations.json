@@ -1489,6 +1489,11 @@
       "what": "{out} received under this life policy is left out of income, its premium being within the share of the sum assured allowed."
     },
     {
+      "rule": "OS-MINOR-CHILD-EXEMPT",
+      "name": "Minor child's income",
+      "what": "Of this child's income included in yours, {out} is exempt."
+    },
+    {
       "rule": "OS-OTHER-EXPENDITURE",
       "name": "Spending to earn other income",
       "what": "{out} spent to earn this income is deducted."

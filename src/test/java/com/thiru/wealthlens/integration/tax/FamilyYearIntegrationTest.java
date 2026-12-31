@@ -16,12 +16,20 @@ import tools.jackson.databind.JsonNode;
 /** Several people's year read together (W-967), each with a salary of 24,00,000, billed 2,92,500 alone. */
 class FamilyYearIntegrationTest extends AbstractTriedSaleIntegrationTest {
 
+    private record Parent(String profileId, String draftId) {
+    }
+
     private String person(String name, String pan, String holder) {
+        return parent(name, pan, holder).draftId();
+    }
+
+    private Parent parent(String name, String pan, String holder) {
         ResponseEntity<String> profile = call(HttpMethod.POST, OWNER, "/profiles", """
                 {"name": "%s", "pan": "%s", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01", "residentialStatus": "RESIDENT",
                  "accountHolderId": "%s"}""".formatted(name, pan, holder), null);
         assertThat(profile.getStatusCode().is2xxSuccessful()).as(profile.getBody()).isTrue();
-        ResponseEntity<String> made = call(HttpMethod.POST, OWNER, "/profiles/" + JSON.readTree(profile.getBody()).get("id").asString()
+        String profileId = JSON.readTree(profile.getBody()).get("id").asString();
+        ResponseEntity<String> made = call(HttpMethod.POST, OWNER, "/profiles/" + profileId
                 + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}", null);
         String id = JSON.readTree(made.getBody()).get("id").asString();
         patch(id, "\"rev-0\"", """
@@ -30,12 +38,65 @@ class FamilyYearIntegrationTest extends AbstractTriedSaleIntegrationTest {
                   "termsIncludeDearnessAllowance": false, "employerKind": "OTHER",
                   "dearnessAllowanceCountsForRetirement": false, "companyEmployer": null}},
                  {"op": "replace", "path": "/filing/dueDate", "value": "2027-07-31"}]""");
-        return id;
+        return new Parent(profileId, id);
     }
 
     private ResponseEntity<String> asked(String caller, boolean agreed, String... drafts) {
         return call(HttpMethod.POST, caller, "/families/year", "{\"everyAdultAgrees\": " + agreed + ", \"drafts\": ["
                 + Arrays.stream(drafts).map(draft -> "\"" + draft + "\"").collect(Collectors.joining(",")) + "]}", null);
+    }
+
+    private String addChild(Parent parent) {
+        ResponseEntity<String> child = call(HttpMethod.POST, OWNER, "/profiles/" + parent.profileId() + "/family-members", """
+                {"name":"Kiran","relationship":"CHILD","dateOfBirth":"2015-03-01","dependant":true}""", null);
+        assertThat(child.getStatusCode().is2xxSuccessful()).as(child.getBody()).isTrue();
+        return JSON.readTree(child.getBody()).get("id").asString();
+    }
+
+    private void includeInterest(Parent parent, String child, String revision) {
+        patch(parent.draftId(), revision, """
+                [{"op":"add","path":"/entered/incomeOfOthers/-","value":{
+                  "relation":"MINOR_CHILD","childMemberId":"%s","givenOn":null,
+                  "item":{"kind":"OTHER_INTEREST","received":{"amountInRupees":60000},
+                    "bankerCommission":{"amountInRupees":0},"interestExpense":{"amountInRupees":0},
+                    "otherExpenditure":{"amountInRupees":0},"payableOutsideIndiaUntaxed":false,
+                    "receivedOn":null,"taxDeducted":{"amountInRupees":0}}}}]""".formatted(child));
+    }
+
+    @Test
+    void year_whenParentsShareAChild_comparesIncomeWithoutTheChildAndWarnsOnDoubleEntry() {
+        // Given — Ravi earns 10,000 more before the 60,000 is included
+        Parent asha = parent("Asha", "ABCDE1234F", ownHolderId(OWNER));
+        Parent ravi = parent("Ravi", "ABCDE1235F", holderId(OWNER, "Ravi"));
+        String child = addChild(ravi);
+        includeInterest(asha, addChild(asha), "\"rev-1\"");
+        patch(ravi.draftId(), "\"rev-1\"", """
+                [{"op":"replace","path":"/entered/employments/0/components/0/annualAmount",
+                  "value":{"amountInRupees":2410000}}]""");
+
+        // When
+        ResponseEntity<String> answered = asked(OWNER, true, asha.draftId(), ravi.draftId());
+
+        // Then
+        assertThat(answered.getStatusCode()).as(answered.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode view = JSON.readTree(answered.getBody());
+        JsonNode entry = view.at("/people/0/incomeOfOthers/0");
+        assertThat(entry.get("relation").asString()).isEqualTo("MINOR_CHILD");
+        assertThat(entry.get("childName").asString()).isEqualTo("Kiran");
+        assertRupees(entry, "/amount", "60000");
+        assertRupees(view, "/people/0/year/asItStands/bill", "308100");
+        assertThat(entry.get("says").asString()).contains("Ravi's draft", "higher without it");
+        assertThat(view.at("/people/1/incomeOfOthers")).isEmpty();
+        assertThat(refused(asked("stranger@example.com", true, asha.draftId(), ravi.draftId()))
+                .at("/refusal/reason").asString()).isEqualTo("NO_SUCH_DRAFT");
+
+        // When both enter the same child's income
+        includeInterest(ravi, child, "\"rev-2\"");
+        JsonNode twice = JSON.readTree(asked(OWNER, true, asha.draftId(), ravi.draftId()).getBody());
+
+        // Then
+        assertThat(twice.at("/people/0/incomeOfOthers/0/says").asString()).contains("counted twice", "only on Ravi's draft");
+        assertThat(twice.at("/people/1/incomeOfOthers/0/says").asString()).contains("counted twice", "Asha's draft");
     }
 
     @Test

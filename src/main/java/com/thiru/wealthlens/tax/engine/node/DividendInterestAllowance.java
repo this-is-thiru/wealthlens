@@ -60,6 +60,16 @@ final class DividendInterestAllowance {
      */
     record DividendInterest(Money base, Money claimed, Money limit, boolean untaxedAbroad) {
 
+        /** Allocate the annual allowance as for surcharge (D-229, D-234), bounded by what each side claimed. */
+        Money share(Money received, Money expense) {
+            Money allowed = allowed();
+            if (allowed.equals(Money.ZERO)) {
+                return Money.ZERO;
+            }
+            Money proportional = allowed.scaledBy(received, base);
+            return Money.min(expense, Money.max(allowed.minus(claimed.minus(expense)), proportional));
+        }
+
         /** The interest allowed: nil where barred, else the claim within the limit. */
         Money allowed() {
             return untaxedAbroad ? Money.ZERO : Money.min(claimed, limit);

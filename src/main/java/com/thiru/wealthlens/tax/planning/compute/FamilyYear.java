@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
+import com.thiru.wealthlens.tax.engine.input.IncomeOfAnother;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.planning.portfolio.GiftedSaleIncome;
 import java.util.List;
@@ -30,18 +31,25 @@ public record FamilyYear(String taxYear, List<Person> people, Money billAsItStan
      * @param losses the capital losses left for later years
      * @param deductions what entering more would add to the deductions, and what each is worth in tax
      * @param giftedSales the year's sales of shares this person gave or was given, and whose income each is (W-968)
+     * @param incomeOfOthers receipts included here and any warning about which parent entered them
      * @param coarse whether any onboarding step is still unanswered
      * @param says while coarse, the year's sentence saying so
      */
     public record Person(String draftId, String profileId, String name, int revision, DraftWhatIf.Side year, List<UnusedGain> taxFreeGains,
-            List<LossesToCarry.Loss> losses, List<DraftCompleteness.Item> deductions, List<GiftedSaleIncome> giftedSales, boolean coarse, Optional<String> says) {
+            List<LossesToCarry.Loss> losses, List<DraftCompleteness.Item> deductions, List<GiftedSaleIncome> giftedSales,
+            List<IncludedIncome> incomeOfOthers, boolean coarse, Optional<String> says) {
 
         public Person {
             taxFreeGains = List.copyOf(taxFreeGains);
             losses = List.copyOf(losses);
             deductions = List.copyOf(deductions);
             giftedSales = List.copyOf(giftedSales);
+            incomeOfOthers = List.copyOf(incomeOfOthers);
         }
+    }
+
+    /** A receipt before tax, with the child's name only where a child received it. */
+    public record IncludedIncome(IncomeOfAnother.Relation relation, Optional<String> childName, Money amount, Optional<String> says) {
     }
 
     /**

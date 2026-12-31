@@ -3,9 +3,11 @@ package com.thiru.wealthlens.tax.engine.node;
 import com.thiru.wealthlens.tax.engine.input.Individual;
 import com.thiru.wealthlens.tax.engine.input.OtherSourceItem;
 import com.thiru.wealthlens.tax.engine.pipeline.NodeContext;
+import com.thiru.wealthlens.tax.engine.pipeline.OtherSourcesHead;
 import com.thiru.wealthlens.tax.engine.pipeline.RegimeVerdict;
 import com.thiru.wealthlens.tax.engine.rules.cap.CapContext;
 import com.thiru.wealthlens.tax.engine.rules.cap.CapResult;
+import com.thiru.wealthlens.tax.engine.rules.generated.NodeIds;
 import com.thiru.wealthlens.tax.engine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.tax.engine.rules.id.BaseId;
 import com.thiru.wealthlens.tax.engine.rules.id.RuleId;
@@ -41,7 +43,7 @@ final class DepositInterestDeduction {
     /** The rows, and the head's rows the net interest is read through. */
     static final Set<RuleSetId> RULES = Set.of(RuleSetIds.RS_DED_SAVINGS_INTEREST, RuleSetIds.RS_DED_DEPOSIT_INTEREST_SENIOR,
             RuleSetIds.RS_OS_INCOME, RuleSetIds.RS_OS_BANKER_COMMISSION, RuleSetIds.RS_OS_OTHER_EXPENDITURE,
-            RuleSetIds.RS_OS_DIVIDEND_INTEREST, RuleSetIds.RS_OS_TAX_DEDUCTED);
+            RuleSetIds.RS_OS_DIVIDEND_INTEREST);
 
     private static final BaseId INTEREST = new BaseId("INTEREST");
 
@@ -121,7 +123,7 @@ final class DepositInterestDeduction {
     private static List<OtherSourceItem> deposits(NodeContext ctx) {
         RuleId savingsRow = ctx.ruleIdOf(RuleSetIds.RS_DED_SAVINGS_INTEREST);
         RuleId seniorRow = ctx.ruleIdOf(RuleSetIds.RS_DED_DEPOSIT_INTEREST_SENIOR);
-        return TaxDeductedIncome.items(ctx).stream()
+        return ctx.get(NodeIds.OTHERSOURCES_INCOME, OtherSourcesHead.class).enteredItems().stream()
                 .filter(item -> OtherSourcesNode.reaches(ctx, savingsRow, item) || OtherSourcesNode.reaches(ctx, seniorRow, item))
                 .toList();
     }

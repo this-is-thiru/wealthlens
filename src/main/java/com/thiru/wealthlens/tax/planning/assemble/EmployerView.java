@@ -69,15 +69,19 @@ public final class EmployerView {
                 entered.lifeInsurancePolicies(), entered.healthPayments(), entered.disabledDependantSupport(),
                 entered.specifiedDiseaseTreatment(), entered.educationLoanInterest(), entered.purposeLoanInterest(),
                 entered.agniveerCorpusFund(), entered.rentDeclaration(), entered.donations(),
-                houses ? entered.houseProperties() : List.of(), otherHeads ? entered.otherSourceItems() : List.of(),
+                houses ? entered.houseProperties() : List.of(), furnished(otherHeads, entered.otherSourceItems()),
                 otherHeads ? entered.providentFundAccounts()
                         : entered.providentFundAccounts().stream().map(EmployerView::withoutTaxableInterest).toList(),
-                otherHeads ? entered.giftsReceived() : List.of(), otherHeads ? entered.businessTrustUnits() : List.of(),
-                otherHeads ? entered.lifePolicyReceipts() : List.of(), entered.claimedLifePolicies(), entered.absorptionOrder(),
-                otherHeads ? entered.houseReinvestments() : List.of(),
+                furnished(otherHeads, entered.giftsReceived()), furnished(otherHeads, entered.businessTrustUnits()),
+                furnished(otherHeads, entered.lifePolicyReceipts()), entered.claimedLifePolicies(), entered.absorptionOrder(),
+                furnished(otherHeads, entered.houseReinvestments()),
                 told.contains(FurnishedParticular.SALARY_ARREARS_RELIEF) ? entered.additionalSalaryShares() : List.of(),
-                List.of(), otherHeads ? entered.houseReinvestmentChargeBacks() : List.of(),
-                List.of(), otherHeads ? entered.derivativeResults() : List.of());
+                List.of(), furnished(otherHeads, entered.houseReinvestmentChargeBacks()),
+                List.of(), furnished(otherHeads, entered.derivativeResults()), furnished(otherHeads, entered.incomeOfOthers()));
+    }
+
+    private static <T> List<T> furnished(boolean disclosed, List<T> entries) {
+        return disclosed ? entries : List.of();
     }
 
     /** The employment's pay as the employer reckoned it on the day: its components summed. */

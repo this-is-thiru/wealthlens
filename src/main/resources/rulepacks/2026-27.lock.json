@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.185",
-      "checksum": "sha256:33a335c7c64ab83afaefeea36d3c0743c56943de68c6806a4d105932de1601bb"
+      "version": "2026-27.law.186",
+      "checksum": "sha256:dd7bb551dbc55ca8300600ad8bd4610a7fc6d1bfd6a7ebfa98a914f39fc82882"
     },
     "exec": {
       "version": "2026-27.exec.45",
@@ -15,8 +15,8 @@
       "checksum": "sha256:36fd638b924934a0dd94038abe5ac4648c64cc8f003741e767fe3de1c537557a"
     },
     "content": {
-      "version": "2026-27.content.66",
-      "checksum": "sha256:60f88d798346d2477208cdbe70b23ca284c0fc8298bec5aebdb93d624dc0b1ed"
+      "version": "2026-27.content.67",
+      "checksum": "sha256:04914bc15505a0f4b68baa6bce171d16e4e1430417f11b0e93c36b9143580787"
     }
   },
   "rules": {
@@ -148,6 +148,7 @@
     "OS-LIFE-POLICY": "sha256:065d219dc426e2b03bbc9b64ab114daaee7a80da7d60fb034973e2b2d605090b",
     "OS-LIFE-POLICY-PREMIUM": "sha256:944b5eb0a1108ce307cd74593e4bedb9ca9e116e2dafa114ba95d3f48c8bcc06",
     "OS-LIFE-POLICY-RATIO": "sha256:f6a2b27c05aa2e5571944553fd313d7f5b6a0ad618ad5fe7478dbc12df0b9808",
+    "OS-MINOR-CHILD-EXEMPT": "sha256:ca3121dad518d2ca995578086677e66ea76c7531796488dbf0e837783043aace",
     "OS-OTHER-EXPENDITURE": "sha256:ebc585ab96dd96fb671bf71dbef726a3c1326ad806b2887529f6c48431569339",
     "OS-PF-TAXABLE-INTEREST": "sha256:55697a4cc3d52bcdaac1a450dfea98446c8adfaddbf1206d1beabeeb22e6bcce",
     "OS-RESIDUAL": "sha256:a6f2079cb5944a2cd75db4956c1320b6a64ed3b48454c4ec4b156213bbee2b47",

@@ -98,7 +98,8 @@ public final class OtherSourcesNode implements ComputationNode {
 
     @Override
     public Set<RuleSetId> ruleSets() {
-        return Set.of(RuleSetIds.RS_OS_BUYBACK, RuleSetIds.RS_OS_INCOME, RuleSetIds.RS_OS_TAX_DEDUCTED, RuleSetIds.RS_OS_SHARE, RuleSetIds.RS_OS_DIVIDEND_INTEREST,
+        return Set.of(RuleSetIds.RS_OS_MINOR_CHILD, RuleSetIds.RS_GIFT_GIVER_TAXED, RuleSetIds.RS_OS_BUYBACK,
+                RuleSetIds.RS_OS_INCOME, RuleSetIds.RS_OS_TAX_DEDUCTED, RuleSetIds.RS_OS_SHARE, RuleSetIds.RS_OS_DIVIDEND_INTEREST,
                 RuleSetIds.RS_OS_BANKER_COMMISSION, RuleSetIds.RS_OS_OTHER_EXPENDITURE,
                 RuleSetIds.RS_OS_PF_TAXABLE_INTEREST, RuleSetIds.RS_OS_GIFT, RuleSetIds.RS_OS_GIFT_IMMOVABLE,
                 RuleSetIds.RS_OS_GIFT_PROPERTY_FREE, RuleSetIds.RS_OS_GIFT_PROPERTY_BOUGHT,
@@ -129,18 +130,8 @@ public final class OtherSourcesNode implements ComputationNode {
                     new Reason(ReasonCodes.OS_FOR_THIS_ITEM, Map.of()));
         }
         addTaxDeducted(lines);
-        Money head = Money.ZERO;
         Map<String, Money> grossByKind = new HashMap<>();
-        for (int position = 0; position < items.size(); position++) {
-            // An item: its income line, the share its kind's row deducts, then the expenses the expense rows reach;
-            // dividends' interest expense is the year's, below. Every choice is a row's, by the item's kind (D-320 – D-323)
-            OtherSourceItem item = items.get(position);
-            String where = "item " + position;
-            Money gross = incomeLine(lines, where, item);
-            grossByKind.merge(item.kind().name(), gross, Money::plus);
-            head = head.plus(gross.minus(share(lines, where, item)).minus(otherExpenditure(lines, where, item)));
-        }
-        head = head.minus(DividendInterestAllowance.allowed(lines, items));
+        Money head = incomeFromItems(lines, items, grossByKind);
         for (int position = 0; position < accounts.size(); position++) {
             Money interest = providentFundInterest(lines, position, accounts.get(position));
             grossByKind.merge(OtherSourcesHead.PROVIDENT_FUND_INTEREST, interest, Money::plus);
@@ -161,12 +152,30 @@ public final class OtherSourcesNode implements ComputationNode {
             grossByKind.put(OtherSourcesHead.LIFE_POLICY, sums);
             head = head.plus(sums);
         }
-        return new NodeResult(new OtherSourcesHead(head, grossByKind, derived, entered), lines.all(), enteredBesideBuyback(ctx, derived));
+        return new NodeResult(new OtherSourcesHead(head, grossByKind, derived, items.subList(0, entered.size())),
+                lines.all(), enteredBesideBuyback(ctx, derived));
+    }
+
+    private static Money incomeFromItems(OtherSourcesLines lines, List<OtherSourceItem> items, Map<String, Money> grossByKind) {
+        Money head = Money.ZERO;
+        MinorChildIncome children = new MinorChildIncome(lines);
+        for (int position = 0; position < items.size(); position++) {
+            // An item: its income line, the share its kind's row deducts, then the expenses the expense rows reach;
+            // dividends' interest expense is the year's, below. Every choice is a row's, by the item's kind (D-320 – D-323)
+            OtherSourceItem item = items.get(position);
+            String where = children.source(position);
+            Money gross = incomeLine(lines, where, item);
+            grossByKind.merge(item.kind().name(), gross, Money::plus);
+            Money net = gross.minus(share(lines, where, item)).minus(otherExpenditure(lines, where, item));
+            children.include(position, net);
+            head = head.plus(net);
+        }
+        return head.minus(DividendInterestAllowance.allowed(lines, items)).minus(children.exemption(items, grossByKind));
     }
 
     /** A line for each item tax was deducted from: how much of that tax its income below includes (W-089d). */
     private static void addTaxDeducted(OtherSourcesLines lines) {
-        List<OtherSourceItem> asEntered = lines.ctx().inputs().entered().otherSourceItems();
+        List<OtherSourceItem> asEntered = TaxDeductedIncome.asEntered(lines.ctx());
         for (int position = 0; position < asEntered.size(); position++) {
             OtherSourceItem item = asEntered.get(position);
             if (item.taxDeducted().isGreaterThan(Money.ZERO)) {
@@ -184,7 +193,7 @@ public final class OtherSourcesNode implements ComputationNode {
      * and equal amounts prove nothing, so both stay and the person is told (W-577). It could only lower the tax.
      */
     private static List<TraceAnnotation> enteredBesideBuyback(NodeContext ctx, List<OtherSourcesHead.DerivedReceipt> derived) {
-        Money entered = ctx.inputs().entered().otherSourceItems().stream()
+        Money entered = TaxDeductedIncome.asEntered(ctx).stream()
                 .filter(item -> item.kind() == OtherSourceKind.DIVIDEND || item.kind() == OtherSourceKind.DEEMED_DIVIDEND)
                 .map(OtherSourceItem::received).reduce(Money.ZERO, Money::plus);
         if (derived.isEmpty() || entered.equals(Money.ZERO)) {

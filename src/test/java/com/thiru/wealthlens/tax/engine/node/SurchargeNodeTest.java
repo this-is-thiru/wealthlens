@@ -239,7 +239,8 @@ class SurchargeNodeTest {
                 .given(NodeIds.ROUND_TOTALINCOME, Money.of(totalIncome))
                 .given(NodeIds.TAX_AFTERREBATE, afterRebate)
                 .given(NodeIds.SETOFF, new HeadsAfterSetOff(Money.of(totalIncome), gains))
-                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of(), List.of(),
+                        Arrays.stream(items).map(item -> item.includingTax(item.taxDeducted())).toList()))
                 .recomputation((target, pinned, value) -> {
                     TaxByBasis tax = atThreshold.get(value.asMoney());
                     assertThat(tax).as("tax after rebate at " + value.asMoney()).isNotNull();
@@ -324,7 +325,7 @@ class SurchargeNodeTest {
                         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                         List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(),
                         List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
-                        List.of(), List.of(), List.of(items), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+                        List.of(), List.of(), List.of(items), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
                 plain.filing());
     }
@@ -372,7 +373,8 @@ class SurchargeNodeTest {
                 .given(NodeIds.ROUND_TOTALINCOME, Money.of(totalIncome))
                 .given(NodeIds.TAX_AFTERREBATE, TaxByBasis.atSlabRatesOnly(Money.of(afterRebate)))
                 .given(NodeIds.SETOFF, NO_CAPITAL_GAINS)
-                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of(), List.of(),
+                        Arrays.stream(items).map(item -> item.includingTax(item.taxDeducted())).toList()))
                 .recomputation(atThresholds(regime));
     }
 

@@ -9,10 +9,12 @@ import com.thiru.wealthlens.tax.engine.input.CarriedCapitalLoss;
 import com.thiru.wealthlens.tax.engine.input.Declaration;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.input.EnteredFacts;
+import com.thiru.wealthlens.tax.engine.input.FamilySnapshot;
 import com.thiru.wealthlens.tax.engine.input.FilingFacts;
 import com.thiru.wealthlens.tax.engine.input.HouseOccupancy;
 import com.thiru.wealthlens.tax.engine.input.HouseProperty;
 import com.thiru.wealthlens.tax.engine.input.HousingLoan;
+import com.thiru.wealthlens.tax.engine.input.IncomeOfAnother;
 import com.thiru.wealthlens.tax.engine.input.LedgerSnapshot;
 import com.thiru.wealthlens.tax.engine.input.LoanUse;
 import com.thiru.wealthlens.tax.engine.input.OtherSourceItem;
@@ -198,7 +200,7 @@ class ItrFormChoiceTest {
                 e.disabledDependantSupport(), e.specifiedDiseaseTreatment(), e.educationLoanInterest(),
                 e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), List.of(home),
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
-                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), List.of(), e.lumpSumReceipts(), List.of(), List.of(), List.of());
+                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), List.of(), e.lumpSumReceipts(), List.of(), List.of(), List.of(), List.of());
         LedgerSnapshot l = base.ledgers();
         LedgerSnapshot withLoss = new LedgerSnapshot(
                 l.leaveTravelByBlock(), l.deductionAllowedIn(), l.retirementAllowedBefore(),
@@ -385,6 +387,50 @@ class ItrFormChoiceTest {
                 .startsWith("A dividend u/s 2(22)(e), a loan or advance to a shareholder"));
         assertThat(cellAt(choice, "CG.F.2,4,6,7").unavailableBecause()).isPresent();
         assertThat(cellAt(choice, "OS.10.1,2,4-10").unavailableBecause()).isPresent();
+    }
+
+    private static IncomeOfAnother childReceipt(OtherSourceKind kind, String amount, LocalDate on) {
+        return new IncomeOfAnother(IncomeOfAnother.Relation.MINOR_CHILD, Optional.empty(), Optional.of("child"),
+                received(kind, amount, on));
+    }
+
+    private static ItrFormChoice childReturn(IncomeOfAnother... entries) {
+        EngineInputs paid = inTy2025(Fixtures.salaried("2400000", "0", List.of(), Optional.empty()));
+        FamilySnapshot.Member child = new FamilySnapshot.Member("child", FamilySnapshot.Relationship.CHILD,
+                LocalDate.of(2015, 3, 1), true, Optional.empty(), Optional.empty(), false, true);
+        EngineInputs parent = new EngineInputs(paid.taxYear(), new RegimeCode("FIRST_SCHEDULE_RATES"), paid.temporal(),
+                paid.entered().withIncomeOfOthers(List.of(entries)), paid.assessee(), new FamilySnapshot(List.of(child)),
+                paid.ledgers(), paid.elections(), paid.capitalGains(), paid.filing());
+        return CALCULATOR.chooseForm(answered(parent, Map.of("DIRECTOR_IN_COMPANY", new Declaration.YesNo(true))), ORIGINAL_2025);
+    }
+
+    @Test
+    void chooseForm_whenChildInterestIsExemptInPart_reportsOnlyTheBalanceInScheduleOs() {
+        // Given
+        IncomeOfAnother interest = childReceipt(OtherSourceKind.OTHER_INTEREST, "60000", LocalDate.of(2025, 9, 5));
+
+        // When
+        ItrFormChoice choice = childReturn(interest);
+
+        // Then — 60,000 less 1,500, with no expenses
+        assertThat(cellAt(choice, "OS.1").amount()).contains(Money.of("58500"));
+        assertThat(cellAt(choice, "OS.6").amount()).contains(Money.of("58500"));
+    }
+
+    @Test
+    void chooseForm_whenExemptionSpansInterestAndDividend_keepsDividendPeriodsInStepWithScheduleOs() {
+        // Given — entry order differs from date order
+        IncomeOfAnother interest = childReceipt(OtherSourceKind.OTHER_INTEREST, "1000", LocalDate.of(2026, 3, 20));
+        IncomeOfAnother first = childReceipt(OtherSourceKind.DIVIDEND, "10000", LocalDate.of(2025, 9, 5));
+        IncomeOfAnother second = childReceipt(OtherSourceKind.DIVIDEND, "20000", LocalDate.of(2026, 3, 20));
+
+        // When
+        ItrFormChoice choice = childReturn(interest, first, second);
+
+        // Then — the first 1,000 absorbs that much, leaving 500 against only the first dividend
+        Map<String, String> expected = Map.of("OS.1", "29500", "OS.6", "29500", "OS.1a", "29500",
+                "OS.10.3a.i", "0", "OS.10.3a.ii", "9500", "OS.10.3a.iii", "0", "OS.10.3a.iv", "0", "OS.10.3a.v", "20000");
+        expected.forEach((path, rupees) -> assertThat(cellAt(choice, path).amount()).as(path).contains(Money.of(rupees)));
     }
 
     private static OtherSourceItem received(OtherSourceKind kind, String rupees,
@@ -616,7 +662,7 @@ class ItrFormChoiceTest {
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
                 e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(),
                 List.of(new AdditionalSalaryShare(TaxYearId.of(2023),
-                        Money.of("200000"), Money.ZERO, Money.ZERO)), e.lumpSumReceipts(), List.of(), List.of(), List.of());
+                        Money.of("200000"), Money.ZERO, Money.ZERO)), e.lumpSumReceipts(), List.of(), List.of(), List.of(), List.of());
         EngineInputs inputs = new EngineInputs(base.taxYear(), base.regime(), base.temporal(), withArrears, base.assessee(),
                 base.family(), base.ledgers(), base.elections(), base.capitalGains(), base.filing());
 

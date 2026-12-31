@@ -83,7 +83,7 @@ class PackReviewTest {
 
         // Then
         assertThat(review).contains("## Law changed at the boundary — 39 version(s)",
-                "## Re-sourced only — 223 version(s)");
+                "## Re-sourced only — 224 version(s)");
         assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(39);
     }
 

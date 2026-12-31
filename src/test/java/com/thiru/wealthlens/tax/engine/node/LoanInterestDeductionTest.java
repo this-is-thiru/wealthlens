@@ -12,6 +12,7 @@ import com.thiru.wealthlens.tax.engine.pipeline.ComponentSet;
 import com.thiru.wealthlens.tax.engine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.tax.engine.pipeline.MoneyValue;
 import com.thiru.wealthlens.tax.engine.pipeline.NodeResult;
+import com.thiru.wealthlens.tax.engine.pipeline.OtherSourcesHead;
 import com.thiru.wealthlens.tax.engine.pipeline.SalaryBases;
 import com.thiru.wealthlens.tax.engine.rules.generated.NodeIds;
 import com.thiru.wealthlens.tax.engine.rules.generated.RuleIds;
@@ -58,7 +59,7 @@ class LoanInterestDeductionTest {
                 new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(),
                         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                         List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(),
-                        List.of(), List.of(), education, loans, Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+                        List.of(), List.of(), education, loans, Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
                 plain.filing());
         return NodeHarness.with(pack).regime(regime).inputs(inputs)
@@ -66,6 +67,7 @@ class LoanInterestDeductionTest {
                 .given(NodeIds.SETOFF, new HeadsAfterSetOff(Money.of("2000000"), Map.of()))
                 .given(NodeIds.INPUTS_COMPONENTS, new ComponentSet(Map.of()))
                 .given(NodeIds.SALARY_BASE, new SalaryBases(Map.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .run(new ChapterEightNode());
     }
 

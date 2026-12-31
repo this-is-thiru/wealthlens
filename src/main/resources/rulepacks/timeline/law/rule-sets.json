@@ -536,6 +536,12 @@
       "ground": "REGIME"
     },
     {
+      "id": "RS-OS-MINOR-CHILD",
+      "_note": "One row: OS-MINOR-CHILD-EXEMPT",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
       "id": "RS-OS-OTHER-EXPENDITURE",
       "_note": "One row: OS-OTHER-EXPENDITURE",
       "selection": "EXACTLY_ONE",

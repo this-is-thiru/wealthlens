@@ -4,6 +4,7 @@ import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.temporal.TemporalContext;
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * The complete input to a computation.
@@ -95,6 +96,12 @@ public record EngineInputs(
                             + " fingerprint is derived from this record and is the cache key, so a"
                             + " missing component is an input the key cannot see");
         }
+    }
+
+    /** Recompute the same year with only the selected entries of income received by others. */
+    public EngineInputs withIncomeOfOthers(List<IncomeOfAnother> entries) {
+        return new EngineInputs(taxYear, regime, temporal, entered.withIncomeOfOthers(entries), assessee, family,
+                ledgers, elections, capitalGains, filing);
     }
 
     /** The same inputs, computed under {@code other}. */

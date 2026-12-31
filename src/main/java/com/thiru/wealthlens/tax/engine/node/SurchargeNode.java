@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.tax.engine.node;
 
 import com.thiru.wealthlens.tax.engine.input.OtherSourceItem;
-import com.thiru.wealthlens.tax.engine.node.DividendInterestAllowance.DividendInterest;
 import com.thiru.wealthlens.tax.engine.pipeline.ComputationNode;
 import com.thiru.wealthlens.tax.engine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.tax.engine.pipeline.MoneyValue;
@@ -121,8 +120,7 @@ public final class SurchargeNode implements ComputationNode {
     @Override
     public Set<RuleSetId> ruleSets() {
         return Set.of(RuleSetIds.RS_RATE_SUR, RuleSetIds.RS_RATE_SUR_EXCLUDING, RuleSetIds.RS_RATE_SUR_CEILING,
-                RuleSetIds.RS_RATE_SUR_LIMIT, RuleSetIds.RS_OS_DIVIDEND_INTEREST, RuleSetIds.RS_RATE_CG_SPECIAL,
-                RuleSetIds.RS_OS_TAX_DEDUCTED);
+                RuleSetIds.RS_RATE_SUR_LIMIT, RuleSetIds.RS_OS_DIVIDEND_INTEREST, RuleSetIds.RS_RATE_CG_SPECIAL);
     }
 
     @Override
@@ -213,8 +211,9 @@ public final class SurchargeNode implements ComputationNode {
      * head allows against them.
      */
     private static Money dividendIncome(NodeContext ctx, RuleId limitRow) {
-        List<OtherSourceItem> items = new ArrayList<>(TaxDeductedIncome.items(ctx));
-        ctx.get(NodeIds.OTHERSOURCES_INCOME, OtherSourcesHead.class).derivedReceipts()
+        OtherSourcesHead head = ctx.get(NodeIds.OTHERSOURCES_INCOME, OtherSourcesHead.class);
+        List<OtherSourceItem> items = new ArrayList<>(head.enteredItems());
+        head.derivedReceipts()
                 .forEach(receipt -> items.add(receipt.item()));
         List<OtherSourceItem> dividends = items.stream()
                 .filter(item -> OtherSourcesNode.reaches(ctx, limitRow, item))
@@ -227,29 +226,12 @@ public final class SurchargeNode implements ComputationNode {
         List<OtherSourceItem> bearingTheLimit = dividends.stream()
                 .filter(item -> OtherSourcesNode.reaches(ctx, interestRow, item))
                 .toList();
-        return received.minus(interestAllowedOnDividends(DividendInterestAllowance.of(ctx, items),
+        return received.minus(DividendInterestAllowance.of(ctx, items).share(
                 sum(bearingTheLimit, OtherSourceItem::received), sum(bearingTheLimit, OtherSourceItem::interestExpense)));
     }
 
     private static Money sum(List<OtherSourceItem> items, Function<OtherSourceItem, Money> figure) {
         return items.stream().map(figure).reduce(Money.ZERO, Money::plus);
-    }
-
-    /**
-     * The dividends' part of the interest allowed: in proportion to the dividends' share of the dividend and unit
-     * income (D-229), but never more than was claimed against the dividends nor less than the units' claim leaves
-     * them, since the head deducts no item more than its own expense (D-234). Where the limit does not bind each side
-     * keeps its own claim; where only one side claimed, it takes all that is allowed.
-     */
-    private static Money interestAllowedOnDividends(DividendInterest interest, Money receivedOnDividends,
-            Money claimedOnDividends) {
-        Money allowed = interest.allowed();
-        if (allowed.equals(Money.ZERO)) {
-            return Money.ZERO;
-        }
-        Money proportional = allowed.scaledBy(receivedOnDividends, interest.base());
-        Money claimedOnUnits = interest.claimed().minus(claimedOnDividends);
-        return Money.min(claimedOnDividends, Money.max(allowed.minus(claimedOnUnits), proportional));
     }
 
     /** The excluding ladder's rate at the income less what it excludes, never below nil. */

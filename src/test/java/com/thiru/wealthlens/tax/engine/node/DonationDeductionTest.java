@@ -17,6 +17,7 @@ import com.thiru.wealthlens.tax.engine.pipeline.ComponentSet;
 import com.thiru.wealthlens.tax.engine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.tax.engine.pipeline.MoneyValue;
 import com.thiru.wealthlens.tax.engine.pipeline.NodeResult;
+import com.thiru.wealthlens.tax.engine.pipeline.OtherSourcesHead;
 import com.thiru.wealthlens.tax.engine.pipeline.SalaryBases;
 import com.thiru.wealthlens.tax.engine.rules.condition.ResidentialStatus;
 import com.thiru.wealthlens.tax.engine.rules.generated.NodeIds;
@@ -100,7 +101,7 @@ class DonationDeductionTest {
                 new EnteredFacts(List.of(), tenancies, List.of(), List.of(), Optional.empty(), List.of(), List.of(),
                         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                         List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(),
-                        List.of(), List.of(), List.of(), List.of(), agniveer, declaration, c.donations(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+                        List.of(), List.of(), List.of(), List.of(), agniveer, declaration, c.donations(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
                 c.assessee().orElse(plain.assessee()), plain.family(), plain.ledgers(), plain.elections(),
                 plain.capitalGains(), plain.filing());
         return NodeHarness.with(pack).regime(c.regime()).inputs(inputs)
@@ -108,6 +109,7 @@ class DonationDeductionTest {
                 .given(NodeIds.SETOFF, new HeadsAfterSetOff(Money.of(c.grossTotal()), Map.of()))
                 .given(NodeIds.INPUTS_COMPONENTS, new ComponentSet(Map.of()))
                 .given(NodeIds.SALARY_BASE, new SalaryBases(Map.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .run(new ChapterEightNode());
     }
 
