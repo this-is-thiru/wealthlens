@@ -49,7 +49,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "instrument maturities", "instruments", "pending credits and buybacks",
                 "staged exchange code", "instrument facts", "instrument links",
                 "charge schedule instrument kind", "schemas of three modules", "voided when and why", "pending sale shortfall",
-                "instrument kind required", "drop unused tables and trade status", "share evidence");
+                "instrument kind required", "drop unused tables and trade status", "share evidence",
+                "plan decisions");
     }
 
     @Test
@@ -163,7 +164,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "tax_parse_attempts", "tax_document_confirmations", "tax_document_confirmation_rejected_fields",
                 "tax_job_leases", "tax_job_failures", "tax_lenders", "tax_landlords",
                 "tax_draft_computations", "tax_draft_computation_law_and_exec", "tax_draft_revisions",
-                "tax_filing_drafts", "tax_document_bytes");
+                "tax_filing_drafts", "tax_document_bytes", "tax_plan_decisions", "tax_followed_plans");
     }
 
     @Test

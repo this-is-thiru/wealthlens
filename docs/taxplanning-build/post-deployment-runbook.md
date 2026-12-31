@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.99 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.99 for session A; §1.87 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -179,6 +179,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
+| W-944, W-945 — decisions on a plan's steps, and what changed the plan followed | B | V87, two new tables | the check of §1.86 before and after the start |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -353,6 +354,32 @@ PSQL -1 -f /w/undo_v85.sql
 ```
 
 The tables come back empty; an older version reads a trade without a status as recorded. Restore the two tables' rows from the backup if they are wanted.
+
+### 1.86 W-944, W-945 (D-1906, D-1907) — the plan a person follows · owner · each database on the first start with V87
+
+**Why.** V87 adds `tax.tax_plan_decisions` and `tax.tax_followed_plans`, both empty. It changes no other table and no row.
+
+Take the usual pre-start backup. Run this read-only check with §0.2 before and after the start.
+
+```zsh
+PSQL <<'EOF'
+SELECT table_name FROM information_schema.tables
+WHERE table_schema = 'tax' AND table_name IN ('tax_plan_decisions', 'tax_followed_plans')
+ORDER BY table_name;
+EOF
+```
+
+Expect no rows on V86 and both tables on V87. Flyway applies V87 once; repeating the check is safe. Nothing is filled in or seeded.
+
+**Way back.** An earlier build leaves both tables alone, but does not delete their rows with a draft, and those rows repeat the draft's
+figures. So before starting one, take a backup and empty both; a second run deletes nothing. The decisions and kept plans are then gone.
+
+```zsh
+PSQL <<'EOF'
+DELETE FROM tax.tax_plan_decisions;
+DELETE FROM tax.tax_followed_plans;
+EOF
+```
 
 ### 1.97 W-805 to W-807 — evidence for unlisted shares · owner · each database on the first start with V86
 

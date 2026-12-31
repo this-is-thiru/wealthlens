@@ -2,6 +2,7 @@ package com.thiru.wealthlens.tax.engine.optimise;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.tax.engine.api.PlannedStep;
 import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.api.TaxOptimiser;
 import com.thiru.wealthlens.tax.engine.api.YearPlan;
@@ -93,7 +94,7 @@ class YearPlanningTest {
         EngineInputs inputs = inputs(renting(TY_2026_27, "1600000", "800000", "860000"));
 
         // When
-        YearPlan plan = OPTIMISER.planYear(inputs);
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of());
 
         // Then — alone, in the old regime: 15,00,000 → 2,73,000; 16,25,000 → 3,12,000; 16,00,000 → 3,04,200. Together 14,50,000 →
         // 2,47,500 → 2,57,400: 35,100 less than today, not the 46,800 + 15,600 the two save alone in a regime dearer today
@@ -116,7 +117,7 @@ class YearPlanningTest {
                 .withHouseProperties(List.of(house(HouseOccupancy.OWN_RESIDENCE, "300000", "200000"))));
 
         // When
-        YearPlan plan = OPTIMISER.planYear(inputs);
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of());
 
         // Then — the old regime alone saves 29,380; 1,60,000 of the 2,00,000 of room brings income to 5,00,000, where nothing is due
         assertThat(plan.bill()).isEqualTo(Money.of("75660"));
@@ -141,7 +142,7 @@ class YearPlanningTest {
                 house(HouseOccupancy.OWN_RESIDENCE, "400000", "600000"))));
 
         // When
-        YearPlan plan = OPTIMISER.planYear(inputs);
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of());
 
         // Then — the first two as own: 1,09,200 in the new regime and 2,10,600 in the old, that test's working
         assertThat(plan.bill()).isEqualTo(Money.of("147680"));
@@ -169,7 +170,7 @@ class YearPlanningTest {
                 plain.family(), plain.ledgers(), plain.elections(), gain, plain.filing());
 
         // When
-        YearPlan plan = OPTIMISER.planYear(inputs);
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of());
 
         // Then — against pay, taxed at 30 %: 17,50,000 → 3,37,500, and 20 % of 5,00,000; 4,37,500 → 4,55,000. The new regime sets no house
         // loss off, so no order matters there
@@ -194,7 +195,7 @@ class YearPlanningTest {
                 plain.family(), plain.ledgers(), plain.elections(), gain, plain.filing());
 
         // When
-        YearPlan plan = OPTIMISER.planYear(inputs);
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of());
 
         // Then — against pay, 15,50,000 − 2,00,000 = 13,50,000 → 2,17,500, and 1,00,000; 3,17,500 → 3,30,200. Against the gain it would be
         // 2,77,500 and 60,000: 3,51,000
@@ -202,6 +203,78 @@ class YearPlanningTest {
         assertThat(plan.withoutMoney()).contains(new YearPlan.StepSet(OLD, Optional.empty(),
                 Optional.of(List.of("SALARIES", "HOUSE_PROPERTY", "OTHER_SOURCES", "CAPITAL_GAINS")), List.of(), Money.of("330200"),
                 Money.of("66300")));
+
+        // And — with that order turned down, the loss falls on the gain as entered
+        assertThat(OPTIMISER.bestTogether(inputs, Set.of(new PlannedStep(Kind.SET_OFF_ORDER, "SETOFF-ACROSS-HEADS"))).withoutMoney())
+                .contains(new YearPlan.StepSet(OLD, Optional.empty(), Optional.empty(), List.of(), Money.of("351000"), Money.of("45500")));
+    }
+
+    @Test
+    void planYear_whenAPaymentIsTurnedDown_plansWithoutItAndSaysWhatTakingItBackSaves() {
+        // Given — rent of 9,60,000 exempts the whole allowance. Old: 15,50,000 → 2,77,500 → 2,88,600; with both payments 13,50,000 → 2,26,200
+        EngineInputs inputs = inputs(renting(TY_2026_27, "1600000", "800000", "960000"));
+        PlannedStep pension = new PlannedStep(Kind.PAYMENT, "DED-NPS-OWN");
+
+        // When
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of(pension));
+
+        // Then — 14,00,000 → 2,32,500 → 2,41,800, which is 15,600 more; the step is still priced alone
+        assertThat(plan.withMoney()).contains(new YearPlan.StepSet(OLD, Optional.empty(), Optional.empty(),
+                List.of(new YearPlan.Payment("DED-SCHEDULE-XV", Money.of("150000"))), Money.of("241800"), Money.of("50700")));
+        assertThat(plan.turnedDown()).containsExactly(new YearPlan.TurnedDown(pension, Money.of("15600")));
+        assertThat(plan.steps()).extracting(YearPlan.Step::planned).contains(pension);
+        assertThat(OPTIMISER.bestTogether(inputs, Set.of(pension)))
+                .isEqualTo(new YearPlan.Best(plan.bill(), plan.withoutMoney(), plan.withMoney()));
+    }
+
+    @Test
+    void planYear_whenSeveralStepsAreTurnedDown_measuresEachWithTheOthersStillTurnedDown() {
+        // Given — the same person, taking neither payment
+        EngineInputs inputs = inputs(renting(TY_2026_27, "1600000", "800000", "960000"));
+        PlannedStep invested = new PlannedStep(Kind.PAYMENT, "DED-SCHEDULE-XV");
+        PlannedStep pension = new PlannedStep(Kind.PAYMENT, "DED-NPS-OWN");
+
+        // When
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of(pension, invested));
+
+        // Then — from 2,88,600: 14,00,000 is 2,41,800, and 15,00,000 → 2,62,500 is 2,73,000
+        assertThat(plan.withMoney()).isEmpty();
+        assertThat(plan.withoutMoney().orElseThrow().bill()).isEqualTo(Money.of("288600"));
+        assertThat(plan.turnedDown()).containsExactly(new YearPlan.TurnedDown(pension, Money.of("15600")),
+                new YearPlan.TurnedDown(invested, Money.of("46800")));
+    }
+
+    @Test
+    void planYear_whenTheMoveOfRegimeIsTurnedDown_staysInTheRegimeTheyStandIn() {
+        // Given
+        EngineInputs inputs = inputs(renting(TY_2026_27, "1600000", "800000", "960000"));
+        PlannedStep move = new PlannedStep(Kind.REGIME, OLD);
+
+        // When
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of(move));
+
+        // Then — nothing saves in the new regime: 2,92,500 against 2,26,200
+        assertThat(plan.withoutMoney()).isEmpty();
+        assertThat(plan.withMoney()).isEmpty();
+        assertThat(plan.turnedDown()).containsExactly(new YearPlan.TurnedDown(move, Money.of("66300")));
+    }
+
+    @Test
+    void planYear_whenTheChoiceOfHousesIsTurnedDown_keepsTheHousesAsEntered() {
+        // Given — the houses above: 1,47,680 as entered, 1,09,200 with the first two as own
+        OtherSourceItem interest = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, Money.of("1500000"), Money.ZERO, Money.ZERO,
+                Money.ZERO, false, Optional.empty(), Money.ZERO);
+        EngineInputs inputs = inputs(EnteredFacts.none().withOtherSourceItems(List.of(interest)).withHouseProperties(List.of(
+                house(HouseOccupancy.OWN_RESIDENCE, "300000", "0"), house(HouseOccupancy.NOT_LET, "300000", "0"),
+                house(HouseOccupancy.OWN_RESIDENCE, "400000", "600000"))));
+        PlannedStep houses = new PlannedStep(Kind.HOUSES, "HP-OWN-RESIDENCE");
+
+        // When
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of(houses));
+
+        // Then
+        assertThat(plan.withoutMoney()).isEmpty();
+        assertThat(plan.turnedDown()).containsExactly(new YearPlan.TurnedDown(houses, Money.of("38480")));
     }
 
     @Test
@@ -210,7 +283,7 @@ class YearPlanningTest {
         EngineInputs inputs = inputs(TY_2026_27, LocalDate.of(2027, 4, 1), renting(TY_2026_27, "1600000", "800000", "860000"));
 
         // When
-        YearPlan plan = OPTIMISER.planYear(inputs);
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of());
 
         // Then
         assertThat(plan.steps()).isEmpty();
@@ -223,7 +296,7 @@ class YearPlanningTest {
         EngineInputs inputs = inputs(renting(TY_2026_27, "900000", "100000", "0"));
 
         // When
-        YearPlan plan = OPTIMISER.planYear(inputs);
+        YearPlan plan = OPTIMISER.planYear(inputs, Set.of());
 
         // Then — paying still saves tax in the old regime, whose bill shows it is the dearer
         assertThat(plan.bill()).isEqualTo(Money.ZERO);
@@ -242,7 +315,7 @@ class YearPlanningTest {
         TaxYearId year = TaxYearId.of(startYear);
 
         // When
-        YearPlan plan = OPTIMISER.planYear(inputs(year, year.startsOn(), renting(year, "1600000", "800000", "860000")));
+        YearPlan plan = OPTIMISER.planYear(inputs(year, year.startsOn(), renting(year, "1600000", "800000", "860000")), Set.of());
 
         // Then
         assertThat(plan.steps()).filteredOn(step -> step.kind() == Kind.PAYMENT).extracting(step -> step.moneyUse().orElseThrow())
