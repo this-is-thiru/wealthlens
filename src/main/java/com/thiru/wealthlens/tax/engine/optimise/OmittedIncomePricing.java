@@ -12,6 +12,7 @@ import com.thiru.wealthlens.tax.engine.rules.regime.RegimeSpec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 /**
  * How much tax an omitted other-source income item adds to the bill, measured by a second run of the shipped pipeline with
@@ -34,13 +35,19 @@ public final class OmittedIncomePricing {
             throw new IllegalArgumentException("An omitted income amount must be above nil, but was " + omitted);
         }
         PipelineRunner.Result base = PipelineRunner.run(registry, pack, regime, inputs);
-        List<OtherSourceItem> extended = new ArrayList<>(inputs.entered().otherSourceItems());
-        extended.add(new OtherSourceItem(kind, omitted, Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty(), Money.ZERO));
-        EnteredFacts withOmitted = inputs.entered().withOtherSourceItems(extended);
+        EnteredFacts withOmitted = adding(kind, omitted).apply(inputs.entered());
         EngineInputs second = new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), withOmitted,
                 inputs.assessee(), inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(),
                 inputs.filing());
         PipelineRunner.Result raised = PipelineRunner.run(registry, pack, regime, second);
         return DeductionRoomPricing.bill(raised).minus(DeductionRoomPricing.bill(base)).floorAtZero();
+    }
+
+    static UnaryOperator<EnteredFacts> adding(OtherSourceKind kind, Money omitted) {
+        return facts -> {
+            List<OtherSourceItem> extended = new ArrayList<>(facts.otherSourceItems());
+            extended.add(new OtherSourceItem(kind, omitted, Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty(), Money.ZERO));
+            return facts.withOtherSourceItems(extended);
+        };
     }
 }

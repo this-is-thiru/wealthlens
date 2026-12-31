@@ -4,6 +4,7 @@ import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.input.OtherSourceKind;
 import com.thiru.wealthlens.tax.engine.optimise.ClaimPricing;
 import com.thiru.wealthlens.tax.engine.optimise.DeductionRoomPricing;
+import com.thiru.wealthlens.tax.engine.optimise.FactWeighing;
 import com.thiru.wealthlens.tax.engine.optimise.OmittedIncomePricing;
 import com.thiru.wealthlens.tax.engine.optimise.RentRoomPricing;
 import com.thiru.wealthlens.tax.engine.optimise.RoomFilling;
@@ -106,5 +107,18 @@ public class TaxOptimiser {
         RulePack pack = law.pack(inputs.taxYear());
         TaxLaw.regime(pack, inputs.regime());
         return YearPlanning.plan(TaxCalculator.REGISTRY, pack, inputs);
+    }
+
+    /**
+     * The unsettled facts that could change {@link #planYear}'s answer, the most tax at stake first (W-942).
+     *
+     * @param unsettled the families of entries the person has not finished
+     * @param reported income others reported and the entries lack
+     * @throws IllegalArgumentException as {@link #planYear}
+     */
+    public List<WeighedFact> weighFacts(EngineInputs inputs, Set<RoomFamily> unsettled, List<OmittedIncome> reported) {
+        RulePack pack = law.pack(inputs.taxYear());
+        TaxLaw.regime(pack, inputs.regime());
+        return FactWeighing.weigh(TaxCalculator.REGISTRY, pack, inputs, unsettled, reported);
     }
 }

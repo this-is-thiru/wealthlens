@@ -8,23 +8,30 @@ import com.thiru.wealthlens.tax.engine.election.RegimeElection;
 import com.thiru.wealthlens.tax.engine.election.SetOffOrderElection;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.input.EnteredFacts;
+import com.thiru.wealthlens.tax.engine.pipeline.CapitalGainsHead;
+import com.thiru.wealthlens.tax.engine.pipeline.HousePropertyHead;
+import com.thiru.wealthlens.tax.engine.pipeline.MoneyValue;
 import com.thiru.wealthlens.tax.engine.pipeline.NodeContext;
 import com.thiru.wealthlens.tax.engine.pipeline.NodeRegistry;
+import com.thiru.wealthlens.tax.engine.pipeline.OtherSourcesHead;
 import com.thiru.wealthlens.tax.engine.pipeline.PipelineRunner;
 import com.thiru.wealthlens.tax.engine.rules.catalogue.ClaimCatalogueEntry;
 import com.thiru.wealthlens.tax.engine.rules.catalogue.CompiledClaim;
 import com.thiru.wealthlens.tax.engine.rules.catalogue.MoneyUse;
 import com.thiru.wealthlens.tax.engine.rules.condition.HeadCode;
+import com.thiru.wealthlens.tax.engine.rules.generated.NodeIds;
 import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.engine.rules.pack.RulePack;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -60,9 +67,12 @@ public final class YearPlanning {
         this.inputs = inputs;
         this.regimes = Stream.concat(Stream.of(inputs.regime()), new RegimeElection().candidates(rules(new RegimeElection(),
                 inputs.regime())).stream()).distinct().toList();
-        boolean yearOver = inputs.asOfDate().isAfter(inputs.temporal().taxYearEnd());
-        regimes.forEach(regime -> rooms.put(regime, yearOver ? List.of()
-                : DeductionRoomPricing.priced(registry, pack, pack.regimes().get(regime), inputs.under(regime))));
+        regimes.forEach(regime -> rooms.put(regime,
+                DeductionRoomPricing.priced(registry, pack, pack.regimes().get(regime), inputs.under(regime))));
+    }
+
+    static YearPlanning of(NodeRegistry registry, RulePack pack, EngineInputs inputs) {
+        return new YearPlanning(registry, pack, inputs);
     }
 
     /**
@@ -79,14 +89,44 @@ public final class YearPlanning {
         planning.choiceStep(Kind.HOUSES, new HouseElection()).ifPresent(steps::add);
         planning.choiceStep(Kind.SET_OFF_ORDER, new SetOffOrderElection()).ifPresent(steps::add);
         steps.addAll(planning.paymentSteps());
-        Costed withoutMoney = planning.regimes.stream().map(regime -> planning.best(regime, List.of()))
-                .min(Comparator.comparing(Costed::bill)).orElseThrow();
-        return new YearPlan(bill, steps, planning.set(withoutMoney, bill),
-                planning.withMoney(withoutMoney.bill()).flatMap(costed -> planning.set(costed, bill)));
+        Advice advice = planning.advice();
+        return new YearPlan(bill, steps, planning.set(advice.withoutMoney(), bill),
+                advice.paying().flatMap(costed -> planning.set(costed, bill)));
+    }
+
+    /** What works best together: with no money put aside, and with it where that saves more. */
+    record Advice(Costed withoutMoney, Optional<Costed> paying) {
+
+        Costed withMoney() {
+            return paying.orElse(withoutMoney);
+        }
+    }
+
+    Advice advice() {
+        Costed withoutMoney = withoutMoney();
+        return new Advice(withoutMoney, withMoney(withoutMoney.bill()));
+    }
+
+    Costed withoutMoney() {
+        return regimes.stream().map(regime -> best(regime, List.of())).min(Comparator.comparing(Costed::bill)).orElseThrow();
+    }
+
+    List<RegimeCode> regimes() {
+        return regimes;
+    }
+
+    /** What each regime leaves room for, whether or not the year is over: a payment may have been made and not entered. */
+    Stream<DeductionRoomPricing.Priced> allRooms() {
+        return rooms.values().stream().flatMap(List::stream);
+    }
+
+    /** What can still be paid: nothing once the year is over. */
+    private Map<RegimeCode, List<DeductionRoomPricing.Priced>> payable() {
+        return inputs.asOfDate().isAfter(inputs.temporal().taxYearEnd()) ? Map.of() : rooms;
     }
 
     /** One way to file the year: what is chosen, empty where it stays as entered, and what is paid. */
-    private record Way(RegimeCode regime, Optional<List<Integer>> houses, Optional<List<HeadCode>> order, List<Paid> paid) {
+    record Way(RegimeCode regime, Optional<List<Integer>> houses, Optional<List<HeadCode>> order, List<Paid> paid) {
 
         static Way asEntered(RegimeCode regime) {
             return new Way(regime, Optional.empty(), Optional.empty(), List.of());
@@ -101,13 +141,17 @@ public final class YearPlanning {
         }
     }
 
-    private record Paid(DeductionRoomPricing.Priced room, Money sum) {
+    record Paid(DeductionRoomPricing.Priced room, Money sum) {
     }
 
-    private record Costed(Way way, Money bill) {
+    record Costed(Way way, Money bill) {
     }
 
-    private Money bill(Way way) {
+    Money bill(Way way) {
+        return DeductionRoomPricing.bill(run(way));
+    }
+
+    private PipelineRunner.Result run(Way way) {
         EnteredFacts entered = inputs.entered();
         for (Paid payment : way.paid()) {
             if (payment.sum().isGreaterThan(Money.ZERO)) {
@@ -122,7 +166,7 @@ public final class YearPlanning {
         if (way.order().isPresent()) {
             filed = new SetOffOrderElection().choosing(way.order().get(), filed);
         }
-        return DeductionRoomPricing.bill(PipelineRunner.run(registry, pack, pack.regimes().get(way.regime()), filed));
+        return PipelineRunner.run(registry, pack, pack.regimes().get(way.regime()), filed);
     }
 
     /** The rules as the election's node reads them, as {@code ElectionResolver} reads them (D-255). */
@@ -182,7 +226,7 @@ public final class YearPlanning {
     /** Each payment that saves tax somewhere, once, with every regime it saves in. */
     private List<YearPlan.Step> paymentSteps() {
         Map<String, List<YearPlan.Under>> byRule = new LinkedHashMap<>();
-        rooms.forEach((regime, priced) -> priced.stream().map(DeductionRoomPricing.Priced::room)
+        payable().forEach((regime, priced) -> priced.stream().map(DeductionRoomPricing.Priced::room)
                 .filter(room -> room.taxSaved().isGreaterThan(Money.ZERO))
                 .forEach(room -> byRule.computeIfAbsent(room.rule(), rule -> new ArrayList<>()).add(new YearPlan.Under(regime.value(),
                         room.room(), room.taxSaved(), bill(Way.asEntered(regime)).minus(room.taxSaved()), List.of(), List.of()))));
@@ -192,11 +236,15 @@ public final class YearPlanning {
 
     /** What the year's claim catalogue says paying under {@code rule} does with the money; the rows a health payment fills share an entry. */
     private MoneyUse moneyUse(String rule) {
-        List<String> rows = Arrays.asList(rule.split(" \\+ "));
-        return pack.claims().stream().map(CompiledClaim::entry).filter(entry -> speaksFor(entry, rows))
-                .flatMap(entry -> entry.moneyUse().stream()).findFirst()
+        return claims(pack, rule).flatMap(entry -> entry.moneyUse().stream()).findFirst()
                 .orElseThrow(() -> new IllegalStateException("The claim catalogue does not say what paying under " + rule
                         + " does with the money"));
+    }
+
+    /** The year's claims that speak for {@code rule}, or for any of the rows joined in it. */
+    static Stream<ClaimCatalogueEntry> claims(RulePack pack, String rule) {
+        List<String> rows = Arrays.asList(rule.split(" \\+ "));
+        return pack.claims().stream().map(CompiledClaim::entry).filter(entry -> speaksFor(entry, rows));
     }
 
     private static boolean speaksFor(ClaimCatalogueEntry entry, List<String> rows) {
@@ -205,29 +253,76 @@ public final class YearPlanning {
 
     /** The regime's cheapest choice of houses and set-off order with {@code payments} made, what is entered now winning a tie. */
     private Costed best(RegimeCode regime, List<Paid> payments) {
+        List<Optional<List<HeadCode>>> orders = keepingFirst(others(new SetOffOrderElection(), regime));
         Costed best = null;
         for (Optional<List<Integer>> houses : keepingFirst(others(new HouseElection(), regime))) {
-            for (Optional<List<HeadCode>> order : keepingFirst(others(new SetOffOrderElection(), regime))) {
-                Way way = new Way(regime, houses, order, payments);
-                Money bill = bill(way);
-                if (best == null || bill.isLessThan(best.bill())) {
-                    best = new Costed(way, bill);
+            Way asOrdered = new Way(regime, houses, Optional.empty(), payments);
+            PipelineRunner.Result run = run(asOrdered);
+            best = cheaper(best, new Costed(asOrdered, DeductionRoomPricing.bill(run)));
+            Set<List<List<HeadCode>>> tried = new HashSet<>();
+            tried.add(whatMatters(orderNow(regime), run));
+            for (Optional<List<HeadCode>> order : orders.subList(1, orders.size())) {
+                if (tried.add(whatMatters(order.orElseThrow(), run))) {
+                    Way way = new Way(regime, houses, order, payments);
+                    best = cheaper(best, new Costed(way, bill(way)));
                 }
             }
         }
         return best;
     }
 
+    private static Costed cheaper(Costed best, Costed tried) {
+        return best == null || tried.bill().isLessThan(best.bill()) ? tried : best;
+    }
+
+    private List<HeadCode> orderNow(RegimeCode regime) {
+        SetOffOrderElection election = new SetOffOrderElection();
+        return election.stated(inputs).orElseGet(() -> election.candidates(rules(election, regime)).getFirst());
+    }
+
+    /**
+     * What of a set-off order can change the run: the turn of each head with a loss, and of each with income to take one. Two orders alike
+     * in both set the same losses off alike. A year with business income reads the whole order, its head being set off in parts.
+     */
+    private List<List<HeadCode>> whatMatters(List<HeadCode> order, PipelineRunner.Result run) {
+        if (inputs.hasBusinessIncome()) {
+            return List.of(order);
+        }
+        Map<HeadCode, Money> heads = Map.of(HeadCode.SALARIES, ((MoneyValue) run.valueOf(NodeIds.SALARY_INCOME)).amount(),
+                HeadCode.HOUSE_PROPERTY, ((HousePropertyHead) run.valueOf(NodeIds.HOUSEPROPERTY_INCOME)).total(),
+                HeadCode.OTHER_SOURCES, ((OtherSourcesHead) run.valueOf(NodeIds.OTHERSOURCES_INCOME)).total(),
+                HeadCode.CAPITAL_GAINS, ((CapitalGainsHead) run.valueOf(NodeIds.CAPITALGAINS_INCOME)).total());
+        return List.of(order.stream().filter(head -> heads.get(head).isLessThan(Money.ZERO)).toList(),
+                order.stream().filter(head -> heads.get(head).isGreaterThan(Money.ZERO)).toList());
+    }
+
+    /** What may be put aside in the regime, each payment whole. */
+    private List<Paid> puttingAside(RegimeCode regime) {
+        return payable().getOrDefault(regime, List.of()).stream().filter(room -> moneyUse(room.room().rule()) == MoneyUse.PUT_ASIDE)
+                .map(room -> new Paid(room, room.room().room())).toList();
+    }
+
+    /**
+     * Every payment that puts money aside made whole, in each regime it beats {@code without} in: a deduction never raises the bill, so no
+     * other choice of payments reaches a lesser one.
+     */
+    private List<Costed> payingAll(Money without) {
+        return regimes.stream().filter(regime -> !puttingAside(regime).isEmpty()).map(regime -> best(regime, puttingAside(regime)))
+                .filter(costed -> costed.bill().isLessThan(without)).toList();
+    }
+
+    /** The cheapest way that puts everything aside it can; empty where it beats {@code without} nowhere. */
+    Optional<Costed> payingMost(Money without) {
+        return payingAll(without).stream().min(Comparator.comparing(Costed::bill));
+    }
+
     /** The least bill any payment that puts money aside reaches, with the least money that reaches it; empty where it beats {@code without} nowhere. */
-    private Optional<Costed> withMoney(Money without) {
-        List<Costed> paying = new ArrayList<>();
-        rooms.forEach((regime, priced) -> combinations(priced.stream()
-                .filter(room -> moneyUse(room.room().rule()) == MoneyUse.PUT_ASIDE)
-                .map(room -> new Paid(room, room.room().room())).toList())
-                .forEach(payments -> paying.add(best(regime, payments))));
-        Optional<Money> least = paying.stream().map(Costed::bill).min(Comparator.naturalOrder())
-                .filter(bill -> bill.isLessThan(without));
-        return least.flatMap(bill -> paying.stream().filter(costed -> costed.bill().equals(bill)).map(this::cutToTheLeast)
+    Optional<Costed> withMoney(Money without) {
+        List<Costed> whole = payingAll(without);
+        Optional<Money> least = whole.stream().map(Costed::bill).min(Comparator.naturalOrder());
+        return least.flatMap(bill -> whole.stream().filter(costed -> costed.bill().equals(bill)).map(costed -> costed.way().regime())
+                .flatMap(regime -> combinations(puttingAside(regime)).stream().map(payments -> best(regime, payments)))
+                .filter(costed -> costed.bill().equals(bill)).map(this::cutToTheLeast)
                 .min(Comparator.comparing(costed -> costed.way().putAside())));
     }
 

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.tax.engine.api.CertificateLayout;
+import com.thiru.wealthlens.tax.engine.api.OmittedIncome;
 import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.api.TaxOptimiser;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
@@ -98,6 +99,13 @@ public class DraftCompletenessService {
      * by a second run of the engine (F33.2; W-324 C1a, C2a).
      */
     List<DraftCompleteness.Item> omittedIncome(EngineInputs inputs, List<DepartmentFigures.Item> aisItems) {
+        return ranked(reportedNotEntered(inputs, aisItems).stream().map(income -> new DraftCompleteness.Item(income.rule(),
+                nameOf(inputs, income.rule()), DraftCompleteness.Direction.RAISES, income.entered(), income.omitted(), Optional.empty(),
+                Optional.empty(), taxOptimiser.priceOmittedIncome(inputs, income.kind(), income.omitted()))));
+    }
+
+    /** The income of {@link #omittedIncome}, not priced. */
+    List<OmittedIncome> reportedNotEntered(EngineInputs inputs, List<DepartmentFigures.Item> aisItems) {
         if (aisItems.isEmpty()) {
             return List.of();
         }
@@ -120,21 +128,15 @@ public class DraftCompletenessService {
                         rulesByKind.putIfAbsent(mapping.otherSourceKind(), mapping.rule());
                     });
         }
-        List<DraftCompleteness.Item> raises = new ArrayList<>();
-        for (Map.Entry<OtherSourceKind, Money> entry : departmentTotals.entrySet()) {
-            OtherSourceKind kind = entry.getKey();
-            Money enteredTotal = inputs.entered().otherSourceItems().stream()
-                    .filter(item -> item.kind() == kind)
-                    .map(OtherSourceItem::beforeTax)
-                    .reduce(Money.ZERO, Money::plus);
-            if (entry.getValue().isGreaterThan(enteredTotal)) {
-                Money omitted = entry.getValue().minus(enteredTotal);
-                Money worth = taxOptimiser.priceOmittedIncome(inputs, kind, omitted);
-                raises.add(new DraftCompleteness.Item(rulesByKind.get(kind), nameOf(inputs, rulesByKind.get(kind)),
-                        DraftCompleteness.Direction.RAISES, enteredTotal, omitted, Optional.empty(), Optional.empty(), worth));
+        List<OmittedIncome> reported = new ArrayList<>();
+        departmentTotals.forEach((kind, total) -> {
+            Money entered = inputs.entered().otherSourceItems().stream().filter(item -> item.kind() == kind)
+                    .map(OtherSourceItem::beforeTax).reduce(Money.ZERO, Money::plus);
+            if (total.isGreaterThan(entered)) {
+                reported.add(new OmittedIncome(kind, rulesByKind.get(kind), entered, total.minus(entered)));
             }
-        }
-        return ranked(raises.stream());
+        });
+        return List.copyOf(reported);
     }
 
     private String nameOf(EngineInputs inputs, String rule) {

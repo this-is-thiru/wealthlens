@@ -40,7 +40,8 @@ class ForbiddenWordingTest {
     /** The draft reads that state fixed texts beside the engine's (each class's {@code NOT_INCLUDED}). */
     static final List<Class<?>> READS = List.of(DraftComputationService.class, DraftClaimsService.class,
             DraftClaimIntegrityService.class, DraftCompletenessService.class, DraftCalendarService.class,
-            DraftForecastService.class, DraftDocumentChecklistService.class, DraftPlanService.class);
+            DraftForecastService.class, DraftDocumentChecklistService.class, DraftPlanService.class,
+            DraftPlanQuestionService.class);
 
     @Test
     void t12_14_whenEverySentenceTheProductCanSayIsRead_noneJudgesAClaimsRisk() throws IOException {
@@ -53,6 +54,11 @@ class ForbiddenWordingTest {
         READS.forEach(read -> notIncluded(read).forEach(text -> sentences.add(read.getSimpleName() + ": " + text)));
         DraftOnboardingService.NOT_MEASURED.values().forEach(text -> sentences.add("DraftOnboardingService: " + text));
         DraftComputationService.BAND_NOT_INCLUDED.forEach(text -> sentences.add("DraftComputationService: " + text));
+
+        sentences.addAll(List.of(DraftPlanQuestionService.ASKS_RENT, DraftPlanQuestionService.ASKS_PAYMENT, DraftPlanQuestionService.ASKS_INCOME,
+                DraftPlanQuestionService.NOTHING_CHANGES_THE_PLAN, DraftPlanQuestionService.PAY_COMES_FIRST, PlanAssumptions.NO_PAY,
+                PlanAssumptions.NO_RENT, PlanAssumptions.NO_EMPLOYER_FUNDS, PlanAssumptions.NO_INVESTMENTS, PlanAssumptions.NO_HEALTH_COVER,
+                PlanAssumptions.NO_OTHER_INCOME, PlanAssumptions.NO_PROPERTY));
 
         // When
         List<String> judging = sentences.stream().filter(sentence -> FORBIDDEN.matcher(sentence).find()).toList();

@@ -2,6 +2,7 @@ package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.tax.engine.api.YearPlan;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.workspace.OnboardingStep;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,7 @@ import java.util.Optional;
  *     saves nothing more
  * @param instalments the advance tax still to pay whose lateness would cost interest: interest avoided, never tax saved
  * @param checkFirst what the draft may be missing, to settle before acting on any figure here
+ * @param assumed what the figures take as nil because the person has neither entered it nor said there is none; none once closed
  * @param closed why no step is offered, where the draft can no longer change
  * @param coarse whether any onboarding step is still unanswered
  * @param says while coarse, the year's sentence saying so
@@ -26,13 +28,22 @@ import java.util.Optional;
  */
 public record DraftPlan(LocalDate asOf, int revision, Today today, List<Step> steps, Optional<StepSet> withoutMoney,
         Optional<StepSet> withMoney, List<DraftCalendar.Entry> instalments, List<Check> checkFirst,
-        Optional<String> closed, boolean coarse, Optional<String> says, List<String> notIncluded) {
+        List<Assumed> assumed, Optional<String> closed, boolean coarse, Optional<String> says, List<String> notIncluded) {
 
     public DraftPlan {
         steps = List.copyOf(steps);
         instalments = List.copyOf(instalments);
         checkFirst = List.copyOf(checkFirst);
+        assumed = List.copyOf(assumed);
         notIncluded = List.copyOf(notIncluded);
+    }
+
+    /**
+     * A guess the figures rest on.
+     *
+     * @param step the part of the draft that settles it, by an entry or by marking it answered
+     */
+    public record Assumed(OnboardingStep step, String says) {
     }
 
     /** The regime the draft stands in and its bill, before anything already paid and before interest and fees. */
