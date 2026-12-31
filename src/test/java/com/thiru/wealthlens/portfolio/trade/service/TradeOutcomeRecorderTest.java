@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -98,10 +97,11 @@ class TradeOutcomeRecorderTest {
         // Given
         AssetEntity lot = lot("movement-1", 2, 100, 0);
         SecurityMovementEntity movement = new SecurityMovementEntity();
+        movement.setId("movement-1");
         movement.setEmail(EMAIL);
         movement.setReasonCode(MovementReasonCode.ESOP_CREDIT);
         movement.setAllotmentOrTransferDate(BUY_DATE.minusDays(1));
-        when(securityMovementRepository.findById("movement-1")).thenReturn(Optional.of(movement));
+        when(securityMovementRepository.findAllById(List.of("movement-1"))).thenReturn(List.of(movement));
 
         // When
         List<TradeOutcomeContext> rows = recorder.record(UserMail.from(EMAIL), sell(1, 200, TradeSegment.DELIVERY),
@@ -245,7 +245,7 @@ class TradeOutcomeRecorderTest {
         // Given
         UserChargeEntity buyCharges = new UserChargeEntity();
         buyCharges.setAmountByCode(new LinkedHashMap<>(Map.of("BROKERAGE", 20.0, "GST", 3.6)));
-        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1"))).thenReturn(Map.of("buy-1", buyCharges));
         List<TradeOutcomeRecorder.MatchedLot> lots = List.of(
                 new TradeOutcomeRecorder.MatchedLot(lot("buy-1", 0.0, 100.0, 23.6), 1.0, 1.0));
 
@@ -261,7 +261,7 @@ class TradeOutcomeRecorderTest {
     @DisplayName("a buy made before the engine was on has no charge row, and the sell still records")
     void record_whenTheBuyWasNeverPriced_stillWritesTheRow() {
         // Given -- ADR-32: those buys are never re-driven, so this is permanent, not transitional
-        when(userChargeService.findOptionalForTransaction(anyString(), anyString())).thenReturn(Optional.empty());
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1"))).thenReturn(Map.of());
         List<TradeOutcomeRecorder.MatchedLot> lots = List.of(
                 new TradeOutcomeRecorder.MatchedLot(lot("buy-1", 0.0, 100.0, 20.0), 1.0, 1.0));
 
@@ -458,10 +458,11 @@ class TradeOutcomeRecorderTest {
         asset.setMiscCharges(2.0);
         TransactionEntity bought = new TransactionEntity();
         bought.setPrice(95.0);
-        when(transactionRepository.findById("buy-1")).thenReturn(Optional.of(bought));
+        bought.setId("buy-1");
+        when(transactionRepository.findAllById(List.of("buy-1"))).thenReturn(List.of(bought));
         UserChargeEntity buyCharges = new UserChargeEntity();
         buyCharges.setAmountByCode(new LinkedHashMap<>(Map.of("BROKERAGE", 8.0, "STT", 2.0)));
-        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1"))).thenReturn(Map.of("buy-1", buyCharges));
         AssetRequest sell = sell(3.0, 200.0, TradeSegment.DELIVERY);
         sell.setStockName("Sell Co");
         sell.setAccountHolder("main");
@@ -656,7 +657,7 @@ class TradeOutcomeRecorderTest {
         // Given -- a stored buy charge row whose amount_by_code is absent (W-282)
         UserChargeEntity buyCharges = new UserChargeEntity();
         buyCharges.setAmountByCode(null);
-        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1"))).thenReturn(Map.of("buy-1", buyCharges));
         List<TradeOutcomeRecorder.MatchedLot> lots = List.of(
                 new TradeOutcomeRecorder.MatchedLot(lot("buy-1", 0.0, 100.0, 20.0), 1.0, 1.0));
 
@@ -675,7 +676,7 @@ class TradeOutcomeRecorderTest {
         stored.put("STT", null);
         UserChargeEntity buyCharges = new UserChargeEntity();
         buyCharges.setAmountByCode(stored);
-        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1"))).thenReturn(Map.of("buy-1", buyCharges));
         List<TradeOutcomeRecorder.MatchedLot> lots = List.of(
                 new TradeOutcomeRecorder.MatchedLot(lot("buy-1", 0.0, 100.0, 20.0), 1.0, 1.0));
 
@@ -708,8 +709,9 @@ class TradeOutcomeRecorderTest {
         // Given -- a 3-share lot whose buy paid STT 3.00; the first single-share sale took 1.00, 2 shares are left
         UserChargeEntity buyCharges = new UserChargeEntity();
         buyCharges.setAmountByCode(new LinkedHashMap<>(Map.of("STT", 3.0)));
-        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
-        when(tradeOutcomeService.buyChargesTakenFrom(any(UserMail.class), anyString())).thenReturn(Map.of("STT", 1.0));
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1"))).thenReturn(Map.of("buy-1", buyCharges));
+        when(tradeOutcomeService.buyChargesTakenByLot(EMAIL, List.of("asset-buy-1")))
+                .thenReturn(Map.of("asset-buy-1", Map.of("STT", 1.0)));
 
         // When -- the second single-share sale
         recorder.record(UserMail.from(EMAIL), sell(1.0, 200.0, TradeSegment.DELIVERY), "sell-2",
@@ -724,7 +726,8 @@ class TradeOutcomeRecorderTest {
         // Given -- two lots matched; the second's original quantity is 0, so it has no share of its buy charges
         UserChargeEntity buyCharges = new UserChargeEntity();
         buyCharges.setAmountByCode(new LinkedHashMap<>(Map.of("BROKERAGE", 20.0)));
-        when(userChargeService.findOptionalForTransaction(anyString(), anyString())).thenReturn(Optional.of(buyCharges));
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1", "buy-2")))
+                .thenReturn(Map.of("buy-1", buyCharges, "buy-2", buyCharges));
         List<TradeOutcomeRecorder.MatchedLot> lots = List.of(
                 new TradeOutcomeRecorder.MatchedLot(lot("buy-1", 0.0, 100.0, 0.0), 1.0, 1.0),
                 new TradeOutcomeRecorder.MatchedLot(lot("buy-2", 0.0, 100.0, 0.0), 0.0, 0.0));
@@ -778,10 +781,11 @@ class TradeOutcomeRecorderTest {
         // Given -- allotted at ₹100, then a 2:1 split halved the lot's own price to ₹50
         AssetEntity lot = lot("movement-1", 0.0, 50.0, 0.0);
         SecurityMovementEntity allotment = new SecurityMovementEntity();
+        allotment.setId("movement-1");
         allotment.setEmail(EMAIL);
         allotment.setReasonCode(MovementReasonCode.IPO_CREDIT);
         allotment.setUnitCost(100.0);
-        when(securityMovementRepository.findById("movement-1")).thenReturn(Optional.of(allotment));
+        when(securityMovementRepository.findAllById(List.of("movement-1"))).thenReturn(List.of(allotment));
 
         // When
         recorder.record(UserMail.from(EMAIL), sell(1.0, 200.0, TradeSegment.DELIVERY), "sell-1",
@@ -820,8 +824,8 @@ class TradeOutcomeRecorderTest {
 
         UserChargeEntity buyCharges = new UserChargeEntity();
         buyCharges.setAmountByCode(Map.of("BROKERAGE", 100.0, "STT", 100.0));
-        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
-        when(tradeOutcomeService.buyChargesTakenFrom(UserMail.from(EMAIL), "asset-buy-1")).thenReturn(Map.of());
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1"))).thenReturn(Map.of("buy-1", buyCharges));
+        when(tradeOutcomeService.buyChargesTakenByLot(EMAIL, List.of("asset-buy-1"))).thenReturn(Map.of());
 
         // When
         recorder.splitBuyChargesForDemerger(parent, child, 13.51);
@@ -856,13 +860,13 @@ class TradeOutcomeRecorderTest {
 
         UserChargeEntity buyCharges = new UserChargeEntity();
         buyCharges.setAmountByCode(Map.of("BROKERAGE", 100.0, "STT", 100.0));
-        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1"))).thenReturn(Map.of("buy-1", buyCharges));
 
         // When
         recorder.splitBuyChargesForDemerger(parent, child, 13.51);
 
         // Then — 13.51% of ₹100 = ₹13.51 per code to the child (₹27.02), ₹86.49 per code and ₹172.98 stay with the parent
-        verify(tradeOutcomeService, never()).buyChargesTakenFrom(any(), anyString());
+        verify(tradeOutcomeService, never()).buyChargesTakenByLot(any(), any());
         MoneyAssert.assertMoney(13.51, child.getBuyChargeBreakup().get("BROKERAGE"));
         MoneyAssert.assertMoney(13.51, child.getBuyChargeBreakup().get("STT"));
         MoneyAssert.assertMoney(27.02, child.getBrokerCharges());
@@ -883,9 +887,9 @@ class TradeOutcomeRecorderTest {
 
         UserChargeEntity buyCharges = new UserChargeEntity();
         buyCharges.setAmountByCode(Map.of("BROKERAGE", 100.0, "STT", 100.0));
-        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
-        when(tradeOutcomeService.buyChargesTakenFrom(UserMail.from(EMAIL), "asset-buy-1"))
-                .thenReturn(Map.of("BROKERAGE", 20.0, "STT", 20.0));
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1"))).thenReturn(Map.of("buy-1", buyCharges));
+        when(tradeOutcomeService.buyChargesTakenByLot(EMAIL, List.of("asset-buy-1")))
+                .thenReturn(Map.of("asset-buy-1", Map.of("BROKERAGE", 20.0, "STT", 20.0)));
 
         // When — 13.51% of remaining 80 = 10.81 per code (21.62 total); 13.51% of remaining 8 misc = 1.08
         recorder.splitBuyChargesForDemerger(parent, child, 13.51);
@@ -909,7 +913,7 @@ class TradeOutcomeRecorderTest {
         parent.setMiscCharges(10.0);
         AssetEntity child = new AssetEntity();
         child.setEmail(EMAIL);
-        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.empty());
+        when(userChargeService.findForTransactions(EMAIL, List.of("buy-1"))).thenReturn(Map.of());
 
         // When
         recorder.splitBuyChargesForDemerger(parent, child, 13.51);
@@ -930,7 +934,7 @@ class TradeOutcomeRecorderTest {
         movement.setEmail(EMAIL);
         movement.setReasonCode(MovementReasonCode.ESOP_CREDIT);
         movement.setVoided(false);
-        when(securityMovementRepository.findById("mov-esop-no-date")).thenReturn(Optional.of(movement));
+        when(securityMovementRepository.findAllById(List.of("mov-esop-no-date"))).thenReturn(List.of(movement));
 
         // When / Then
         assertThrows(BadRequestException.class, () -> recorder.record(
@@ -947,7 +951,6 @@ class TradeOutcomeRecorderTest {
         voided.setEmail(EMAIL);
         voided.setReasonCode(MovementReasonCode.IPO_CREDIT);
         voided.setVoided(true);
-        when(securityMovementRepository.findById("mov-void")).thenReturn(Optional.of(voided));
 
         AssetEntity otherUserLot = lot("mov-other", 0.0, 100.0, 0.0);
         SecurityMovementEntity otherUser = new SecurityMovementEntity();
@@ -955,7 +958,6 @@ class TradeOutcomeRecorderTest {
         otherUser.setEmail("other@example.com");
         otherUser.setReasonCode(MovementReasonCode.IPO_CREDIT);
         otherUser.setVoided(false);
-        when(securityMovementRepository.findById("mov-other")).thenReturn(Optional.of(otherUser));
 
         AssetEntity giftLot = lot("mov-gift", 0.0, 100.0, 0.0);
         SecurityMovementEntity gift = new SecurityMovementEntity();
@@ -964,7 +966,8 @@ class TradeOutcomeRecorderTest {
         gift.setReasonCode(MovementReasonCode.GIFT);
         gift.setPreviousOwnerAcquisitionDate(LocalDate.of(2020, 1, 1));
         gift.setVoided(false);
-        when(securityMovementRepository.findById("mov-gift")).thenReturn(Optional.of(gift));
+        when(securityMovementRepository.findAllById(List.of("mov-void", "mov-other", "mov-gift")))
+                .thenReturn(List.of(gift, otherUser, voided));
 
         // When
         recorder.record(UserMail.from(EMAIL), sell(3.0, 200.0, TradeSegment.DELIVERY), "sell-mixed",
@@ -996,7 +999,7 @@ class TradeOutcomeRecorderTest {
         opening.setAcquisitionMode(AcquisitionMode.PURCHASE);
         opening.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
         opening.setVoided(false);
-        when(securityMovementRepository.findById("open-infy")).thenReturn(Optional.of(opening));
+        when(securityMovementRepository.findAllById(List.of("open-infy"))).thenReturn(List.of(opening));
 
         // When
         recorder.record(UserMail.from(EMAIL), sell(150.0, 1500.0, TradeSegment.DELIVERY), "sell-infy",

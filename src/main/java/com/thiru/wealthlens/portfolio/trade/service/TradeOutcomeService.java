@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.money.TMoney;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,10 +40,20 @@ public class TradeOutcomeService {
      * left, as the rupee total does ({@link LotChargeAllocator}), so each code reaches the tax side once in all (W-386a).
      */
     public Map<String, Double> buyChargesTakenFrom(UserMail userMail, String lotId) {
-        Map<String, Double> taken = new LinkedHashMap<>();
-        tradeOutcomeRepository.findByEmailAndSourceBuyLotIdIn(userMail.getEmail(), List.of(lotId)).forEach(row ->
-                row.getBuyChargeBreakup().forEach((code, amount) -> taken.merge(code, amount, TMoney::add)));
-        return taken;
+        return buyChargesTakenByLot(userMail.getEmail(), List.of(lotId)).getOrDefault(lotId, Map.of());
+    }
+
+    /** {@link #buyChargesTakenFrom} for many lots in one read, by the lot's id; a lot no sale touched is absent (W-961). */
+    public Map<String, Map<String, Double>> buyChargesTakenByLot(String email, List<String> lotIds) {
+        if (lotIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Map<String, Double>> takenByLot = new HashMap<>();
+        tradeOutcomeRepository.findByEmailAndSourceBuyLotIdIn(email, lotIds).forEach(row -> {
+            Map<String, Double> taken = takenByLot.computeIfAbsent(row.getSourceBuyLotId(), _ -> new LinkedHashMap<>());
+            row.getBuyChargeBreakup().forEach((code, amount) -> taken.merge(code, amount, TMoney::add));
+        });
+        return takenByLot;
     }
 
     /** The units earlier sales took from each lot, by the lot's id; a lot no sale touched is absent (W-303b). */

@@ -233,6 +233,31 @@ class ReadQueryCountIntegrationTest extends AbstractChargeAuditIntegrationTest {
         assertThat(many).as("queries of a buy, %d with few actions", few).isLessThanOrEqualTo(few + LATE_LOG_ROWS);
     }
 
+    /** The buys' charges and prices, earlier sales and movements are read once for a sale, whatever the lots it takes (W-961). */
+    @Test
+    void sale_whenItTakesManyMoreLots_asksTheDatabaseNoMoreOften() {
+        // Given — a lot for each day's buy; the first sale of each stock leaves a part-sold lot to read an earlier sale of
+        IntStream.range(0, 1 + FEW).forEach(day -> buy(STOCKS.getFirst(), day));
+        IntStream.range(0, 1 + ADDED).forEach(day -> buy(STOCKS.getLast(), day));
+        statementsOfASale(STOCKS.getFirst(), 5);
+        statementsOfASale(STOCKS.getLast(), 5);
+
+        // When — every lot is sold whole
+        long few = statementsOfASale(STOCKS.getFirst(), 10 * FEW + 5);
+        long many = statementsOfASale(STOCKS.getLast(), 10 * ADDED + 5);
+
+        // Then
+        assertThat(portfolioRepository.findAll()).isEmpty();
+        assertThat(many).as("queries of a sale, %d with few lots", few).isLessThanOrEqualTo(few + LATE_LOG_ROWS);
+    }
+
+    private long statementsOfASale(String stock, double quantity) {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        ok(tradeV2(trade(stock, "DELIVERY", "SELL", quantity, 1100, "2025-08-01")));
+        return statistics.getPrepareStatementCount();
+    }
+
     /** A first figure compares the year's regimes and computes each, from one read of the draft and its trades (W-697). */
     @Test
     void firstFigure_whenItComputesEachRegime_readsTheTradesOnce() {
