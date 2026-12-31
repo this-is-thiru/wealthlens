@@ -7,6 +7,7 @@ import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.planning.assemble.EngineInputsAssembler;
+import com.thiru.wealthlens.tax.planning.portfolio.CapitalGainsAdapter;
 import com.thiru.wealthlens.tax.planning.profile.AssesseeKind;
 import com.thiru.wealthlens.tax.planning.profile.TaxProfileService;
 import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfile;
@@ -29,13 +30,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class FamilyYearService {
 
     static final List<String> NOT_INCLUDED = List.of("Each person is taxed alone; only their bills are added up",
-            "A deduction left unused counts only for what a person really pays or invests");
+            "A deduction left unused counts only for what a person really pays or invests",
+            "Only a sale of gifted shares moves to the giver; income from gifted money or other things, and a child's own income, stay with the person who entered them");
 
     private final DraftService draftService;
     private final TaxProfileService taxProfileService;
     private final EngineInputsAssembler assembler;
     private final DraftComputationService computationService;
     private final DraftCompletenessService completenessService;
+    private final CapitalGainsAdapter capitalGainsAdapter;
     private final TaxCalculator taxCalculator;
     private final TaxLaw taxLaw;
     private final Clock clock;
@@ -88,7 +91,9 @@ public class FamilyYearService {
                 taxCalculator.taxFreeGains(standing).stream().map(gain -> new FamilyYear.UnusedGain(gain.rule(),
                         taxLaw.ruleName(member.year(), gain.rule()), gain.limit(), gain.left())).toList(),
                 taxCalculator.capitalLossesToCarry(standing).stream().map(LossesToCarry.Loss::of).toList(),
-                completenessService.deductionRooms(standing), coarse,
+                completenessService.deductionRooms(standing),
+                member.profile().tradeHolder().map(holder -> capitalGainsAdapter.giftedSalesFor(email, holder, member.year())).orElseGet(List::of),
+                coarse,
                 coarse ? Optional.of(computationService.coarseSentence(member.year())) : Optional.empty());
     }
 

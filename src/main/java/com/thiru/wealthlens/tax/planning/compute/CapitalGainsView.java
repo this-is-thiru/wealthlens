@@ -3,6 +3,7 @@ package com.thiru.wealthlens.tax.planning.compute;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.InstrumentKind;
 import com.thiru.wealthlens.portfolio.trade.dto.SaleWithoutFacts;
 import com.thiru.wealthlens.tax.engine.api.GainsTax;
+import com.thiru.wealthlens.tax.planning.portfolio.GiftedSaleIncome;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -16,10 +17,11 @@ import java.util.List;
  * @param tax the flat-rate tax on {@code realised}, for a year held for gains only whose rates changed inside it (W-639); null for any
  *     other year, whose drafts work out the whole tax, and while {@code salesWithoutFacts} is not empty
  * @param heldAsOf the date the held lots are read as if sold on; null where none was asked for
+ * @param giftedSales the year's sales of shares this holder gave or was given, and whose income each is (W-968)
  * @param held each held lot's term if it were sold then. A what-if, not a sale
  */
 public record CapitalGainsView(List<RealisedSale> realised, List<SaleWithoutFacts> salesWithoutFacts, GainsTax tax,
-        LocalDate heldAsOf, List<HeldLot> held) {
+        LocalDate heldAsOf, List<HeldLot> held, List<GiftedSaleIncome> giftedSales) {
 
     /**
      * One held lot.

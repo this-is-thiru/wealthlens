@@ -1587,6 +1587,11 @@
       "what": "If your employer is an eligible start-up, the tax on shares it gives you is paid later: after a set period from the end of the year, or sooner if you sell them or leave that employer."
     },
     {
+      "rule": "GIFT-GIVER-TAXED",
+      "name": "Income of what you gave your spouse or son's wife",
+      "what": "What your spouse or son's wife earns, or loses, on something you gave them without payment is counted as yours, not theirs."
+    },
+    {
       "rule": "PERQ-CAR-CONVEYANCE",
       "name": "Other vehicle from your employer",
       "what": "The use of a conveyance from your employer is valued at {out} as a perquisite.",

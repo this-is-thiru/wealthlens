@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.tax.engine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
@@ -169,7 +170,7 @@ class ExchangeTradedFundCapitalGainsTest {
         when(shares.sharesFor(STOCK, new FinancialYear(year))).thenReturn(fundShares);
         CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, shares, instruments, Clock.systemUTC(),
                 mock(InstrumentValuationService.class), mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
-        return (CapitalGainsHead) CapitalGainsHarness.run(year, new CapitalGainsAdapter(summary, mock(HeldTradeService.class), mock(InstrumentService.class))
+        return (CapitalGainsHead) CapitalGainsHarness.run(year, new CapitalGainsAdapter(summary, mock(HeldTradeService.class), mock(InstrumentService.class), mock(TaxLaw.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year))).value();
     }
 }

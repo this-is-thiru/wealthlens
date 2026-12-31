@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.portfolio;
 
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.GiftRelationship;
 import com.thiru.wealthlens.portfolio.instrument.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.instrument.dto.FundShares;
 import com.thiru.wealthlens.portfolio.instrument.dto.enums.AssetType;
@@ -21,6 +22,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.Charge;
@@ -39,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.BiPredicate;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -87,6 +90,7 @@ public class CapitalGainsAdapter {
     private final CapitalGainsSummaryService capitalGainsSummaryService;
     private final HeldTradeService heldTradeService;
     private final InstrumentService instrumentService;
+    private final TaxLaw taxLaw;
 
     /**
      * The capital gains of {@code email}'s trades that {@code holder} takes (W-485) for {@code year}, pinned to the summary they were read from; refused while a trade is held
@@ -106,17 +110,31 @@ public class CapitalGainsAdapter {
     /** The gains that can be read and the sales that cannot yet; a tax reads them through {@link #inputFor}, which refuses the second. */
     PortfolioGains gainsFor(String email, TradeHolder holder, TaxYearId year) {
         requireNoneHeld(email);
-        return gainsOf(capitalGainsSummaryService.summaryFor(email, new FinancialYear(year.startYear()).label(), holder));
+        return gainsOf(capitalGainsSummaryService.summaryFor(email, new FinancialYear(year.startYear()).label(), holder,
+                giversIncome(year)));
     }
 
     /** {@link #gainsFor} with each sale apart and named, for showing a year. */
     public PortfolioSales salesFor(String email, TradeHolder holder, TaxYearId year) {
         requireNoneHeld(email);
-        CapitalGainsSales sales = capitalGainsSummaryService.salesFor(email, new FinancialYear(year.startYear()).label(), holder);
+        CapitalGainsSales sales = capitalGainsSummaryService.salesFor(email, new FinancialYear(year.startYear()).label(), holder,
+                giversIncome(year));
         List<CapitalGainsBucket> buckets = sales.summary().buckets();
         List<SoldStock> sold = IntStream.range(0, buckets.size()).filter(index -> !isNil(buckets.get(index).amounts()))
                 .mapToObj(sales.sold()::get).toList();
         return new PortfolioSales(gainsOf(sales.summary()), sold);
+    }
+
+    /** The year's sales of shares {@code holder} gave to, or was given by, another account holder, each with whose income it counts as (W-968). */
+    public List<GiftedSaleIncome> giftedSalesFor(String email, TradeHolder holder, TaxYearId year) {
+        BiPredicate<GiftRelationship, LocalDate> giversIncome = giversIncome(year);
+        return capitalGainsSummaryService.giftedSalesFor(email, new FinancialYear(year.startYear()).label(), holder).stream()
+                .map(sale -> GiftedSaleIncome.of(sale, sale.relationship().filter(relation -> giversIncome.test(relation, sale.givenOn())).isPresent()))
+                .toList();
+    }
+
+    private BiPredicate<GiftRelationship, LocalDate> giversIncome(TaxYearId year) {
+        return (relation, givenOn) -> taxLaw.isGiversIncome(year, relation.name(), givenOn);
     }
 
     private void requireNoneHeld(String email) {

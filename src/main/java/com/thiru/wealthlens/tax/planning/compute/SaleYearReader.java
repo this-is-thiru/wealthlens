@@ -16,6 +16,7 @@ import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.planning.assemble.EngineInputsAssembler;
 import com.thiru.wealthlens.tax.planning.portfolio.CapitalGainsAdapter;
+import com.thiru.wealthlens.tax.planning.portfolio.GiftedSaleIncome;
 import com.thiru.wealthlens.tax.planning.profile.TaxProfileService;
 import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfile;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
@@ -26,6 +27,8 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -79,7 +82,8 @@ class SaleYearReader {
      * @param gainsAlone the same gains with nothing else of the year, which a gain and a term are read from
      * @param gains each bucket's gain, in the same order
      */
-    record SoldYear(EngineInputsAssembler.Assembled assembled, List<SoldStock> sold, EngineInputs gainsAlone, List<ComputedTax.Bucket> gains) {
+    record SoldYear(EngineInputsAssembler.Assembled assembled, List<SoldStock> sold, EngineInputs gainsAlone, List<ComputedTax.Bucket> gains,
+            Set<String> salesOfGivers) {
 
         List<CapitalGainsInput.Bucket> buckets() {
             return assembled.inputs().capitalGains().buckets();
@@ -87,6 +91,10 @@ class SaleYearReader {
 
         /** The buckets of one sale in the order it took their lots, which is not the order the year's rows are stored in. */
         List<Integer> bucketsOf(TriedSale sale) {
+            if (salesOfGivers.contains(sale.transactionId())) {
+                throw new BadRequestException("Some of these shares were a gift whose gain or loss the law counts as the giver's, so this sale"
+                        + " would change the giver's tax, not this person's");
+            }
             return IntStream.range(0, sold.size()).filter(index -> sale.transactionId().equals(sold.get(index).saleTransactionId())).boxed()
                     .sorted(Comparator.comparingInt(index -> sale.lotIds().indexOf(sold.get(index).sourceLotId()))).toList();
         }
@@ -124,7 +132,14 @@ class SaleYearReader {
         CapitalGainsInput gains = sales.gains().input();
         EngineInputs gainsAlone = assembler.forCapitalGains(year.profile(), year.id(), taxLaw.defaultRegime(year.id()), year.id().endsOn(), gains);
         return new SoldYear(assembled.with(gains.withIntradayTrades(assembled.inputs().capitalGains().intradayTrades())), sales.sold(),
-                gainsAlone, taxCalculator.gains(gainsAlone));
+                gainsAlone, taxCalculator.gains(gainsAlone), salesOfGivers(year, year.id()));
+    }
+
+    /** What this person sells of a gift but the giver is taxed on (W-968). */
+    private Set<String> salesOfGivers(Year year, TaxYearId soldIn) {
+        return capitalGainsAdapter.giftedSalesFor(year.email(), year.holder(), soldIn).stream()
+                .filter(sale -> sale.isCountedForGiver() && sale.receiverHolderId().equals(year.holder().accountHolderId()))
+                .map(GiftedSaleIncome::saleTransactionId).collect(Collectors.toSet());
     }
 
     /** The year after {@code thisYear}, with the losses it leaves and {@code gains} as that year's own (W-965). */
@@ -139,7 +154,7 @@ class SaleYearReader {
         CapitalGainsAdapter.PortfolioSales sales = capitalGainsAdapter.salesFor(year.email(), year.holder(), next);
         CapitalGainsInput gains = sales.gains().input();
         EngineInputs gainsAlone = assembler.forCapitalGains(year.profile(), next, taxLaw.defaultRegime(year.id()), next.endsOn(), gains);
-        return new SoldYear(nextYear(thisYear, gains), sales.sold(), gainsAlone, nextYear.calculator().gains(gainsAlone));
+        return new SoldYear(nextYear(thisYear, gains), sales.sold(), gainsAlone, nextYear.calculator().gains(gainsAlone), salesOfGivers(year, next));
     }
 
     /** The next year's figures, staying in the regime this year stands on; {@code next} is what {@link #nextYear} answered. */

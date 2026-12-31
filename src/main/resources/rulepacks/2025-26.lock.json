@@ -3,8 +3,8 @@
   "taxYear": "2025-26",
   "layers": {
     "law": {
-      "version": "2025-26.law.180",
-      "checksum": "sha256:193ab9cf4b78818bc269a1d3a7f6f59bb6514b7b0172005582244b72f7fe0b2c"
+      "version": "2025-26.law.181",
+      "checksum": "sha256:9f5c42c354f29bec7699dac211e5500090d18b91cdb9f458b50bcdf0e3d0c59b"
     },
     "exec": {
       "version": "2025-26.exec.42",
@@ -15,8 +15,8 @@
       "checksum": "sha256:21302acb6b510961d0334a3050d4e3635edbd7d343b9006aa43cb920ba5931b1"
     },
     "content": {
-      "version": "2025-26.content.64",
-      "checksum": "sha256:9180f39e3f6a4d59b1bfb0bc86ebce0c03d3cb12d23a44fa3567a0f307d9b880"
+      "version": "2025-26.content.65",
+      "checksum": "sha256:aea19e9ccdfe5a93d06a09098f76ede9d69eada89913f72b719dc01c0046a519"
     }
   },
   "rules": {
@@ -109,6 +109,7 @@
     "DED-WITHIN-GROSS-TOTAL": "sha256:3dd05f7dc691bcab6b1b18f95eca3712e833843ae91b30785210218ec20ee623",
     "FEE-LATE-RETURN": "sha256:a061c67f8a9e609cea2224a2c5c585a428fee8e49c9da7020decbfb4537daad4",
     "FEE-REVISED-RETURN": "sha256:2f2fdabacb9ef515f1d5d77add44c09368d51889c3f31c9f5e74c73324654e8d",
+    "GIFT-GIVER-TAXED": "sha256:362f50f8d7c8b9c46b114a589626c2c0823e894dbc960e55dd5c267f9a3567fa",
     "HP-ANNUAL-VALUE": "sha256:89dfaf6e72bb766291d85e9bf14ead7827c63a641195091ba389518e2a8af93a",
     "HP-ARREARS": "sha256:073e03ae62997ec26c01e5d4feaa06934f2f0933a015c2d2dd751e74a6d8a1be",
     "HP-INTEREST": "sha256:27fb7ae35d1d6266080252f21578a782466e5d20ad654d55f90d45a8622c7f6a",

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.planning.portfolio.GiftedSaleIncome;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,16 +29,18 @@ public record FamilyYear(String taxYear, List<Person> people, Money billAsItStan
      * @param taxFreeGains the capital gains that would still bear no tax
      * @param losses the capital losses left for later years
      * @param deductions what entering more would add to the deductions, and what each is worth in tax
+     * @param giftedSales the year's sales of shares this person gave or was given, and whose income each is (W-968)
      * @param coarse whether any onboarding step is still unanswered
      * @param says while coarse, the year's sentence saying so
      */
     public record Person(String draftId, String profileId, String name, int revision, DraftWhatIf.Side year, List<UnusedGain> taxFreeGains,
-            List<LossesToCarry.Loss> losses, List<DraftCompleteness.Item> deductions, boolean coarse, Optional<String> says) {
+            List<LossesToCarry.Loss> losses, List<DraftCompleteness.Item> deductions, List<GiftedSaleIncome> giftedSales, boolean coarse, Optional<String> says) {
 
         public Person {
             taxFreeGains = List.copyOf(taxFreeGains);
             losses = List.copyOf(losses);
             deductions = List.copyOf(deductions);
+            giftedSales = List.copyOf(giftedSales);
         }
     }
 

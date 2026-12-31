@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.holding.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.GiftRelationship;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.OpeningSource;
@@ -34,7 +35,7 @@ public record SecurityMovementResponse(String id, String accountHolderId, Broker
         String counterpartyHolderId,
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate acquisitionDate,
         AcquisitionDateBound acquisitionDateBound, AcquisitionMode acquisitionMode, OpeningSource openingSource,
-        PreviousOwnerAcquisition previousOwnerAcquisition,
+        PreviousOwnerAcquisition previousOwnerAcquisition, GiftRelationship receiverRelationship,
         List<String> warnings, LocalDateTime voidedAt, String voidReason,
         @With List<PendingTradeResponse> released, @With String accountHolderName, @With String counterpartyHolderName) {
 
@@ -53,7 +54,7 @@ public record SecurityMovementResponse(String id, String accountHolderId, Broker
                 row.getTotalCost(), row.getCharges(), row.getNotes(), row.isVoided(), row.getAuditMetadata().getCreatedAt(),
                 row.getAllotmentOrTransferDate(), row.getPreviousOwnerAcquisitionDate(), row.getCounterpartyHolderId(),
                 row.getAcquisitionDate(), row.getAcquisitionDateBound(), row.getAcquisitionMode(), row.getOpeningSource(),
-                row.getPreviousOwnerAcquisition(), warnings, row.getVoidedAt(), row.getVoidReason(), List.of(), null, null);
+                row.getPreviousOwnerAcquisition(), row.getReceiverRelationship(), warnings, row.getVoidedAt(), row.getVoidReason(), List.of(), null, null);
     }
 
     /** The same movement with the names of its people, read by id; an id not among them stays without a name. */

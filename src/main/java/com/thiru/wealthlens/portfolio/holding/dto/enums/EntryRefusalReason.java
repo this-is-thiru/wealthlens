@@ -62,6 +62,8 @@ public enum EntryRefusalReason {
     SAME_HOLDER,
     /** One side of a gift between two of the user's people is not on file. */
     GIFT_HALF_MISSING,
+    /** The entry is not a gift from one of the user's people to another. */
+    NOT_A_GIFT_BETWEEN_HOLDERS,
     /** A share chosen to be given or moved was bought after the day it leaves. */
     BOUGHT_AFTER_LEAVING,
     /** A move needs two brokers, and they differ. */

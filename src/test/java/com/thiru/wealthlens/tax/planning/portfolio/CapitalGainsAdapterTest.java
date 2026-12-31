@@ -36,6 +36,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
+import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.Charge;
@@ -81,6 +82,9 @@ class CapitalGainsAdapterTest {
     @Mock
     private HeldTradeService heldTradeService;
 
+    @Mock
+    private TaxLaw taxLaw;
+
     @InjectMocks
     private CapitalGainsAdapter adapter;
 
@@ -103,7 +107,7 @@ class CapitalGainsAdapterTest {
     }
 
     private CapitalGainsInput inputOf(CapitalGainsBucket... buckets) {
-        when(capitalGainsSummaryService.summaryFor(anyString(), anyString(), any()))
+        when(capitalGainsSummaryService.summaryFor(anyString(), anyString(), any(), any()))
                 .thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026", List.of(buckets), AS_OF, "trade_outcomes:ref"));
         return adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR);
     }
@@ -145,7 +149,7 @@ class CapitalGainsAdapterTest {
         // Given
         SaleWithoutFacts sale = new SaleWithoutFacts(AssetType.MUTUAL_FUND, "FUND", TRANSFERRED_ON, 4, "FUND's shares are not registered",
                 MissingSaleFact.FUND_SHARES_NOT_REGISTERED, Optional.of("sale-1"), Optional.of("Fund"));
-        when(capitalGainsSummaryService.summaryFor(anyString(), anyString(), any())).thenReturn(new CapitalGainsSummary(EMAIL,
+        when(capitalGainsSummaryService.summaryFor(anyString(), anyString(), any(), any())).thenReturn(new CapitalGainsSummary(EMAIL,
                 "2025-2026", List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 100)), AS_OF, "trade_outcomes:ref",
                 Map.of(), List.of(), List.of(sale)));
 
@@ -171,7 +175,7 @@ class CapitalGainsAdapterTest {
         CapitalGainsSummary summary = new CapitalGainsSummary(EMAIL, "2025-2026", List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 0),
                 bucket(AssetType.EQUITY, SttEvidence.NOT_PAID, SttEvidence.PAID, 100)), AS_OF, "trade_outcomes:ref");
         SoldStock tcs = new SoldStock("TCS", "TCS Ltd", 1, "S2", "L2");
-        when(capitalGainsSummaryService.salesFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER))
+        when(capitalGainsSummaryService.salesFor(eq(EMAIL), eq("2025-2026"), eq(TradeHolders.PORTFOLIO_HOLDER), any()))
                 .thenReturn(new CapitalGainsSales(summary, List.of(new SoldStock("INFY", "INFY Ltd", 1, "S1", "L1"), tcs)));
 
         // When
@@ -188,7 +192,7 @@ class CapitalGainsAdapterTest {
         CapitalGainsInput input = inputOf();
 
         // Then — portfolio's TLocalDate form; pinned to the summary's run
-        verify(capitalGainsSummaryService).summaryFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER);
+        verify(capitalGainsSummaryService).summaryFor(eq(EMAIL), eq("2025-2026"), eq(TradeHolders.PORTFOLIO_HOLDER), any());
         assertThat(input.asOf()).isEqualTo(AS_OF);
         assertThat(input.portfolioComputationRef()).isEqualTo("trade_outcomes:ref");
     }
@@ -350,7 +354,7 @@ class CapitalGainsAdapterTest {
         CapitalGainsBucket fund = new CapitalGainsBucket(AssetType.MUTUAL_FUND, Optional.of(new FundShares(9_650, 120, 0, 0, 0)),
                 Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
                 TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(500), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
-        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any()))
+        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any(), any()))
                 .thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026", List.of(fund), AS_OF, "trade_outcomes:x"));
 
         // When
@@ -365,7 +369,7 @@ class CapitalGainsAdapterTest {
     @Test
     void inputFor_whenAnEquityShareIsSold_passesNoCounts() {
         // Given
-        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any())).thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026",
+        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any(), any())).thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026",
                 List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 500)), AS_OF, "trade_outcomes:x"));
 
         // When / Then
@@ -411,7 +415,7 @@ class CapitalGainsAdapterTest {
         LocalDate giftDate = LocalDate.of(2025, 6, 1);
         CapitalGainsSummary summary = new CapitalGainsSummary(EMAIL, "2025-2026", List.of(), AS_OF, "trade_outcomes:g",
                 Map.of(), List.of(new CapitalGainsGift(AssetType.EQUITY, AcquisitionMode.ESOP, 10.0, giftDate)), List.of());
-        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any())).thenReturn(summary);
+        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any(), any())).thenReturn(summary);
 
         // When
         CapitalGainsInput input = adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025));

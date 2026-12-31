@@ -33,6 +33,7 @@ import com.thiru.wealthlens.tax.engine.rules.definition.FamilyPensionShare;
 import com.thiru.wealthlens.tax.engine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.tax.engine.rules.definition.GiftAggregation;
 import com.thiru.wealthlens.tax.engine.rules.definition.GiftThreshold;
+import com.thiru.wealthlens.tax.engine.rules.definition.GiverTaxedGifts;
 import com.thiru.wealthlens.tax.engine.rules.definition.GrandfatheredCost;
 import com.thiru.wealthlens.tax.engine.rules.definition.HeadTotal;
 import com.thiru.wealthlens.tax.engine.rules.definition.IndexByYear;
@@ -111,7 +112,7 @@ public final class DefinitionJson {
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "RatesByTransferDate", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
-                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "LegalReview", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "GrandfatheredCost", "PreviousOwnerModes", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue", "AdvanceTaxLiability", "InstalmentSchedule",
+                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "LegalReview", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "GrandfatheredCost", "PreviousOwnerModes", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue", "GiverTaxedGifts", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
                 "RefundInterest", "ReturnDueDates", "RevisedReturnFee");
         return switch (tag) {
@@ -135,7 +136,7 @@ public final class DefinitionJson {
                     "DeemedShortTerm", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes",
                     "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue" ->
                     capitalGainsDefinition(tag, node, path);
-            case "DayWindow", "DeferredTaxPeriod", "GrandfatheredCost", "ReturnDueDates", "RevisedReturnFee",
+            case "DayWindow", "DeferredTaxPeriod", "GiverTaxedGifts", "GrandfatheredCost", "ReturnDueDates", "RevisedReturnFee",
                     "RatesByTransferDate" -> periodDefinition(tag, node, path);
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
                     new DisallowanceSetId(PackJson.text(node, "set", path))));
@@ -260,10 +261,10 @@ public final class DefinitionJson {
      * The modes a previous-owner row lists only for an asset received before a date (1961 s.49(1)(iii)(b); W-453c): an
      * optional object of mode to date, absent for a row that dates none.
      */
-    private static Map<String, LocalDate> receivedBefore(JsonNode node, String path) {
+    private static Map<String, LocalDate> datesByName(JsonNode node, String key, String path) {
         Map<String, LocalDate> dates = new LinkedHashMap<>();
-        PackJson.optionalObject(node, "receivedBefore", path).ifPresent(modes -> modes.propertyNames()
-                .forEach(mode -> dates.put(mode, PackJson.date(modes, mode, path + ".receivedBefore"))));
+        PackJson.optionalObject(node, key, path).ifPresent(names -> names.propertyNames()
+                .forEach(name -> dates.put(name, PackJson.date(names, name, path + "." + key))));
         return dates;
     }
 
@@ -295,6 +296,9 @@ public final class DefinitionJson {
             case "DayWindow" -> PackJson.construct(path, () -> new DayWindow(PackJson.integer(node, "days", path)));
             case "DeferredTaxPeriod" -> PackJson.construct(path, () -> new DeferredTaxPeriod(
                     PackJson.integer(node, "monthsAfterTaxYearEnd", path), PackJson.integer(node, "daysToPay", path)));
+            case "GiverTaxedGifts" -> PackJson.construct(path, () -> new GiverTaxedGifts(
+                    Set.copyOf(PackJson.array(node, "relationships", path, e -> e.node().asString())),
+                    datesByName(node, "givenFrom", path)));
             case "GrandfatheredCost" -> PackJson.construct(path, () -> new GrandfatheredCost(
                     PackJson.date(node, "valuedOn", path),
                     new CapitalGainsPart(PackJson.text(node, "part", path)),
@@ -375,7 +379,7 @@ public final class DefinitionJson {
                     PackJson.date(node, "baseDate", path), PackJson.bool(node, "capByStampDutyValue", path)));
             case "PreviousOwnerModes" -> PackJson.construct(path, () -> new PreviousOwnerModes(
                     Set.copyOf(PackJson.array(node, "modes", path, e -> e.node().asString())),
-                    receivedBefore(node, path)));
+                    datesByName(node, "receivedBefore", path)));
             default -> throw unreachable(tag, path);
         };
     }
