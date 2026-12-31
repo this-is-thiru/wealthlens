@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. The current release is `m1.126` (master 88e1f8421), at Flyway v86; it needs no SQL and no migration.
+hosted. The current release is `m1.127` (master a57d82d96), at Flyway v88.
 
 | § | What | When |
 |---|---|---|
@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.99 for session A; §1.87 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.100 for session A; §1.87 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -174,14 +174,16 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `88e1f8421`, on dev, then staging, then prod, each after a
+§1.86 (W-944, W-945, V87) and §1.99 (W-968, V88) ran on dev, staging and prod with `m1.127` (PRs #267, #269 and #270, merge `a57d82d96`) on 2026-12-31 via
+`deploy-m1.127.sh`: two empty tables and one empty column, every stored row as before. They were removed (run log; their text is in git at `a57d82d96`). Way back:
+`m1.104` starts on v88, but does not delete a plan's rows with its draft, so back up and empty `tax.tax_plan_decisions` and `tax.tax_followed_plans` first.
+
+**The next release, both sessions.** One release carries everything on `master` after `a57d82d96`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-966 — a change tried on this year and the next | A | none | nothing |
-| W-967, W-968 — a family's year together, and whose income the sale of gifted shares is | A | V88, one new column | §1.99 before and after the start |
-| W-944, W-945 — decisions on a plan's steps, and what changed the plan followed | B | V87, two new tables | the check of §1.86 before and after the start |
+| W-968b — income of gifted money and a minor child's income, counted for the person the law taxes | A | none | nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -357,32 +359,6 @@ PSQL -1 -f /w/undo_v85.sql
 
 The tables come back empty; an older version reads a trade without a status as recorded. Restore the two tables' rows from the backup if they are wanted.
 
-### 1.86 W-944, W-945 (D-1906, D-1907) — the plan a person follows · owner · each database on the first start with V87
-
-**Why.** V87 adds `tax.tax_plan_decisions` and `tax.tax_followed_plans`, both empty. It changes no other table and no row.
-
-Take the usual pre-start backup. Run this read-only check with §0.2 before and after the start.
-
-```zsh
-PSQL <<'EOF'
-SELECT table_name FROM information_schema.tables
-WHERE table_schema = 'tax' AND table_name IN ('tax_plan_decisions', 'tax_followed_plans')
-ORDER BY table_name;
-EOF
-```
-
-Expect no rows on V86 and both tables on V87. Flyway applies V87 once; repeating the check is safe. Nothing is filled in or seeded.
-
-**Way back.** An earlier build leaves both tables alone, but does not delete their rows with a draft, and those rows repeat the draft's
-figures. So before starting one, take a backup and empty both; a second run deletes nothing. The decisions and kept plans are then gone.
-
-```zsh
-PSQL <<'EOF'
-DELETE FROM tax.tax_plan_decisions;
-DELETE FROM tax.tax_followed_plans;
-EOF
-```
-
 ### 1.97 W-805 to W-807 — evidence for unlisted shares · owner · each database on the first start with V86
 
 **Where it stands (2026-12-27).** Done with `m1.101` on dev, staging and prod (run log).
@@ -416,24 +392,6 @@ grep -rlaE 'rejected value \[|Batch entry [0-9]+ |Failing row contains' ~/wealth
 
 Expect no name. Where one is printed, delete that file; if a password was in it, change that password too. The check again then prints nothing. A second
 run is safe. There is no way back and none is needed: a log file is read by nothing.
-
-### 1.99 W-968 (D-1927, D-1928) — what the receiver of a gift was to the giver · owner · each database on the first start with V88
-
-**Why.** V88 adds the column `receiver_relationship` to `portfolio.security_movements`, empty on every row. It changes no other column.
-
-Take the usual pre-start backup. Run this read-only check with §0.2 before and after the start.
-
-```zsh
-PSQL <<'EOF'
-SELECT column_name, is_nullable FROM information_schema.columns
-WHERE table_schema = 'portfolio' AND table_name = 'security_movements' AND column_name = 'receiver_relationship';
-EOF
-```
-
-Expect no rows on V87 and one row, `YES`, on V88. Flyway applies V88 once; repeating the check is safe. Then each person answers their own
-gifts in the app (`PUT /api/v1/me/portfolio/movements/{id}/relationship`); an unanswered gift changes no tax.
-
-**Way back.** An earlier build ignores the column, so it needs nothing. It then counts every sale for the seller again.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 
@@ -1007,3 +965,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-30 | dev, staging, prod | `m1.124` (f440075c6; PR #257: W-932 to W-937; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #257 green, and no file under `src/main/resources` differs from `m1.123`; §1.92 not run |
 | 2026-12-30 | dev, staging, prod | `m1.125` (070b23140; PR #259: W-956; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #259 green, and no file under `src/main/resources` differs from `m1.124`; §1.92 not run |
 | 2026-12-31 | dev, staging, prod | `m1.126` (88e1f8421; PRs #261 to #266: W-939 to W-943, W-957 to W-965; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PRs #261 to #266 green; under `src/main/resources` the claim catalogue and its two lock files differ from `m1.125`; §1.92 not run |
+| 2026-12-31 | dev | start `m1.127` (a57d82d96; PRs #267, #269, #270: W-944, W-945, W-966 to W-968; V87, V88) with §1.86's and §1.99's checks, `deploy-m1.127.sh` | session B, on the owner's word | dump `dev-pre-m1.127.dump` 1759737 B; v87 → v88, 0 failed; V87 was already on file from an earlier start, so only V88 was applied; after: both tables and the column, all empty; lots 484, trades 1007, movements 4, sales 408, charges 990, the same before and after with their units and amounts; rebuild differences 0, as before — OK |
+| 2026-12-31 | staging | start `m1.127` (a57d82d96; PRs #267, #269, #270: W-944, W-945, W-966 to W-968; V87, V88) with §1.86's and §1.99's checks, `deploy-m1.127.sh` | session B, on the owner's word | dump `staging-pre-m1.127.dump` 949425 B; v86 → v88, 0 failed; after: both tables and the column, all empty; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before — OK |
+| 2026-12-31 | prod | start `m1.127` (a57d82d96; PRs #267, #269, #270: W-944, W-945, W-966 to W-968; V87, V88) with §1.86's and §1.99's checks, `deploy-m1.127.sh` | session B, on the owner's word | dump `prod-pre-m1.127.dump` 954433 B; v86 → v88, 0 failed; after: both tables and the column, all empty; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before — OK |
+| 2026-12-31 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.127` | session B | `static data: 0 differences between dev, staging, prod` — OK |
