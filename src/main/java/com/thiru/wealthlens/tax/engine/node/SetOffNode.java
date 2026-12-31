@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.engine.node;
 
 import com.thiru.wealthlens.tax.engine.input.LedgerSnapshot;
+import com.thiru.wealthlens.tax.engine.input.UnusedCapitalLoss;
 import com.thiru.wealthlens.tax.engine.node.CarriedLossSetOff.CarriedLoss;
 import com.thiru.wealthlens.tax.engine.node.CarriedLossSetOff.CarriedLossTexts;
 import com.thiru.wealthlens.tax.engine.node.CarriedLossSetOff.CarriedLosses;
@@ -157,16 +158,38 @@ public final class SetOffNode implements ComputationNode {
         }
         Map<HeadCode, Money> broughtForward = nilUnder(heads.keySet());
         Snapshot afterCurrentYear = Snapshot.capture(income, parts, business);
+        List<UnusedCapitalLoss> capitalLosses = new ArrayList<>();
         for (CarriedLosses ledger : List.of(carriedHousePropertyLosses(ctx, t), carriedCapitalLosses(ctx, t,
                 order.capitalGainsOrder(), DeclaredCapitalGainsParts.of(ctx)), carriedSpeculationLosses(ctx, t), carriedBusinessLosses(ctx, t))) {
             CarriedLossSetOff.LedgerTotals totals = CarriedLossSetOff.apply(ctx, ledger, income, run.parts(), business, lines);
             broughtForward.merge(ledger.carry().absorbedBy(), totals.broughtForward(), Money::plus);
             losses.toCarryForward().merge(ledger.carry().absorbedBy(), totals.stillCarried(), Money::plus);
+            if (ledger.carry().absorbedBy() == HeadCode.CAPITAL_GAINS) {
+                capitalLosses.addAll(unusedCapitalLosses(ctx.inputs().taxYear(), ledger.carry(), totals.left(), capitalGains,
+                        losses.lapsed().get(HeadCode.CAPITAL_GAINS)));
+            }
         }
         Money total = income.values().stream().reduce(Money.ZERO, Money::plus);
         return new NodeResult(new HeadsAfterSetOff(total, parts, indexedGains,
-                new LossesAcrossYears(broughtForward, losses.toCarryForward(), losses.lapsed()),
+                new LossesAcrossYears(broughtForward, losses.toCarryForward(), losses.lapsed(), capitalLosses),
                 rows(run, before, afterCurrentYear, Snapshot.capture(income, parts, business), losses)), lines);
+    }
+
+    /** The capital losses a later year may still use: what is left of each carried one, and this year's own unless a late return ended it. */
+    private static List<UnusedCapitalLoss> unusedCapitalLosses(TaxYearId thisYear, LossCarryForward carry,
+            List<CarriedLossSetOff.YearLeft> carried, CapitalGainsHead head, Money lapsed) {
+        List<UnusedCapitalLoss> unused = new ArrayList<>();
+        // The ledger states the long-term portion first (carriedCapitalLosses)
+        carried.forEach(year -> unused.add(unused(year.arose(), carry, year.byPortion().get(1), year.byPortion().get(0))));
+        if (!lapsed.isGreaterThan(Money.ZERO)) {
+            unused.add(unused(thisYear, carry, head.shortTermLossLeft(), head.longTermLossLeft()));
+        }
+        return unused.stream().filter(loss -> loss.shortTerm().plus(loss.longTerm()).isGreaterThan(Money.ZERO))
+                .filter(loss -> loss.lastUsableIn().startYear() > thisYear.startYear()).toList();
+    }
+
+    private static UnusedCapitalLoss unused(TaxYearId arose, LossCarryForward carry, Money shortTerm, Money longTerm) {
+        return new UnusedCapitalLoss(arose, shortTerm, longTerm, TaxYearId.of(arose.startYear() + carry.span().succeedingYears()));
     }
 
     /**

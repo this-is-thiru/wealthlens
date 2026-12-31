@@ -48,6 +48,14 @@ public interface RulePackProvider {
      */
     RulePack load(TaxYearId year);
 
+    /**
+     * The same packs with the year after the last one shipped beside them, on the law on file (W-963): an estimate until that year's
+     * Finance Act, so nothing but a comparison across years may ask for it.
+     */
+    default RulePackProvider withYearAhead() {
+        return this;
+    }
+
     /** The years held for capital gains only, none of them in {@link #availableYears} (W-636). */
     default Set<TaxYearId> gainsOnlyYears() {
         return Set.of();

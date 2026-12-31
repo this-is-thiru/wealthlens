@@ -98,6 +98,12 @@ public final class ClasspathRulePackProvider implements RulePackProvider {
         return assembled(lock, RulePackCompiler.compileGainsOnly(timeline(), year));
     }
 
+    /** The year after {@code last} on the law on file, under {@code last}'s own lock, which names the law it rests on (W-963). */
+    RulePack loadAhead(TaxYearId last, TaxYearId ahead) {
+        RulePackLock lock = lock(root, last);
+        return assembler.assemble(ahead, lock.layers(), RulePackCompiler.compileAhead(timeline(), last, ahead).files());
+    }
+
     private RulePack assembled(RulePackLock lock, CompiledPack compiled) {
         lock.verify(compiled);
         return assembler.assemble(lock.taxYear(), lock.layers(), compiled.files());

@@ -1,7 +1,9 @@
 package com.thiru.wealthlens.tax.engine.pipeline;
 
+import com.thiru.wealthlens.tax.engine.input.UnusedCapitalLoss;
 import com.thiru.wealthlens.tax.engine.rules.condition.HeadCode;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -17,12 +19,18 @@ import java.util.Map;
  * @param broughtForward each head's loss brought forward, nil or more; a head the set-off did not read is absent
  * @param toCarryForward each head's loss left to carry forward, nil or more; a head the set-off did not read is absent
  * @param lapsed each head's loss of the year that a late return ends, nil or more; a head the set-off did not read is absent
+ * @param capitalLosses the capital loss left to carry forward by the year it arose, oldest first (W-964)
  */
 public record LossesAcrossYears(Map<HeadCode, Money> broughtForward, Map<HeadCode, Money> toCarryForward,
-        Map<HeadCode, Money> lapsed) {
+        Map<HeadCode, Money> lapsed, List<UnusedCapitalLoss> capitalLosses) {
 
     /** No losses recorded: a set-off value built without them, whose reads throw for every head. */
     public static final LossesAcrossYears NONE = new LossesAcrossYears(Map.of(), Map.of(), Map.of());
+
+    /** Losses by head alone, as a hand-built test value is; the set-off node always records the capital losses by year. */
+    public LossesAcrossYears(Map<HeadCode, Money> broughtForward, Map<HeadCode, Money> toCarryForward, Map<HeadCode, Money> lapsed) {
+        this(broughtForward, toCarryForward, lapsed, List.of());
+    }
 
     public LossesAcrossYears {
         if (broughtForward == null || toCarryForward == null || lapsed == null) {
@@ -34,6 +42,7 @@ public record LossesAcrossYears(Map<HeadCode, Money> broughtForward, Map<HeadCod
         broughtForward = Map.copyOf(broughtForward);
         toCarryForward = Map.copyOf(toCarryForward);
         lapsed = Map.copyOf(lapsed);
+        capitalLosses = List.copyOf(capitalLosses);
     }
 
     private static void requireNotNegative(Map<HeadCode, Money> losses, String what) {

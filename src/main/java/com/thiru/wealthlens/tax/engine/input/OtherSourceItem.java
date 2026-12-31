@@ -56,6 +56,12 @@ public record OtherSourceItem(
         }
     }
 
+    /** The same income a year later. */
+    OtherSourceItem aYearOn() {
+        return new OtherSourceItem(kind, received, bankerCommission, interestExpense, otherExpenditure, payableOutsideIndiaUntaxed,
+                receivedOn.map(day -> day.plusYears(1)), taxDeducted);
+    }
+
     /** The amount before tax, as the payer reports it. */
     public Money beforeTax() {
         return received.plus(taxDeducted);

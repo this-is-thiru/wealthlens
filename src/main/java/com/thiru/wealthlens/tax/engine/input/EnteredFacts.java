@@ -1,11 +1,16 @@
 package com.thiru.wealthlens.tax.engine.input;
 
 import com.thiru.wealthlens.tax.engine.rules.condition.HeadCode;
+import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * What the taxpayer entered, as the engine will read it.
@@ -522,5 +527,49 @@ public record EnteredFacts(
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
                 houseReinvestments, additionalSalaryShares, lumpSumReceipts, houseReinvestmentChargeBacks,
                 providentFundPayouts, derivativeResults);
+    }
+
+    /**
+     * The entries a following year would hold if the person's pay, homes, loans and payments stayed as they are (W-965): each day a home was
+     * occupied or an income received falls a year later, and what happened once is left out ({@link #heldOnce}).
+     */
+    public EnteredFacts aYearOn() {
+        return new EnteredFacts(withoutRetirementPay(), tenancies.stream().map(Tenancy::aYearOn).toList(), List.of(), allowanceUses,
+                disabledTransport, List.of(), accommodations, List.of(), vehicles, meals, gifts, loans, expenseBenefits, assetsLent, List.of(),
+                householdBenefits, childEducation, List.of(), employerContributions, Optional.empty(), recognisedFundInterest,
+                qualifyingPayments, lifeInsurancePolicies, healthPayments, disabledDependantSupport, specifiedDiseaseTreatment,
+                educationLoanInterest, purposeLoanInterest, agniveerCorpusFund, rentDeclaration, donations, houseProperties,
+                otherSourceItems.stream().map(OtherSourceItem::aYearOn).toList(), providentFundAccounts, List.of(), businessTrustUnits,
+                List.of(), claimedLifePolicies, absorptionOrder, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+    }
+
+    /** What of these entries {@link #aYearOn} leaves out, in words; none where nothing entered happened once. */
+    public List<String> heldOnce() {
+        Map<String, Boolean> entered = new LinkedHashMap<>();
+        entered.put("Journeys on leave", !leaveTravel.isEmpty());
+        entered.put("Pay on retiring or leaving a job", !retirementPayments.isEmpty() || !lumpSumReceipts.isEmpty());
+        entered.put("Medical treatment abroad paid by an employer", !medicalTreatmentAbroad.isEmpty());
+        entered.put("Assets an employer transferred", !assetsTransferred.isEmpty());
+        entered.put("Shares an employer allotted", !shareAllotments.isEmpty());
+        entered.put("Earlier years' excess in retirement funds", retirementFundHistory.isPresent());
+        entered.put("Gifts received", !giftsReceived.isEmpty());
+        entered.put("Money received from a life policy", !lifePolicyReceipts.isEmpty());
+        entered.put("Gains put into a house", !houseReinvestments.isEmpty() || !houseReinvestmentChargeBacks.isEmpty());
+        entered.put("Salary arrears and advances", !additionalSalaryShares.isEmpty());
+        entered.put("A provident fund balance paid out", !providentFundPayouts.isEmpty());
+        entered.put("Futures and options results", !derivativeResults.isEmpty());
+        return entered.entrySet().stream().filter(Map.Entry::getValue).map(Map.Entry::getKey).toList();
+    }
+
+    /** Each employment without the pay lines its retirement payments were entered as. */
+    private List<Employment> withoutRetirementPay() {
+        return IntStream.range(0, employments.size()).mapToObj(index -> {
+            Employment employment = employments.get(index);
+            Set<ComponentCode> paidOnce = retirementPayments.stream().filter(payment -> payment.employment() == index)
+                    .map(RetirementPayment::component).collect(Collectors.toSet());
+            return new Employment(employment.components().stream().filter(line -> !paidOnce.contains(line.code())).toList(),
+                    employment.termsIncludeDearnessAllowance(), employment.employerKind(),
+                    employment.dearnessAllowanceCountsForRetirement(), employment.companyEmployer());
+        }).toList();
     }
 }

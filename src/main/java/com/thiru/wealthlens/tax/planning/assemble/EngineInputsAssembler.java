@@ -178,6 +178,11 @@ public class EngineInputsAssembler {
                     capitalGainsIncluded);
         }
 
+        /** The same draft read as {@code changed}, the year after it (W-965). */
+        public Assembled with(EngineInputs changed) {
+            return new Assembled(changed, draft, capitalGainsIncluded);
+        }
+
         /** The same draft, person and day with these capital gains in place of the ones read (W-959). */
         public Assembled with(CapitalGainsInput gains) {
             return new Assembled(new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),
