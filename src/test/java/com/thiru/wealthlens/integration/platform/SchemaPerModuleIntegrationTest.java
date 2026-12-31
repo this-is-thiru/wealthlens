@@ -27,9 +27,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
 
-    private static final Map<String, Integer> BEFORE_V85 = Map.of("identity", 10, "portfolio", 32, "tax", 26, "wealthlens", 1);
+    private static final Map<String, Integer> BEFORE_V85 = Map.of("identity", 10, "portfolio", 32, "tax", 28, "wealthlens", 1);
 
-    private static final Map<String, Integer> IN_THREE_SCHEMAS = Map.of("identity", 10, "portfolio", 30, "tax", 26, "wealthlens", 1);
+    private static final Map<String, Integer> IN_THREE_SCHEMAS = Map.of("identity", 10, "portfolio", 30, "tax", 28, "wealthlens", 1);
+    /** V87 added two tables to tax. */
+    private static final Map<String, Integer> AT_V85 = Map.of("identity", 10, "portfolio", 30, "tax", 26, "wealthlens", 1);
     private static final Path UNDO_V85 = Path.of("docs/taxplanning-build/tools/undo_v85.sql");
 
     @Autowired
@@ -64,7 +66,7 @@ class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
             assertThat(tablesBySchema(jdbc)).isEqualTo(BEFORE_V85);
             jdbc.execute(undo);
             assertThat(tablesBySchema(jdbc)).isEqualTo(Map.of("auth", 3, "portfolio", 18, "brokercharges", 8, "corporate", 6,
-                    "shared", 7, "taxplanning", 26, "wealthlens", 1));
+                    "shared", 7, "taxplanning", 28, "wealthlens", 1));
             assertThat(jdbc.queryForList("SELECT version FROM wealthlens.flyway_schema_history WHERE version::int IN (80, 81)", String.class))
                     .containsExactly("80");
             jdbc.execute(v81);
@@ -125,7 +127,7 @@ class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(jdbc.queryForList("SELECT id FROM portfolio.transactions ORDER BY id", String.class)).containsExactly("older", "recorded");
-        assertThat(tablesBySchema(jdbc)).isEqualTo(IN_THREE_SCHEMAS);
+        assertThat(tablesBySchema(jdbc)).isEqualTo(AT_V85);
         assertThat(columns(jdbc)).isNotEmpty().allSatisfy(column -> {
             assertThat(column.get("table_name")).isEqualTo("transactions");
             assertThat(column.get("column_name")).isNotEqualTo("status");

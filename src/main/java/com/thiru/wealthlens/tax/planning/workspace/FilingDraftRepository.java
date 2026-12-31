@@ -3,6 +3,7 @@ package com.thiru.wealthlens.tax.planning.workspace;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -26,6 +27,10 @@ public interface FilingDraftRepository extends JpaRepository<FilingDraft, String
 
     /** Drafts in any of {@code statuses}: the staleness sweep reads the ready and the filed. */
     List<FilingDraft> findByStatusIn(Collection<DraftStatus> statuses);
+
+    /** Locks the draft's row until the transaction ends; read the draft after it. */
+    @Query(value = "SELECT id FROM tax.tax_filing_drafts WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Optional<String> hold(@Param("id") String id);
 
     /** Writes the label alone; the persistence context is cleared, so the next read sees it. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)

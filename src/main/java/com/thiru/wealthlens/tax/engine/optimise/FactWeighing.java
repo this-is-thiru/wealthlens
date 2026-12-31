@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.tax.engine.optimise;
 
 import com.thiru.wealthlens.tax.engine.api.OmittedIncome;
+import com.thiru.wealthlens.tax.engine.api.PlannedStep;
 import com.thiru.wealthlens.tax.engine.api.RoomFamily;
 import com.thiru.wealthlens.tax.engine.api.WeighedFact;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
@@ -29,23 +30,24 @@ public final class FactWeighing {
     private final EngineInputs inputs;
     private final YearPlanning today;
 
-    private FactWeighing(NodeRegistry registry, RulePack pack, EngineInputs inputs) {
+    private FactWeighing(NodeRegistry registry, RulePack pack, EngineInputs inputs, YearPlanning today) {
         this.registry = registry;
         this.pack = pack;
         this.inputs = inputs;
-        this.today = YearPlanning.of(registry, pack, inputs);
+        this.today = today;
     }
 
     /**
      * The facts that would change the plan, the most tax at stake first, then the most money put aside for nothing.
      *
+     * @param turnedDown the steps the person will not take, in no plan here
      * @param unsettled the families of entries the person has not finished
      * @param reported income others reported and the entries lack
      * @throws IllegalArgumentException if the inputs are refused, or no regime is open to the person
      */
-    public static List<WeighedFact> weigh(NodeRegistry registry, RulePack pack, EngineInputs inputs, Set<RoomFamily> unsettled,
-            List<OmittedIncome> reported) {
-        FactWeighing weighing = new FactWeighing(registry, pack, inputs);
+    public static List<WeighedFact> weigh(NodeRegistry registry, RulePack pack, EngineInputs inputs, Set<PlannedStep> turnedDown,
+            Set<RoomFamily> unsettled, List<OmittedIncome> reported) {
+        FactWeighing weighing = new FactWeighing(registry, pack, inputs, YearPlanning.of(registry, pack, inputs, turnedDown));
         List<Supposed> facts = new ArrayList<>();
         if (unsettled.contains(RoomFamily.RENT)) {
             weighing.rent().ifPresent(facts::add);
@@ -86,9 +88,7 @@ public final class FactWeighing {
 
     /** Empty, without the search for the least payment, once no tax is at stake and today's plan puts nothing aside. */
     private Optional<WeighedFact> weighed(Supposed fact, YearPlanning.Advice advice) {
-        YearPlanning known = YearPlanning.of(registry, pack, new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(),
-                fact.fill().apply(inputs.entered()), inputs.assessee(), inputs.family(), inputs.ledgers(), inputs.elections(),
-                inputs.capitalGains(), inputs.filing()));
+        YearPlanning known = today.had(fact.fill().apply(inputs.entered()));
         YearPlanning.Costed without = known.withoutMoney();
         Money least = known.payingMost(without.bill()).map(YearPlanning.Costed::bill).orElse(without.bill());
         if (advice.withMoney().way().putAside().equals(Money.ZERO) && known.bill(advice.withoutMoney().way()).equals(without.bill())

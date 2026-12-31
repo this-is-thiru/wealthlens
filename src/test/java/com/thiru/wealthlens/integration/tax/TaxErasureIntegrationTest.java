@@ -3,9 +3,14 @@ package com.thiru.wealthlens.integration.tax;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.integration.AbstractIntegrationTest;
+import com.thiru.wealthlens.tax.engine.api.YearPlan;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.planning.compute.DraftComputation;
 import com.thiru.wealthlens.tax.planning.compute.DraftComputationRepository;
+import com.thiru.wealthlens.tax.planning.compute.FollowedPlan;
+import com.thiru.wealthlens.tax.planning.compute.FollowedPlanRepository;
+import com.thiru.wealthlens.tax.planning.compute.PlanDecision;
+import com.thiru.wealthlens.tax.planning.compute.PlanDecisionRepository;
 import com.thiru.wealthlens.tax.planning.documents.ingest.DocumentConfirmation;
 import com.thiru.wealthlens.tax.planning.documents.ingest.DocumentType;
 import com.thiru.wealthlens.tax.planning.documents.ingest.IngestedDocument;
@@ -140,6 +145,12 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
     private DraftComputationRepository computations;
 
     @Autowired
+    private PlanDecisionRepository planDecisions;
+
+    @Autowired
+    private FollowedPlanRepository followedPlans;
+
+    @Autowired
     private StoredDocumentRepository documents;
 
     @Autowired
@@ -256,10 +267,32 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
         computation.setReceipt("receipt-of-" + profileId);
         computation.setResultJson("{\"revision\": 1, \"capitalGainsIncluded\": false}");
         computations.save(computation);
+        planFollowedOn(draft.getId());
         documentUnder(profileId);
         read(ReadSubject.PROFILE, profileId);
         read(ReadSubject.DRAFT, draft.getId());
         read(ReadSubject.COMPUTATION, computation.getReceipt());
+    }
+
+    /** The plan followed on a draft and a decision on one of its steps (W-944, W-945). */
+    private void planFollowedOn(String draftId) {
+        PlanDecision decision = new PlanDecision();
+        decision.setId("decision-of-" + draftId);
+        decision.setNewlyCreated(true);
+        decision.setDraftId(draftId);
+        decision.setStepKind(YearPlan.Kind.PAYMENT);
+        decision.setStepCode("DED-NPS-OWN");
+        decision.setDecision(PlanDecision.Choice.LATER);
+        decision.setDecidedAt(LocalDateTime.parse("2026-06-15T09:00:00"));
+        planDecisions.save(decision);
+        FollowedPlan followed = new FollowedPlan();
+        followed.setId("followed-of-" + draftId);
+        followed.setNewlyCreated(true);
+        followed.setDraftId(draftId);
+        followed.setKeptAt(LocalDateTime.parse("2026-06-15T09:00:00"));
+        followed.setPlanJson("{}");
+        followed.setInputsJson("{}");
+        followedPlans.save(followed);
     }
 
     /** A document with one attempt and its confirmation (W-131a); the same bytes under each profile, which the key allows. */
@@ -303,6 +336,8 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
                 + (profiles.existsById(profileId) ? 1 : 0)
                 + revisions.findByDraftIdOrderByRevisionNumber(draftId).size()
                 + computations.findByDraftId(draftId).size()
+                + planDecisions.findByDraftIdOrderByDecidedAtAscIdAsc(draftId).size()
+                + (followedPlans.findByDraftId(draftId).isPresent() ? 1 : 0)
                 + accessRecordCount;
     }
 
@@ -378,20 +413,21 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
     @Test
     void retentionPurge_whenTheHoldHasPassed_erasesEverythingUnderTheProfileAndNothingElse() {
         // Given — every collection holds one record under each profile, plus reads: 7 scoped + 1 draft + 1 profile + 1 revision
-        // + 1 computation + 3 access records + 1 document, 1 attempt and 1 confirmation (W-131a) + its stored bytes (W-131b) = 18
+        // + 1 computation + 3 access records + 1 document, 1 attempt and 1 confirmation (W-131a) + its stored bytes (W-131b) + 1 decision
+        // and 1 followed plan (W-944, W-945) = 20
         String held = createdProfile("ABCDE1234F");
         String kept = createdProfile("PQRSX5678K");
         everythingUnder(held);
         everythingUnder(kept);
         erase(held);
-        assertThat(storedUnder(held)).isEqualTo(18);
+        assertThat(storedUnder(held)).isEqualTo(20);
 
         // When — one second before the hold ends
         clock.set("2027-11-07T09:59:59Z");
         runner.run(retentionPurge);
 
         // Then
-        assertThat(storedUnder(held)).isEqualTo(18);
+        assertThat(storedUnder(held)).isEqualTo(20);
 
         // When — the hold's end
         clock.set("2027-11-07T10:00:00Z");
@@ -399,13 +435,13 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(storedUnder(held)).isZero();
-        assertThat(storedUnder(kept)).isEqualTo(18);
+        assertThat(storedUnder(kept)).isEqualTo(20);
 
         // When — run again
         runner.run(retentionPurge);
 
         // Then — nothing more changes
-        assertThat(storedUnder(kept)).isEqualTo(18);
+        assertThat(storedUnder(kept)).isEqualTo(20);
     }
 
     @Test

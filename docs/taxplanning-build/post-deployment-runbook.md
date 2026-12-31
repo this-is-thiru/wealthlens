@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. The current release is `m1.125` (master 070b23140), at Flyway v86; it needs no SQL and no migration.
+hosted. The current release is `m1.126` (master 88e1f8421), at Flyway v86; it needs no SQL and no migration.
 
 | § | What | When |
 |---|---|---|
@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.99 for session A; §1.81 to §1.89 are session B's), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.99 for session A; §1.87 to §1.89 are session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -174,18 +174,13 @@ differences → 0 on each, users' rows and the rebuild differences unchanged. Ke
 §1.94 (W-739, D-1740) ran on dev, staging and prod with `m1.97` on 2026-12-26 via `deploy-m1.97.sh`, read-only: no company event had been applied before its
 ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 
-**The next release, both sessions.** One release carries everything on `master` after `070b23140`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `88e1f8421`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-939 — a change tried on a draft, the tax before and after | B | none | nothing |
-| W-957, W-958 — a sale tried on a draft, now and once its units are long-term | A | none | nothing |
-| W-959 to W-962 — units to sell before the tax goes up, loss sales, a sale's lots read once and named oldest first | A | none | nothing |
-| W-942, W-943 — the one missing fact that could change a plan most, and what a plan took as none | B | none | nothing |
-| W-963 to W-965 — next year on this year's rules as a guess, losses carried forward, a sale this year or next | A | none | nothing |
 | W-966 — a change tried on this year and the next | A | none | nothing |
-| W-940, W-941 — every step still open on a draft's year, and the set that works best together | B | none | nothing |
+| W-944, W-945 — decisions on a plan's steps, and what changed the plan followed | B | V87, two new tables | the check of §1.86 before and after the start |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -360,6 +355,32 @@ PSQL -1 -f /w/undo_v85.sql
 ```
 
 The tables come back empty; an older version reads a trade without a status as recorded. Restore the two tables' rows from the backup if they are wanted.
+
+### 1.86 W-944, W-945 (D-1906, D-1907) — the plan a person follows · owner · each database on the first start with V87
+
+**Why.** V87 adds `tax.tax_plan_decisions` and `tax.tax_followed_plans`, both empty. It changes no other table and no row.
+
+Take the usual pre-start backup. Run this read-only check with §0.2 before and after the start.
+
+```zsh
+PSQL <<'EOF'
+SELECT table_name FROM information_schema.tables
+WHERE table_schema = 'tax' AND table_name IN ('tax_plan_decisions', 'tax_followed_plans')
+ORDER BY table_name;
+EOF
+```
+
+Expect no rows on V86 and both tables on V87. Flyway applies V87 once; repeating the check is safe. Nothing is filled in or seeded.
+
+**Way back.** An earlier build leaves both tables alone, but does not delete their rows with a draft, and those rows repeat the draft's
+figures. So before starting one, take a backup and empty both; a second run deletes nothing. The decisions and kept plans are then gone.
+
+```zsh
+PSQL <<'EOF'
+DELETE FROM tax.tax_plan_decisions;
+DELETE FROM tax.tax_followed_plans;
+EOF
+```
 
 ### 1.97 W-805 to W-807 — evidence for unlisted shares · owner · each database on the first start with V86
 
@@ -966,3 +987,4 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-30 | dev, staging, prod | `m1.123` (655090020; PR #258: W-955; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #258 green, and no file under `src/main/resources` differs from `m1.122`; §1.92 not run |
 | 2026-12-30 | dev, staging, prod | `m1.124` (f440075c6; PR #257: W-932 to W-937; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #257 green, and no file under `src/main/resources` differs from `m1.123`; §1.92 not run |
 | 2026-12-30 | dev, staging, prod | `m1.125` (070b23140; PR #259: W-956; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PR #259 green, and no file under `src/main/resources` differs from `m1.124`; §1.92 not run |
+| 2026-12-31 | dev, staging, prod | `m1.126` (88e1f8421; PRs #261 to #266: W-939 to W-943, W-957 to W-965; no migration, no SQL), marked as released | session B, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PRs #261 to #266 green; under `src/main/resources` the claim catalogue and its two lock files differ from `m1.125`; §1.92 not run |
