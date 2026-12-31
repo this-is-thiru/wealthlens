@@ -13,11 +13,26 @@ import java.util.Optional;
  * @param withoutMoney the choices that together save most with no money put aside; empty where none saves
  * @param withMoney the choices and payments that together save most, with the least money put aside that does; empty where putting money
  *     aside saves nothing more
+ * @param turnedDown the steps the person will not take, which are in neither set
  */
-public record YearPlan(Money bill, List<Step> steps, Optional<StepSet> withoutMoney, Optional<StepSet> withMoney) {
+public record YearPlan(Money bill, List<Step> steps, Optional<StepSet> withoutMoney, Optional<StepSet> withMoney,
+        List<TurnedDown> turnedDown) {
 
     public YearPlan {
         steps = List.copyOf(steps);
+        turnedDown = List.copyOf(turnedDown);
+    }
+
+    /** What works best together, without the steps priced alone (W-945). */
+    public record Best(Money bill, Optional<StepSet> withoutMoney, Optional<StepSet> withMoney) {
+    }
+
+    /**
+     * A step the person will not take (W-944).
+     *
+     * @param takingItBackSaves how much lower the best bill would be were this one step allowed again, the others still turned down
+     */
+    public record TurnedDown(PlannedStep step, Money takingItBackSaves) {
     }
 
     /**
@@ -31,6 +46,10 @@ public record YearPlan(Money bill, List<Step> steps, Optional<StepSet> withoutMo
 
         public Step {
             under = List.copyOf(under);
+        }
+
+        public PlannedStep planned() {
+            return new PlannedStep(kind, kind == Kind.REGIME ? under.getFirst().regime() : rule);
         }
     }
 

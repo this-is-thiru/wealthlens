@@ -101,24 +101,38 @@ public class TaxOptimiser {
      * Every step the person can still take on the year, each priced alone, and the steps that work best together (W-940, W-941). The
      * inputs' regime is the one the person stands in.
      *
+     * @param turnedDown the steps the person will not take: priced, but in neither set (W-944)
      * @throws IllegalArgumentException where no pack ships for the year, it has no such regime, or the inputs are refused
      */
-    public YearPlan planYear(EngineInputs inputs) {
+    public YearPlan planYear(EngineInputs inputs, Set<PlannedStep> turnedDown) {
         RulePack pack = law.pack(inputs.taxYear());
         TaxLaw.regime(pack, inputs.regime());
-        return YearPlanning.plan(TaxCalculator.REGISTRY, pack, inputs);
+        return YearPlanning.of(TaxCalculator.REGISTRY, pack, inputs, turnedDown).plan();
+    }
+
+    /**
+     * The steps of {@link #planYear} that work best together, without pricing each alone (W-945).
+     *
+     * @throws IllegalArgumentException as {@link #planYear}
+     */
+    public YearPlan.Best bestTogether(EngineInputs inputs, Set<PlannedStep> turnedDown) {
+        RulePack pack = law.pack(inputs.taxYear());
+        TaxLaw.regime(pack, inputs.regime());
+        return YearPlanning.of(TaxCalculator.REGISTRY, pack, inputs, turnedDown).best();
     }
 
     /**
      * The unsettled facts that could change {@link #planYear}'s answer, the most tax at stake first (W-942).
      *
+     * @param turnedDown the steps the person will not take
      * @param unsettled the families of entries the person has not finished
      * @param reported income others reported and the entries lack
      * @throws IllegalArgumentException as {@link #planYear}
      */
-    public List<WeighedFact> weighFacts(EngineInputs inputs, Set<RoomFamily> unsettled, List<OmittedIncome> reported) {
+    public List<WeighedFact> weighFacts(EngineInputs inputs, Set<PlannedStep> turnedDown, Set<RoomFamily> unsettled,
+            List<OmittedIncome> reported) {
         RulePack pack = law.pack(inputs.taxYear());
         TaxLaw.regime(pack, inputs.regime());
-        return FactWeighing.weigh(TaxCalculator.REGISTRY, pack, inputs, unsettled, reported);
+        return FactWeighing.weigh(TaxCalculator.REGISTRY, pack, inputs, turnedDown, unsettled, reported);
     }
 }

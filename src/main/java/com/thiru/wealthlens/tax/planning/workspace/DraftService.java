@@ -201,6 +201,12 @@ public class DraftService {
         return new OwnedDraft(draft, DraftInputsMapper.bind(tree), DraftEntryIds.idsOf(tree));
     }
 
+    /** As {@link #ownedDraft}, no other transaction holding or saving the draft until this one ends (W-944). */
+    public OwnedDraft ownedDraftHeld(String email, String draftId) {
+        draftRepository.hold(draftId);
+        return ownedDraft(email, draftId);
+    }
+
     /** The profile's family member ids in the order they were added, which a draft stored before W-503 counted positions in (W-501). */
     private List<String> familyOf(FilingDraft draft) {
         return familyMemberRepository.findByProfileIdOrderByAuditMetadataCreatedAtAscIdAsc(draft.getProfileId()).stream()
