@@ -179,6 +179,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
+| W-966 — a change tried on this year and the next | A | none | nothing |
 | W-944, W-945 — decisions on a plan's steps, and what changed the plan followed | B | V87, two new tables | the check of §1.86 before and after the start |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**

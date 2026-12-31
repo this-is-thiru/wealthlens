@@ -62,5 +62,9 @@ public record DraftWhatIf(int revision, Side before, Side after, Change change, 
             return new Change(after.asItStands().bill().minus(before.asItStands().bill()),
                     after.cheapest().bill().minus(before.cheapest().bill()));
         }
+
+        Change plus(Change other) {
+            return new Change(asItStands.plus(other.asItStands), cheapest.plus(other.cheapest));
+        }
     }
 }

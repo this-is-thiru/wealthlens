@@ -42,7 +42,7 @@ class ForbiddenWordingTest {
             DraftClaimIntegrityService.class, DraftCompletenessService.class, DraftCalendarService.class,
             DraftForecastService.class, DraftDocumentChecklistService.class, DraftPlanService.class,
             DraftPlanQuestionService.class, SaleYearReader.class, LossesToCarryService.class, SaleAcrossYearsService.class,
-            DraftPlanChangesService.class);
+            DraftWhatIfAcrossYearsService.class, DraftPlanChangesService.class);
 
     @Test
     void t12_14_whenEverySentenceTheProductCanSayIsRead_noneJudgesAClaimsRisk() throws IOException {
