@@ -48,6 +48,8 @@ public enum TradeRefusalReason {
     HOLDING_NOT_REBUILT,
     /** Two rate cards, or two charge profiles of the stock, would both price the trade; an admin has to close one (W-904). */
     RATE_CARDS_OVERLAP,
+    /** A sale only tried would, if made, wait for the owner's answer before it is recorded, so what it would come to is not known (W-957). */
+    WAITS_FOR_ANSWER,
     /** Another reason, which only the sentence gives. */
     OTHER
 }

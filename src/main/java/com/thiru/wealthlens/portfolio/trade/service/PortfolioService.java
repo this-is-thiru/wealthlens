@@ -55,12 +55,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.web.multipart.MultipartFile;
@@ -118,6 +120,23 @@ public class PortfolioService {
             importFileReads.settle(assetRequest.getIdempotencyKey());
         }
         return answer;
+    }
+
+    /**
+     * A sale made as {@link #addTransactionV2} makes one, for {@link SaleTrial}, whose transaction is always undone (W-957).
+     *
+     * @return the id the sale was recorded under
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    String recordTriedSale(UserMail userMail, AssetRequest sale) {
+        // A key of its own, so a sale like one just made is tried rather than taken for the same submission sent twice
+        sale.setIdempotencyKey(UUID.randomUUID().toString());
+        if (HELD_FOR_ANSWER_MESSAGE.equals(enter(userMail, sale, IntakeRoute.TRIED, null, null))) {
+            throw TradeRefusal.of(TradeRefusalReason.WAITS_FOR_ANSWER, "This sale cannot be tried: made, it would first wait for your answer,"
+                    + " as a sale inside a buyback's dates does, or one that undoes another trade of the same day");
+        }
+        return transactionRepository.findByEmailAndIdempotencyKey(userMail.getEmail(), sale.getIdempotencyKey()).orElseThrow(() ->
+                new IllegalStateException("The tried sale of " + sale.getStockCode() + " was not recorded")).getId();
     }
 
     public record HeldTradeAttempt(String answer, boolean recorded, Optional<SaleShortfall> shortfall) {

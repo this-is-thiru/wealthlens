@@ -170,9 +170,9 @@ class CapitalGainsAdapterTest {
         // Given
         CapitalGainsSummary summary = new CapitalGainsSummary(EMAIL, "2025-2026", List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 0),
                 bucket(AssetType.EQUITY, SttEvidence.NOT_PAID, SttEvidence.PAID, 100)), AS_OF, "trade_outcomes:ref");
-        SoldStock tcs = new SoldStock("TCS", "TCS Ltd", 1);
+        SoldStock tcs = new SoldStock("TCS", "TCS Ltd", 1, "S2");
         when(capitalGainsSummaryService.salesFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER))
-                .thenReturn(new CapitalGainsSales(summary, List.of(new SoldStock("INFY", "INFY Ltd", 1), tcs)));
+                .thenReturn(new CapitalGainsSales(summary, List.of(new SoldStock("INFY", "INFY Ltd", 1, "S1"), tcs)));
 
         // When
         CapitalGainsAdapter.PortfolioSales sales = adapter.salesFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR);
