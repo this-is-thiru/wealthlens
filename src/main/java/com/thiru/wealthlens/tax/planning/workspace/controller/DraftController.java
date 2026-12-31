@@ -118,7 +118,7 @@ public class DraftController {
         return draftService.inputsAt(email, draftId, number);
     }
 
-    static ResponseEntity<DraftConflictException.DraftConflict> conflict(DraftConflictException.DraftConflict conflict) {
+    public static ResponseEntity<DraftConflictException.DraftConflict> conflict(DraftConflictException.DraftConflict conflict) {
         return ResponseEntity.status(HttpStatus.CONFLICT).eTag(tag(conflict.current())).body(conflict);
     }
 
@@ -130,10 +130,10 @@ public class DraftController {
         return "\"rev-" + view.revision() + "\"";
     }
 
-    static int revisionIn(String ifMatch) {
+    public static int revisionIn(String ifMatch) {
         Matcher match = ifMatch == null ? REVISION.matcher("") : REVISION.matcher(ifMatch);
         if (!match.matches()) {
-            throw DraftRefusal.of(DraftRefusal.Reason.REVISION_MISSING, "A save needs an If-Match header holding the revision it was made against");
+            throw DraftRefusal.of(DraftRefusal.Reason.REVISION_MISSING, "A change needs an If-Match header holding the revision it was made against");
         }
         return Integer.parseInt(match.group(1));
     }

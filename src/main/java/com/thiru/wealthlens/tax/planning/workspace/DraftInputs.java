@@ -39,6 +39,18 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
         employerYears = employerYears == null ? List.of() : List.copyOf(employerYears);
     }
 
+    /**
+     * What was filed and paid, as the engine reads it.
+     *
+     * @throws IllegalArgumentException where no due date is stated, a patch that removed {@code /filing} whole included
+     */
+    public FilingFacts filingFacts() {
+        if (filing == null) {
+            throw ComputationRefusal.noLastDayToFile();
+        }
+        return filing.toFilingFacts();
+    }
+
     static DraftInputs blank() {
         return new DraftInputs(EnteredFacts.none(), new Filing(null, null, List.of(), null, List.of(), Map.of(), null, null, null), LedgerSnapshot.empty(),
                 ThirdParties.NONE, EvidenceHeld.NONE, Onboarding.NONE, List.of());

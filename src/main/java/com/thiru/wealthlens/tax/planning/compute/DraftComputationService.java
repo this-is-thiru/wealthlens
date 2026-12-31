@@ -17,6 +17,7 @@ import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.planning.assemble.EngineInputsAssembler;
 import com.thiru.wealthlens.tax.planning.protection.ReadSubject;
 import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
+import com.thiru.wealthlens.tax.planning.workspace.DraftConflictException;
 import com.thiru.wealthlens.tax.planning.workspace.DraftInputs;
 import com.thiru.wealthlens.tax.planning.workspace.DraftRefusal;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
@@ -42,6 +43,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Computes a draft and keeps what was shown, by receipt (W-104, W-107, W-109; D-442). */
@@ -70,6 +72,12 @@ public class DraftComputationService {
             "Income not yet entered is outside the band: it would raise the tax above it",
             "The band narrows as steps are answered in order; entering income while pay structure, rent or investments are"
                     + " still open can widen it");
+
+    /** Stated beside {@link #NOT_INCLUDED} with a change that is only tried (W-939). */
+    static final List<String> WHAT_IF_NOT_INCLUDED = List.of(
+            "The tax your employer deducts stays as entered; a change in pay would change it",
+            "Interest for paying tax late and fees for filing late are left out; more tax with no more deducted can add interest",
+            "Shares and funds stay as recorded in the portfolio; a sale cannot be tried here");
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -166,6 +174,44 @@ public class DraftComputationService {
         boolean coarse = !owned.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
         return new DraftRegimeComparison(comparison.chosen(), comparison.mode(), comparison.priced(), comparison.standings(), coarse,
                 coarse ? Optional.of(coarseSentence(year)) : Optional.empty());
+    }
+
+    /**
+     * The draft's tax before and after {@code patch}, on each side under the regime it stands on and the one that costs least (W-939);
+     * the draft is unchanged and nothing is stored.
+     *
+     * @param expectedRevision the revision the change was made against
+     * @param patch the change, as a save of the draft takes it
+     * @throws DraftConflictException if the draft has moved on from that revision
+     * @throws IllegalArgumentException if the draft is not this account's, a save would refuse the patch, or either side is not ready to
+     *     compute
+     */
+    @Transactional(readOnly = true)
+    public DraftWhatIf whatIf(String email, String draftId, int expectedRevision, JsonNode patch) {
+        DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
+        DraftService.OwnedDraft changed = draftService.ownedDraftAfter(email, draftId, expectedRevision, patch);
+        TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
+        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned, taxLaw.defaultRegime(year), LocalDate.now(clock));
+        DraftWhatIf.Side before = side(assembled);
+        DraftWhatIf.Side after = side(assembled.with(changed.inputs()));
+        boolean coarse = !changed.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
+        return new DraftWhatIf(expectedRevision, before, after, DraftWhatIf.Change.between(before, after), coarse,
+                coarse ? Optional.of(coarseSentence(year)) : Optional.empty(),
+                Stream.concat(WHAT_IF_NOT_INCLUDED.stream(), NOT_INCLUDED.stream()).toList());
+    }
+
+    private DraftWhatIf.Side side(EngineInputsAssembler.Assembled assembled) {
+        RegimeComparison comparison = taxCalculator.compareRegimes(assembled.inputs());
+        DraftWhatIf.RegimeFigures asItStands = figures(assembler.asItStands(assembled).inputs());
+        DraftWhatIf.RegimeFigures cheapest = asItStands.regime().equals(comparison.chosen()) ? asItStands
+                : figures(assembled.inputs().under(new RegimeCode(comparison.chosen())));
+        return new DraftWhatIf.Side(asItStands, cheapest, comparison.priced());
+    }
+
+    private DraftWhatIf.RegimeFigures figures(EngineInputs inputs) {
+        ComputedTax.Figures figures = taxCalculator.compute(inputs).figures();
+        String regime = inputs.regime().value();
+        return new DraftWhatIf.RegimeFigures(regime, taxLaw.regimeName(inputs.taxYear(), regime), figures.totalIncome(), figures.bill());
     }
 
     /**
