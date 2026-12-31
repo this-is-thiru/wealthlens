@@ -176,6 +176,19 @@ class DraftInputsMapperTest {
     }
 
     @Test
+    void read_whenStoredBeforeIncomeOfOthers_opensWithAnEmptyList() {
+        // Given
+        ObjectNode stored = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) stored.get("entered")).remove("incomeOfOthers");
+
+        // When
+        DraftInputs opened = DraftInputsMapper.read(DraftInputsMapper.text(stored));
+
+        // Then
+        assertThat(opened.entered().incomeOfOthers()).isEmpty();
+    }
+
+    @Test
     void read_whenADraftWasStoredBeforeDerivatives_holdsNoneAndTakesAResultAndALoss() {
         // Given
         ObjectNode stored = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());

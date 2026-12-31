@@ -15,8 +15,8 @@ sha256 `f01136356e61b253…`); the Income-tax Act, 1961 on thc.nic.in (`Income T
 | Which parent: the one whose income before it is greater; if the marriage does not subsist, the one who maintains the child | s.99(5)(b), p.145 | s.64(1A) Explanation, p.314 |
 | Once included in one parent's or spouse's income it stays there in later years, unless the Assessing Officer is satisfied otherwise | s.99(5)(a)(ii), (b), p.145 | s.64(1) Explanation 1, (1A) Explanation, pp.313 – 314 |
 | “Income” includes loss | s.99(5)(d), p.145 | s.64(2) Explanation 2, pp.314 – 315 |
-| ₹1,500 for each minor child is left out | Schedule III Table Sl. 17, p.507 | s.10(32) – not found in the copy's text; to be read before use |
-| The new regime does not allow that ₹1,500 | s.202(2)(a)(i), p.227 | s.115BAC(2)(i) – to be read before use |
+| ₹1,500 for each minor child is left out | Schedule III Table Sl. 17, p.507 | s.10(32), p.105 |
+| The new regime does not allow that ₹1,500 | s.202(2)(a)(i), p.227 | s.115BAC(2)(i) as substituted by the Finance Act, 2023 s.52 (Gazette 2023/244830, pp.33 – 34), naming clause (32) |
 | A house given to the spouse, or to a minor child other than a married daughter: the giver is its owner | s.25(a), p.48 | s.27(i), cited by s.64(1)(iv) |
 | Property put into a Hindu undivided family | s.99(3), (4), p.144 | s.64(2), p.314 |
 

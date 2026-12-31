@@ -134,7 +134,7 @@ public final class Fixtures {
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(),
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         return inputs(entered, bornOn(LocalDate.of(1990, 6, 15)), noGains());
     }
 
@@ -150,7 +150,7 @@ public final class Fixtures {
                 List.of(), List.of(), List.of(), List.of(), List.of(), contributions, history, List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(),
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         return inputs(entered, bornOn(LocalDate.of(1990, 6, 15)), noGains());
     }
 
@@ -185,7 +185,7 @@ public final class Fixtures {
                 e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), e.houseProperties(),
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
                 e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(),
-                e.additionalSalaryShares(), e.lumpSumReceipts(), e.houseReinvestmentChargeBacks(), e.providentFundPayouts(), List.of(results));
+                e.additionalSalaryShares(), e.lumpSumReceipts(), e.houseReinvestmentChargeBacks(), e.providentFundPayouts(), List.of(results), e.incomeOfOthers());
     }
 
     private static OtherSourceItem interest(OtherSourceKind kind, String rupees) {
@@ -212,6 +212,6 @@ public final class Fixtures {
                 List.of(), List.of(), employerContributions, Optional.empty(), List.of(), List.of(), List.of(),
                 healthPayments, List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), otherSourceItems, List.of(), List.of(), List.of(), List.of(), List.of(),
-                Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 }

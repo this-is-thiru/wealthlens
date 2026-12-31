@@ -146,7 +146,7 @@ final class DraftInputsMapper {
     private static JsonNode withPartsAddedSince(JsonNode stored) {
         if (stored.get("entered") instanceof ObjectNode entered) {
             for (String list : List.of("additionalSalaryShares", "lumpSumReceipts", "houseReinvestmentChargeBacks",
-                    "providentFundPayouts", "derivativeResults")) {
+                    "providentFundPayouts", "derivativeResults", "incomeOfOthers")) {
                 if (!entered.has(list)) {
                     entered.putArray(list);
                 }

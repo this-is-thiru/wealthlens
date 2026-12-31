@@ -3,6 +3,7 @@ package com.thiru.wealthlens.tax.engine.node;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.input.FilingFacts;
+import com.thiru.wealthlens.tax.engine.input.IncomeOfAnother;
 import com.thiru.wealthlens.tax.engine.input.OtherSourceItem;
 import com.thiru.wealthlens.tax.engine.input.OtherSourceKind;
 import com.thiru.wealthlens.tax.engine.pipeline.IncomeProjection;
@@ -103,7 +104,7 @@ final class DefermentRelief {
 
     /** Whether a dividend the relief would reach was entered without the date it was received. */
     boolean hasUndatedDividend() {
-        return relieved.contains(RelievedIncome.DIVIDEND) && ctx.inputs().entered().otherSourceItems().stream()
+        return relieved.contains(RelievedIncome.DIVIDEND) && TaxDeductedIncome.asEntered(ctx).stream()
                 .anyMatch(item -> DIVIDENDS.contains(item.kind()) && item.receivedOn().isEmpty());
     }
 
@@ -121,12 +122,17 @@ final class DefermentRelief {
         List<OtherSourceItem> items = relieved.contains(RelievedIncome.DIVIDEND)
                 ? inputs.entered().otherSourceItems().stream().filter(item -> !arisesAfter(item, date)).toList()
                 : inputs.entered().otherSourceItems();
-        if (projection.equals(IncomeProjection.ALL) && items.size() == inputs.entered().otherSourceItems().size()) {
+        List<IncomeOfAnother> others = inputs.entered().incomeOfOthers();
+        if (relieved.contains(RelievedIncome.DIVIDEND)) {
+            others = others.stream().filter(entry -> !arisesAfter(entry.item(), date)).toList();
+        }
+        if (projection.equals(IncomeProjection.ALL) && items.size() == inputs.entered().otherSourceItems().size()
+                && others.size() == inputs.entered().incomeOfOthers().size()) {
             return Optional.empty();
         }
         EngineInputs without = new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(),
-                inputs.entered().withOtherSourceItems(items), inputs.assessee(), inputs.family(), inputs.ledgers(),
-                inputs.elections(), gains, filing);
+                inputs.entered().withOtherSourceItems(items).withIncomeOfOthers(others), inputs.assessee(),
+                inputs.family(), inputs.ledgers(), inputs.elections(), gains, filing);
         return Optional.of(new WithoutIncome(without, projection));
     }
 

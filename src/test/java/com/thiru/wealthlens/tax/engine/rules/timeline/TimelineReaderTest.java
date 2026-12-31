@@ -275,6 +275,7 @@ class TimelineReaderTest {
             new RuleId("OS-BUYBACK-DIVIDEND"),
             new RuleId("OS-DIVIDEND-INTEREST"),
             new RuleId("OS-BANKER-COMMISSION"),
+            new RuleId("OS-MINOR-CHILD-EXEMPT"),
             new RuleId("OS-OTHER-EXPENDITURE"),
             new RuleId("OS-COMPENSATION-INTEREST"),
             new RuleId("OS-COMPENSATION-INTEREST-INCOME"),

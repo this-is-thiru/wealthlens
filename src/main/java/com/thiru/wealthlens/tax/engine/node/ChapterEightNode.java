@@ -75,7 +75,7 @@ public final class ChapterEightNode implements ComputationNode {
 
     @Override
     public Set<NodeId> requires() {
-        return Set.of(NodeIds.GTI, NodeIds.SETOFF, NodeIds.INPUTS_COMPONENTS, NodeIds.SALARY_BASE);
+        return Set.of(NodeIds.GTI, NodeIds.SETOFF, NodeIds.OTHERSOURCES_INCOME, NodeIds.INPUTS_COMPONENTS, NodeIds.SALARY_BASE);
     }
 
     @Override
