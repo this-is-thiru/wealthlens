@@ -1,9 +1,11 @@
 package com.thiru.wealthlens.tax.planning.workspace;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.thiru.wealthlens.shared.exception.ExplainedRefusalException;
 import com.thiru.wealthlens.tax.engine.input.Declaration;
+import com.thiru.wealthlens.tax.engine.input.EnteredFacts;
 import com.thiru.wealthlens.tax.engine.input.FairMarketValueBasis;
 import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
 import com.thiru.wealthlens.tax.engine.rules.id.DeclarationCode;
@@ -13,10 +15,13 @@ import com.thiru.wealthlens.tax.planning.workspace.DraftEntryRefusal.Reason;
 import java.util.List;
 import java.util.stream.Collectors;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.KeyDeserializer;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ValueSerializer;
 import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.json.JsonMapper;
@@ -60,6 +65,18 @@ final class DraftInputsMapper {
                     }))
             .build();
 
+    /** Writes the engine's facts as the text {@link #MAPPER} reads: a record's own parts, never what it works out from them. */
+    private static final JsonMapper FACTS = MAPPER.rebuild()
+            .changeDefaultVisibility(checker -> checker.withFieldVisibility(JsonAutoDetect.Visibility.ANY)
+                    .withGetterVisibility(JsonAutoDetect.Visibility.NONE).withIsGetterVisibility(JsonAutoDetect.Visibility.NONE))
+            .addModule(new SimpleModule("facts").addKeySerializer(ComponentCode.class, new ValueSerializer<>() {
+                @Override
+                public void serialize(ComponentCode code, JsonGenerator generator, SerializationContext context) {
+                    generator.writeName(code.value());
+                }
+            }))
+            .build();
+
     private DraftInputsMapper() {
     }
 
@@ -85,6 +102,13 @@ final class DraftInputsMapper {
 
     static JsonNode tree(String json) {
         return DraftEntryIds.named(withPartsAddedSince(MAPPER.readTree(json)));
+    }
+
+    /** A document holding {@code entered} alone, its entries named by {@code ids} (W-966). */
+    static JsonNode tree(EnteredFacts entered, DraftEntryIds.EntryIds ids) {
+        DraftInputs blank = DraftInputs.blank();
+        return DraftEntryIds.named(FACTS.valueToTree(new DraftInputs(entered, blank.filing(), blank.brought(), blank.thirdParties(),
+                blank.evidence(), blank.onboarding(), blank.employerYears())), ids);
     }
 
     static String text(JsonNode tree) {

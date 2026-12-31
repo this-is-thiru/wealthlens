@@ -40,6 +40,8 @@ import com.thiru.wealthlens.tax.planning.compute.DraftPlanService;
 import com.thiru.wealthlens.tax.planning.compute.DraftReconciliation;
 import com.thiru.wealthlens.tax.planning.compute.DraftReconciliationService;
 import com.thiru.wealthlens.tax.planning.compute.DraftRegimeComparison;
+import com.thiru.wealthlens.tax.planning.compute.DraftWhatIfAcrossYearsRequest;
+import com.thiru.wealthlens.tax.planning.compute.DraftWhatIfAcrossYearsService;
 import com.thiru.wealthlens.tax.planning.compute.EmployerEstimate;
 import com.thiru.wealthlens.tax.planning.compute.EmployerEstimateService;
 import com.thiru.wealthlens.tax.planning.compute.FirstFigurePreview;
@@ -107,6 +109,7 @@ public class DraftComputationController {
     private final UnitsBeforeTaxService unitsBeforeTaxService;
     private final LossSalesService lossSalesService;
     private final SaleAcrossYearsService saleAcrossYearsService;
+    private final DraftWhatIfAcrossYearsService whatIfAcrossYearsService;
     private final LossesToCarryService lossesToCarryService;
     private final DraftPlanService planService;
     private final DraftPlanQuestionService planQuestionService;
@@ -163,6 +166,18 @@ public class DraftComputationController {
     @PostMapping("/drafts/{draftId}/loss-sales")
     public LossSales lossSales(@CallerEmail String email, @PathVariable String draftId, @Valid @RequestBody LossSalesRequest request) {
         return lossSalesService.lossSales(email, draftId, request);
+    }
+
+    /** A change tried on this year and the next, over the tax of both, with nothing saved (W-966). */
+    @PostMapping("/drafts/{draftId}/what-if-across-years")
+    public ResponseEntity<?> whatIfAcrossYears(@CallerEmail String email, @PathVariable String draftId,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody DraftWhatIfAcrossYearsRequest request) {
+        try {
+            return ResponseEntity.ok(whatIfAcrossYearsService.whatIf(email, draftId, DraftController.revisionIn(ifMatch), request));
+        } catch (DraftConflictException e) {
+            return DraftController.conflict(e.conflict());
+        }
     }
 
     /** One sale made this year or next, over the tax of both, with nothing sold (W-965). */

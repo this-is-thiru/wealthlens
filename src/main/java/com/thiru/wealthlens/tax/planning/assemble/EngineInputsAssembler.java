@@ -183,6 +183,12 @@ public class EngineInputsAssembler {
             return new Assembled(changed, draft, capitalGainsIncluded);
         }
 
+        /** The same draft, person and year with these entries in place of its own (W-966). */
+        public Assembled with(EnteredFacts entered) {
+            return new Assembled(new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), entered, inputs.assessee(),
+                    inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(), inputs.filing()), draft, capitalGainsIncluded);
+        }
+
         /** The same draft, person and day with these capital gains in place of the ones read (W-959). */
         public Assembled with(CapitalGainsInput gains) {
             return new Assembled(new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),

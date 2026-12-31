@@ -184,6 +184,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | W-959 to W-962 — units to sell before the tax goes up, loss sales, a sale's lots read once and named oldest first | A | none | nothing |
 | W-942, W-943 — the one missing fact that could change a plan most, and what a plan took as none | B | none | nothing |
 | W-963 to W-965 — next year on this year's rules as a guess, losses carried forward, a sale this year or next | A | none | nothing |
+| W-966 — a change tried on this year and the next | A | none | nothing |
 | W-940, W-941 — every step still open on a draft's year, and the set that works best together | B | none | nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
