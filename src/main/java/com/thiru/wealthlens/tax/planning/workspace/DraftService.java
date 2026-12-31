@@ -266,6 +266,44 @@ public class DraftService {
         if (draft.getCurrentRevision() != expectedRevision) {
             throw stale(draft, expectedRevision, patch);
         }
+        JsonNode inputs = changed(draft, patch).tree();
+        boolean reopened = draft.getStatus() == DraftStatus.READY;
+        DraftRevision revision = revision(draft, expectedRevision + 1, email, reopened);
+        String fullState = DraftInputsMapper.text(inputs);
+        revision.setFullStateJson(fullState);
+        revision.setChangeSetJson(DraftInputsMapper.text(patch));
+        imported.ifPresent(revision::setImportedFrom);
+        revisionRepository.save(revision);
+        draft.setInputsJson(fullState);
+        draft.setCurrentRevision(expectedRevision + 1);
+        draft.setStatus(DraftStatus.DRAFT);
+        return view(draftRepository.save(draft));
+    }
+
+    /**
+     * The draft as it would read after {@code patch}, with nothing stored (W-939): checked as a save checks it, so a change that can
+     * be tried can be saved. A draft that can no longer be edited can still be tried on.
+     *
+     * @param expectedRevision the revision the patch was made against, since a patch names a list's entries by position
+     * @throws DraftConflictException if that revision is not current, carrying the draft as it stands
+     * @throws BadRequestException if the draft is not this account's, or a save would refuse the patch
+     */
+    @Transactional(readOnly = true)
+    public OwnedDraft ownedDraftAfter(String email, String draftId, int expectedRevision, JsonNode patch) {
+        FilingDraft draft = owned(email, draftId);
+        if (draft.getCurrentRevision() != expectedRevision) {
+            throw stale(draft, expectedRevision, patch);
+        }
+        ChangedInputs changed = changed(draft, patch);
+        return new OwnedDraft(draft, changed.bound(), DraftEntryIds.idsOf(changed.tree()));
+    }
+
+    /** A draft's document after a patch, as text would store it and as the engine reads it. */
+    private record ChangedInputs(JsonNode tree, DraftInputs bound) {
+    }
+
+    /** The draft's document with {@code patch} applied, refused unless every entry fits; the draft itself is untouched. */
+    private ChangedInputs changed(FilingDraft draft, JsonNode patch) {
         List<String> family = familyOf(draft);
         JsonNode inputs = JsonPatchApplier.apply(DraftInputsMapper.tree(draft.getInputsJson(), family), patch);
         FamilyLinks.requireNamed(inputs, Set.copyOf(family), draft.getProfileId());
@@ -282,17 +320,7 @@ public class DraftService {
                 Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::declarations).orElse(Map.of()));
         Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::revisedReturn)
                 .ifPresent(revised -> requireOffered(draft, revised.firstReturnRegime().value()));
-        boolean reopened = draft.getStatus() == DraftStatus.READY;
-        DraftRevision revision = revision(draft, expectedRevision + 1, email, reopened);
-        String fullState = DraftInputsMapper.text(inputs);
-        revision.setFullStateJson(fullState);
-        revision.setChangeSetJson(DraftInputsMapper.text(patch));
-        imported.ifPresent(revision::setImportedFrom);
-        revisionRepository.save(revision);
-        draft.setInputsJson(fullState);
-        draft.setCurrentRevision(expectedRevision + 1);
-        draft.setStatus(DraftStatus.DRAFT);
-        return view(draftRepository.save(draft));
+        return new ChangedInputs(inputs, bound);
     }
 
     /** Only ids this patch adds are checked: one named earlier may since have been deleted by retention (W-239a C2a). */

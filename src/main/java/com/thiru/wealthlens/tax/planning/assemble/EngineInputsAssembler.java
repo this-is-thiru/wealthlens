@@ -24,6 +24,7 @@ import com.thiru.wealthlens.tax.planning.profile.FamilyMember;
 import com.thiru.wealthlens.tax.planning.profile.FamilyMemberRepository;
 import com.thiru.wealthlens.tax.planning.profile.TaxProfileService;
 import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfile;
+import com.thiru.wealthlens.tax.planning.workspace.DraftInputs;
 import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.FilingDraft;
 import com.thiru.wealthlens.tax.planning.workspace.RegimeElectionHistory;
@@ -83,7 +84,7 @@ public class EngineInputsAssembler {
                 .orElseGet(() -> CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "not-the-portfolio-holder"));
         EngineInputs inputs = new EngineInputs(year, regime, TemporalContext.forTaxYear(year, asOf), owned.inputs().entered(),
                 assessee(profile), family(profile), owned.inputs().brought(), elections(profile, year), gains,
-                owned.inputs().filing().toFilingFacts());
+                owned.inputs().filingFacts());
         return new Assembled(inputs, draft, holder.isPresent());
     }
 
@@ -99,9 +100,14 @@ public class EngineInputsAssembler {
         if (election != null && !election.isBlank()) {
             return assemble(email, owned, new RegimeCode(election), asOf);
         }
-        Assembled underDefault = assemble(email, owned, taxLaw.defaultRegime(TaxYearId.of(owned.draft().getTaxYearStart())), asOf);
-        EngineInputs inputs = underDefault.inputs();
-        return new Assembled(inputs.under(taxLaw.standingRegime(inputs)), underDefault.draft(), underDefault.capitalGainsIncluded());
+        return asItStands(assemble(email, owned, taxLaw.defaultRegime(TaxYearId.of(owned.draft().getTaxYearStart())), asOf));
+    }
+
+    /** Inputs already read, under the regime {@link #assembleAsItStands} would compute them under (W-939). */
+    public Assembled asItStands(Assembled assembled) {
+        String election = assembled.draft().getRegimeElection();
+        return assembled.under(election != null && !election.isBlank() ? new RegimeCode(election)
+                : taxLaw.standingRegime(assembled.inputs()));
     }
 
     /**
@@ -163,6 +169,13 @@ public class EngineInputsAssembler {
         /** The same read of the draft, computed under {@code regime}. */
         public Assembled under(RegimeCode regime) {
             return new Assembled(inputs.under(regime), draft, capitalGainsIncluded);
+        }
+
+        /** The same person, trades and day with the draft's own entries {@code changed}, so the trades are read once (W-939). */
+        public Assembled with(DraftInputs changed) {
+            return new Assembled(new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), changed.entered(), inputs.assessee(),
+                    inputs.family(), changed.brought(), inputs.elections(), inputs.capitalGains(), changed.filingFacts()), draft,
+                    capitalGainsIncluded);
         }
     }
 

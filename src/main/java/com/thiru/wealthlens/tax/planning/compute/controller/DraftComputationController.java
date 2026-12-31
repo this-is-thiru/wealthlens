@@ -43,6 +43,8 @@ import com.thiru.wealthlens.tax.planning.compute.FirstFigurePreviewRequest;
 import com.thiru.wealthlens.tax.planning.compute.ItrFormRequest;
 import com.thiru.wealthlens.tax.planning.compute.TdsProjection;
 import com.thiru.wealthlens.tax.planning.compute.TdsProjectionService;
+import com.thiru.wealthlens.tax.planning.workspace.DraftConflictException;
+import com.thiru.wealthlens.tax.planning.workspace.controller.DraftController;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -56,8 +58,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 /** Computing a draft (TS T8). */
 @RequiredArgsConstructor
@@ -104,6 +108,17 @@ public class DraftComputationController {
     @PostMapping("/drafts/{draftId}/compare-regimes")
     public DraftRegimeComparison compare(@CallerEmail String email, @PathVariable String draftId) {
         return service.compare(email, draftId);
+    }
+
+    /** The tax before and after a change, sent as {@code PATCH /drafts/{draftId}} takes it, with nothing saved (W-939). */
+    @PostMapping("/drafts/{draftId}/what-if")
+    public ResponseEntity<?> whatIf(@CallerEmail String email, @PathVariable String draftId,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch, @Valid @RequestBody JsonNode patch) {
+        try {
+            return ResponseEntity.ok(service.whatIf(email, draftId, DraftController.revisionIn(ifMatch), patch));
+        } catch (DraftConflictException e) {
+            return DraftController.conflict(e.conflict());
+        }
     }
 
     @PostMapping("/drafts/{draftId}/compare-elections")
