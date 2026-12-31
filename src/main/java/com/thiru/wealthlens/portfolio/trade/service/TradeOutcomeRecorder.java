@@ -23,9 +23,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
+import org.springframework.util.function.SingletonSupplier;
 
 /**
  * Writes the itemised capital-gains rows for a sell — one per matched buy lot — so a sale has an itemised record to
@@ -68,26 +72,19 @@ public class TradeOutcomeRecorder {
      */
     public List<TradeOutcomeContext> record(UserMail userMail, AssetRequest sell, String sellTransactionId,
                                             List<MatchedLot> lots, Optional<ChargeComputation> sellComputation) {
+        LotRecords lotRecords = new LotRecords(userMail.getEmail(), lots.stream().map(MatchedLot::asset).toList());
         List<TradeOutcomeContext> rows = SaleApportionment.rows(userMail.getEmail(), sell, sellTransactionId, lots,
-                sellComputation, lotFacts(userMail));
+                sellComputation, lotRecords);
         if (rows.isEmpty()) {
             log.warn("The sale {} matched no quantity; no trade outcome recorded", sellTransactionId);
             return rows;
         }
         rows.forEach(row -> {
             lots.stream().map(MatchedLot::asset).filter(lot -> Objects.equals(lot.getId(), row.getSourceBuyLotId()))
-                    .findFirst().flatMap(lot -> movementOf(userMail, lot)).ifPresent(movement -> applyMovement(row, movement));
+                    .findFirst().flatMap(lotRecords::movementOf).ifPresent(movement -> applyMovement(row, movement));
             tradeOutcomeService.saveTradeOutcome(userMail, row);
         });
         return rows;
-    }
-
-    private Optional<SecurityMovementEntity> movementOf(UserMail userMail, AssetEntity lot) {
-        if (lot.getCorporateActionType() != null) {
-            return Optional.empty();
-        }
-        return lot.getBuyTransactionIds().stream().findFirst().flatMap(securityMovementRepository::findById)
-                .filter(movement -> userMail.getEmail().equals(movement.getEmail()) && !movement.isVoided());
     }
 
     private static void applyMovement(TradeOutcomeContext row, SecurityMovementEntity movement) {
@@ -138,69 +135,91 @@ public class TradeOutcomeRecorder {
         row.setHoldingPeriodDays(ChronoUnit.DAYS.between(row.getBuyDate(), row.getSellDate()));
     }
 
-    /** A lot's past as the stores hold it: the buy's charge row, the rows of its earlier sales, its buy transaction. */
-    private SaleApportionment.LotFacts lotFacts(UserMail userMail) {
-        return new SaleApportionment.LotFacts() {
-            @Override
-            public Map<String, Double> buyBreakup(AssetEntity lot) {
-                return buyBreakupFor(userMail, lot);
-            }
-
-            @Override
-            public Map<String, Double> buyChargesTaken(AssetEntity lot) {
-                return tradeOutcomeService.buyChargesTakenFrom(userMail, lot.getId());
-            }
-
-            @Override
-            public double originalBuyPrice(AssetEntity lot) {
-                return originalBuyPriceOf(userMail, lot);
-            }
-        };
-    }
-
-    /**
-     * The buy price as it was actually transacted, before any corporate-action adjustment.
-     *
-     * <p>{@code AssetEntity.price} is the <em>current</em> price of the lot, which a bonus or split
-     * rewrites. Recording both means a row can still show what was paid; recording only the
-     * adjusted figure — which is what happened until now, both fields being assigned the same
-     * value — loses that permanently once the lot is consumed.
-     */
-    private double originalBuyPriceOf(UserMail userMail, AssetEntity asset) {
-        return asset.getBuyTransactionIds().stream()
-                .findFirst()
-                .flatMap(transactionRepository::findById)
-                .map(TransactionEntity::getPrice)
-                .or(() -> movementOf(userMail, asset).flatMap(SecurityMovementEntity::statedUnitCost))
-                .orElseGet(() -> {
-                    log.debug("No source buy or movement for lot {}; recording the adjusted price as"
-                            + " the original", asset.getId());
-                    return asset.getPrice();
-                });
-    }
-
     /**
      * Splits a parent lot's remaining buy charges and per-code breakdown into a demerged child lot, reading the lot's past from the
      * stores ({@link LotChargeAllocator#splitForDemerger}).
      */
     public void splitBuyChargesForDemerger(AssetEntity parent, AssetEntity child, double secondaryPricePercentage) {
-        LotChargeAllocator.splitForDemerger(parent, child, secondaryPricePercentage, lotFacts(UserMail.from(parent.getEmail())));
+        LotChargeAllocator.splitForDemerger(parent, child, secondaryPricePercentage, new LotRecords(parent.getEmail(), List.of(parent)));
     }
 
     /**
-     * What the engine recorded against the buy, by code.
-     *
-     * <p>A demerged lot (or its reduced parent) carries its own apportioned breakdown on the lot (W-474); every other
-     * lot reads {@code user_charges} from its first buy transaction. Empty when the buy predates the engine.
+     * What the stores hold of some lots' past: each buy's charge row, the rows of earlier sales, the buy transactions and the
+     * movements that brought lots in. Each kind is read once for all the lots, when first asked for: a sale over 30 lots read each
+     * lot's by itself, and a demerger asks for charges only (W-961).
      */
-    private Map<String, Double> buyBreakupFor(UserMail userMail, AssetEntity asset) {
-        if (asset.getBuyChargeBreakup() != null && !asset.getBuyChargeBreakup().isEmpty()) {
-            return asset.getBuyChargeBreakup();
+    private final class LotRecords implements SaleApportionment.LotFacts {
+
+        private final SingletonSupplier<Map<String, UserChargeEntity>> buyCharges;
+        private final SingletonSupplier<Map<String, Map<String, Double>>> chargesTaken;
+        private final SingletonSupplier<Map<String, Double>> pricesPaid;
+        private final SingletonSupplier<Map<String, SecurityMovementEntity>> movements;
+
+        private LotRecords(String email, List<AssetEntity> lots) {
+            this.buyCharges = SingletonSupplier.of(() -> userChargeService.findForTransactions(email,
+                    sourceIds(lots.stream().filter(lot -> !carriesItsBreakup(lot)))));
+            this.chargesTaken = SingletonSupplier.of(() -> tradeOutcomeService.buyChargesTakenByLot(email,
+                    lots.stream().map(AssetEntity::getId).filter(Objects::nonNull).toList()));
+            this.pricesPaid = SingletonSupplier.of(() -> transactionRepository.findAllById(sourceIds(lots.stream())).stream()
+                    .collect(Collectors.toMap(TransactionEntity::getId, TransactionEntity::getPrice)));
+            this.movements = SingletonSupplier.of(() -> securityMovementRepository
+                    .findAllById(sourceIds(lots.stream().filter(lot -> lot.getCorporateActionType() == null))).stream()
+                    .filter(movement -> email.equals(movement.getEmail()) && !movement.isVoided())
+                    .collect(Collectors.toMap(SecurityMovementEntity::getId, Function.identity())));
         }
-        return asset.getBuyTransactionIds().stream()
-                .findFirst()
-                .flatMap(id -> userChargeService.findOptionalForTransaction(userMail.getEmail(), id))
-                .map(UserChargeEntity::getAmountByCode)
-                .orElseGet(Map::of);
+
+        /**
+         * What the engine recorded against the buy, by code.
+         *
+         * <p>A demerged lot (or its reduced parent) carries its own apportioned breakdown on the lot (W-474); every other
+         * lot reads {@code user_charges} from its first buy transaction. Empty when the buy predates the engine.
+         */
+        @Override
+        public Map<String, Double> buyBreakup(AssetEntity lot) {
+            if (carriesItsBreakup(lot)) {
+                return lot.getBuyChargeBreakup();
+            }
+            return sourceId(lot).map(buyCharges.obtain()::get).map(UserChargeEntity::getAmountByCode).orElseGet(Map::of);
+        }
+
+        @Override
+        public Map<String, Double> buyChargesTaken(AssetEntity lot) {
+            return Optional.ofNullable(lot.getId()).map(chargesTaken.obtain()::get).orElseGet(Map::of);
+        }
+
+        /**
+         * The buy price as it was actually transacted, before any corporate-action adjustment.
+         *
+         * <p>{@code AssetEntity.price} is the <em>current</em> price of the lot, which a bonus or split
+         * rewrites. Recording both means a row can still show what was paid; recording only the
+         * adjusted figure — which is what happened until now, both fields being assigned the same
+         * value — loses that permanently once the lot is consumed.
+         */
+        @Override
+        public double originalBuyPrice(AssetEntity lot) {
+            return sourceId(lot).map(pricesPaid.obtain()::get)
+                    .or(() -> movementOf(lot).flatMap(SecurityMovementEntity::statedUnitCost))
+                    .orElseGet(() -> {
+                        log.debug("No source buy or movement for lot {}; recording the adjusted price as"
+                                + " the original", lot.getId());
+                        return lot.getPrice();
+                    });
+        }
+
+        private Optional<SecurityMovementEntity> movementOf(AssetEntity lot) {
+            return lot.getCorporateActionType() == null ? sourceId(lot).map(movements.obtain()::get) : Optional.empty();
+        }
+
+        private static boolean carriesItsBreakup(AssetEntity lot) {
+            return lot.getBuyChargeBreakup() != null && !lot.getBuyChargeBreakup().isEmpty();
+        }
+
+        private static Optional<String> sourceId(AssetEntity lot) {
+            return lot.getBuyTransactionIds().stream().findFirst();
+        }
+
+        private static List<String> sourceIds(Stream<AssetEntity> lots) {
+            return lots.map(LotRecords::sourceId).flatMap(Optional::stream).distinct().toList();
+        }
     }
 }

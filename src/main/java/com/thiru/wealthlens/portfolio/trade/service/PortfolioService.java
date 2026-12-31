@@ -125,18 +125,29 @@ public class PortfolioService {
     /**
      * A sale made as {@link #addTransactionV2} makes one, for {@link SaleTrial}, whose transaction is always undone (W-957).
      *
-     * @return the id the sale was recorded under
+     * @param sale its quantity null for every unit that can be sold that day
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    String recordTriedSale(UserMail userMail, AssetRequest sale) {
+    RecordedTrial recordTriedSale(UserMail userMail, AssetRequest sale) {
+        applyDueActions(userMail, sale);
+        List<AssetEntity> lots = saleLots(userMail, sale, saleGaps(userMail, sale));
+        List<String> lotIds = lots.stream().map(AssetEntity::getId).toList();
+        if (sale.getQuantity() == null) {
+            sale.setQuantity(lots.stream().mapToDouble(AssetEntity::getQuantity).sum());
+        }
         // A key of its own, so a sale like one just made is tried rather than taken for the same submission sent twice
         sale.setIdempotencyKey(UUID.randomUUID().toString());
         if (HELD_FOR_ANSWER_MESSAGE.equals(enter(userMail, sale, IntakeRoute.TRIED, null, null))) {
             throw TradeRefusal.of(TradeRefusalReason.WAITS_FOR_ANSWER, "This sale cannot be tried: made, it would first wait for your answer,"
                     + " as a sale inside a buyback's dates does, or one that undoes another trade of the same day");
         }
-        return transactionRepository.findByEmailAndIdempotencyKey(userMail.getEmail(), sale.getIdempotencyKey()).orElseThrow(() ->
-                new IllegalStateException("The tried sale of " + sale.getStockCode() + " was not recorded")).getId();
+        String transactionId = transactionRepository.findByEmailAndIdempotencyKey(userMail.getEmail(), sale.getIdempotencyKey())
+                .orElseThrow(() -> new IllegalStateException("The tried sale of " + sale.getStockCode() + " was not recorded")).getId();
+        return new RecordedTrial(transactionId, lotIds);
+    }
+
+    /** A tried sale's own id, and the lots it could take in the order it takes them. */
+    record RecordedTrial(String transactionId, List<String> lotIds) {
     }
 
     public record HeldTradeAttempt(String answer, boolean recorded, Optional<SaleShortfall> shortfall) {

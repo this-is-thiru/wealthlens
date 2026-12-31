@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.TriedSale;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,25 +48,31 @@ public class SaleTrial {
      * which would be undone with it.
      */
     public <R> R whileSold(String email, TradeHolder holder, SaleToTry sale, Function<TriedSale, R> read) {
+        return whileAllSold(email, holder, List.of(sale), tried -> read.apply(tried.getFirst()));
+    }
+
+    /** {@link #whileSold} with several sales made one after the other, each answered in the order given (W-960). */
+    public <R> R whileAllSold(String email, TradeHolder holder, List<SaleToTry> sales, Function<List<TriedSale>, R> read) {
         R answer = tradeCollisionRetry.attempt(() -> new TransactionTemplate(transactionManager).execute(status -> {
             status.setRollbackOnly();
-            return read.apply(sell(UserMail.from(email), holder, sale));
+            Map<String, Optional<String>> fundSharesFrom = new HashMap<>();
+            return read.apply(sales.stream().map(sale -> sell(UserMail.from(email), holder, sale, fundSharesFrom)).toList());
         }));
-        log.info("A sale of {} was tried; nothing of it was kept", sale.stockCode());
+        log.info("Sales of {} were tried; nothing of them was kept", sales.stream().map(SaleToTry::stockCode).toList());
         return answer;
     }
 
-    private TriedSale sell(UserMail userMail, TradeHolder holder, SaleToTry sale) {
+    private TriedSale sell(UserMail userMail, TradeHolder holder, SaleToTry sale, Map<String, Optional<String>> fundSharesFrom) {
         List<AssetEntity> lots = portfolioRepository.findByHolding(userMail.getEmail(), sale.stockCode(), sale.brokerName(), holder.accountHolderId());
         if (lots.isEmpty()) {
-            throw TradeRefusal.shortOfShares(new TradeRefusal.Shortage(0, sale.quantity(), Optional.empty(), Optional.empty()),
+            throw TradeRefusal.shortOfShares(new TradeRefusal.Shortage(0, sale.quantity().orElse(0.0), Optional.empty(), Optional.empty()),
                     "No " + sale.stockCode() + " is held with " + sale.brokerName() + ", so none can be sold");
         }
-        Optional<String> fundSharesFrom = estimateFundShares(sale);
-        String transactionId = portfolioService.recordTriedSale(userMail, requestOf(holder, sale, lots.getFirst()));
-        boolean priced = userChargeRepository.findByEmailAndTransactionId(userMail.getEmail(), transactionId)
+        Optional<String> estimatedFrom = fundSharesFrom.computeIfAbsent(sale.stockCode(), _ -> estimateFundShares(sale));
+        PortfolioService.RecordedTrial made = portfolioService.recordTriedSale(userMail, requestOf(holder, sale, lots.getFirst()));
+        boolean priced = userChargeRepository.findByEmailAndTransactionId(userMail.getEmail(), made.transactionId())
                 .filter(charged -> !charged.getResolution().isUnresolved()).isPresent();
-        return new TriedSale(transactionId, priced, fundSharesFrom);
+        return new TriedSale(made.transactionId(), made.lotIds(), priced, estimatedFrom);
     }
 
     /**
@@ -97,7 +104,7 @@ public class SaleTrial {
         request.setBrokerName(sale.brokerName());
         request.setExchangeName(sale.exchangeName());
         request.setTransactionType(TransactionType.SELL);
-        request.setQuantity(sale.quantity());
+        request.setQuantity(sale.quantity().orElse(null));
         request.setPrice(sale.price());
         request.setTransactionDate(sale.soldOn());
         return request;

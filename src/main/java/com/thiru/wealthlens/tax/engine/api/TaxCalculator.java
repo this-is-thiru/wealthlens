@@ -243,10 +243,25 @@ public class TaxCalculator {
      * @throws IllegalArgumentException where the year ships neither way, or a sale is one no row covers
      */
     public List<ComputedTax.Bucket> gains(EngineInputs inputs) {
+        return buckets(capitalGains(inputs));
+    }
+
+    /**
+     * The year's capital loss, short-term and long-term together, that its own gains did not take, by the capital-gains step alone as
+     * {@link #gains} (W-960).
+     *
+     * @throws IllegalArgumentException as {@link #gains}
+     */
+    public Money capitalLossLeft(EngineInputs inputs) {
+        CapitalGainsHead head = capitalGains(inputs);
+        return head.shortTermLossLeft().plus(head.longTermLossLeft());
+    }
+
+    private CapitalGainsHead capitalGains(EngineInputs inputs) {
         RulePack pack = law.packForGains(inputs.taxYear());
         CapitalGainsNode node = new CapitalGainsNode();
         NodeContext context = NodeContext.forRun(pack, TaxLaw.regime(pack, inputs.regime()), inputs).forNode(node);
-        return buckets((CapitalGainsHead) node.evaluate(context).value());
+        return (CapitalGainsHead) node.evaluate(context).value();
     }
 
     /**
