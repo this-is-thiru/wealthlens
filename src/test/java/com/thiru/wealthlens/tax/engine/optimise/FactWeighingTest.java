@@ -71,7 +71,7 @@ class FactWeighingTest {
     void weighFacts_whenOnlyRentWouldMoveTheRegime_findsTheRentAlone() {
         // Given / When — no rent entered. Old: 23,50,000 → 5,17,500 → 5,38,200, and still 4,75,800 with 2,00,000 invested, so today's plan is
         // to do nothing, whatever was invested, spent on health cover or earned as 40,000 of interest
-        List<WeighedFact> facts = OPTIMISER.weighFacts(renting("0"), EVERYTHING, interest("40000"));
+        List<WeighedFact> facts = OPTIMISER.weighFacts(renting("0"), Set.of(), EVERYTHING, interest("40000"));
 
         // Then — 9,60,000 less a tenth of pay exempts all 8,00,000: old 15,50,000 → 2,77,500 → 2,88,600, and with 1,50,000 invested and
         // 50,000 of own pension 13,50,000 → 2,17,500 → 2,26,200. Doing nothing would cost 66,300 more
@@ -90,7 +90,7 @@ class FactWeighingTest {
     @Test
     void weighFacts_whenPaymentsMayAlreadyBeMade_countsTheMoneyPutAsideForNothing() {
         // Given / When — the rent entered, so today's plan is the old regime with 2,00,000 put aside
-        List<WeighedFact> facts = OPTIMISER.weighFacts(renting("960000"), EVERYTHING, List.of());
+        List<WeighedFact> facts = OPTIMISER.weighFacts(renting("960000"), Set.of(), EVERYTHING, List.of());
 
         // Then — 1,50,000 already invested leaves only the 50,000 to pay, and the other way about; the regime stays, so no tax is at stake.
         // Without money: 14,00,000 → 2,32,500 → 2,41,800, and 15,00,000 → 2,62,500 → 2,73,000. Health cover changes nothing to do
@@ -111,7 +111,7 @@ class FactWeighingTest {
                 plain.ledgers(), plain.elections(), plain.capitalGains(), plain.filing());
 
         // When
-        List<WeighedFact> facts = OPTIMISER.weighFacts(inputs, EVERYTHING, List.of());
+        List<WeighedFact> facts = OPTIMISER.weighFacts(inputs, Set.of(), EVERYTHING, List.of());
 
         // Then
         assertThat(facts).extracting(WeighedFact::rule).containsExactly("DED-NPS-OWN", "DED-SCHEDULE-XV");
@@ -125,7 +125,7 @@ class FactWeighingTest {
         EngineInputs inputs = renting("955000");
 
         // When — 75,000 of interest: taxed at 25 % in the new regime, up to 24,00,000, and at 30 % in the old
-        List<WeighedFact> facts = OPTIMISER.weighFacts(inputs, EnumSet.of(RoomFamily.DEDUCTIONS), interest("75000"));
+        List<WeighedFact> facts = OPTIMISER.weighFacts(inputs, Set.of(), EnumSet.of(RoomFamily.DEDUCTIONS), interest("75000"));
 
         // Then — new 3,00,000 → 3,12,000, old 3,01,500 → 3,13,560: 1,560 at stake, ranked before 1,50,000 put aside for nothing
         assertThat(facts).extracting(WeighedFact::rule).containsExactly("OS-INTEREST", "DED-SCHEDULE-XV", "DED-NPS-OWN");
@@ -139,7 +139,7 @@ class FactWeighingTest {
     @Test
     void weighFacts_whenTheYearIsOver_weighsWhatWasPaidWithNothingLeftToPutAside() {
         // Given / When — the day after the year ended: rent paid can still be entered, and nothing can be invested
-        List<WeighedFact> facts = OPTIMISER.weighFacts(renting("0", LocalDate.of(2027, 4, 1)), EVERYTHING, List.of());
+        List<WeighedFact> facts = OPTIMISER.weighFacts(renting("0", LocalDate.of(2027, 4, 1)), Set.of(), EVERYTHING, List.of());
 
         // Then
         assertThat(facts).singleElement().satisfies(fact -> {
@@ -152,6 +152,6 @@ class FactWeighingTest {
     @Test
     void weighFacts_whenEverythingIsSettled_weighsNothing() {
         // When / Then
-        assertThat(OPTIMISER.weighFacts(renting("0"), EnumSet.noneOf(RoomFamily.class), List.of())).isEmpty();
+        assertThat(OPTIMISER.weighFacts(renting("0"), Set.of(), EnumSet.noneOf(RoomFamily.class), List.of())).isEmpty();
     }
 }

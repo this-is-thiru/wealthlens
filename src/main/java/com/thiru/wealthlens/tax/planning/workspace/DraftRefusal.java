@@ -45,7 +45,13 @@ public record DraftRefusal(Reason reason, Optional<Integer> revision, List<Strin
         /** Nothing to compare the draft with: none of the year's papers is confirmed. */
         NO_PAPER_CONFIRMED,
         /** There is none with this receipt, or it is another account's; which is not said (W-898). */
-        NO_SUCH_COMPUTATION
+        NO_SUCH_COMPUTATION,
+        /** The draft was filed or archived, so its plan takes no decision. */
+        PLAN_CLOSED,
+        /** The plan offers no such step, and nothing was decided about one. */
+        STEP_NOT_IN_PLAN,
+        /** There is none with this id on this draft. */
+        NO_SUCH_DECISION
     }
 
     /** A refusal the reason says whole. */

@@ -128,6 +128,10 @@ cannot be removed, since each is required (W-760).
 | `GET /api/v1/me/tax/drafts/{draftId}/calendar` | → `DraftCalendar` (read-only, nothing stored); each entry has a `plainName` beside its rule (W-765), and a change of regime its parts in `regimeChange` (`movesTo`, `withdraws`, `withdrawsName`, `form`; W-900) | `compute/controller/DraftComputationController.java:97` – `:100`; `compute/DraftCalendarService.java:48` – `:58` |
 | `GET /api/v1/me/tax/drafts/{draftId}/plan` | → `DraftPlan`: every step still open, each priced alone in every regime (W-940), the best set with no money put aside and the best with (W-941), the advance tax still to pay, what to check first, and what it took as none (`assumed`, W-943); read-only, nothing stored | `compute/controller/DraftComputationController.java`; `compute/DraftPlanService.java`; `engine/optimise/YearPlanning.java` |
 | `GET /api/v1/me/tax/drafts/{draftId}/plan/question` | → `DraftPlanQuestion`: the one missing fact that could change the plan most, with the tax at stake and the money put aside for nothing; else the next unanswered part, and why nothing is asked (W-942); read-only, nothing stored | `compute/controller/DraftComputationController.java`; `compute/DraftPlanQuestionService.java`; `engine/optimise/FactWeighing.java` |
+| `PUT /api/v1/me/tax/drafts/{draftId}/plan/decisions` | `PlanDecisionRequest` (`kind`, `code`, `decision`: `DONE`, `TURNED_DOWN` or `LATER`) → `DraftPlan` with `decisions`; a step turned down is left out of the best sets; the first decision keeps the plan followed (W-944) | `compute/controller/DraftComputationController.java`; `compute/PlanFollowingService.java` |
+| `DELETE /api/v1/me/tax/drafts/{draftId}/plan/decisions/{decisionId}` | → `DraftPlan` without the decision (W-944) | `compute/controller/DraftComputationController.java`; `compute/PlanFollowingService.java` |
+| `PUT /api/v1/me/tax/drafts/{draftId}/plan/followed` | keeps the plan as it is now, in place of any before → `DraftPlanChanges` (W-945) | `compute/controller/DraftComputationController.java`; `compute/PlanFollowingService.java` |
+| `GET /api/v1/me/tax/drafts/{draftId}/plan/changes` | → `DraftPlanChanges`: the plan followed against today's, and what each cause did by itself (W-945); read-only, nothing stored | `compute/controller/DraftComputationController.java`; `compute/DraftPlanChangesService.java` |
 | `GET /api/v1/me/tax/drafts/{draftId}/completeness` | → `DraftCompleteness` (top 5 surfaced + rest, each with the rule's `plainName`, W-813; read-only) | `compute/controller/DraftComputationController.java:102` – `:105`; `compute/DraftCompletenessService.java:48` – `:59` |
 | `GET /api/v1/me/tax/drafts/{draftId}/onboarding` | → `DraftOnboarding` (5 steps in order + `next`; read-only) | `compute/controller/DraftComputationController.java:107` – `:110`; `compute/DraftOnboardingService.java:49` – `:57` |
 | `GET /api/v1/me/tax/drafts/{draftId}/claims` | → `DraftClaims` (`claimed` priced + `notClaimed`; read-only); each claim lists the `regimes` it may be made in, `inPart` where only some of it (W-766) | `compute/controller/DraftComputationController.java:112` – `:115`; `compute/DraftClaimsService.java:50` – `:60` |
@@ -304,6 +308,12 @@ queried is normalized out while the rest of the object stays opaque. Unique `{dr
 `email` (`SearchableColumn`), `draft_id`, `revision`, `result_json` (`EncryptedColumn`), `law_and_exec`
 (`@ElementCollection`, ordered), `rule_checksums` (opaque, above), `computed_at`. Unique `receipt`; index
 `draft_id`.
+
+**`tax_plan_decisions`** (`compute/PlanDecision.java`, new in V87, W-944): `draft_id`, `step_kind`, `step_code`, `decision`, `decided_at`.
+Unique `{draft_id, step_kind, step_code}`.
+
+**`tax_followed_plans`** (`compute/FollowedPlan.java`, new in V87, W-945): `draft_id`, `revision`, `kept_at`, `plan_json` and `inputs_json`,
+everything the plan was worked out from. Unique `draft_id`. `jobs/DraftRemoval` deletes both tables' rows with their draft.
 
 **`tax_documents`** (`documents/store/StoredDocument.java`): `profile_id`, `tax_year_start`, `document_type`,
 `sha256`, `uploaded_at`, `page_count`, `scanned` - nothing encrypted, same as the Mongo source. Unique
