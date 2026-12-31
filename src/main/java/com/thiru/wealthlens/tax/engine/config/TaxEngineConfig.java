@@ -28,7 +28,8 @@ public class TaxEngineConfig {
     @Bean
     public ShippedRulePacks shippedRulePacks() {
         ShippedRulePacks packs = ShippedRulePacks.compile(ROOT, ClasspathRulePackProvider.shippedYears(ROOT))
-                .withGainsOnly(ROOT, ClasspathRulePackProvider.gainsOnlyYears(ROOT), new CapitalGainsNode().ruleSets());
+                .withGainsOnly(ROOT, ClasspathRulePackProvider.gainsOnlyYears(ROOT), new CapitalGainsNode().ruleSets())
+                .withLawCarriedAhead(ROOT);
         packs.availableYears().forEach(year -> FormCellVocabulary.check(packs.load(year)));
         return packs;
     }

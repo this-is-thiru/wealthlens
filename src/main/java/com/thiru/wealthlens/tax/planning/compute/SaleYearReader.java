@@ -5,10 +5,13 @@ import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.trade.dto.TriedSale;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.api.ComputedTax;
+import com.thiru.wealthlens.tax.engine.api.NextYear;
+import com.thiru.wealthlens.tax.engine.api.RegimeComparison;
 import com.thiru.wealthlens.tax.engine.api.TaxCalculator;
 import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
+import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.planning.assemble.EngineInputsAssembler;
@@ -28,7 +31,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** Reads a draft's year as it stands, and as it would stand while sales are tried (W-957 to W-960). */
+/** Reads a draft's year as it stands, and as it would stand while sales are tried (W-957 to W-965). */
 @Component
 @RequiredArgsConstructor
 class SaleYearReader {
@@ -53,6 +56,7 @@ class SaleYearReader {
     private final CapitalGainsAdapter capitalGainsAdapter;
     private final TaxCalculator taxCalculator;
     private final TaxLaw taxLaw;
+    private final NextYear nextYear;
     private final Clock clock;
 
     /** Whose year sales are tried on, read once. */
@@ -121,6 +125,37 @@ class SaleYearReader {
         EngineInputs gainsAlone = assembler.forCapitalGains(year.profile(), year.id(), taxLaw.defaultRegime(year.id()), year.id().endsOn(), gains);
         return new SoldYear(assembled.with(gains.withIntradayTrades(assembled.inputs().capitalGains().intradayTrades())), sales.sold(),
                 gainsAlone, taxCalculator.gains(gainsAlone));
+    }
+
+    /** The year after {@code thisYear}, with the losses it leaves and {@code gains} as that year's own (W-965). */
+    EngineInputsAssembler.Assembled nextYear(EngineInputsAssembler.Assembled thisYear, CapitalGainsInput gains) {
+        EngineInputs standing = assembler.asItStands(thisYear).inputs();
+        return thisYear.with(nextYear.inputs(standing, taxCalculator.capitalLossesToCarry(standing), gains));
+    }
+
+    /** As {@link #soldYear}, for sales that stand in the year after {@code thisYear}. */
+    SoldYear soldNextYear(Year year, EngineInputsAssembler.Assembled thisYear) {
+        TaxYearId next = NextYear.after(year.id());
+        CapitalGainsAdapter.PortfolioSales sales = capitalGainsAdapter.salesFor(year.email(), year.holder(), next);
+        CapitalGainsInput gains = sales.gains().input();
+        EngineInputs gainsAlone = assembler.forCapitalGains(year.profile(), next, taxLaw.defaultRegime(year.id()), next.endsOn(), gains);
+        return new SoldYear(nextYear(thisYear, gains), sales.sold(), gainsAlone, nextYear.calculator().gains(gainsAlone));
+    }
+
+    /** The next year's figures, staying in the regime this year stands on; {@code next} is what {@link #nextYear} answered. */
+    DraftWhatIf.Side nextYearSide(EngineInputsAssembler.Assembled next) {
+        TaxCalculator calculator = nextYear.calculator();
+        RegimeComparison comparison = calculator.compareRegimes(next.inputs());
+        DraftWhatIf.RegimeFigures standing = nextYearFigures(calculator, next, next.inputs().regime());
+        DraftWhatIf.RegimeFigures cheapest = standing.regime().equals(comparison.chosen()) ? standing
+                : nextYearFigures(calculator, next, new RegimeCode(comparison.chosen()));
+        return new DraftWhatIf.Side(standing, cheapest, comparison.priced());
+    }
+
+    private DraftWhatIf.RegimeFigures nextYearFigures(TaxCalculator calculator, EngineInputsAssembler.Assembled next, RegimeCode regime) {
+        ComputedTax.Figures figures = calculator.compute(next.inputs().under(regime)).figures();
+        return new DraftWhatIf.RegimeFigures(regime.value(), taxLaw.regimeName(TaxYearId.of(next.draft().getTaxYearStart()), regime.value()),
+                figures.totalIncome(), figures.bill());
     }
 
     private EngineInputsAssembler.Assembled assembled(Year year) {

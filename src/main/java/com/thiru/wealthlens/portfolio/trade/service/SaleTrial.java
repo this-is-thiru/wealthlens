@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.trade.dto.TriedSale;
 import com.thiru.wealthlens.portfolio.trade.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,22 +77,23 @@ public class SaleTrial {
     }
 
     /**
-     * A fund's shares are an average known only once the year has ended, so a year with none registered takes the year before's while the
-     * sale is tried, as a held unit's term is read (W-650a); a sale really made waits for its own year's.
+     * A fund's shares are an average known only once the year has ended, so a year with none registered takes the last registered year's
+     * before it while the sale is tried; a sale really made waits for its own year's.
      */
     private Optional<String> estimateFundShares(SaleToTry sale) {
         FinancialYear year = FinancialYear.containing(sale.soldOn());
-        FinancialYear before = new FinancialYear(year.startYear() - 1);
         Map<FinancialYear, FundShares> registered = instrumentFundSharesService.sharesByYear(List.of(sale.stockCode()))
                 .getOrDefault(sale.stockCode(), Map.of());
-        if (registered.containsKey(year) || !registered.containsKey(before)) {
+        Optional<FinancialYear> before = registered.keySet().stream().filter(known -> known.startYear() < year.startYear())
+                .max(Comparator.comparingInt(FinancialYear::startYear));
+        if (registered.containsKey(year) || before.isEmpty()) {
             return Optional.empty();
         }
-        FundShares shares = registered.get(before);
+        FundShares shares = registered.get(before.get());
         instrumentFundSharesService.register(List.of(new InstrumentFundSharesRequest(sale.stockCode(), year.label(),
                 shares.listedEquityBasisPoints(), shares.debtAndMoneyMarketBasisPoints(), shares.exchangeTradedFundUnitsBasisPoints(),
                 shares.exchangeTradedFundEquityBasisPoints(), shares.debtFundUnitsBasisPoints())));
-        return Optional.of(before.label());
+        return before.map(FinancialYear::label);
     }
 
     private static AssetRequest requestOf(TradeHolder holder, SaleToTry sale, AssetEntity held) {

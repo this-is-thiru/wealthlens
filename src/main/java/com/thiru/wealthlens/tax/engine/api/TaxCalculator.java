@@ -10,6 +10,7 @@ import com.thiru.wealthlens.tax.engine.election.RegimeOffers;
 import com.thiru.wealthlens.tax.engine.election.SetOffOrderElection;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
+import com.thiru.wealthlens.tax.engine.input.UnusedCapitalLoss;
 import com.thiru.wealthlens.tax.engine.node.CapitalGainsNode;
 import com.thiru.wealthlens.tax.engine.node.CapitalGainsTaxByDate;
 import com.thiru.wealthlens.tax.engine.node.CapitalGainsTerm;
@@ -18,6 +19,7 @@ import com.thiru.wealthlens.tax.engine.pipeline.AdvanceTaxPosition;
 import com.thiru.wealthlens.tax.engine.pipeline.BucketOutcome;
 import com.thiru.wealthlens.tax.engine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.tax.engine.pipeline.GainsTaxByDate;
+import com.thiru.wealthlens.tax.engine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.tax.engine.pipeline.HousePropertyHead;
 import com.thiru.wealthlens.tax.engine.pipeline.InterestAndFees;
 import com.thiru.wealthlens.tax.engine.pipeline.MoneyValue;
@@ -255,6 +257,18 @@ public class TaxCalculator {
     public Money capitalLossLeft(EngineInputs inputs) {
         CapitalGainsHead head = capitalGains(inputs);
         return head.shortTermLossLeft().plus(head.longTermLossLeft());
+    }
+
+    /**
+     * The capital losses the year leaves for later years, by the year each arose, oldest first (W-964); none of the year's own where its
+     * return is late.
+     *
+     * @throws IllegalArgumentException as {@link #compute}
+     */
+    public List<UnusedCapitalLoss> capitalLossesToCarry(EngineInputs inputs) {
+        RulePack pack = law.pack(inputs.taxYear());
+        PipelineRunner.Result run = PipelineRunner.run(REGISTRY, pack, openRegime(pack, inputs), inputs);
+        return ((HeadsAfterSetOff) run.valueOf(NodeIds.SETOFF)).losses().capitalLosses();
     }
 
     private CapitalGainsHead capitalGains(EngineInputs inputs) {

@@ -14,6 +14,7 @@ import com.thiru.wealthlens.tax.engine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.tax.engine.rules.reason.ReasonFact;
 import com.thiru.wealthlens.tax.engine.trace.StepKind;
 import com.thiru.wealthlens.tax.engine.trace.TraceLine;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -105,9 +106,33 @@ final class CarriedLossSetOff {
      * (W-090c1b2, D-528).
      *
      * @param broughtForward each carried year's remaining loss the law still carries into the year, before set-off
-     * @param stillCarried what of it is left, still carried forward
+     * @param left what of it is left, still carried forward, by the year it arose, oldest first
      */
-    record LedgerTotals(Money broughtForward, Money stillCarried) {
+    record LedgerTotals(Money broughtForward, List<YearLeft> left) {
+
+        LedgerTotals {
+            left = List.copyOf(left);
+        }
+
+        Money stillCarried() {
+            return left.stream().map(YearLeft::total).reduce(Money.ZERO, Money::plus);
+        }
+    }
+
+    /**
+     * What is left of one year's loss.
+     *
+     * @param byPortion what is left of each of its portions, in the order they were stated
+     */
+    record YearLeft(TaxYearId arose, List<Money> byPortion) {
+
+        YearLeft {
+            byPortion = List.copyOf(byPortion);
+        }
+
+        Money total() {
+            return byPortion.stream().reduce(Money.ZERO, Money::plus);
+        }
     }
 
     private final NodeContext ctx;
@@ -140,7 +165,7 @@ final class CarriedLossSetOff {
         List<CarriedLoss> oldestFirst = losses.years().stream()
                 .sorted(Comparator.comparingInt(year -> year.arose().startYear())).toList();
         Money broughtForward = Money.ZERO;
-        Money stillCarried = Money.ZERO;
+        List<YearLeft> left = new ArrayList<>();
         for (CarriedLoss year : oldestFirst) {
             if (year.arose().startYear() >= thisYear.startYear()) {
                 throw new IllegalArgumentException("A " + losses.texts().noun() + " carried forward from "
@@ -149,10 +174,10 @@ final class CarriedLossSetOff {
             }
             if (year.remaining().isGreaterThan(Money.ZERO) && isCarried(losses, year, thisYear)) {
                 broughtForward = broughtForward.plus(year.remaining());
-                stillCarried = stillCarried.plus(use(losses, year));
+                left.add(use(losses, year));
             }
         }
-        return new LedgerTotals(broughtForward, stillCarried);
+        return new LedgerTotals(broughtForward, left);
     }
 
     /** Whether the year's loss may be used at all; where not, the line saying why. */
@@ -181,20 +206,20 @@ final class CarriedLossSetOff {
     }
 
     /** The year's portions in turn; what is left is still carried, and returned. */
-    private Money use(CarriedLosses losses, CarriedLoss year) {
-        Money left = Money.ZERO;
+    private YearLeft use(CarriedLosses losses, CarriedLoss year) {
+        List<Money> byPortion = new ArrayList<>();
         for (Portion portion : year.portions()) {
-            if (portion.amount().isGreaterThan(Money.ZERO)) {
-                left = left.plus(use(losses, year.arose(), portion));
-            }
+            byPortion.add(portion.amount().isGreaterThan(Money.ZERO) ? use(losses, year.arose(), portion) : Money.ZERO);
         }
+        YearLeft yearLeft = new YearLeft(year.arose(), byPortion);
+        Money left = yearLeft.total();
         if (left.isGreaterThan(Money.ZERO)) {
             lines.add(ctx.traceLine(lines.size() + 1, losses.row(), StepKind.MEASURE, year.remaining(), left)
                     .withLimitedBy("loss of " + year.arose().label() + " still carried forward ("
                             + losses.texts().stillCarriedCitation() + ")")
                     .withReason(new Reason(ReasonCodes.CARRIED_LOSS_STILL_CARRIED, Map.of("year", new ReasonFact.TaxYearFact(year.arose())))));
         }
-        return left;
+        return yearLeft;
     }
 
     /** One portion: gone where the regime forbids it, else set off against the head; returns what is left of it. */

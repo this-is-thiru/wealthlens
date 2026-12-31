@@ -72,6 +72,8 @@ public final class RulePackCompiler {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
+    private static final String DECLARATIONS = "exec/declarations.json";
+
     private RulePackCompiler() {
     }
 
@@ -93,6 +95,17 @@ public final class RulePackCompiler {
                             + " disallows its rule " + rule + "; the year must then state the set");
                 }));
         return compiled;
+    }
+
+    /**
+     * A year no law has been made for yet, on what the timeline still holds in force (W-963). The return's questions end with the last
+     * shipped year's forms, and rows read their answers, so {@code last}'s questions are asked again.
+     */
+    static CompiledPack compileAhead(Timeline timeline, TaxYearId last, TaxYearId ahead) {
+        CompiledPack compiled = compile(timeline, ahead);
+        Map<String, String> files = new HashMap<>(compiled.files());
+        files.put(DECLARATIONS, render(object().set("declarations", declarations(timeline, last))));
+        return new CompiledPack(ahead, files, compiled.ruleChecksums());
     }
 
     private static CompiledPack compile(Timeline timeline, TaxYearId taxYear, ArrayNode regimes) {
@@ -126,7 +139,7 @@ public final class RulePackCompiler {
         files.put("exec/pipelines.json", render(object().set("nodes", nodes)));
         files.put("exec/components.json", render(object().set("components", components)));
         files.put("exec/funds.json", render(object().set("funds", funds)));
-        files.put("exec/declarations.json", render(object().set("declarations", declarations)));
+        files.put(DECLARATIONS, render(object().set("declarations", declarations)));
         ObjectNode forms = object();
         if (!timeline.itrCellSources().isEmpty()) {
             // Written only once a cell exists, so a pack with none compiles as it did before W-092

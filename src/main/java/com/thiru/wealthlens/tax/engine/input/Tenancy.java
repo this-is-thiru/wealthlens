@@ -55,6 +55,12 @@ public record Tenancy(DateRange occupied, String location, boolean ownedByAssess
         return to.isBefore(from) ? 0 : ChronoUnit.MONTHS.between(YearMonth.from(from), YearMonth.from(to)) + 1;
     }
 
+    /** The same home for the same days a year later, at the same rent. */
+    Tenancy aYearOn() {
+        return new Tenancy(new DateRange(occupied.from().plusYears(1), occupied.to().map(day -> day.plusYears(1))), location, ownedByAssessee,
+                rentPaid);
+    }
+
     /** The same home and period with another rent — what evidence supports is measured on it (W-119c). */
     public Tenancy withRentPaid(Money rent) {
         return new Tenancy(occupied, location, ownedByAssessee, rent);

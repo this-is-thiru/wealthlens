@@ -48,6 +48,11 @@ import com.thiru.wealthlens.tax.planning.compute.ItrFormRequest;
 import com.thiru.wealthlens.tax.planning.compute.LossSales;
 import com.thiru.wealthlens.tax.planning.compute.LossSalesRequest;
 import com.thiru.wealthlens.tax.planning.compute.LossSalesService;
+import com.thiru.wealthlens.tax.planning.compute.LossesToCarry;
+import com.thiru.wealthlens.tax.planning.compute.LossesToCarryService;
+import com.thiru.wealthlens.tax.planning.compute.SaleAcrossYears;
+import com.thiru.wealthlens.tax.planning.compute.SaleAcrossYearsRequest;
+import com.thiru.wealthlens.tax.planning.compute.SaleAcrossYearsService;
 import com.thiru.wealthlens.tax.planning.compute.SaleWhatIf;
 import com.thiru.wealthlens.tax.planning.compute.SaleWhatIfRequest;
 import com.thiru.wealthlens.tax.planning.compute.SaleWhatIfService;
@@ -101,6 +106,8 @@ public class DraftComputationController {
     private final SaleWhatIfService saleWhatIfService;
     private final UnitsBeforeTaxService unitsBeforeTaxService;
     private final LossSalesService lossSalesService;
+    private final SaleAcrossYearsService saleAcrossYearsService;
+    private final LossesToCarryService lossesToCarryService;
     private final DraftPlanService planService;
     private final DraftPlanQuestionService planQuestionService;
 
@@ -156,6 +163,19 @@ public class DraftComputationController {
     @PostMapping("/drafts/{draftId}/loss-sales")
     public LossSales lossSales(@CallerEmail String email, @PathVariable String draftId, @Valid @RequestBody LossSalesRequest request) {
         return lossSalesService.lossSales(email, draftId, request);
+    }
+
+    /** One sale made this year or next, over the tax of both, with nothing sold (W-965). */
+    @PostMapping("/drafts/{draftId}/sale-across-years")
+    public SaleAcrossYears saleAcrossYears(@CallerEmail String email, @PathVariable String draftId,
+            @Valid @RequestBody SaleAcrossYearsRequest request) {
+        return saleAcrossYearsService.trySale(email, draftId, request);
+    }
+
+    /** The capital losses the year leaves for later years, and the last year each can be used (W-964). */
+    @GetMapping("/drafts/{draftId}/losses-to-carry")
+    public LossesToCarry lossesToCarry(@CallerEmail String email, @PathVariable String draftId) {
+        return lossesToCarryService.lossesToCarry(email, draftId);
     }
 
     @PostMapping("/drafts/{draftId}/compare-elections")

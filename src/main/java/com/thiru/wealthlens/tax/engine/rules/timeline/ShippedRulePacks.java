@@ -29,10 +29,13 @@ public final class ShippedRulePacks implements RulePackProvider {
 
     private final Map<TaxYearId, RulePack> gainsOnlyPacks;
 
+    private final Map<TaxYearId, RulePack> aheadPacks;
+
     private ShippedRulePacks(Map<TaxYearId, RulePack> packs, Map<TaxYearId, Map<RuleId, String>> ruleChecksums,
-            Map<TaxYearId, RulePack> gainsOnlyPacks) {
+            Map<TaxYearId, RulePack> gainsOnlyPacks, Map<TaxYearId, RulePack> aheadPacks) {
         this.packs = Map.copyOf(packs);
         this.gainsOnlyPacks = Map.copyOf(gainsOnlyPacks);
+        this.aheadPacks = Map.copyOf(aheadPacks);
         this.ruleChecksums = Map.copyOf(ruleChecksums);
     }
 
@@ -56,7 +59,7 @@ public final class ShippedRulePacks implements RulePackProvider {
             packs.put(year, pack);
             ruleChecksums.put(year, lock.ruleChecksums());
         }
-        return new ShippedRulePacks(packs, ruleChecksums, Map.of());
+        return new ShippedRulePacks(packs, ruleChecksums, Map.of(), Map.of());
     }
 
     /**
@@ -76,7 +79,24 @@ public final class ShippedRulePacks implements RulePackProvider {
             PackValidator.validateGainsOnly(pack, gainsRuleSets);
             gainsOnly.put(year, pack);
         }
-        return new ShippedRulePacks(packs, ruleChecksums, gainsOnly);
+        return new ShippedRulePacks(packs, ruleChecksums, gainsOnly, aheadPacks);
+    }
+
+    /** These packs with the year after the last one shipped ready beside them, for {@link #withYearAhead} alone (W-963). */
+    public ShippedRulePacks withLawCarriedAhead(String root) {
+        TaxYearId last = TaxYearId.of(packs.keySet().stream().mapToInt(TaxYearId::startYear).max().orElseThrow());
+        TaxYearId ahead = TaxYearId.of(last.startYear() + 1);
+        JsonPackAssembler assembler = new JsonPackAssembler(ClasspathRulePackProvider.lock(root, last).instruments());
+        RulePack pack = new ClasspathRulePackProvider(root, Set.of(last), assembler).loadAhead(last, ahead);
+        PackValidator.validate(pack);
+        return new ShippedRulePacks(packs, ruleChecksums, gainsOnlyPacks, Map.of(ahead, pack));
+    }
+
+    @Override
+    public RulePackProvider withYearAhead() {
+        Map<TaxYearId, RulePack> all = new HashMap<>(packs);
+        all.putAll(aheadPacks);
+        return new ShippedRulePacks(all, ruleChecksums, gainsOnlyPacks, Map.of());
     }
 
     @Override
