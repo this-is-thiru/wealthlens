@@ -203,6 +203,27 @@ public final class TaxByBasisNode implements ComputationNode {
         return gains;
     }
 
+    /** Each special-rate row whose first band bears no tax, with that band and what the parts it charges have left of it (W-967). */
+    public static List<UntaxedBand> untaxedBands(NodeContext ctx, HeadsAfterSetOff heads) {
+        List<UntaxedBand> untaxed = new ArrayList<>();
+        for (RuleId rate : ctx.pack().ruleSet(RuleSetIds.RS_RATE_CG_SPECIAL).members()) {
+            RuleVersion version = TemporallyApportionedCap.governingVersion(ctx.rule(rate), ctx.inputs().temporal());
+            if (!(version.cap().orElse(null) instanceof SlabLadder ladder) || ladder.bands().getFirst().rate().compareTo(Rate.ZERO) != 0) {
+                continue;
+            }
+            Money gain = specialRateGains(ctx, heads, List.copyOf(heads.capitalGains().keySet())).entrySet().stream()
+                    .filter(part -> specialRate(ctx, part.getKey()).orElseThrow().id().equals(rate)).map(Map.Entry::getValue)
+                    .reduce(Money.ZERO, Money::plus);
+            ladder.bands().getFirst().upperInclusive()
+                    .ifPresent(limit -> untaxed.add(new UntaxedBand(rate, limit, limit.minus(gain).floorAtZero())));
+        }
+        return untaxed;
+    }
+
+    /** A row's first band, bearing no tax, and what is left of it. */
+    public record UntaxedBand(RuleId rate, Money limit, Money left) {
+    }
+
     /** The row charging a part at a special rate, as the rows' conditions say; none for a part taxed at slab rates. */
     static Optional<RuleRow> specialRate(NodeContext ctx, CapitalGainsPart part) {
         return ctx.optionalRuleOf(RuleSetIds.RS_RATE_CG_SPECIAL, ItemFacts.of(CapitalGainsPart.FACT, part.value()));

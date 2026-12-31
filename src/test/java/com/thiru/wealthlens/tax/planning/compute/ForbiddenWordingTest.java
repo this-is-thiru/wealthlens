@@ -41,7 +41,7 @@ class ForbiddenWordingTest {
     static final List<Class<?>> READS = List.of(DraftComputationService.class, DraftClaimsService.class,
             DraftClaimIntegrityService.class, DraftCompletenessService.class, DraftCalendarService.class,
             DraftForecastService.class, DraftDocumentChecklistService.class, DraftPlanService.class,
-            DraftPlanQuestionService.class, SaleYearReader.class, LossesToCarryService.class, SaleAcrossYearsService.class);
+            DraftPlanQuestionService.class, SaleYearReader.class, LossesToCarryService.class, SaleAcrossYearsService.class, FamilyYearService.class);
 
     @Test
     void t12_14_whenEverySentenceTheProductCanSayIsRead_noneJudgesAClaimsRisk() throws IOException {

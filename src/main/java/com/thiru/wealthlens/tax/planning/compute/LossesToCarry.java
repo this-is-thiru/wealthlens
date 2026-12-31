@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
+import com.thiru.wealthlens.tax.engine.input.UnusedCapitalLoss;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import java.time.LocalDate;
 import java.util.List;
@@ -32,5 +33,9 @@ public record LossesToCarry(int revision, LocalDate returnDueOn, List<Loss> loss
      * @param lastUsableIn the last tax year it may be used in
      */
     public record Loss(String arose, Money shortTerm, Money longTerm, String lastUsableIn) {
+
+        static Loss of(UnusedCapitalLoss loss) {
+            return new Loss(loss.arose().label(), loss.shortTerm(), loss.longTerm(), loss.lastUsableIn().label());
+        }
     }
 }

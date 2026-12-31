@@ -39,8 +39,7 @@ public class LossesToCarryService {
         boolean coarse = !owned.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
         TaxYearId year = inputs.taxYear();
         return new LossesToCarry(owned.draft().getCurrentRevision(), inputs.filing().dueDate(),
-                taxCalculator.capitalLossesToCarry(inputs).stream().map(loss -> new LossesToCarry.Loss(loss.arose().label(), loss.shortTerm(),
-                        loss.longTerm(), loss.lastUsableIn().label())).toList(),
+                taxCalculator.capitalLossesToCarry(inputs).stream().map(LossesToCarry.Loss::of).toList(),
                 coarse, coarse ? Optional.of(computationService.coarseSentence(year)) : Optional.empty(),
                 Stream.concat(NOT_INCLUDED.stream(), DraftComputationService.NOT_INCLUDED.stream()).toList());
     }
