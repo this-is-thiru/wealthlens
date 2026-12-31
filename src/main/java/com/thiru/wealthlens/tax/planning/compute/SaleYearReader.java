@@ -50,7 +50,7 @@ class SaleYearReader {
     static final String SMALL_CHANGES = "A change of less than ₹10 in the tax is not counted: rounding alone moves it by a rupee or two";
 
     /** Total income is rounded before it is taxed, so an untaxed gain still moves the bill a little either way. */
-    private static final Money COUNTED_FROM = Money.TEN;
+    static final Money COUNTED_FROM = Money.TEN;
 
     private final DraftService draftService;
     private final TaxProfileService taxProfileService;

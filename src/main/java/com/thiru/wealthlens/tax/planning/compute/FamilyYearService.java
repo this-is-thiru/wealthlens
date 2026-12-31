@@ -6,16 +6,12 @@ import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.input.FamilySnapshot;
 import com.thiru.wealthlens.tax.engine.input.IncomeOfAnother;
-import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.planning.assemble.EngineInputsAssembler;
+import com.thiru.wealthlens.tax.planning.compute.FamilyDrafts.Member;
 import com.thiru.wealthlens.tax.planning.portfolio.CapitalGainsAdapter;
-import com.thiru.wealthlens.tax.planning.profile.AssesseeKind;
 import com.thiru.wealthlens.tax.planning.profile.FamilyMember;
 import com.thiru.wealthlens.tax.planning.profile.FamilyMemberRepository;
-import com.thiru.wealthlens.tax.planning.profile.TaxProfileService;
-import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfile;
-import com.thiru.wealthlens.tax.planning.workspace.DraftService;
 import com.thiru.wealthlens.tax.planning.workspace.OnboardingStep;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -40,8 +36,7 @@ public class FamilyYearService {
             "The app does not check whether the child is a minor.");
 
     private final FamilyMemberRepository familyMemberRepository;
-    private final DraftService draftService;
-    private final TaxProfileService taxProfileService;
+    private final FamilyDrafts familyDrafts;
     private final EngineInputsAssembler assembler;
     private final DraftComputationService computationService;
     private final DraftCompletenessService completenessService;
@@ -55,8 +50,7 @@ public class FamilyYearService {
      *     years, or one is a Hindu undivided family's
      */
     public FamilyYear year(String email, FamilyYearRequest request) {
-        List<Member> members = request.drafts().stream().map(draftId -> member(email, draftId)).toList();
-        requireOnePerPersonInOneYear(members);
+        List<Member> members = familyDrafts.read(email, request.drafts());
         boolean hasChildren = members.stream().flatMap(member -> member.owned().inputs().entered().incomeOfOthers().stream())
                 .anyMatch(entry -> entry.childMemberId().isPresent());
         List<YearView> views = members.stream().map(member -> view(email, member, hasChildren)).toList();
@@ -64,31 +58,6 @@ public class FamilyYearService {
         return new FamilyYear(members.getFirst().year().label(), people, sum(people.stream().map(person -> person.year().asItStands().bill())),
                 sum(people.stream().map(person -> person.year().cheapest().bill())),
                 Stream.concat(NOT_INCLUDED.stream(), DraftComputationService.NOT_INCLUDED.stream()).toList());
-    }
-
-    /** A person and the draft their year is read from. */
-    private record Member(DraftService.OwnedDraft owned, TaxpayerProfile profile) {
-
-        TaxYearId year() {
-            return TaxYearId.of(owned.draft().getTaxYearStart());
-        }
-    }
-
-    private Member member(String email, String draftId) {
-        DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
-        return new Member(owned, taxProfileService.owned(email, owned.draft().getProfileId()));
-    }
-
-    private static void requireOnePerPersonInOneYear(List<Member> members) {
-        if (members.stream().map(member -> member.profile().getId()).distinct().count() < members.size()) {
-            throw new BadRequestException("Give one draft for each person; two of these are the same person's");
-        }
-        if (members.stream().map(Member::year).distinct().count() > 1) {
-            throw new BadRequestException("Every draft must be of the same tax year");
-        }
-        members.stream().filter(member -> member.profile().getKind() != AssesseeKind.INDIVIDUAL).findFirst().ifPresent(member -> {
-            throw new BadRequestException(member.profile().getName() + " is not a person; a Hindu undivided family's year is read on its own");
-        });
     }
 
     private record YearView(Member member, EngineInputsAssembler.Assembled assembled, EngineInputs standing, List<FamilyMember> children) {

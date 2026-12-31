@@ -3,7 +3,9 @@ package com.thiru.wealthlens.tax.engine.optimise;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.tax.engine.api.DeductionPayment;
 import com.thiru.wealthlens.tax.engine.api.DeductionRoom;
+import com.thiru.wealthlens.tax.engine.api.TaxCalculator;
 import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.api.TaxOptimiser;
 import com.thiru.wealthlens.tax.engine.input.EmployerKind;
@@ -13,10 +15,12 @@ import com.thiru.wealthlens.tax.engine.input.EnteredFacts;
 import com.thiru.wealthlens.tax.engine.input.FamilySnapshot;
 import com.thiru.wealthlens.tax.engine.input.HealthPayment;
 import com.thiru.wealthlens.tax.engine.input.HealthPaymentKind;
+import com.thiru.wealthlens.tax.engine.input.Individual;
 import com.thiru.wealthlens.tax.engine.input.QualifyingPayment;
 import com.thiru.wealthlens.tax.engine.input.SalaryComponent;
 import com.thiru.wealthlens.tax.engine.rules.cap.AggregateWithCeiling;
 import com.thiru.wealthlens.tax.engine.rules.cap.Fixed;
+import com.thiru.wealthlens.tax.engine.rules.condition.ResidentialStatus;
 import com.thiru.wealthlens.tax.engine.rules.id.ComponentCode;
 import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.id.RuleId;
@@ -192,5 +196,41 @@ class DeductionRoomPricingTest {
         // Given / When / Then — a row is chosen by its conditions inside the run, never here (D-252)
         assertThatThrownBy(() -> DeductionRoomPricing.onlyMember(List.of(new RuleId("DED-SCHEDULE-XV"), new RuleId("DED-OTHER"))))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("D-252");
+    }
+
+    private static EngineInputs salary(LocalDate birth) {
+        EngineInputs plain = inputs("FIRST_SCHEDULE_RATES", List.of());
+        Employment pay = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
+                false, EmployerKind.OTHER, false, Optional.empty());
+        return new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(), plain.entered().withEmployments(List.of(pay)),
+                new Individual(birth, ResidentialStatus.RESIDENT, Optional.empty(), Optional.empty()), plain.family(),
+                plain.ledgers(), plain.elections(), plain.capitalGains(), plain.filing());
+    }
+
+    @Test
+    void paying_whenScheduleXvIsFilled_reducesTheBillAtTheTopRateWithCess() {
+        // Given
+        EngineInputs before = salary(LocalDate.of(1985, 6, 15));
+        TaxCalculator calculator = new TaxCalculator(LAW);
+
+        // When
+        EngineInputs after = OPTIMISER.paying(before, DeductionPayment.SCHEDULE_XV, Money.of("150000"));
+
+        // Then — 1,50,000 × 30% × 1.04
+        assertThat(calculator.compute(before).figures().bill().minus(calculator.compute(after).figures().bill())).isEqualTo(Money.of("46800"));
+        assertThat(OPTIMISER.roomToPay(before).get(DeductionPayment.SCHEDULE_XV).room()).isEqualTo(Money.of("150000"));
+        assertThat(OPTIMISER.roomToPay(after)).doesNotContainKey(DeductionPayment.SCHEDULE_XV);
+        assertThat(OPTIMISER.roomToPay(before.under(new RegimeCode("NEW_TAX_REGIME")))).isEmpty();
+    }
+
+    @Test
+    void roomToPay_whenAgeChangesTheHealthRow_keepsTheSamePayment() {
+        // Given
+        EngineInputs younger = salary(LocalDate.of(1985, 6, 15));
+        EngineInputs senior = salary(LocalDate.of(1955, 3, 1));
+
+        // When / Then — the ordinary and senior family premium ceilings
+        assertThat(OPTIMISER.roomToPay(younger).get(DeductionPayment.HEALTH_FAMILY).room()).isEqualTo(Money.of("25000"));
+        assertThat(OPTIMISER.roomToPay(senior).get(DeductionPayment.HEALTH_FAMILY).room()).isEqualTo(Money.of("50000"));
     }
 }

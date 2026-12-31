@@ -13,6 +13,7 @@ import com.thiru.wealthlens.tax.engine.optimise.YearPlanning;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.engine.rules.pack.RulePack;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +48,18 @@ public class TaxOptimiser {
     public List<DeductionRoom> priceDeductionRoom(EngineInputs inputs) {
         RulePack pack = law.pack(inputs.taxYear());
         return DeductionRoomPricing.price(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs);
+    }
+
+    /** Remaining deductions open under the inputs' own regime, by payment across rule rows. */
+    public Map<DeductionPayment, DeductionRoom> roomToPay(EngineInputs inputs) {
+        RulePack pack = law.pack(inputs.taxYear());
+        return DeductionRoomPricing.roomToPay(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs);
+    }
+
+    /** The same year with the given payment added, for comparison across regimes and people. */
+    public EngineInputs paying(EngineInputs inputs, DeductionPayment payment, Money amount) {
+        RulePack pack = law.pack(inputs.taxYear());
+        return DeductionRoomPricing.paying(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs, payment, amount);
     }
 
     /**
