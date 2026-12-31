@@ -18,16 +18,17 @@ import java.util.Optional;
  * @param ifMissingFromForm16 what the claim's absence from the employer's certificate means
  * @param basis where the law puts it on that channel
  * @param guidance what the person does
+ * @param moneyUse what paying the sum does with the money, where a plan may offer paying it as a step (W-940)
  */
 public record ClaimCatalogueEntry(RuleId rule, List<RuleId> covers, List<RuleId> allowedBy, String section,
         ClaimChannel channel, Optional<ChapterViiiPart> chapterViiiPart, AbsenceFromForm16 ifMissingFromForm16, ClaimBasis basis,
-        ClaimGuidance guidance) {
+        ClaimGuidance guidance, Optional<MoneyUse> moneyUse) {
 
     public ClaimCatalogueEntry {
         if (rule == null || covers == null || allowedBy == null || section == null || section.isBlank() || channel == null || chapterViiiPart == null
-                || ifMissingFromForm16 == null || basis == null || guidance == null) {
+                || ifMissingFromForm16 == null || basis == null || guidance == null || moneyUse == null) {
             throw new IllegalArgumentException("A claim catalogue entry needs a rule, covers and allowedBy (an empty list for none), a section, a channel, a"
-                    + " chapterViiiPart (Optional.empty() outside Chapter VIII), ifMissingFromForm16, a basis and guidance");
+                    + " chapterViiiPart (Optional.empty() outside Chapter VIII), ifMissingFromForm16, a basis, guidance and a moneyUse (Optional.empty() for none)");
         }
         covers = List.copyOf(covers);
         allowedBy = List.copyOf(allowedBy);

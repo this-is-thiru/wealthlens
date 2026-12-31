@@ -15,8 +15,8 @@
       "checksum": "sha256:36fd638b924934a0dd94038abe5ac4648c64cc8f003741e767fe3de1c537557a"
     },
     "content": {
-      "version": "2026-27.content.64",
-      "checksum": "sha256:d289b697269bfb17b1d49654778525824d9e430e9f9961430cd8525ebca2414b"
+      "version": "2026-27.content.65",
+      "checksum": "sha256:c043b13622dddc0769a59eb47fcaccd189a79f3b5bb1c3f6dda2938deb0e2923"
     }
   },
   "rules": {

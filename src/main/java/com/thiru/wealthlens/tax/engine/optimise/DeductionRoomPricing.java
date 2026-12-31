@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
@@ -79,10 +80,17 @@ public final class DeductionRoomPricing {
     }
 
     /**
-     * A room and what fills it: the change to the entered facts that pays the room in, applied to whatever facts it is
-     * given, so the band can fill several rooms in one run with the definition pricing uses (W-122b C3a, D-720).
+     * A room and what pays into it: the change to the entered facts, applied to whatever facts it is given, so several rooms can be
+     * filled in one run with the definition pricing uses (W-122b C3a, D-720), or paid in part (W-941).
+     *
+     * @param filledWith the sum the room was priced with
+     * @param paying the change that pays a sum in
      */
-    record Priced(DeductionRoom room, UnaryOperator<EnteredFacts> fill) {
+    record Priced(DeductionRoom room, Money filledWith, Function<Money, UnaryOperator<EnteredFacts>> paying) {
+
+        UnaryOperator<EnteredFacts> fill() {
+            return paying.apply(filledWith);
+        }
     }
 
     /**
@@ -103,14 +111,12 @@ public final class DeductionRoomPricing {
         Money healthCeiling = HEALTH.stream().flatMap(set -> pack.ruleSet(set).members().stream())
                 .map(id -> ceiling(pack, id, inputs)).reduce(Money.ZERO, Money::max);
         Set<RuleId> healthRows = pack.membersOf(HEALTH);
-        UnaryOperator<EnteredFacts> self = facts -> facts.withHealthPayments(plus(facts.healthPayments(),
-                new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, true, List.of(), healthCeiling, false, 1)));
-        byFilling(pricing, healthRows, self).ifPresent(rooms::add);
+        byFilling(pricing, healthRows, healthCeiling, premium -> facts -> facts.withHealthPayments(plus(facts.healthPayments(),
+                new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, true, List.of(), premium, false, 1)))).ifPresent(rooms::add);
         List<String> parents = parents(inputs.family());
         if (!parents.isEmpty()) {
-            UnaryOperator<EnteredFacts> forParents = facts -> facts.withHealthPayments(plus(facts.healthPayments(),
-                    new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, false, parents, healthCeiling, false, 1)));
-            byFilling(pricing, healthRows, forParents).ifPresent(rooms::add);
+            byFilling(pricing, healthRows, healthCeiling, premium -> facts -> facts.withHealthPayments(plus(facts.healthPayments(),
+                    new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, false, parents, premium, false, 1)))).ifPresent(rooms::add);
         }
         ownPension(pricing).ifPresent(rooms::add);
         return List.copyOf(rooms);
@@ -130,15 +136,15 @@ public final class DeductionRoomPricing {
         if (!room.isGreaterThan(Money.ZERO)) {
             return Optional.empty();
         }
-        QualifyingPayment paid = new QualifyingPayment(carrier(pack.components(), inputs.taxYear(), cap, row.id()), room);
-        UnaryOperator<EnteredFacts> fill = facts -> {
+        ComponentCode carrier = carrier(pack.components(), inputs.taxYear(), cap, row.id());
+        Function<Money, UnaryOperator<EnteredFacts>> paying = sum -> facts -> {
             List<QualifyingPayment> payments = new ArrayList<>(facts.qualifyingPayments());
-            payments.add(paid);
+            payments.add(new QualifyingPayment(carrier, sum));
             return facts.withQualifyingPayments(payments);
         };
-        PipelineRunner.Result filled = pricing.run(pricing.with(fill.apply(inputs.entered())));
+        PipelineRunner.Result filled = pricing.run(pricing.with(paying.apply(room).apply(inputs.entered())));
         Money saved = bill(pricing.base()).minus(bill(filled)).floorAtZero();
-        return Optional.of(new Priced(new DeductionRoom(row.id().value(), allowed, room, saved), fill));
+        return Optional.of(new Priced(new DeductionRoom(row.id().value(), allowed, room, saved), room, paying));
     }
 
     private static Optional<Priced> ownPension(Pricing pricing) {
@@ -160,26 +166,27 @@ public final class DeductionRoomPricing {
                         && pack.components().get(code).kind() == ComponentKind.EMPLOYEE_CONTRIBUTION)
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException(row.id() + " has no contributor paid out of pay"));
-        UnaryOperator<EnteredFacts> fill = facts -> {
+        Function<Money, UnaryOperator<EnteredFacts>> paying = sum -> facts -> {
             Employment first = facts.employments().getFirst();
             List<SalaryComponent> pay = new ArrayList<>(first.components());
-            pay.add(new SalaryComponent(contribution, room));
+            pay.add(new SalaryComponent(contribution, sum));
             List<Employment> withPay = new ArrayList<>(facts.employments());
             withPay.set(0, new Employment(pay, first.termsIncludeDearnessAllowance(), first.employerKind(),
                     first.dearnessAllowanceCountsForRetirement(), first.companyEmployer()));
             return facts.withEmployments(withPay);
         };
-        PipelineRunner.Result filled = pricing.run(pricing.with(fill.apply(inputs.entered())));
+        PipelineRunner.Result filled = pricing.run(pricing.with(paying.apply(room).apply(inputs.entered())));
         return Optional.of(new Priced(new DeductionRoom(row.id().value(), allowed, room,
-                bill(pricing.base()).minus(bill(filled)).floorAtZero()), fill));
+                bill(pricing.base()).minus(bill(filled)).floorAtZero()), room, paying));
     }
 
     /**
-     * The rows among {@code rows} whose deduction lines rose from the inputs as they stand to {@code filled}: what they
-     * counted before, by how much they rose, and the fall in the bill.
+     * The rows among {@code rows} whose deduction lines rose once {@code sum} was paid: what they counted before, by how much they
+     * rose, and the fall in the bill.
      */
-    private static Optional<Priced> byFilling(Pricing pricing, Set<RuleId> rows, UnaryOperator<EnteredFacts> fill) {
-        PipelineRunner.Result run = pricing.run(pricing.with(fill.apply(pricing.inputs().entered())));
+    private static Optional<Priced> byFilling(Pricing pricing, Set<RuleId> rows, Money sum,
+            Function<Money, UnaryOperator<EnteredFacts>> paying) {
+        PipelineRunner.Result run = pricing.run(pricing.with(paying.apply(sum).apply(pricing.inputs().entered())));
         Map<RuleId, Money> before = deducted(pricing.base(), rows);
         Map<RuleId, Money> after = deducted(run, rows);
         List<RuleId> rose = after.keySet().stream()
@@ -191,7 +198,7 @@ public final class DeductionRoomPricing {
         Money counted = rose.stream().map(row -> before.getOrDefault(row, Money.ZERO)).reduce(Money.ZERO, Money::plus);
         Money room = rose.stream().map(after::get).reduce(Money.ZERO, Money::plus).minus(counted);
         return Optional.of(new Priced(new DeductionRoom(rose.stream().map(RuleId::value).collect(Collectors.joining(" + ")),
-                counted, room, bill(pricing.base()).minus(bill(run)).floorAtZero()), fill));
+                counted, room, bill(pricing.base()).minus(bill(run)).floorAtZero()), sum, paying));
     }
 
     private static Map<RuleId, Money> deducted(PipelineRunner.Result run, Set<RuleId> rows) {
