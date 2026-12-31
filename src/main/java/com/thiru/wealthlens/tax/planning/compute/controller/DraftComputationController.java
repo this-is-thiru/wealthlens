@@ -43,11 +43,17 @@ import com.thiru.wealthlens.tax.planning.compute.EmployerEstimateService;
 import com.thiru.wealthlens.tax.planning.compute.FirstFigurePreview;
 import com.thiru.wealthlens.tax.planning.compute.FirstFigurePreviewRequest;
 import com.thiru.wealthlens.tax.planning.compute.ItrFormRequest;
+import com.thiru.wealthlens.tax.planning.compute.LossSales;
+import com.thiru.wealthlens.tax.planning.compute.LossSalesRequest;
+import com.thiru.wealthlens.tax.planning.compute.LossSalesService;
 import com.thiru.wealthlens.tax.planning.compute.SaleWhatIf;
 import com.thiru.wealthlens.tax.planning.compute.SaleWhatIfRequest;
 import com.thiru.wealthlens.tax.planning.compute.SaleWhatIfService;
 import com.thiru.wealthlens.tax.planning.compute.TdsProjection;
 import com.thiru.wealthlens.tax.planning.compute.TdsProjectionService;
+import com.thiru.wealthlens.tax.planning.compute.UnitsBeforeTax;
+import com.thiru.wealthlens.tax.planning.compute.UnitsBeforeTaxRequest;
+import com.thiru.wealthlens.tax.planning.compute.UnitsBeforeTaxService;
 import com.thiru.wealthlens.tax.planning.workspace.DraftConflictException;
 import com.thiru.wealthlens.tax.planning.workspace.controller.DraftController;
 import jakarta.validation.Valid;
@@ -91,6 +97,8 @@ public class DraftComputationController {
     private final EmployerEstimateService employerEstimateService;
     private final TdsProjectionService tdsProjectionService;
     private final SaleWhatIfService saleWhatIfService;
+    private final UnitsBeforeTaxService unitsBeforeTaxService;
+    private final LossSalesService lossSalesService;
     private final DraftPlanService planService;
 
     @PostMapping("/drafts/{draftId}/compute")
@@ -132,6 +140,19 @@ public class DraftComputationController {
     @PostMapping("/drafts/{draftId}/sale-what-if")
     public SaleWhatIf trySale(@CallerEmail String email, @PathVariable String draftId, @Valid @RequestBody SaleWhatIfRequest request) {
         return saleWhatIfService.trySale(email, draftId, request);
+    }
+
+    /** How many units of a holding can be sold before the year's tax goes up, with nothing sold (W-959). */
+    @PostMapping("/drafts/{draftId}/units-before-tax")
+    public UnitsBeforeTax unitsBeforeTax(@CallerEmail String email, @PathVariable String draftId,
+            @Valid @RequestBody UnitsBeforeTaxRequest request) {
+        return unitsBeforeTaxService.unitsBeforeTax(email, draftId, request);
+    }
+
+    /** Which loss sales cut the year's tax and which only meet untaxed gains, with nothing sold (W-960). */
+    @PostMapping("/drafts/{draftId}/loss-sales")
+    public LossSales lossSales(@CallerEmail String email, @PathVariable String draftId, @Valid @RequestBody LossSalesRequest request) {
+        return lossSalesService.lossSales(email, draftId, request);
     }
 
     @PostMapping("/drafts/{draftId}/compare-elections")

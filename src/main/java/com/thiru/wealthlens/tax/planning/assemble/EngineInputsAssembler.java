@@ -177,6 +177,12 @@ public class EngineInputsAssembler {
                     inputs.family(), changed.brought(), inputs.elections(), inputs.capitalGains(), changed.filingFacts()), draft,
                     capitalGainsIncluded);
         }
+
+        /** The same draft, person and day with these capital gains in place of the ones read (W-959). */
+        public Assembled with(CapitalGainsInput gains) {
+            return new Assembled(new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),
+                    inputs.family(), inputs.ledgers(), inputs.elections(), gains, inputs.filing()), draft, capitalGainsIncluded);
+        }
     }
 
     /** What the holder's trades of the year come to: the capital gains, and the intraday trades taxed as business (W-621). */

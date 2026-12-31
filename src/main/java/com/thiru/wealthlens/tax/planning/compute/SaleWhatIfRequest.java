@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Optional;
 
 /**
  * A sale to try on a draft (W-957).
@@ -18,6 +19,6 @@ public record SaleWhatIfRequest(@NotBlank String stockCode, @NotNull BrokerName 
         @NotNull @Positive Double quantity, @NotNull @Positive BigDecimal price, LocalDate soldOn) {
 
     SaleToTry on(LocalDate day) {
-        return new SaleToTry(stockCode, brokerName, exchangeName, quantity, price.doubleValue(), day);
+        return new SaleToTry(stockCode, brokerName, exchangeName, Optional.of(quantity), price.doubleValue(), day);
     }
 }
