@@ -41,7 +41,9 @@ class ForbiddenWordingTest {
     static final List<Class<?>> READS = List.of(DraftComputationService.class, DraftClaimsService.class,
             DraftClaimIntegrityService.class, DraftCompletenessService.class, DraftCalendarService.class,
             DraftForecastService.class, DraftDocumentChecklistService.class, DraftPlanService.class,
-            DraftPlanQuestionService.class, SaleYearReader.class, LossesToCarryService.class, SaleAcrossYearsService.class, FamilyYearService.class);
+            DraftPlanQuestionService.class, SaleYearReader.class, LossesToCarryService.class, SaleAcrossYearsService.class,
+            DraftWhatIfAcrossYearsService.class, DraftPlanChangesService.class,
+            FamilyYearService.class);
 
     @Test
     void t12_14_whenEverySentenceTheProductCanSayIsRead_noneJudgesAClaimsRisk() throws IOException {
@@ -58,7 +60,10 @@ class ForbiddenWordingTest {
         sentences.addAll(List.of(DraftPlanQuestionService.ASKS_RENT, DraftPlanQuestionService.ASKS_PAYMENT, DraftPlanQuestionService.ASKS_INCOME,
                 DraftPlanQuestionService.NOTHING_CHANGES_THE_PLAN, DraftPlanQuestionService.PAY_COMES_FIRST, PlanAssumptions.NO_PAY,
                 PlanAssumptions.NO_RENT, PlanAssumptions.NO_EMPLOYER_FUNDS, PlanAssumptions.NO_INVESTMENTS, PlanAssumptions.NO_HEALTH_COVER,
-                PlanAssumptions.NO_OTHER_INCOME, PlanAssumptions.NO_PROPERTY));
+                PlanAssumptions.NO_OTHER_INCOME, PlanAssumptions.NO_PROPERTY, DraftPlanService.DONE_NOT_SHOWN,
+                DraftPlanChangesService.NOTHING_KEPT, DraftPlanChangesService.NOTHING_CHANGED, DraftPlanChangesService.CAUSE_NOT_KNOWN,
+                PlanDifferences.HOUSES, PlanDifferences.SET_OFF_ORDER));
+        sentences.addAll(DraftPlanChangesService.SAYS.values());
 
         // When
         List<String> judging = sentences.stream().filter(sentence -> FORBIDDEN.matcher(sentence).find()).toList();

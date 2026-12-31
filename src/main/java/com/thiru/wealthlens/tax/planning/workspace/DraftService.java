@@ -201,6 +201,12 @@ public class DraftService {
         return new OwnedDraft(draft, DraftInputsMapper.bind(tree), DraftEntryIds.idsOf(tree));
     }
 
+    /** As {@link #ownedDraft}, no other transaction holding or saving the draft until this one ends (W-944). */
+    public OwnedDraft ownedDraftHeld(String email, String draftId) {
+        draftRepository.hold(draftId);
+        return ownedDraft(email, draftId);
+    }
+
     /** The profile's family member ids in the order they were added, which a draft stored before W-503 counted positions in (W-501). */
     private List<String> familyOf(FilingDraft draft) {
         return familyMemberRepository.findByProfileIdOrderByAuditMetadataCreatedAtAscIdAsc(draft.getProfileId()).stream()
@@ -296,6 +302,37 @@ public class DraftService {
         }
         ChangedInputs changed = changed(draft, patch);
         return new OwnedDraft(draft, changed.bound(), DraftEntryIds.idsOf(changed.tree()));
+    }
+
+    /**
+     * A draft's entries moved to another year and then changed by each patch in turn, with nothing stored (W-966).
+     *
+     * @param owned the draft the entries came from, whose ids the patches may name them by
+     * @param entered the entries as they stand in that year
+     * @param patches changes to what was entered, each made to what the one before left
+     * @throws BadRequestException if a patch changes anything but what was entered, or a save would refuse the entry it makes
+     */
+    @Transactional(readOnly = true)
+    public EnteredFacts enteredAfter(OwnedDraft owned, EnteredFacts entered, List<JsonNode> patches) {
+        List<String> family = familyOf(owned.draft());
+        JsonNode inputs = FamilyLinks.named(DraftInputsMapper.tree(entered, owned.entryIds()), family);
+        for (JsonNode patch : patches) {
+            requireOnEntries(patch);
+            inputs = JsonPatchApplier.apply(inputs, patch);
+        }
+        FamilyLinks.requireNamed(inputs, Set.copyOf(family), owned.draft().getProfileId());
+        DraftEntryIds.assign(inputs);
+        DraftEntryIds.requireNamed(inputs);
+        return DraftInputsMapper.requireBinds(inputs).entered();
+    }
+
+    private static void requireOnEntries(JsonNode patch) {
+        for (JsonNode operation : patch) {
+            String path = operation.path("path").asString("");
+            if (!path.startsWith("/entered/")) {
+                throw new BadRequestException("Only what is entered can differ next year, under /entered/; " + path + " is not");
+            }
+        }
     }
 
     /** A draft's document after a patch, as text would store it and as the engine reads it. */

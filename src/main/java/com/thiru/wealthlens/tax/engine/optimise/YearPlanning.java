@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.engine.optimise;
 
+import com.thiru.wealthlens.tax.engine.api.PlannedStep;
 import com.thiru.wealthlens.tax.engine.api.YearPlan;
 import com.thiru.wealthlens.tax.engine.api.YearPlan.Kind;
 import com.thiru.wealthlens.tax.engine.election.Election;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -61,37 +63,81 @@ public final class YearPlanning {
     /** What may be paid in each regime, with the sums its own run leaves room for. */
     private final Map<RegimeCode, List<DeductionRoomPricing.Priced>> rooms = new LinkedHashMap<>();
 
-    private YearPlanning(NodeRegistry registry, RulePack pack, EngineInputs inputs) {
+    /** What the person will not take: in no set, though still priced alone. */
+    private final Set<PlannedStep> turnedDown;
+
+    private YearPlanning(NodeRegistry registry, RulePack pack, EngineInputs inputs, Set<PlannedStep> turnedDown) {
         this.registry = registry;
         this.pack = pack;
         this.inputs = inputs;
+        this.turnedDown = Set.copyOf(turnedDown);
         this.regimes = Stream.concat(Stream.of(inputs.regime()), new RegimeElection().candidates(rules(new RegimeElection(),
                 inputs.regime())).stream()).distinct().toList();
         regimes.forEach(regime -> rooms.put(regime,
                 DeductionRoomPricing.priced(registry, pack, pack.regimes().get(regime), inputs.under(regime))));
     }
 
-    static YearPlanning of(NodeRegistry registry, RulePack pack, EngineInputs inputs) {
-        return new YearPlanning(registry, pack, inputs);
+    /** The same planning with everything already measured, but for what the person will not take. */
+    private YearPlanning(YearPlanning measured, Set<PlannedStep> turnedDown) {
+        this.registry = measured.registry;
+        this.pack = measured.pack;
+        this.inputs = measured.inputs;
+        this.regimes = measured.regimes;
+        this.rooms.putAll(measured.rooms);
+        this.turnedDown = turnedDown;
     }
 
     /**
-     * The plan for {@code inputs}, whose regime is the one the person stands in.
+     * Planning for {@code inputs}, whose regime is the one the person stands in.
      *
      * @throws IllegalArgumentException if the inputs are refused, or no regime is open to the person
      */
-    public static YearPlan plan(NodeRegistry registry, RulePack pack, EngineInputs inputs) {
-        YearPlanning planning = new YearPlanning(registry, pack, inputs);
-        Way asItStands = Way.asEntered(inputs.regime());
-        Money bill = planning.bill(asItStands);
+    public static YearPlanning of(NodeRegistry registry, RulePack pack, EngineInputs inputs, Set<PlannedStep> turnedDown) {
+        return new YearPlanning(registry, pack, inputs, turnedDown);
+    }
+
+    /** The same planning, had the entries been {@code entered}. */
+    YearPlanning had(EnteredFacts entered) {
+        return new YearPlanning(registry, pack, new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), entered,
+                inputs.assessee(), inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(), inputs.filing()), turnedDown);
+    }
+
+    public YearPlan plan() {
+        Money bill = bill(Way.asEntered(inputs.regime()));
         List<YearPlan.Step> steps = new ArrayList<>();
-        planning.regimeSteps(bill).forEach(steps::add);
-        planning.choiceStep(Kind.HOUSES, new HouseElection()).ifPresent(steps::add);
-        planning.choiceStep(Kind.SET_OFF_ORDER, new SetOffOrderElection()).ifPresent(steps::add);
-        steps.addAll(planning.paymentSteps());
-        Advice advice = planning.advice();
-        return new YearPlan(bill, steps, planning.set(advice.withoutMoney(), bill),
-                advice.paying().flatMap(costed -> planning.set(costed, bill)));
+        regimeSteps(bill).forEach(steps::add);
+        choiceStep(Kind.HOUSES, new HouseElection()).ifPresent(steps::add);
+        choiceStep(Kind.SET_OFF_ORDER, new SetOffOrderElection()).ifPresent(steps::add);
+        steps.addAll(paymentSteps());
+        Advice advice = advice();
+        YearPlan.Best best = best(advice, bill);
+        return new YearPlan(bill, steps, best.withoutMoney(), best.withMoney(), turnedDown.stream()
+                .sorted(Comparator.comparing(PlannedStep::kind).thenComparing(PlannedStep::code))
+                .map(step -> new YearPlan.TurnedDown(step, advice.withMoney().bill().minus(allowing(step).advice().withMoney().bill())))
+                .toList());
+    }
+
+    /** The two sets alone. */
+    public YearPlan.Best best() {
+        return best(advice(), bill(Way.asEntered(inputs.regime())));
+    }
+
+    private YearPlan.Best best(Advice advice, Money bill) {
+        return new YearPlan.Best(bill, set(advice.withoutMoney(), bill), advice.paying().flatMap(costed -> set(costed, bill)));
+    }
+
+    private YearPlanning allowing(PlannedStep step) {
+        return new YearPlanning(this, turnedDown.stream().filter(other -> !other.equals(step)).collect(Collectors.toUnmodifiableSet()));
+    }
+
+    private boolean isTurnedDown(Kind kind) {
+        return turnedDown.stream().anyMatch(step -> step.kind() == kind);
+    }
+
+    /** The regimes the sets may stand in: the one the person stands in always, whatever else was turned down. */
+    private Stream<RegimeCode> regimesTaken() {
+        return regimes.stream().filter(regime -> regime.equals(inputs.regime())
+                || !turnedDown.contains(new PlannedStep(Kind.REGIME, regime.value())));
     }
 
     /** What works best together: with no money put aside, and with it where that saves more. */
@@ -108,7 +154,7 @@ public final class YearPlanning {
     }
 
     Costed withoutMoney() {
-        return regimes.stream().map(regime -> best(regime, List.of())).min(Comparator.comparing(Costed::bill)).orElseThrow();
+        return regimesTaken().map(regime -> best(regime, List.of())).min(Comparator.comparing(Costed::bill)).orElseThrow();
     }
 
     List<RegimeCode> regimes() {
@@ -253,9 +299,11 @@ public final class YearPlanning {
 
     /** The regime's cheapest choice of houses and set-off order with {@code payments} made, what is entered now winning a tie. */
     private Costed best(RegimeCode regime, List<Paid> payments) {
-        List<Optional<List<HeadCode>>> orders = keepingFirst(others(new SetOffOrderElection(), regime));
+        List<Optional<List<HeadCode>>> orders = keepingFirst(isTurnedDown(Kind.SET_OFF_ORDER) ? List.of()
+                : others(new SetOffOrderElection(), regime));
         Costed best = null;
-        for (Optional<List<Integer>> houses : keepingFirst(others(new HouseElection(), regime))) {
+        for (Optional<List<Integer>> houses : keepingFirst(isTurnedDown(Kind.HOUSES) ? List.<List<Integer>>of()
+                : others(new HouseElection(), regime))) {
             Way asOrdered = new Way(regime, houses, Optional.empty(), payments);
             PipelineRunner.Result run = run(asOrdered);
             best = cheaper(best, new Costed(asOrdered, DeductionRoomPricing.bill(run)));
@@ -296,9 +344,10 @@ public final class YearPlanning {
                 order.stream().filter(head -> heads.get(head).isGreaterThan(Money.ZERO)).toList());
     }
 
-    /** What may be put aside in the regime, each payment whole. */
+    /** What may be put aside in the regime, each payment whole, but for those turned down. */
     private List<Paid> puttingAside(RegimeCode regime) {
         return payable().getOrDefault(regime, List.of()).stream().filter(room -> moneyUse(room.room().rule()) == MoneyUse.PUT_ASIDE)
+                .filter(room -> !turnedDown.contains(new PlannedStep(Kind.PAYMENT, room.room().rule())))
                 .map(room -> new Paid(room, room.room().room())).toList();
     }
 
@@ -307,7 +356,7 @@ public final class YearPlanning {
      * other choice of payments reaches a lesser one.
      */
     private List<Costed> payingAll(Money without) {
-        return regimes.stream().filter(regime -> !puttingAside(regime).isEmpty()).map(regime -> best(regime, puttingAside(regime)))
+        return regimesTaken().filter(regime -> !puttingAside(regime).isEmpty()).map(regime -> best(regime, puttingAside(regime)))
                 .filter(costed -> costed.bill().isLessThan(without)).toList();
     }
 

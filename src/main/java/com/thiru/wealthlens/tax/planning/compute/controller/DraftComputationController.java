@@ -34,12 +34,16 @@ import com.thiru.wealthlens.tax.planning.compute.DraftOnboardingService;
 import com.thiru.wealthlens.tax.planning.compute.DraftOptimisation;
 import com.thiru.wealthlens.tax.planning.compute.DraftOptimisationRequest;
 import com.thiru.wealthlens.tax.planning.compute.DraftPlan;
+import com.thiru.wealthlens.tax.planning.compute.DraftPlanChanges;
+import com.thiru.wealthlens.tax.planning.compute.DraftPlanChangesService;
 import com.thiru.wealthlens.tax.planning.compute.DraftPlanQuestion;
 import com.thiru.wealthlens.tax.planning.compute.DraftPlanQuestionService;
 import com.thiru.wealthlens.tax.planning.compute.DraftPlanService;
 import com.thiru.wealthlens.tax.planning.compute.DraftReconciliation;
 import com.thiru.wealthlens.tax.planning.compute.DraftReconciliationService;
 import com.thiru.wealthlens.tax.planning.compute.DraftRegimeComparison;
+import com.thiru.wealthlens.tax.planning.compute.DraftWhatIfAcrossYearsRequest;
+import com.thiru.wealthlens.tax.planning.compute.DraftWhatIfAcrossYearsService;
 import com.thiru.wealthlens.tax.planning.compute.EmployerEstimate;
 import com.thiru.wealthlens.tax.planning.compute.EmployerEstimateService;
 import com.thiru.wealthlens.tax.planning.compute.FirstFigurePreview;
@@ -50,6 +54,8 @@ import com.thiru.wealthlens.tax.planning.compute.LossSalesRequest;
 import com.thiru.wealthlens.tax.planning.compute.LossSalesService;
 import com.thiru.wealthlens.tax.planning.compute.LossesToCarry;
 import com.thiru.wealthlens.tax.planning.compute.LossesToCarryService;
+import com.thiru.wealthlens.tax.planning.compute.PlanDecisionRequest;
+import com.thiru.wealthlens.tax.planning.compute.PlanFollowingService;
 import com.thiru.wealthlens.tax.planning.compute.SaleAcrossYears;
 import com.thiru.wealthlens.tax.planning.compute.SaleAcrossYearsRequest;
 import com.thiru.wealthlens.tax.planning.compute.SaleAcrossYearsService;
@@ -72,9 +78,11 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -107,9 +115,12 @@ public class DraftComputationController {
     private final UnitsBeforeTaxService unitsBeforeTaxService;
     private final LossSalesService lossSalesService;
     private final SaleAcrossYearsService saleAcrossYearsService;
+    private final DraftWhatIfAcrossYearsService whatIfAcrossYearsService;
     private final LossesToCarryService lossesToCarryService;
     private final DraftPlanService planService;
     private final DraftPlanQuestionService planQuestionService;
+    private final PlanFollowingService planFollowingService;
+    private final DraftPlanChangesService planChangesService;
 
     @PostMapping("/drafts/{draftId}/compute")
     public DraftComputationView compute(@CallerEmail String email, @PathVariable String draftId,
@@ -163,6 +174,18 @@ public class DraftComputationController {
     @PostMapping("/drafts/{draftId}/loss-sales")
     public LossSales lossSales(@CallerEmail String email, @PathVariable String draftId, @Valid @RequestBody LossSalesRequest request) {
         return lossSalesService.lossSales(email, draftId, request);
+    }
+
+    /** A change tried on this year and the next, over the tax of both, with nothing saved (W-966). */
+    @PostMapping("/drafts/{draftId}/what-if-across-years")
+    public ResponseEntity<?> whatIfAcrossYears(@CallerEmail String email, @PathVariable String draftId,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody DraftWhatIfAcrossYearsRequest request) {
+        try {
+            return ResponseEntity.ok(whatIfAcrossYearsService.whatIf(email, draftId, DraftController.revisionIn(ifMatch), request));
+        } catch (DraftConflictException e) {
+            return DraftController.conflict(e.conflict());
+        }
     }
 
     /** One sale made this year or next, over the tax of both, with nothing sold (W-965). */
@@ -225,6 +248,32 @@ public class DraftComputationController {
     @GetMapping("/drafts/{draftId}/plan/question")
     public DraftPlanQuestion planQuestion(@CallerEmail String email, @PathVariable String draftId) {
         return planQuestionService.question(email, draftId);
+    }
+
+    /** Marks a step of the plan done, turned down or left for later, and answers the plan with it (W-944). */
+    @PutMapping("/drafts/{draftId}/plan/decisions")
+    public DraftPlan decide(@CallerEmail String email, @PathVariable String draftId, @Valid @RequestBody PlanDecisionRequest request) {
+        planFollowingService.decide(email, draftId, request);
+        return planService.plan(email, draftId);
+    }
+
+    @DeleteMapping("/drafts/{draftId}/plan/decisions/{decisionId}")
+    public DraftPlan undoDecision(@CallerEmail String email, @PathVariable String draftId, @PathVariable String decisionId) {
+        planFollowingService.undo(email, draftId, decisionId);
+        return planService.plan(email, draftId);
+    }
+
+    /** Keeps the plan as it is now as the one followed (W-945). */
+    @PutMapping("/drafts/{draftId}/plan/followed")
+    public DraftPlanChanges follow(@CallerEmail String email, @PathVariable String draftId) {
+        planFollowingService.follow(email, draftId);
+        return planChangesService.changes(email, draftId);
+    }
+
+    /** How the plan differs from the one followed, and what caused it (W-945). */
+    @GetMapping("/drafts/{draftId}/plan/changes")
+    public DraftPlanChanges planChanges(@CallerEmail String email, @PathVariable String draftId) {
+        return planChangesService.changes(email, draftId);
     }
 
     @GetMapping("/drafts/{draftId}/completeness")

@@ -68,6 +68,28 @@ public final class DraftEntryIds {
         return document;
     }
 
+    /**
+     * {@code document}, written again from the engine's facts, which hold no ids: its entries carry {@code ids} once more, in order, so a
+     * patch can name an entry as the draft does (W-966).
+     */
+    static JsonNode named(JsonNode document, EntryIds ids) {
+        JsonNode entered = entered(document);
+        giveBack(entries(entered, "employments"), ids.employmentIds());
+        giveBack(entries(entered, "tenancies"), ids.tenancyIds());
+        List<ObjectNode> houses = entries(entered, "houseProperties");
+        giveBack(houses, ids.houses().stream().map(EntryIds.House::id).toList());
+        for (int house = 0; house < Math.min(houses.size(), ids.houses().size()); house++) {
+            giveBack(entries(houses.get(house), "loans"), ids.houses().get(house).loanIds());
+        }
+        return named(document);
+    }
+
+    private static void giveBack(List<ObjectNode> entries, List<String> ids) {
+        for (int i = 0; i < Math.min(entries.size(), ids.size()); i++) {
+            entries.get(i).put("id", ids.get(i));
+        }
+    }
+
     private static List<String> nameEntries(List<ObjectNode> entries, String prefix) {
         List<String> ids = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {

@@ -51,6 +51,7 @@ public class DraftPlanQuestionService {
     private final TaxLaw taxLaw;
     private final DraftCompletenessService completenessService;
     private final DepartmentFiguresService departmentFiguresService;
+    private final PlanDecisionRepository decisionRepository;
     private final Clock clock;
 
     /**
@@ -68,7 +69,8 @@ public class DraftPlanQuestionService {
         if (inputs.entered().employments().isEmpty() && !answered.contains(OnboardingStep.PAY)) {
             return nothing(today, revision, Optional.of(OnboardingStep.PAY), PAY_COMES_FIRST);
         }
-        List<WeighedFact> facts = taxOptimiser.weighFacts(inputs, DraftOnboardingService.openFamilies(answered),
+        List<WeighedFact> facts = taxOptimiser.weighFacts(inputs,
+                PlanDecision.turnedDown(decisionRepository.findByDraftIdOrderByDecidedAtAscIdAsc(draftId)), DraftOnboardingService.openFamilies(answered),
                 completenessService.reportedNotEntered(inputs, departmentFiguresService.confirmedAisItemsIfEnabled(email, owned.draft())));
         if (facts.isEmpty()) {
             return nothing(today, revision, EnumSet.complementOf(EnumSet.copyOf(WEIGHED)).stream()
