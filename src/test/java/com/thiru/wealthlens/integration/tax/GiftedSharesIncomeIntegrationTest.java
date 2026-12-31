@@ -194,4 +194,24 @@ class GiftedSharesIncomeIntegrationTest extends AbstractTriedSaleIntegrationTest
                 .isEqualTo("NOT_A_GIFT_BETWEEN_HOLDERS");
     }
 
+    @Test
+    void plan_whenASpousesGiftCannotBePriced_keepsTheRefusalAfterTheOtherSale() {
+        // Given
+        String giver = ownHolderId(OWNER);
+        String receiver = holderId(OWNER, "Ravi");
+        assertThat(answer(OWNER, gift(giver, receiver), "SPOUSE").getStatusCode()).isEqualTo(HttpStatus.OK);
+        trade(SHARE, TransactionType.BUY, 1000, 1000, BOUGHT.plusDays(1));
+        String ravi = person("Ravi", "ABCDE1235F", receiver);
+        String asha = person("Asha", "ABCDE1234F", giver);
+
+        // When
+        JsonNode sales = compareSales(ravi, asha);
+
+        // Then
+        assertThat(sales.at("/choices/0/person/name").asString()).isEqualTo("Asha");
+        assertRupees(sales, "/choices/0/figures/saleValue", "1263200");
+        assertThat(sales.at("/choices/1/person/name").asString()).isEqualTo("Ravi");
+        assertThat(sales.at("/choices/1/refusal").asString()).contains("giver's tax");
+        assertThat(sales.get("best").isNull()).isTrue();
+    }
 }

@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
@@ -107,6 +108,10 @@ abstract class AbstractTriedSaleIntegrationTest extends AbstractIntegrationTest 
     }
 
     protected String trade(String code, TransactionType type, double quantity, double price, LocalDate on) {
+        return tradeFor(ownHolderId(OWNER), code, type, quantity, price, on);
+    }
+
+    protected String tradeFor(String holder, String code, TransactionType type, double quantity, double price, LocalDate on) {
         AssetRequest request = new AssetRequest();
         request.setStockCode(code);
         request.setStockName(code);
@@ -117,7 +122,7 @@ abstract class AbstractTriedSaleIntegrationTest extends AbstractIntegrationTest 
         request.setQuantity(quantity);
         request.setPrice(price);
         request.setTransactionDate(on);
-        request.setAccountHolderId(ownHolderId(OWNER));
+        request.setAccountHolderId(holder);
         return portfolioService.addTransactionV2(UserMail.from(OWNER), request);
     }
 
@@ -140,5 +145,18 @@ abstract class AbstractTriedSaleIntegrationTest extends AbstractIntegrationTest 
                 .forEach(table -> sums.put(table, jdbc.queryForObject("SELECT count(*) || ':' || coalesce(md5(string_agg(t::text, '|'"
                         + " ORDER BY t::text)), '') FROM " + table + " t", String.class)));
         return sums;
+    }
+
+    protected static Map<String, Object> saleFor(String draft) {
+        return Map.of("draftId", draft, "sale", Map.of("stockCode", SHARE, "brokerName", "ZERODHA", "exchangeName", "NSE",
+                "quantity", 1000, "price", new BigDecimal("1263.20")));
+    }
+
+    protected JsonNode compareSales(String first, String second) {
+        ResponseEntity<String> result = call(HttpMethod.POST, OWNER, "/families/plan", JSON.writeValueAsString(Map.of(
+                "drafts", List.of(first, second), "everyAdultAgrees", true,
+                "sales", List.of(saleFor(first), saleFor(second)))), null);
+        assertThat(result.getStatusCode()).as(result.getBody()).isEqualTo(HttpStatus.OK);
+        return JSON.readTree(result.getBody()).get("sales");
     }
 }

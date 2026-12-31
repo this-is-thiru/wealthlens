@@ -43,7 +43,7 @@ class ForbiddenWordingTest {
             DraftForecastService.class, DraftDocumentChecklistService.class, DraftPlanService.class,
             DraftPlanQuestionService.class, SaleYearReader.class, LossesToCarryService.class, SaleAcrossYearsService.class,
             DraftWhatIfAcrossYearsService.class, DraftPlanChangesService.class,
-            FamilyYearService.class);
+            FamilyYearService.class, FamilyPlanService.class);
 
     @Test
     void t12_14_whenEverySentenceTheProductCanSayIsRead_noneJudgesAClaimsRisk() throws IOException {
@@ -62,7 +62,8 @@ class ForbiddenWordingTest {
                 PlanAssumptions.NO_RENT, PlanAssumptions.NO_EMPLOYER_FUNDS, PlanAssumptions.NO_INVESTMENTS, PlanAssumptions.NO_HEALTH_COVER,
                 PlanAssumptions.NO_OTHER_INCOME, PlanAssumptions.NO_PROPERTY, DraftPlanService.DONE_NOT_SHOWN,
                 DraftPlanChangesService.NOTHING_KEPT, DraftPlanChangesService.NOTHING_CHANGED, DraftPlanChangesService.CAUSE_NOT_KNOWN,
-                PlanDifferences.HOUSES, PlanDifferences.SET_OFF_ORDER));
+                PlanDifferences.HOUSES, PlanDifferences.SET_OFF_ORDER, FamilyPlanService.NO_SAVING, FamilyPlanService.SAME_BILL,
+                FamilySales.TOO_FEW, FamilySales.SAME_COST, FamilySales.TOO_SMALL));
         sentences.addAll(DraftPlanChangesService.SAYS.values());
 
         // When

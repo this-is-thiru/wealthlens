@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.engine.optimise;
 
+import com.thiru.wealthlens.tax.engine.api.DeductionPayment;
 import com.thiru.wealthlens.tax.engine.api.DeductionRoom;
 import com.thiru.wealthlens.tax.engine.input.Employment;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
@@ -83,10 +84,11 @@ public final class DeductionRoomPricing {
      * A room and what pays into it: the change to the entered facts, applied to whatever facts it is given, so several rooms can be
      * filled in one run with the definition pricing uses (W-122b C3a, D-720), or paid in part (W-941).
      *
+     * @param available the rise in the deduction, zero where the regime bars a row whose ceiling is still shown
      * @param filledWith the sum the room was priced with
      * @param paying the change that pays a sum in
      */
-    record Priced(DeductionRoom room, Money filledWith, Function<Money, UnaryOperator<EnteredFacts>> paying) {
+    record Priced(DeductionPayment payment, Money available, DeductionRoom room, Money filledWith, Function<Money, UnaryOperator<EnteredFacts>> paying) {
 
         UnaryOperator<EnteredFacts> fill() {
             return paying.apply(filledWith);
@@ -103,6 +105,23 @@ public final class DeductionRoomPricing {
         return priced(registry, pack, regime, inputs).stream().map(Priced::room).toList();
     }
 
+    /** Only room the regime allows, including a deduction that saves no tax. */
+    public static Map<DeductionPayment, DeductionRoom> roomToPay(NodeRegistry registry, RulePack pack, RegimeSpec regime, EngineInputs inputs) {
+        return priced(registry, pack, regime, inputs).stream().filter(price -> price.available().isGreaterThan(Money.ZERO))
+                .collect(Collectors.toUnmodifiableMap(Priced::payment, price -> new DeductionRoom(price.room().rule(), price.room().counted(),
+                        price.available(), price.room().taxSaved())));
+    }
+
+    /** Apply the very change used to measure this room, including a partial payment. */
+    public static EngineInputs paying(NodeRegistry registry, RulePack pack, RegimeSpec regime, EngineInputs inputs,
+            DeductionPayment payment, Money amount) {
+        Priced price = priced(registry, pack, regime, inputs).stream().filter(candidate -> candidate.payment() == payment)
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("There is no room for this payment"));
+        EnteredFacts entered = price.paying().apply(amount).apply(inputs.entered());
+        return new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), entered, inputs.assessee(),
+                inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(), inputs.filing());
+    }
+
     /** Each room with its fill, in {@link #price}'s order. */
     static List<Priced> priced(NodeRegistry registry, RulePack pack, RegimeSpec regime, EngineInputs inputs) {
         Pricing pricing = new Pricing(registry, pack, regime, inputs, PipelineRunner.run(registry, pack, regime, inputs));
@@ -111,11 +130,11 @@ public final class DeductionRoomPricing {
         Money healthCeiling = HEALTH.stream().flatMap(set -> pack.ruleSet(set).members().stream())
                 .map(id -> ceiling(pack, id, inputs)).reduce(Money.ZERO, Money::max);
         Set<RuleId> healthRows = pack.membersOf(HEALTH);
-        byFilling(pricing, healthRows, healthCeiling, premium -> facts -> facts.withHealthPayments(plus(facts.healthPayments(),
+        byFilling(DeductionPayment.HEALTH_FAMILY, pricing, healthRows, healthCeiling, premium -> facts -> facts.withHealthPayments(plus(facts.healthPayments(),
                 new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, true, List.of(), premium, false, 1)))).ifPresent(rooms::add);
         List<String> parents = parents(inputs.family());
         if (!parents.isEmpty()) {
-            byFilling(pricing, healthRows, healthCeiling, premium -> facts -> facts.withHealthPayments(plus(facts.healthPayments(),
+            byFilling(DeductionPayment.HEALTH_PARENTS, pricing, healthRows, healthCeiling, premium -> facts -> facts.withHealthPayments(plus(facts.healthPayments(),
                     new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, false, parents, premium, false, 1)))).ifPresent(rooms::add);
         }
         ownPension(pricing).ifPresent(rooms::add);
@@ -144,7 +163,8 @@ public final class DeductionRoomPricing {
         };
         PipelineRunner.Result filled = pricing.run(pricing.with(paying.apply(room).apply(inputs.entered())));
         Money saved = bill(pricing.base()).minus(bill(filled)).floorAtZero();
-        return Optional.of(new Priced(new DeductionRoom(row.id().value(), allowed, room, saved), room, paying));
+        Money available = deducted(filled, Set.of(row.id())).getOrDefault(row.id(), Money.ZERO).minus(allowed);
+        return Optional.of(new Priced(DeductionPayment.SCHEDULE_XV, available, new DeductionRoom(row.id().value(), allowed, room, saved), room, paying));
     }
 
     private static Optional<Priced> ownPension(Pricing pricing) {
@@ -176,7 +196,8 @@ public final class DeductionRoomPricing {
             return facts.withEmployments(withPay);
         };
         PipelineRunner.Result filled = pricing.run(pricing.with(paying.apply(room).apply(inputs.entered())));
-        return Optional.of(new Priced(new DeductionRoom(row.id().value(), allowed, room,
+        Money available = deducted(filled, Set.of(row.id())).getOrDefault(row.id(), Money.ZERO).minus(allowed);
+        return Optional.of(new Priced(DeductionPayment.OWN_NPS, available, new DeductionRoom(row.id().value(), allowed, room,
                 bill(pricing.base()).minus(bill(filled)).floorAtZero()), room, paying));
     }
 
@@ -184,7 +205,7 @@ public final class DeductionRoomPricing {
      * The rows among {@code rows} whose deduction lines rose once {@code sum} was paid: what they counted before, by how much they
      * rose, and the fall in the bill.
      */
-    private static Optional<Priced> byFilling(Pricing pricing, Set<RuleId> rows, Money sum,
+    private static Optional<Priced> byFilling(DeductionPayment payment, Pricing pricing, Set<RuleId> rows, Money sum,
             Function<Money, UnaryOperator<EnteredFacts>> paying) {
         PipelineRunner.Result run = pricing.run(pricing.with(paying.apply(sum).apply(pricing.inputs().entered())));
         Map<RuleId, Money> before = deducted(pricing.base(), rows);
@@ -197,7 +218,7 @@ public final class DeductionRoomPricing {
         }
         Money counted = rose.stream().map(row -> before.getOrDefault(row, Money.ZERO)).reduce(Money.ZERO, Money::plus);
         Money room = rose.stream().map(after::get).reduce(Money.ZERO, Money::plus).minus(counted);
-        return Optional.of(new Priced(new DeductionRoom(rose.stream().map(RuleId::value).collect(Collectors.joining(" + ")),
+        return Optional.of(new Priced(payment, room, new DeductionRoom(rose.stream().map(RuleId::value).collect(Collectors.joining(" + ")),
                 counted, room, bill(pricing.base()).minus(bill(run)).floorAtZero()), sum, paying));
     }
 
