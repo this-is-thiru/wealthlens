@@ -40,7 +40,7 @@ public class DraftPlanService {
             "Moving pay between salary parts and selling shares or funds are not steps here",
             "The tax your employer deducts stays as entered; interest for paying late and fees for filing late are left out of every bill");
 
-    private static final String CLOSED = "This draft can no longer change, as it was filed or archived, so no step is offered";
+    static final String CLOSED = "This draft can no longer change, as it was filed or archived, so no step is offered";
 
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
@@ -67,13 +67,14 @@ public class DraftPlanService {
         int revision = owned.draft().getCurrentRevision();
         if (!owned.draft().getStatus().isEditable()) {
             return new DraftPlan(today, revision, standing(inputs, taxCalculator.compute(inputs).figures().bill()), List.of(),
-                    Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.of(CLOSED), coarse, says, notIncluded);
+                    Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), Optional.of(CLOSED), coarse, says, notIncluded);
         }
         YearPlan plan = taxOptimiser.planYear(inputs);
         Reading reading = new Reading(inputs, owned.entryIds(), regimeDeadlines(inputs));
         return new DraftPlan(today, revision, standing(inputs, plan.bill()), plan.steps().stream().map(step -> step(step, reading)).toList(),
                 plan.withoutMoney().map(set -> set(set, reading)), plan.withMoney().map(set -> set(set, reading)),
-                instalments(inputs, today), checkFirst(email, owned, inputs), Optional.empty(), coarse, says, notIncluded);
+                instalments(inputs, today), checkFirst(email, owned, inputs),
+                PlanAssumptions.of(inputs.entered(), owned.inputs().onboarding().answered()), Optional.empty(), coarse, says, notIncluded);
     }
 
     /** What the engine's plan is read back with: the draft's ids and names, and the day each move of regime closes. */

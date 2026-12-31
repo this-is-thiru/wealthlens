@@ -34,6 +34,8 @@ import com.thiru.wealthlens.tax.planning.compute.DraftOnboardingService;
 import com.thiru.wealthlens.tax.planning.compute.DraftOptimisation;
 import com.thiru.wealthlens.tax.planning.compute.DraftOptimisationRequest;
 import com.thiru.wealthlens.tax.planning.compute.DraftPlan;
+import com.thiru.wealthlens.tax.planning.compute.DraftPlanQuestion;
+import com.thiru.wealthlens.tax.planning.compute.DraftPlanQuestionService;
 import com.thiru.wealthlens.tax.planning.compute.DraftPlanService;
 import com.thiru.wealthlens.tax.planning.compute.DraftReconciliation;
 import com.thiru.wealthlens.tax.planning.compute.DraftReconciliationService;
@@ -100,6 +102,7 @@ public class DraftComputationController {
     private final UnitsBeforeTaxService unitsBeforeTaxService;
     private final LossSalesService lossSalesService;
     private final DraftPlanService planService;
+    private final DraftPlanQuestionService planQuestionService;
 
     @PostMapping("/drafts/{draftId}/compute")
     public DraftComputationView compute(@CallerEmail String email, @PathVariable String draftId,
@@ -196,6 +199,12 @@ public class DraftComputationController {
     @GetMapping("/drafts/{draftId}/plan")
     public DraftPlan plan(@CallerEmail String email, @PathVariable String draftId) {
         return planService.plan(email, draftId);
+    }
+
+    /** The one missing fact that could change the plan most (W-942). */
+    @GetMapping("/drafts/{draftId}/plan/question")
+    public DraftPlanQuestion planQuestion(@CallerEmail String email, @PathVariable String draftId) {
+        return planQuestionService.question(email, draftId);
     }
 
     @GetMapping("/drafts/{draftId}/completeness")

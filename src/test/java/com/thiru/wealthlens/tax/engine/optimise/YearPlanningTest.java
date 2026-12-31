@@ -179,6 +179,32 @@ class YearPlanningTest {
     }
 
     @Test
+    void planYear_whenTheBestSetNeedsAnotherSetOffOrder_choosesIt() {
+        // Given — pay 16,00,000 and 8,00,000 of allowance, all exempt in the old regime, a 5,00,000 gain on shares held three months, and a
+        // 2,00,000 house loss entered to fall on that gain first. New: 23,25,000 → 2,81,250, and 20 % of 5,00,000; 3,81,250 → 3,96,500
+        BucketFacts sold = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), LocalDate.of(2026, 6, 1),
+                LocalDate.of(2026, 9, 1), SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty(),
+                CapitalGainsInput.DateBound.EXACT, "UNSTATED");
+        CapitalGainsInput gain = CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(Money.of("900000"), Money.of("400000"), List.of(),
+                sold, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
+        EngineInputs plain = inputs(renting(TY_2026_27, "1600000", "800000", "960000")
+                .withHouseProperties(List.of(house(HouseOccupancy.OWN_RESIDENCE, "300000", "200000")))
+                .withAbsorptionOrder(List.of(HeadCode.CAPITAL_GAINS, HeadCode.SALARIES, HeadCode.HOUSE_PROPERTY, HeadCode.OTHER_SOURCES)));
+        EngineInputs inputs = new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(), plain.entered(), plain.assessee(),
+                plain.family(), plain.ledgers(), plain.elections(), gain, plain.filing());
+
+        // When
+        YearPlan plan = OPTIMISER.planYear(inputs);
+
+        // Then — against pay, 15,50,000 − 2,00,000 = 13,50,000 → 2,17,500, and 1,00,000; 3,17,500 → 3,30,200. Against the gain it would be
+        // 2,77,500 and 60,000: 3,51,000
+        assertThat(plan.bill()).isEqualTo(Money.of("396500"));
+        assertThat(plan.withoutMoney()).contains(new YearPlan.StepSet(OLD, Optional.empty(),
+                Optional.of(List.of("SALARIES", "HOUSE_PROPERTY", "OTHER_SOURCES", "CAPITAL_GAINS")), List.of(), Money.of("330200"),
+                Money.of("66300")));
+    }
+
+    @Test
     void planYear_whenTheYearIsOver_offersNoPayment() {
         // Given — the first test's person, the day after the year ended
         EngineInputs inputs = inputs(TY_2026_27, LocalDate.of(2027, 4, 1), renting(TY_2026_27, "1600000", "800000", "860000"));
