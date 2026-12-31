@@ -33,6 +33,8 @@ import com.thiru.wealthlens.tax.planning.compute.DraftOnboarding;
 import com.thiru.wealthlens.tax.planning.compute.DraftOnboardingService;
 import com.thiru.wealthlens.tax.planning.compute.DraftOptimisation;
 import com.thiru.wealthlens.tax.planning.compute.DraftOptimisationRequest;
+import com.thiru.wealthlens.tax.planning.compute.DraftPlan;
+import com.thiru.wealthlens.tax.planning.compute.DraftPlanService;
 import com.thiru.wealthlens.tax.planning.compute.DraftReconciliation;
 import com.thiru.wealthlens.tax.planning.compute.DraftReconciliationService;
 import com.thiru.wealthlens.tax.planning.compute.DraftRegimeComparison;
@@ -89,6 +91,7 @@ public class DraftComputationController {
     private final EmployerEstimateService employerEstimateService;
     private final TdsProjectionService tdsProjectionService;
     private final SaleWhatIfService saleWhatIfService;
+    private final DraftPlanService planService;
 
     @PostMapping("/drafts/{draftId}/compute")
     public DraftComputationView compute(@CallerEmail String email, @PathVariable String draftId,
@@ -166,6 +169,12 @@ public class DraftComputationController {
     @GetMapping("/drafts/{draftId}/calendar")
     public DraftCalendar calendar(@CallerEmail String email, @PathVariable String draftId) {
         return calendarService.calendar(email, draftId);
+    }
+
+    /** What can still be done about the year, and what works best together (W-940, W-941). */
+    @GetMapping("/drafts/{draftId}/plan")
+    public DraftPlan plan(@CallerEmail String email, @PathVariable String draftId) {
+        return planService.plan(email, draftId);
     }
 
     @GetMapping("/drafts/{draftId}/completeness")

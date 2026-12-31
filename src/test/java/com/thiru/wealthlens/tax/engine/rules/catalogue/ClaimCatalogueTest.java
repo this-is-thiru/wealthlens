@@ -679,13 +679,13 @@ class ClaimCatalogueTest {
         assertThatThrownBy(() -> new ClaimGuidance(Optional.empty(), List.of(step), null, List.of(), List.of()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("empty lists for none");
         assertThatThrownBy(() -> new ClaimCatalogueEntry(HOUSE_RENT, none, none, " ", ClaimChannel.RETURN_ONLY,
-                Optional.empty(), AbsenceFromForm16.CLAIMABLE_IN_RETURN, basis, guidance))
+                Optional.empty(), AbsenceFromForm16.CLAIMABLE_IN_RETURN, basis, guidance, Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("needs a rule, covers");
         assertThatThrownBy(() -> new ClaimCatalogueEntry(HOUSE_RENT, null, none, "SEC-DONATIONS", ClaimChannel.RETURN_ONLY,
-                Optional.empty(), AbsenceFromForm16.CLAIMABLE_IN_RETURN, basis, guidance))
+                Optional.empty(), AbsenceFromForm16.CLAIMABLE_IN_RETURN, basis, guidance, Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("an empty list for none");
         assertThatThrownBy(() -> new ClaimCatalogueEntry(HOUSE_RENT, none, none, "SEC-DONATIONS", ClaimChannel.RETURN_ONLY,
-                Optional.empty(), AbsenceFromForm16.CLAIMABLE_IN_RETURN, basis, null))
+                Optional.empty(), AbsenceFromForm16.CLAIMABLE_IN_RETURN, basis, null, Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("guidance");
     }
 
@@ -821,7 +821,7 @@ class ClaimCatalogueTest {
         ClaimCatalogueEntry entry = shipped.entry();
         CompiledClaim stranger = new CompiledClaim(new ClaimCatalogueEntry(entry.rule(), List.of(new RuleId("DED-NOT-A-RULE")),
                 entry.allowedBy(), entry.section(), entry.channel(), entry.chapterViiiPart(), entry.ifMissingFromForm16(), entry.basis(),
-                entry.guidance()), shipped.plainName(), shipped.summary(), Map.of());
+                entry.guidance(), entry.moneyUse()), shipped.plainName(), shipped.summary(), Map.of());
 
         // When / Then
         assertThatThrownBy(() -> new RulePack(pack.taxYear(), pack.layers(), pack.instruments(), pack.rules(),

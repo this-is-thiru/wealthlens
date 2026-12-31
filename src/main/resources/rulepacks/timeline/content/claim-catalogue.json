@@ -150,6 +150,7 @@
     {
       "_sources": "channel, ifMissingFromForm16: Income-tax Act, 2025, Gazette CG-DL-E-22082025-265620 — s.123 (p.159) and Sch. XV paras 1 – 3 (pp.561 – 564) read in full: no condition about the employer or proof given to one; s.392(5)(b) (p.397) binds the payer only (the HRA inference, C3). chapterViiiPart: s.123 under \"B.—Deductions in respect of certain payments\" (p.159). steps[1]: Sch. XV para 1(f), an employee's contribution to a recognised provident fund. mistakes[1]: para 3(b)(iii) excludes what s.22 allows; mistakes[2]: para 1(q) excludes development fees and donations. provision1961: s.80C, thc.nic.in consolidated Income-tax Act, 1961 (current to Act 7 of 2019) PDF p.330. Content: Claude's drafts, adopted by the owner (W-117b plan, session 97); changes at build are listed in sources/2026-11-14-claim-channel.md.",
       "rule": "DED-SCHEDULE-XV",
+      "moneyUse": "PUT_ASIDE",
       "section": "SEC-INVESTMENT-DEDUCTION",
       "channel": "EMPLOYER_OPTIONAL",
       "chapterViiiPart": "B",
@@ -224,6 +225,7 @@
     {
       "_sources": "channel, ifMissingFromForm16: Income-tax Act, 2025, Gazette CG-DL-E-22082025-265620 — s.124 (pp.160 – 161) read in full: the word \"employer\" appears only in (1) and (2), the employer's contribution (W-117c's); (3) – (5) and (10), the person's own contribution, carry no employer condition; s.392(5)(b) (p.397) binds the payer only. steps[1], mistakes[0]: s.124(5) and (10) — an amount allowed under s.123 is not allowed here, and the reverse. chapterViiiPart: Part B (p.159). provision1961: s.80CCD(1B) and its proviso, thc.nic.in consolidated Income-tax Act, 1961 (current to Act 7 of 2019) PDF p.339. Content: Claude's drafts, adopted by the owner (W-117b plan, session 97); changes at build are listed in sources/2026-11-14-claim-channel.md.",
       "rule": "DED-NPS-OWN",
+      "moneyUse": "PUT_ASIDE",
       "section": "SEC-PENSION-SCHEME",
       "channel": "EMPLOYER_OPTIONAL",
       "chapterViiiPart": "B",
@@ -292,6 +294,7 @@
     {
       "_sources": "channel, ifMissingFromForm16: Income-tax Act, 2025, Gazette CG-DL-E-22082025-265620 — s.126 (pp.161 – 162) read in full: no condition about the employer; s.392(5)(b) (p.397) binds the payer only. steps[1]: s.126(9) — any mode but cash, cash allowed for a preventive health check-up. steps[3]: s.126(8)(a), the senior citizen's limit. steps[4]: s.126(8)(b), (10)(a), (c). mistakes[1]: s.126(7) — medical expenditure on a senior citizen is allowed only where no premium was paid for that person (narrowed at build from the draft's \"the same person\"). covers: the section's other rules (C1a). chapterViiiPart: Part B (p.159). provision1961: s.80D, thc.nic.in consolidated Income-tax Act, 1961 (current to Act 7 of 2019) PDF p.341. Content: Claude's drafts, adopted by the owner (W-117b plan, session 97); changes at build are listed in sources/2026-11-14-claim-channel.md.",
       "rule": "DED-HEALTH-FAMILY",
+      "moneyUse": "SPENT",
       "covers": [
         "DED-HEALTH-CASH-PERMITTED",
         "DED-HEALTH-CHECKUP",

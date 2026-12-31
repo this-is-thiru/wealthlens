@@ -8,6 +8,7 @@ import com.thiru.wealthlens.tax.engine.optimise.OmittedIncomePricing;
 import com.thiru.wealthlens.tax.engine.optimise.RentRoomPricing;
 import com.thiru.wealthlens.tax.engine.optimise.RoomFilling;
 import com.thiru.wealthlens.tax.engine.optimise.SalaryOptimiser;
+import com.thiru.wealthlens.tax.engine.optimise.YearPlanning;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
 import com.thiru.wealthlens.tax.engine.rules.pack.RulePack;
 import java.util.List;
@@ -93,5 +94,17 @@ public class TaxOptimiser {
         RulePack pack = law.pack(inputs.taxYear());
         return OmittedIncomePricing.price(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs, kind,
                 omitted);
+    }
+
+    /**
+     * Every step the person can still take on the year, each priced alone, and the steps that work best together (W-940, W-941). The
+     * inputs' regime is the one the person stands in.
+     *
+     * @throws IllegalArgumentException where no pack ships for the year, it has no such regime, or the inputs are refused
+     */
+    public YearPlan planYear(EngineInputs inputs) {
+        RulePack pack = law.pack(inputs.taxYear());
+        TaxLaw.regime(pack, inputs.regime());
+        return YearPlanning.plan(TaxCalculator.REGISTRY, pack, inputs);
     }
 }

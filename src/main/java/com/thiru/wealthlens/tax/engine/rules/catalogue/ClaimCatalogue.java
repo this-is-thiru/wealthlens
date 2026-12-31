@@ -130,7 +130,9 @@ public record ClaimCatalogue(List<ClaimCatalogueEntry> entries, List<RuleId> not
                                 path + ".basis.provision1961"),
                         ValueJson.provision(PackJson.object(basis, "provision2025", path + ".basis"),
                                 path + ".basis.provision2025")),
-                guidance(node, path)));
+                guidance(node, path),
+                PackJson.optionalText(node, "moneyUse", path)
+                        .map(use -> PackJson.enumValue(node, "moneyUse", path, MoneyUse.class))));
     }
 
     private static ClaimGuidance guidance(JsonNode node, String path) {
