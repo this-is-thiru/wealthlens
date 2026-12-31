@@ -182,6 +182,7 @@ class PlanFollowingIntegrationTest extends AbstractIntegrationTest {
 
         // When
         read(decide(OWNER, draftId, "PAYMENT", "DED-SCHEDULE-XV", "DONE"));
+        clock.set("2026-12-31T06:31:00Z");
         JsonNode plan = read(decide(OWNER, draftId, "REGIME", "FIRST_SCHEDULE_RATES", "LATER"));
 
         // Then — neither moves the plan; what was done says the draft does not show it
