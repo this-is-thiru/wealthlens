@@ -50,7 +50,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "staged exchange code", "instrument facts", "instrument links",
                 "charge schedule instrument kind", "schemas of three modules", "voided when and why", "pending sale shortfall",
                 "instrument kind required", "drop unused tables and trade status", "share evidence",
-                "plan decisions");
+                "plan decisions",
+                "gift relationship");
     }
 
     @Test

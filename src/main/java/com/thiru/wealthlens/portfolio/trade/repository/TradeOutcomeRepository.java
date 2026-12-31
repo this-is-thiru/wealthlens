@@ -50,6 +50,41 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
             """)
     List<RecordedEvidence> shareEvidence(@Param("email") String email, @Param("holder") String holder);
 
+    /** The entries that hold what one account holder was given by another, where the holder is either of them, custody moves followed (W-968). */
+    @Query(nativeQuery = true, value = """
+            WITH RECURSIVE gifted(entry_id, gift_id, giver, receiver, relationship, given_on) AS (
+                SELECT id, COALESCE(counterparty_movement_id, id), counterparty_holder_id, account_holder_id, receiver_relationship, movement_date
+                FROM portfolio.security_movements
+                WHERE email = :email AND direction = 'CREDIT' AND NOT voided AND reason_code IN ('GIFT', 'FAMILY_TRANSFER')
+                  AND counterparty_holder_id <> account_holder_id AND :holder IN (counterparty_holder_id, account_holder_id)
+                UNION
+                SELECT l.destination_lot_id, g.gift_id, g.giver, g.receiver, g.relationship, g.given_on FROM gifted g
+                JOIN portfolio.custody_transfer_lots l ON l.source_lot_id = g.entry_id
+                JOIN portfolio.custody_transfers t ON t.id = l.transfer_id
+                WHERE t.email = :email AND t.account_holder_id = g.receiver AND NOT t.voided
+            )
+            SELECT entry_id AS "entryId", gift_id AS "giftId", giver, receiver, relationship, given_on AS "givenOn" FROM gifted
+            """)
+    List<GiftedEntry> giftedEntries(@Param("email") String email, @Param("holder") String holder);
+
+    /** An entry holding shares received as a gift from another account holder. */
+    interface GiftedEntry {
+        String getEntryId();
+
+        String getGiftId();
+
+        String getGiver();
+
+        String getReceiver();
+
+        String getRelationship();
+
+        LocalDate getGivenOn();
+    }
+
+    List<TradeOutcomeEntity> findByEmailAndSourceBuyEntryIdInAndSellDateBetween(String email, Collection<String> sourceBuyEntryIds,
+            LocalDate from, LocalDate to);
+
     /** The entry or destination lot that carries a declaration. */
     interface RecordedEvidence {
         String getEntryId();

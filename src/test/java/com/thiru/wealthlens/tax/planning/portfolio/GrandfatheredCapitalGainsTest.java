@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
+import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
 import com.thiru.wealthlens.tax.engine.node.CapitalGainsNode;
@@ -334,7 +335,7 @@ class GrandfatheredCapitalGainsTest {
         }
         CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, fundShares,
                 mock(InstrumentService.class), Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
-        return new CapitalGainsAdapter(summary, mock(HeldTradeService.class), mock(InstrumentService.class))
+        return new CapitalGainsAdapter(summary, mock(HeldTradeService.class), mock(InstrumentService.class), mock(TaxLaw.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
     }
 

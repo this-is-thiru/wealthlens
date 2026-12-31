@@ -18,6 +18,7 @@ import com.thiru.wealthlens.portfolio.trade.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.trade.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
+import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.tax.engine.rules.definition.CapitalGainsPart;
@@ -91,7 +92,7 @@ class CapitalGainsNettingTest {
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class),
                 mock(InstrumentService.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
                 mock(InstrumentValuationService.class), mock(SecurityMovementRepository.class), mock(TransactionRepository.class)),
-                Mockito.mock(HeldTradeService.class), mock(InstrumentService.class))
+                Mockito.mock(HeldTradeService.class), mock(InstrumentService.class), mock(TaxLaw.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025));
 
         // When

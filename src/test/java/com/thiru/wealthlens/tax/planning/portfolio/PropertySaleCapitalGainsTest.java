@@ -21,6 +21,7 @@ import com.thiru.wealthlens.portfolio.trade.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.trade.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.trade.service.PropertySaleService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.tax.engine.api.TaxLaw;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.Charge;
@@ -129,7 +130,7 @@ class PropertySaleCapitalGainsTest {
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class),
                 mock(InstrumentService.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
                 mock(InstrumentValuationService.class), mock(SecurityMovementRepository.class), mock(TransactionRepository.class)),
-                Mockito.mock(HeldTradeService.class), mock(InstrumentService.class))
+                Mockito.mock(HeldTradeService.class), mock(InstrumentService.class), mock(TaxLaw.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025));
         return (CapitalGainsHead) CapitalGainsHarness.run(2025, input).value();
     }
@@ -308,7 +309,7 @@ class PropertySaleCapitalGainsTest {
                 mock(InstrumentFundSharesService.class), mock(InstrumentService.class),
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
                 mock(InstrumentValuationService.class), mock(SecurityMovementRepository.class), mock(TransactionRepository.class)),
-                mock(HeldTradeService.class), mock(InstrumentService.class))
+                mock(HeldTradeService.class), mock(InstrumentService.class), mock(TaxLaw.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025));
         TaxYearId taxYear = TaxYearId.of(2025);
         RulePack pack = new ClasspathRulePackProvider("rulepacks", Set.of(taxYear),

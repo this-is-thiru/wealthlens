@@ -14,6 +14,7 @@ import com.thiru.wealthlens.tax.engine.rules.definition.DeferredTaxPeriod;
 import com.thiru.wealthlens.tax.engine.rules.definition.EvidencedClaim;
 import com.thiru.wealthlens.tax.engine.rules.definition.EvidencedClaims;
 import com.thiru.wealthlens.tax.engine.rules.definition.FurnishedParticular;
+import com.thiru.wealthlens.tax.engine.rules.definition.GiverTaxedGifts;
 import com.thiru.wealthlens.tax.engine.rules.definition.LossCarryForward;
 import com.thiru.wealthlens.tax.engine.rules.definition.LoweringParticulars;
 import com.thiru.wealthlens.tax.engine.rules.definition.ReturnDueDates;
@@ -38,6 +39,7 @@ import com.thiru.wealthlens.tax.engine.rules.rounding.RuleRounding;
 import com.thiru.wealthlens.tax.engine.rules.temporal.Provision;
 import com.thiru.wealthlens.tax.engine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.tax.engine.rules.temporal.TemporalContext;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -75,13 +77,14 @@ public class TaxLaw {
     private static final RuleSetId SALARY_DEDUCTION_LOWERING = new RuleSetId("RS-TDS-SALARY-LOWERING");
     private static final RuleSetId SALARY_DEDUCTION_EVIDENCE = new RuleSetId("RS-TDS-SALARY-EVIDENCE");
     private static final RuleSetId START_UP_DEFERRAL = new RuleSetId("RS-TDS-START-UP-DEFERRAL");
+    private static final RuleSetId GIVER_TAXED_GIFTS = new RuleSetId("RS-GIFT-GIVER-TAXED");
 
     /**
      * The rule sets read here, outside any computation: invariant I3 counts their rows as read (D-1231), since an employer's
      * deduction rows (W-454b2, W-454d) are law no node computes with.
      */
     public static final Set<RuleSetId> RULE_SETS_READ_OUTSIDE_A_RUN = Set.of(STANDARD_DEDUCTION, HEALTH_EDUCATION_CESS,
-            SALARY_DEDUCTION_LOWERING, SALARY_DEDUCTION_EVIDENCE, START_UP_DEFERRAL);
+            SALARY_DEDUCTION_LOWERING, SALARY_DEDUCTION_EVIDENCE, START_UP_DEFERRAL, GIVER_TAXED_GIFTS);
 
     private final RulePackProvider rulePacks;
 
@@ -319,6 +322,23 @@ public class TaxLaw {
                 .filter(DeferredTaxPeriod.class::isInstance).map(DeferredTaxPeriod.class::cast)
                 .findFirst().orElseThrow(() -> new IllegalStateException(
                         "The pack for " + year.label() + " states no deferral for an eligible start-up's share tax"));
+    }
+
+    /**
+     * Whether the income of what was given to a {@code relationship} on {@code givenOn} is the giver's in {@code year} (W-968). A year after
+     * the last shipped reads the last shipped year's row; a year held for capital gains only states none, so there it is the receiver's.
+     *
+     * @param relationship what the receiver was to the giver on the day of the gift, by {@code portfolio}'s own name
+     */
+    public boolean isGiversIncome(TaxYearId year, String relationship, LocalDate givenOn) {
+        if (rulePacks.gainsOnlyYears().contains(year)) {
+            return false;
+        }
+        TaxYearId last = rulePacks.availableYears().stream().max(Comparator.comparingInt(TaxYearId::startYear)).orElseThrow();
+        TaxYearId read = year.startYear() > last.startYear() ? last : year;
+        return governingVersions(pack(read), GIVER_TAXED_GIFTS, read).flatMap(version -> version.definition().stream())
+                .filter(GiverTaxedGifts.class::isInstance).map(GiverTaxedGifts.class::cast)
+                .anyMatch(gifts -> gifts.isGiversIncome(relationship, givenOn));
     }
 
     /** The days a year's return is due and the kinds of return they decide between (W-628, W-629). */

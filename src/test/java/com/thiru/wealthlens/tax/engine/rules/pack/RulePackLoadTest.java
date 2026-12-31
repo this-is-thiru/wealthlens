@@ -77,7 +77,7 @@ class RulePackLoadTest {
             RulePack pack = load("rulepacks", TY_2026);
 
             assertThatCode(() -> PackValidator.validate(pack)).doesNotThrowAnyException();
-            assertThat(pack.rules()).hasSize(283);
+            assertThat(pack.rules()).hasSize(284);
             assertThat(pack.regimes()).hasSize(2);
         }
 
@@ -98,7 +98,7 @@ class RulePackLoadTest {
 
             assertThat(pack.computationCacheKey())
                     .startsWith("2026-27|")
-                    .contains("law=2026-27.law.184")
+                    .contains("law=2026-27.law.185")
                     .doesNotContain("content=");
         }
 

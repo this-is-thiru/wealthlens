@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.holding.dto.Acquisition;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.GiftRelationship;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.holding.entity.SecurityMovementEntity;
@@ -24,6 +25,7 @@ import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsGift;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSales;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSummary;
+import com.thiru.wealthlens.portfolio.profitloss.dto.GiftedSale;
 import com.thiru.wealthlens.portfolio.profitloss.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.profitloss.dto.SoldStock;
 import com.thiru.wealthlens.portfolio.profitloss.dto.enums.SttEvidence;
@@ -59,6 +61,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -110,7 +113,7 @@ public class CapitalGainsSummaryService {
      * @throws IllegalArgumentException if the year is malformed
      */
     public CapitalGainsSummary summaryFor(String email, String financialYear, TradeHolder holder) {
-        return read(email, financialYear, holder, false).summary();
+        return read(email, financialYear, rowsSoldBy(email, FinancialYear.parse(financialYear), holder), holder, false).summary();
     }
 
     /**
@@ -118,17 +121,81 @@ public class CapitalGainsSummaryService {
      * different stocks, so a grouped bucket has no one name (W-762).
      */
     public CapitalGainsSales salesFor(String email, String financialYear, TradeHolder holder) {
-        return read(email, financialYear, holder, true);
+        return read(email, financialYear, rowsSoldBy(email, FinancialYear.parse(financialYear), holder), holder, true);
     }
 
-    private CapitalGainsSales read(String email, String financialYear, TradeHolder holder, boolean eachSaleApart) {
+    /**
+     * {@link #summaryFor(String, String, TradeHolder)} of the sales that are the holder's income: what they sold less the gifts another
+     * is taxed on, and what others sold of the gifts they are taxed on themselves (W-968).
+     *
+     * @param giversIncome whether a gift to such a relation on such a day leaves its income the giver's
+     */
+    public CapitalGainsSummary summaryFor(String email, String financialYear, TradeHolder holder,
+            BiPredicate<GiftRelationship, LocalDate> giversIncome) {
+        return read(email, financialYear, rowsTaxedOn(email, FinancialYear.parse(financialYear), holder, giversIncome), holder, false).summary();
+    }
+
+    /** {@link #salesFor(String, String, TradeHolder)} of the sales that are the holder's income, chosen as the summary's are. */
+    public CapitalGainsSales salesFor(String email, String financialYear, TradeHolder holder,
+            BiPredicate<GiftRelationship, LocalDate> giversIncome) {
+        return read(email, financialYear, rowsTaxedOn(email, FinancialYear.parse(financialYear), holder, giversIncome), holder, true);
+    }
+
+    /** The year's sales of what {@code holder} was given by, or gave to, another account holder, by day (W-968). */
+    public List<GiftedSale> giftedSalesFor(String email, String financialYear, TradeHolder holder) {
+        Map<String, TradeOutcomeRepository.GiftedEntry> gifted = tradeOutcomeRepository.giftedEntries(email, holder.accountHolderId()).stream()
+                .collect(Collectors.toMap(TradeOutcomeRepository.GiftedEntry::getEntryId, Function.identity()));
+        return salesOf(email, FinancialYear.parse(financialYear), gifted.keySet()).stream()
+                .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate).thenComparing(TradeOutcomeEntity::getId)).map(row -> {
+                    TradeOutcomeRepository.GiftedEntry gift = gifted.get(row.getSourceBuyEntryId());
+                    return new GiftedSale(gift.getGiftId(), gift.getGiver(), gift.getReceiver(), relationshipOf(gift), gift.getGivenOn(),
+                            row.getSourceSellTransactionId(), row.getStockCode(), row.getStockName(), row.getSellQuantity(), row.getSellDate());
+                }).toList();
+    }
+
+    /** The holders who gave {@code holder} shares, or were given theirs, where the owner has said what the two were to each other (W-968). */
+    public Set<String> holdersInGiftsWith(String email, TradeHolder holder) {
+        return tradeOutcomeRepository.giftedEntries(email, holder.accountHolderId()).stream().filter(gift -> relationshipOf(gift).isPresent())
+                .map(gift -> gift.getGiver().equals(holder.accountHolderId()) ? gift.getReceiver() : gift.getGiver())
+                .collect(Collectors.toSet());
+    }
+
+    private static Optional<GiftRelationship> relationshipOf(TradeOutcomeRepository.GiftedEntry gift) {
+        return Optional.ofNullable(gift.getRelationship()).map(GiftRelationship::valueOf);
+    }
+
+    private List<TradeOutcomeEntity> salesOf(String email, FinancialYear year, Set<String> entries) {
+        return entries.isEmpty() ? List.of()
+                : tradeOutcomeRepository.findByEmailAndSourceBuyEntryIdInAndSellDateBetween(email, entries, year.startsOn(), year.endsOn());
+    }
+
+    private List<TradeOutcomeEntity> rowsSoldBy(String email, FinancialYear year, TradeHolder holder) {
+        return tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(email, holder.accountHolderId(), year.startsOn(),
+                year.endsOn());
+    }
+
+    private List<TradeOutcomeEntity> rowsTaxedOn(String email, FinancialYear year, TradeHolder holder,
+            BiPredicate<GiftRelationship, LocalDate> giversIncome) {
+        Map<Boolean, Set<String>> entriesByGiver = tradeOutcomeRepository.giftedEntries(email, holder.accountHolderId()).stream()
+                .filter(gift -> relationshipOf(gift).filter(relation -> giversIncome.test(relation, gift.getGivenOn())).isPresent())
+                .collect(Collectors.partitioningBy(gift -> gift.getGiver().equals(holder.accountHolderId()),
+                        Collectors.mapping(TradeOutcomeRepository.GiftedEntry::getEntryId, Collectors.toSet())));
+        return Stream.concat(rowsSoldBy(email, year, holder).stream()
+                        .filter(row -> row.getSourceBuyEntryId() == null || !entriesByGiver.get(false).contains(row.getSourceBuyEntryId())),
+                salesOf(email, year, entriesByGiver.get(true)).stream()).toList();
+    }
+
+    /** What was declared of the shares these rows sold, whoever sold them. */
+    private Map<String, TradeOutcomeRepository.RecordedEvidence> evidenceOf(String email, List<TradeOutcomeEntity> rows) {
+        return rows.stream().filter(row -> row.getAssetType() == AssetType.EQUITY).map(TradeOutcomeEntity::getAccountHolderId).distinct()
+                .flatMap(seller -> tradeOutcomeRepository.shareEvidence(email, seller).stream())
+                .collect(Collectors.toMap(TradeOutcomeRepository.RecordedEvidence::getEntryId, Function.identity()));
+    }
+
+    private CapitalGainsSales read(String email, String financialYear, List<TradeOutcomeEntity> rows, TradeHolder holder,
+            boolean eachSaleApart) {
         FinancialYear year = FinancialYear.parse(financialYear);
-        List<TradeOutcomeEntity> rows = tradeOutcomeRepository.findByEmailAndAccountHolderIdAndSellDateBetween(email,
-                holder.accountHolderId(), year.startsOn(), year.endsOn());
-        Map<String, TradeOutcomeRepository.RecordedEvidence> recorded = rows.stream().anyMatch(row -> row.getAssetType() == AssetType.EQUITY)
-                ? tradeOutcomeRepository.shareEvidence(email, holder.accountHolderId()).stream().collect(Collectors.toMap(
-                        TradeOutcomeRepository.RecordedEvidence::getEntryId, Function.identity()))
-                : Map.of();
+        Map<String, TradeOutcomeRepository.RecordedEvidence> recorded = evidenceOf(email, rows);
         InstrumentFacts facts = factsOf(rows, year, recorded);
         List<SaleWithoutFacts> withoutFacts = Stream.of(withoutKnownCost(rows).stream(),
                         rows.stream().flatMap(row -> withoutFacts(row, facts, year).stream()), withoutChargesByCode(rows).stream())

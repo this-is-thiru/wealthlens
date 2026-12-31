@@ -134,6 +134,7 @@ class GeneratedConstantsTest {
             "DED-WITHIN-GROSS-TOTAL",
             "FEE-LATE-RETURN",
             "FEE-REVISED-RETURN",
+            "GIFT-GIVER-TAXED",
             "HP-ANNUAL-VALUE",
             "HP-ARREARS",
             "HP-INTEREST",

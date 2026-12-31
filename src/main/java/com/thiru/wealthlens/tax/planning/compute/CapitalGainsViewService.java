@@ -55,7 +55,8 @@ public class CapitalGainsViewService {
         List<CapitalGainsView.HeldLot> held = heldAsOf
                 .map(date -> heldAssetsViewService.lots(email, profile, holder, date).stream().map(CapitalGainsViewService::heldLot).toList())
                 .orElseGet(List::of);
-        return new CapitalGainsView(realised, gains.salesWithoutFacts(), tax, heldAsOf.orElse(null), held);
+        return new CapitalGainsView(realised, gains.salesWithoutFacts(), tax, heldAsOf.orElse(null), held,
+                capitalGainsAdapter.giftedSalesFor(email, holder, year));
     }
 
     /** A held lot as this view has always shown it; the note is the refusal only where the rows gave no term. */

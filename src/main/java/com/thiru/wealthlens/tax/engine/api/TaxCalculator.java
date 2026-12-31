@@ -15,6 +15,7 @@ import com.thiru.wealthlens.tax.engine.node.CapitalGainsNode;
 import com.thiru.wealthlens.tax.engine.node.CapitalGainsTaxByDate;
 import com.thiru.wealthlens.tax.engine.node.CapitalGainsTerm;
 import com.thiru.wealthlens.tax.engine.node.ShippedNodes;
+import com.thiru.wealthlens.tax.engine.node.TaxByBasisNode;
 import com.thiru.wealthlens.tax.engine.pipeline.AdvanceTaxPosition;
 import com.thiru.wealthlens.tax.engine.pipeline.BucketOutcome;
 import com.thiru.wealthlens.tax.engine.pipeline.CapitalGainsHead;
@@ -269,6 +270,19 @@ public class TaxCalculator {
         RulePack pack = law.pack(inputs.taxYear());
         PipelineRunner.Result run = PipelineRunner.run(REGISTRY, pack, openRegime(pack, inputs), inputs);
         return ((HeadsAfterSetOff) run.valueOf(NodeIds.SETOFF)).losses().capitalLosses();
+    }
+
+    /**
+     * The capital gains that would still bear no tax this year, after its losses are set off (W-967).
+     *
+     * @throws IllegalArgumentException as {@link #compute}
+     */
+    public List<TaxFreeGain> taxFreeGains(EngineInputs inputs) {
+        RulePack pack = law.pack(inputs.taxYear());
+        PipelineRunner.Result run = PipelineRunner.run(REGISTRY, pack, openRegime(pack, inputs), inputs);
+        NodeContext context = NodeContext.forRun(pack, openRegime(pack, inputs), inputs).forNode(new TaxByBasisNode());
+        return TaxByBasisNode.untaxedBands(context, (HeadsAfterSetOff) run.valueOf(NodeIds.SETOFF)).stream()
+                .map(band -> new TaxFreeGain(band.rate().value(), band.limit(), band.left())).toList();
     }
 
     private CapitalGainsHead capitalGains(EngineInputs inputs) {

@@ -13,8 +13,10 @@ import com.thiru.wealthlens.tax.planning.profile.TaxpayerProfileRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.Ordered;
@@ -47,8 +49,7 @@ public class DraftHoldingsChangedListener {
             return;
         }
         LocalDateTime nowUtc = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
-        for (TaxpayerProfile profile : taxpayerProfileRepository
-                .findByEmailAndAccountHolderId(corrected.email(), corrected.accountHolderId())) {
+        for (TaxpayerProfile profile : profilesTaxedOn(corrected.email(), corrected.accountHolderId())) {
             for (FilingDraft draft : filingDraftRepository.findByProfileId(profile.getId())) {
                 if (years.contains(draft.getTaxYearStart())) {
                     draft.recordHoldingsChange(nowUtc, corrected.accountHolderId(), corrected.correctionId());
@@ -56,6 +57,12 @@ public class DraftHoldingsChangedListener {
                 }
             }
         }
+    }
+
+    /** The holder's own profiles, and those of whoever a gift ties to the holder, since one may be taxed on the other's sale (W-968). */
+    private List<TaxpayerProfile> profilesTaxedOn(String email, String holderId) {
+        return Stream.concat(Stream.of(holderId), capitalGainsSummaryService.holdersInGiftsWith(email, new TradeHolder(holderId)).stream())
+                .flatMap(holder -> taxpayerProfileRepository.findByEmailAndAccountHolderId(email, holder).stream()).toList();
     }
 
     /** Marks every draft of the reset holder whose year the reset touched (W-586g g3, D-1474). */
@@ -69,8 +76,7 @@ public class DraftHoldingsChangedListener {
             return;
         }
         LocalDateTime nowUtc = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
-        for (TaxpayerProfile profile : taxpayerProfileRepository
-                .findByEmailAndAccountHolderId(reset.email(), reset.accountHolderId())) {
+        for (TaxpayerProfile profile : profilesTaxedOn(reset.email(), reset.accountHolderId())) {
             for (FilingDraft draft : filingDraftRepository.findByProfileId(profile.getId())) {
                 if (years.contains(draft.getTaxYearStart())) {
                     draft.recordHoldingsReset(nowUtc, reset.accountHolderId(), reset.brokerName());

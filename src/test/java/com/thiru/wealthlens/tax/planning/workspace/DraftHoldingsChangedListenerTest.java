@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.holding.dto.AccountHolderMoved;
+import com.thiru.wealthlens.portfolio.holding.dto.HoldingCorrected;
 import com.thiru.wealthlens.portfolio.profitloss.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.profitloss.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.trade.dto.IntradayTradeDay;
@@ -19,6 +20,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -58,5 +60,32 @@ class DraftHoldingsChangedListenerTest {
         // Then
         assertThat(draft.getHoldingsChanged()).isEqualTo(new DraftHoldingsChanged(LocalDateTime.of(2026, 12, 26, 9, 0), "into", List.of(),
                 List.of(), List.of(new DraftHoldingsChanged.Merge("merged", LocalDateTime.of(2026, 12, 26, 9, 0)))));
+    }
+
+    @Test
+    void holdingsCorrected_whenAGiftTiesTwoHolders_marksBothDrafts() {
+        // Given
+        FilingDraft receivers = draftOf("receiver");
+        FilingDraft givers = draftOf("giver");
+        when(capitalGainsSummaryService.holdersInGiftsWith(USER, new TradeHolder("receiver"))).thenReturn(Set.of("giver"));
+
+        // When
+        new DraftHoldingsChangedListener(taxpayerProfileRepository, filingDraftRepository, capitalGainsSummaryService,
+                intradayTradesService, Clock.fixed(NOW, ZoneOffset.UTC))
+                .holdingsCorrected(new HoldingCorrected(USER, "receiver", "correction-1", List.of("2025-2026")));
+
+        // Then
+        assertThat(receivers.getHoldingsChanged()).isNotNull();
+        assertThat(givers.getHoldingsChanged()).isNotNull();
+    }
+
+    private FilingDraft draftOf(String holder) {
+        TaxpayerProfile profile = new TaxpayerProfile();
+        profile.setId("profile-" + holder);
+        FilingDraft draft = new FilingDraft();
+        draft.setTaxYearStart(2025);
+        when(taxpayerProfileRepository.findByEmailAndAccountHolderId(USER, holder)).thenReturn(List.of(profile));
+        when(filingDraftRepository.findByProfileId(profile.getId())).thenReturn(List.of(draft));
+        return draft;
     }
 }

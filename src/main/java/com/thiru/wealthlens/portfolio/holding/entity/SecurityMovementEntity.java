@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.holding.entity;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.holding.dto.enums.GiftRelationship;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.holding.dto.enums.OpeningSource;
@@ -124,6 +125,11 @@ public class SecurityMovementEntity {
     /** The other holder of a tracked gift or family transfer (W-526); null for an external giver or a non-gift movement. */
     @Column(name = "counterparty_holder_id")
     private String counterpartyHolderId;
+
+    /** What the receiver was to the giver on the day of a tracked gift, on both its halves (W-968); null until the owner says. */
+    @Column(name = "receiver_relationship")
+    @Enumerated(EnumType.STRING)
+    private GiftRelationship receiverRelationship;
 
     /** The giver's lot a tracked gift credit came from, by its replay identity (W-576); null otherwise. */
     @Column(name = "counterparty_lot_id")

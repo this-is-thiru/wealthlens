@@ -180,6 +180,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
 | W-966 — a change tried on this year and the next | A | none | nothing |
+| W-967, W-968 — a family's year together, and whose income the sale of gifted shares is | A | V88, one new column | §1.99 before and after the start |
 | W-944, W-945 — decisions on a plan's steps, and what changed the plan followed | B | V87, two new tables | the check of §1.86 before and after the start |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
@@ -415,6 +416,24 @@ grep -rlaE 'rejected value \[|Batch entry [0-9]+ |Failing row contains' ~/wealth
 
 Expect no name. Where one is printed, delete that file; if a password was in it, change that password too. The check again then prints nothing. A second
 run is safe. There is no way back and none is needed: a log file is read by nothing.
+
+### 1.99 W-968 (D-1927, D-1928) — what the receiver of a gift was to the giver · owner · each database on the first start with V88
+
+**Why.** V88 adds the column `receiver_relationship` to `portfolio.security_movements`, empty on every row. It changes no other column.
+
+Take the usual pre-start backup. Run this read-only check with §0.2 before and after the start.
+
+```zsh
+PSQL <<'EOF'
+SELECT column_name, is_nullable FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'security_movements' AND column_name = 'receiver_relationship';
+EOF
+```
+
+Expect no rows on V87 and one row, `YES`, on V88. Flyway applies V88 once; repeating the check is safe. Then each person answers their own
+gifts in the app (`PUT /api/v1/me/portfolio/movements/{id}/relationship`); an unanswered gift changes no tax.
+
+**Way back.** An earlier build ignores the column, so it needs nothing. It then counts every sale for the seller again.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 
