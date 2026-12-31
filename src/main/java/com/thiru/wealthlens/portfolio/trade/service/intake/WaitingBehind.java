@@ -20,7 +20,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class WaitingBehind implements IntakeCheck {
 
-    private static final Set<IntakeRoute> ROUTES = Set.of(IntakeRoute.BY_HAND, IntakeRoute.UPLOAD, IntakeRoute.BROKER_IMPORT);
+    private static final Set<IntakeRoute> ROUTES = Set.of(IntakeRoute.BY_HAND, IntakeRoute.UPLOAD, IntakeRoute.BROKER_IMPORT,
+            IntakeRoute.TRIED);
 
     private final HeldTradeService heldTradeService;
 
@@ -32,7 +33,7 @@ public class WaitingBehind implements IntakeCheck {
     @Override
     public Optional<IntakeVerdict> examine(IncomingTrade trade) {
         AssetRequest request = trade.request();
-        if (trade.route() == IntakeRoute.BY_HAND) {
+        if (trade.route() == IntakeRoute.BY_HAND || trade.route() == IntakeRoute.TRIED) {
             heldTradeService.requireNoneOpenFor(trade.userMail(), request.getStockCode(), request.getBrokerName(),
                     request.getAccountHolderId());
             return Optional.empty();

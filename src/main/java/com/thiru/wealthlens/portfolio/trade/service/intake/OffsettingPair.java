@@ -24,7 +24,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class OffsettingPair implements IntakeCheck {
 
-    private static final Set<IntakeRoute> ROUTES = Set.of(IntakeRoute.BY_HAND, IntakeRoute.UPLOAD, IntakeRoute.BROKER_IMPORT);
+    private static final Set<IntakeRoute> ROUTES = Set.of(IntakeRoute.BY_HAND, IntakeRoute.UPLOAD, IntakeRoute.BROKER_IMPORT,
+            IntakeRoute.TRIED);
 
     private final HeldTradeService heldTradeService;
 

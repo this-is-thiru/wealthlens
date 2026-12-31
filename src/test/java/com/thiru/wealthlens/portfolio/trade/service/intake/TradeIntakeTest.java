@@ -61,7 +61,8 @@ class TradeIntakeTest {
                 IntakeRoute.BROKER_IMPORT, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded"),
                 IntakeRoute.UPLOAD, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded"),
                 IntakeRoute.REDRIVE, List.of("TradeValidity"),
-                IntakeRoute.HELD_RELEASE, List.of("TradeValidity")));
+                IntakeRoute.HELD_RELEASE, List.of("TradeValidity"),
+                IntakeRoute.TRIED, List.of("WaitingBehind", "TradeValidity")));
     }
 
     @Test

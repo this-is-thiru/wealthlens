@@ -44,8 +44,22 @@ public class TradeValidity implements IntakeCheck {
 
     @Override
     public Optional<IntakeVerdict> examine(IncomingTrade trade) {
-        validate(trade.userMail(), trade.request());
+        if (trade.route() == IntakeRoute.TRIED) {
+            checkAllButTheFuture(trade.userMail(), trade.request());
+        } else {
+            validate(trade.userMail(), trade.request());
+        }
         return Optional.empty();
+    }
+
+    private void requireNotInTheFuture(AssetRequest assetRequest) {
+        LocalDate transactionDate = assetRequest.getTransactionDate();
+        if (transactionDate != null && transactionDate.isAfter(LocalDate.now(clock))) {
+            throw TradeRefusal.inField(TradeRefusalReason.DATED_IN_THE_FUTURE, "transactionDate",
+                    "A trade cannot be dated in the future: " + transactionDate + ". It would be priced "
+                            + "against whichever rate card is open-ended today rather than the one in force "
+                            + "when it settles");
+        }
     }
 
     /**
@@ -77,6 +91,12 @@ public class TradeValidity implements IntakeCheck {
      * <p>Guards every route, so the upload and redrive are checked as the JSON route is (W-277, PS-1).
      */
     public void validate(UserMail userMail, AssetRequest assetRequest) {
+        requireNotInTheFuture(assetRequest);
+        checkAllButTheFuture(userMail, assetRequest);
+    }
+
+    /** What a sale only tried is held to: the same, but that it may be dated after today (W-957). */
+    private void checkAllButTheFuture(UserMail userMail, AssetRequest assetRequest) {
         String requestEmail = assetRequest.getEmail();
         if (requestEmail != null && !requestEmail.isBlank() && !userMail.getEmail().equals(requestEmail)) {
             throw new BadRequestException("Email does not match");
@@ -85,7 +105,7 @@ public class TradeValidity implements IntakeCheck {
         checkNamedFacts(assetRequest);
         stockRenameService.requireCurrentCode(assetRequest.getStockCode());
         checkPriceAndQuantity(assetRequest);
-        checkStockCodeAndDate(assetRequest);
+        checkStockCode(assetRequest);
         checkLimits(assetRequest);
         checkTimeZone(assetRequest);
         checkAssetTypeConstraints(assetRequest);
@@ -182,21 +202,13 @@ public class TradeValidity implements IntakeCheck {
         }
     }
 
-    private void checkStockCodeAndDate(AssetRequest assetRequest) {
+    private static void checkStockCode(AssetRequest assetRequest) {
         String stockCode = assetRequest.getStockCode();
         if (stockCode != null && !stockCode.equals(stockCode.strip())) {
             // Codes match exactly everywhere, so a spaced one would hold apart from its clean twin (W-345)
             throw TradeRefusal.inField(TradeRefusalReason.STOCK_CODE_HAS_SPACES, "stockCode",
                     "Stock code \"" + stockCode + "\" has a leading or trailing space; it would be stored as a "
                     + "stock apart from \"" + stockCode.strip() + "\"");
-        }
-
-        LocalDate transactionDate = assetRequest.getTransactionDate();
-        if (transactionDate != null && transactionDate.isAfter(LocalDate.now(clock))) {
-            throw TradeRefusal.inField(TradeRefusalReason.DATED_IN_THE_FUTURE, "transactionDate",
-                    "A trade cannot be dated in the future: " + transactionDate + ". It would be priced "
-                            + "against whichever rate card is open-ended today rather than the one in force "
-                            + "when it settles");
         }
     }
 

@@ -162,7 +162,8 @@ public class CapitalGainsSummaryService {
         CapitalGainsSummary summary = new CapitalGainsSummary(email, financialYear, buckets, clock.instant(),
                 referenceOf(rows, valuations, giftsMade), valuations, giftsMade, withoutFacts);
         return new CapitalGainsSales(summary, groups.values().stream().map(List::getFirst)
-                .map(row -> new SoldStock(row.getStockCode(), row.getStockName(), row.getSellQuantity())).toList());
+                .map(row -> new SoldStock(row.getStockCode(), row.getStockName(), row.getSellQuantity(),
+                        row.getSourceSellTransactionId())).toList());
     }
 
     private List<CapitalGainsGift> giftsMadeOf(String email, FinancialYear year, TradeHolder holder) {

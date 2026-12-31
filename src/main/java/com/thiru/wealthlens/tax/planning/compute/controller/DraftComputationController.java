@@ -41,6 +41,9 @@ import com.thiru.wealthlens.tax.planning.compute.EmployerEstimateService;
 import com.thiru.wealthlens.tax.planning.compute.FirstFigurePreview;
 import com.thiru.wealthlens.tax.planning.compute.FirstFigurePreviewRequest;
 import com.thiru.wealthlens.tax.planning.compute.ItrFormRequest;
+import com.thiru.wealthlens.tax.planning.compute.SaleWhatIf;
+import com.thiru.wealthlens.tax.planning.compute.SaleWhatIfRequest;
+import com.thiru.wealthlens.tax.planning.compute.SaleWhatIfService;
 import com.thiru.wealthlens.tax.planning.compute.TdsProjection;
 import com.thiru.wealthlens.tax.planning.compute.TdsProjectionService;
 import com.thiru.wealthlens.tax.planning.workspace.DraftConflictException;
@@ -85,6 +88,7 @@ public class DraftComputationController {
     private final ComputationReportService reportService;
     private final EmployerEstimateService employerEstimateService;
     private final TdsProjectionService tdsProjectionService;
+    private final SaleWhatIfService saleWhatIfService;
 
     @PostMapping("/drafts/{draftId}/compute")
     public DraftComputationView compute(@CallerEmail String email, @PathVariable String draftId,
@@ -119,6 +123,12 @@ public class DraftComputationController {
         } catch (DraftConflictException e) {
             return DraftController.conflict(e.conflict());
         }
+    }
+
+    /** The tax before and after a sale, now and once its units are long-term, with nothing sold (W-957, W-958). */
+    @PostMapping("/drafts/{draftId}/sale-what-if")
+    public SaleWhatIf trySale(@CallerEmail String email, @PathVariable String draftId, @Valid @RequestBody SaleWhatIfRequest request) {
+        return saleWhatIfService.trySale(email, draftId, request);
     }
 
     @PostMapping("/drafts/{draftId}/compare-elections")

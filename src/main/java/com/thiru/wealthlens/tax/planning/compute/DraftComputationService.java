@@ -73,11 +73,14 @@ public class DraftComputationService {
             "The band narrows as steps are answered in order; entering income while pay structure, rent or investments are"
                     + " still open can widen it");
 
+    static final String INTEREST_LEFT_OUT = "Interest for paying tax late and fees for filing late are left out; more tax with no more"
+            + " deducted can add interest";
+
     /** Stated beside {@link #NOT_INCLUDED} with a change that is only tried (W-939). */
     static final List<String> WHAT_IF_NOT_INCLUDED = List.of(
             "The tax your employer deducts stays as entered; a change in pay would change it",
-            "Interest for paying tax late and fees for filing late are left out; more tax with no more deducted can add interest",
-            "Shares and funds stay as recorded in the portfolio; a sale cannot be tried here");
+            INTEREST_LEFT_OUT,
+            "Shares and funds stay as recorded in the portfolio; a sale is tried on its own");
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -151,7 +154,7 @@ public class DraftComputationService {
                 DraftOnboardingService.openFamilies(answered)), coarseSentence(inputs.taxYear())));
     }
 
-    private String coarseSentence(TaxYearId year) {
+    String coarseSentence(TaxYearId year) {
         String says = taxLaw.computationSentences(year).get(COARSE);
         if (says == null) {
             throw new IllegalStateException("The year's content has no computation." + COARSE);
@@ -200,7 +203,7 @@ public class DraftComputationService {
                 Stream.concat(WHAT_IF_NOT_INCLUDED.stream(), NOT_INCLUDED.stream()).toList());
     }
 
-    private DraftWhatIf.Side side(EngineInputsAssembler.Assembled assembled) {
+    DraftWhatIf.Side side(EngineInputsAssembler.Assembled assembled) {
         RegimeComparison comparison = taxCalculator.compareRegimes(assembled.inputs());
         DraftWhatIf.RegimeFigures asItStands = figures(assembler.asItStands(assembled).inputs());
         DraftWhatIf.RegimeFigures cheapest = asItStands.regime().equals(comparison.chosen()) ? asItStands

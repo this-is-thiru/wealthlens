@@ -180,6 +180,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
 | W-939 — a change tried on a draft, the tax before and after | B | none | nothing |
+| W-957, W-958 — a sale tried on a draft, now and once its units are long-term | A | none | nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

@@ -11,5 +11,7 @@ public enum IntakeRoute {
     /** A temporary trade run again once its corporate action is performed. */
     REDRIVE,
     /** A held trade the owner answered as one to record. */
-    HELD_RELEASE
+    HELD_RELEASE,
+    /** A sale only tried, to see its gain and tax, in a transaction always undone (W-957); the one route that may be dated after today. */
+    TRIED
 }
