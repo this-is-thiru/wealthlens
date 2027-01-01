@@ -116,6 +116,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_OS_LIFE_POLICY_PREMIUM = new RuleSetId("RS-OS-LIFE-POLICY-PREMIUM");
     public static final RuleSetId RS_OS_LIFE_POLICY_RATIO = new RuleSetId("RS-OS-LIFE-POLICY-RATIO");
     public static final RuleSetId RS_OS_MINOR_CHILD = new RuleSetId("RS-OS-MINOR-CHILD");
+    public static final RuleSetId RS_OS_MINOR_CHILD_AGE = new RuleSetId("RS-OS-MINOR-CHILD-AGE");
     public static final RuleSetId RS_OS_OTHER_EXPENDITURE = new RuleSetId("RS-OS-OTHER-EXPENDITURE");
     public static final RuleSetId RS_OS_PF_TAXABLE_INTEREST = new RuleSetId("RS-OS-PF-TAXABLE-INTEREST");
     public static final RuleSetId RS_OS_SHARE = new RuleSetId("RS-OS-SHARE");

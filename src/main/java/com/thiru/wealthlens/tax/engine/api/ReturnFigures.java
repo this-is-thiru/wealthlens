@@ -130,6 +130,8 @@ final class ReturnFigures {
     /** Each kind of item's figures, for the schedule groups that repeat over them (W-093a C2a, D-658). */
     private static Map<String, List<Map<String, Money>>> items(PipelineRunner.Result run) {
         Map<String, List<Map<String, Money>>> items = new HashMap<>();
+        OtherSourcesHead other = (OtherSourcesHead) run.valueOf(NodeIds.OTHERSOURCES_INCOME);
+        items.put("INCOME_OF_ANOTHER", other.incomeOfOthers().stream().map(amount -> Map.of("included", amount)).toList());
         ((CapitalGainsHead) run.valueOf(NodeIds.CAPITALGAINS_INCOME)).bucketOutcomes().stream()
                 .filter(outcome -> outcome.part().isPresent())
                 .forEach(outcome -> {

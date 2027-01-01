@@ -174,6 +174,7 @@ class GeneratedConstantsTest {
             "OS-LIFE-POLICY",
             "OS-LIFE-POLICY-PREMIUM",
             "OS-LIFE-POLICY-RATIO",
+            "OS-MINOR-CHILD-AGE",
             "OS-MINOR-CHILD-EXEMPT",
             "OS-OTHER-EXPENDITURE",
             "OS-PF-TAXABLE-INTEREST",

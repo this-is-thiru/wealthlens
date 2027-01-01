@@ -184,6 +184,8 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
 | W-968b — income of gifted money and a minor child's income, counted for the person the law taxes | A | none | nothing |
+| W-969 — who in a family should pay or sell | A, #273 | none | nothing |
+| W-968c — a child's age, and family income on the return | A | none | nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

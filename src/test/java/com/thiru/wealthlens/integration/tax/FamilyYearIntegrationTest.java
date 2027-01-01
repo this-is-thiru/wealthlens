@@ -47,8 +47,12 @@ class FamilyYearIntegrationTest extends AbstractTriedSaleIntegrationTest {
     }
 
     private String addChild(Parent parent) {
+        return addChild(parent, "2015-03-01");
+    }
+
+    private String addChild(Parent parent, String born) {
         ResponseEntity<String> child = call(HttpMethod.POST, OWNER, "/profiles/" + parent.profileId() + "/family-members", """
-                {"name":"Kiran","relationship":"CHILD","dateOfBirth":"2015-03-01","dependant":true}""", null);
+                {"name":"Kiran","relationship":"CHILD","dateOfBirth":"%s","dependant":true}""".formatted(born), null);
         assertThat(child.getStatusCode().is2xxSuccessful()).as(child.getBody()).isTrue();
         return JSON.readTree(child.getBody()).get("id").asString();
     }
@@ -152,5 +156,44 @@ class FamilyYearIntegrationTest extends AbstractTriedSaleIntegrationTest {
         assertThat(refused(asked(OWNER, true, one, one)).get("detail").asString()).contains("the same person's");
         assertThat(refused(asked(OWNER, true, one)).get("detail").asString()).contains("drafts");
         assertThat(refused(asked("stranger@example.com", true, one, two)).at("/refusal/reason").asString()).isEqualTo("NO_SUCH_DRAFT");
+    }
+
+    private ResponseEntity<String> form(Parent parent) {
+        return call(HttpMethod.POST, OWNER, "/drafts/" + parent.draftId() + "/itr-form",
+                "{\"regime\":\"NEW_TAX_REGIME\",\"returnKind\":\"S263_1\"}", null);
+    }
+
+    @Test
+    void chooseForm_whenChildInterestIsEntered_listsTheChildByName() {
+        // Given
+        Parent asha = parent("Asha", "ABCDE1234F", ownHolderId(OWNER));
+        String child = addChild(asha);
+        includeInterest(asha, child, "\"rev-1\"");
+
+        // When
+        ResponseEntity<String> response = form(asha);
+
+        // Then
+        assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode row = JSON.readTree(response.getBody()).at("/incomeOfOthers/0");
+        assertThat(row.get("name").asString()).isEqualTo("Kiran");
+        assertThat(row.get("childMemberId").asString()).isEqualTo(child);
+        assertThat(row.get("head").asString()).isEqualTo("OTHER_SOURCES");
+        assertRupees(row, "/amount", "60000");
+    }
+
+    @Test
+    void chooseForm_whenChildIsAnAdultOnTheFirstDay_refusesWithTheDay() {
+        // Given
+        Parent asha = parent("Asha", "ABCDE1234F", ownHolderId(OWNER));
+        includeInterest(asha, addChild(asha, "2008-04-01"), "\"rev-1\"");
+
+        // When
+        ResponseEntity<String> response = form(asha);
+
+        // Then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(JSON.readTree(response.getBody()).get("detail").asString())
+                .contains("This child became an adult on 2026-04-01. Leave out income received on or after that day.");
     }
 }

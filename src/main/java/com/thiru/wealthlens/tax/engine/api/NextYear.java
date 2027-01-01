@@ -2,14 +2,21 @@ package com.thiru.wealthlens.tax.engine.api;
 
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
+import com.thiru.wealthlens.tax.engine.input.EnteredFacts;
 import com.thiru.wealthlens.tax.engine.input.FilingFacts;
+import com.thiru.wealthlens.tax.engine.input.IncomeOfAnother;
 import com.thiru.wealthlens.tax.engine.input.Individual;
 import com.thiru.wealthlens.tax.engine.input.LedgerSnapshot;
 import com.thiru.wealthlens.tax.engine.input.UnusedCapitalLoss;
+import com.thiru.wealthlens.tax.engine.node.ChildIncomePeriod;
+import com.thiru.wealthlens.tax.engine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.engine.rules.money.Money;
+import com.thiru.wealthlens.tax.engine.rules.pack.RulePack;
 import com.thiru.wealthlens.tax.engine.rules.pack.RulePackProvider;
+import com.thiru.wealthlens.tax.engine.rules.pack.RuleRow;
 import com.thiru.wealthlens.tax.engine.rules.temporal.TemporalContext;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -60,7 +67,34 @@ public class NextYear {
                 brought.regimeOptionsExercised());
         FilingFacts filing = new FilingFacts(thisYear.filing().dueDate().plusYears(1), Optional.empty(), List.of(), Money.ZERO, List.of(),
                 thisYear.filing().declarations(), Optional.empty(), Optional.empty());
-        return new EngineInputs(next, thisYear.regime(), TemporalContext.forTaxYear(next, next.startsOn()), thisYear.entered().aYearOn(),
+        return new EngineInputs(next, thisYear.regime(), TemporalContext.forTaxYear(next, next.startsOn()), carried(thisYear, next),
                 thisYear.assessee(), thisYear.family(), ledgers, thisYear.elections(), gains, filing);
+    }
+
+    /** What the projection leaves out, including receipts that will belong to the adult child. */
+    public List<String> heldOnce(EngineInputs thisYear) {
+        List<String> omitted = thisYear.entered().heldOnce();
+        if (thisYear.entered().incomeOfOthers().stream().noneMatch(entry -> entry.childMemberId().isPresent())
+                || carried(thisYear, after(thisYear.taxYear())).incomeOfOthers().size() == thisYear.entered().incomeOfOthers().size()) {
+            return omitted;
+        }
+        List<String> reasons = new ArrayList<>(omitted);
+        reasons.add("A child's income from the day the child is an adult");
+        return List.copyOf(reasons);
+    }
+
+    private EnteredFacts carried(EngineInputs thisYear, TaxYearId next) {
+        EnteredFacts moved = thisYear.entered().aYearOn();
+        if (moved.incomeOfOthers().stream().noneMatch(entry -> entry.childMemberId().isPresent())) {
+            return moved;
+        }
+        RulePack pack = new TaxLaw(rulePacks.withYearAhead()).pack(next);
+        RuleRow row = pack.rule(pack.ruleSet(RuleSetIds.RS_OS_MINOR_CHILD_AGE).members().getFirst());
+        TemporalContext year = TemporalContext.forTaxYear(next, next.startsOn());
+        List<IncomeOfAnother> kept = moved.incomeOfOthers().stream().filter(entry -> entry.childMemberId()
+                .flatMap(thisYear.family()::member)
+                .map(child -> !ChildIncomePeriod.of(row, year, child.dateOfBirth()).isAdultsIncome(entry.item().receivedOn()))
+                .orElse(true)).toList();
+        return moved.withIncomeOfOthers(kept);
     }
 }

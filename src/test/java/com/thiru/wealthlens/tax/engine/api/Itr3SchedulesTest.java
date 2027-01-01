@@ -8,9 +8,13 @@ import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput.ChargeSide;
 import com.thiru.wealthlens.tax.engine.input.CarriedSpeculationLoss;
 import com.thiru.wealthlens.tax.engine.input.Declaration;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
+import com.thiru.wealthlens.tax.engine.input.FamilySnapshot;
 import com.thiru.wealthlens.tax.engine.input.FilingFacts;
+import com.thiru.wealthlens.tax.engine.input.IncomeOfAnother;
 import com.thiru.wealthlens.tax.engine.input.IntradayTrade;
 import com.thiru.wealthlens.tax.engine.input.LedgerSnapshot;
+import com.thiru.wealthlens.tax.engine.input.OtherSourceItem;
+import com.thiru.wealthlens.tax.engine.input.OtherSourceKind;
 import com.thiru.wealthlens.tax.engine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.id.ReturnKind;
@@ -199,5 +203,28 @@ class Itr3SchedulesTest {
                 plain.entered(), plain.assessee(), plain.family(), ledgers, plain.elections(), gains,
                 new FilingFacts(DUE, Optional.of(furnishedOn), List.of(), taxAtSource, List.of(), answers, Optional.empty(),
                         Optional.empty()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FIRST_SCHEDULE_RATES,58500,1500", "NEW_TAX_REGIME,60000,0"})
+    void chooseForm_whenChildInterestAccompaniesTrades_showsTaxableAndExemptParts(String regime, String taxable, String exempt) {
+        // Given
+        EngineInputs paid = inputs("1050000", "0", DUE, Money.ZERO, List.of());
+        FamilySnapshot.Member child = new FamilySnapshot.Member("child", FamilySnapshot.Relationship.CHILD,
+                LocalDate.of(2015, 3, 1), true, Optional.empty(), Optional.empty(), false, true);
+        OtherSourceItem item = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, Money.of("60000"), Money.ZERO,
+                Money.ZERO, Money.ZERO, false, Optional.empty(), Money.ZERO);
+        IncomeOfAnother interest = new IncomeOfAnother(IncomeOfAnother.Relation.MINOR_CHILD, Optional.empty(), Optional.of("child"), item);
+        EngineInputs parent = new EngineInputs(YEAR, new RegimeCode(regime), paid.temporal(),
+                paid.entered().withIncomeOfOthers(List.of(interest)), paid.assessee(), new FamilySnapshot(List.of(child)),
+                paid.ledgers(), paid.elections(), paid.capitalGains(), paid.filing());
+
+        // When
+        ItrFormChoice choice = choose(parent, "S139_1");
+
+        // Then — only the old regime leaves 1,500 of 60,000 exempt
+        assertThat(choice.form()).contains("ITR-3");
+        assertThat(at(choice, "SPI[1].amount").amount()).contains(Money.of(taxable));
+        assertThat(at(choice, "EI.3").amount()).contains(Money.of(exempt));
     }
 }

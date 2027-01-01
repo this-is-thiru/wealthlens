@@ -49,7 +49,7 @@ class ReturnFiguresBuybackTest {
                 Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 12, 20)), Money.ZERO);
         OtherSourcesHead other = new OtherSourcesHead(Money.of("102000"),
                 Map.of("DIVIDEND", Money.of("2000"), "DEEMED_DIVIDEND", Money.of("100000")),
-                List.of(new OtherSourcesHead.DerivedReceipt(0, derived)), List.of(ordinary.includingTax(Money.of("500"))));
+                List.of(new OtherSourcesHead.DerivedReceipt(0, derived)), List.of(ordinary.includingTax(Money.of("500"))), List.of());
         PipelineRunner.Result run = new PipelineRunner.Result(List.of(), Map.of(
                 NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none(),
                 NodeIds.BUSINESS_INCOME, BusinessHead.NONE,

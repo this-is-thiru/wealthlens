@@ -79,11 +79,12 @@ class PackReviewTest {
         // carries the older losses too) and two re-sourced rows (BUS-DERIVATIVE, SETOFF-BUSINESS: the same law in both Acts);
         // W-638 one re-sourced row (CG-TERM-UNIT-OTHER-LISTED: 1961 s.2(42A) and 2025 s.2(101)(b)(i) both give twelve months); W-968 one
         // (GIFT-GIVER-TAXED: 1961 s.64(1)(iv), (vi) and 2025 s.99(1)(a)(ii), (b) name the same two relations and date)
+        // W-968b and W-968c add two re-sourced rows for the same exemption and age in both years.
         String review = shippedReview();
 
         // Then
         assertThat(review).contains("## Law changed at the boundary — 39 version(s)",
-                "## Re-sourced only — 224 version(s)");
+                "## Re-sourced only — 225 version(s)");
         assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(39);
     }
 

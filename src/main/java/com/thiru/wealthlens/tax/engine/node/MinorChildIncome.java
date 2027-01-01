@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 final class MinorChildIncome {
     private final OtherSourcesLines lines;
-    private final Map<String, Money> netByChild = new LinkedHashMap<>();
+    private final Map<Integer, Money> included = new LinkedHashMap<>();
     private final Map<String, List<Integer>> positionsByChild = new LinkedHashMap<>();
 
     private Optional<IncomeOfAnother> entry(int position) {
@@ -48,6 +48,8 @@ final class MinorChildIncome {
             if (child.disability().isPresent()) {
                 throw new IllegalArgumentException("Leave out the income of a child with a recorded disability.");
             }
+            ChildIncomePeriod.of(lines.ctx().ruleOf(RuleSetIds.RS_OS_MINOR_CHILD_AGE), lines.ctx().inputs().temporal(),
+                    child.dateOfBirth()).requireMinor(entry.item().receivedOn());
             return " received by minor child " + id;
         }
         RuleId rule = lines.row(RuleSetIds.RS_GIFT_GIVER_TAXED);
@@ -59,14 +61,33 @@ final class MinorChildIncome {
     }
 
     void include(int position, Money net) {
-        entry(position).flatMap(IncomeOfAnother::childMemberId).ifPresent(id -> {
-            netByChild.merge(id, net, Money::plus);
+        Optional<IncomeOfAnother> relative = entry(position);
+        if (relative.isEmpty()) {
+            return;
+        }
+        included.put(position, net);
+        relative.get().childMemberId().ifPresent(id -> {
             positionsByChild.computeIfAbsent(id, ignored -> new ArrayList<>()).add(position);
         });
     }
 
+    List<Money> included() {
+        return List.copyOf(included.values());
+    }
+
     Money exemption(List<OtherSourceItem> items, Map<String, Money> grossByKind) {
-        if (netByChild.isEmpty()) {
+        if (included.isEmpty()) {
+            return Money.ZERO;
+        }
+        DividendInterestAllowance.DividendInterest annual = DividendInterestAllowance.of(lines.ctx(), items);
+        for (int position : included.keySet()) {
+            if (entry(position).orElseThrow().childMemberId().isEmpty()) {
+                DividendInterestAllowance.DividendInterest item = DividendInterestAllowance.of(lines.ctx(), List.of(items.get(position)));
+                included.merge(position, annual.share(item.base(), item.claimed()), Money::minus);
+            }
+        }
+        positionsByChild.values().forEach(positions -> allocateInterest(positions, items, annual));
+        if (positionsByChild.isEmpty()) {
             return Money.ZERO;
         }
         RuleId rule = lines.row(RuleSetIds.RS_OS_MINOR_CHILD);
@@ -75,20 +96,48 @@ final class MinorChildIncome {
         }
         Money cap = TemporallyApportionedCap.apply(lines.ctx().rule(rule), lines.ctx().inputs().temporal(),
                 new CapContext(Map.of())).value();
-        DividendInterestAllowance.DividendInterest annual = DividendInterestAllowance.of(lines.ctx(), items);
         Money total = Money.ZERO;
-        for (Map.Entry<String, Money> child : netByChild.entrySet()) {
-            List<Integer> positions = positionsByChild.get(child.getKey());
-            DividendInterestAllowance.DividendInterest interest = DividendInterestAllowance.of(lines.ctx(),
-                    positions.stream().map(items::get).toList());
-            Money income = child.getValue().minus(annual.share(interest.base(), interest.claimed())).floorAtZero();
+        for (Map.Entry<String, List<Integer>> child : positionsByChild.entrySet()) {
+            List<Integer> positions = child.getValue();
+            Money income = positions.stream().map(included::get).reduce(Money.ZERO, Money::plus).floorAtZero();
             Money exempt = Money.min(income, cap);
             lines.add(rule, StepKind.EXEMPTION, income, exempt, "Income of minor child " + child.getKey(),
                     new Reason(ReasonCodes.OS_FOR_THIS_ITEM, Map.of()));
+            allocateNet(positions, exempt);
             allocate(positions, exempt, items, grossByKind);
             total = total.plus(exempt);
         }
         return total;
+    }
+
+    // Split the child's share against the remaining claims so a capped claim or rounding cannot change the child's total.
+    private void allocateInterest(List<Integer> positions, List<OtherSourceItem> items, DividendInterestAllowance.DividendInterest annual) {
+        DividendInterestAllowance.DividendInterest child = DividendInterestAllowance.of(lines.ctx(), positions.stream().map(items::get).toList());
+        Money remaining = annual.share(child.base(), child.claimed());
+        Money base = child.base();
+        Money claimed = child.claimed();
+        for (int position : positions) {
+            if (remaining.equals(Money.ZERO)) {
+                break;
+            }
+            DividendInterestAllowance.DividendInterest item = DividendInterestAllowance.of(lines.ctx(), List.of(items.get(position)));
+            Money share = new DividendInterestAllowance.DividendInterest(base, claimed, remaining, false)
+                    .share(item.base(), item.claimed());
+            included.merge(position, share, Money::minus);
+            remaining = remaining.minus(share);
+            base = base.minus(item.base());
+            claimed = claimed.minus(item.claimed());
+        }
+    }
+
+    // SPI reports net income. The gross receipts used by Schedule OS can absorb more than that net.
+    private void allocateNet(List<Integer> positions, Money remaining) {
+        for (int position : positions) {
+            Money net = included.get(position);
+            Money share = Money.min(net.floorAtZero(), remaining);
+            included.put(position, net.minus(share));
+            remaining = remaining.minus(share);
+        }
     }
 
     // Keep the original receipt in the trace, but carry only the taxable balance into every downstream calculation.

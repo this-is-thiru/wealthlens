@@ -97,7 +97,7 @@ class DepositInterestDeductionTest {
                 .given(NodeIds.INPUTS_COMPONENTS, new ComponentSet(Map.of()))
                 .given(NodeIds.SALARY_BASE, new SalaryBases(Map.of()))
                 .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of(), List.of(),
-                        items.stream().map(item -> item.includingTax(item.taxDeducted())).toList()))
+                        items.stream().map(item -> item.includingTax(item.taxDeducted())).toList(), List.of()))
                 .run(new ChapterEightNode());
     }
 

@@ -395,13 +395,19 @@ class ItrFormChoiceTest {
     }
 
     private static ItrFormChoice childReturn(IncomeOfAnother... entries) {
-        EngineInputs paid = inTy2025(Fixtures.salaried("2400000", "0", List.of(), Optional.empty()));
+        return familyReturn(inTy2025(Fixtures.salaried("2400000", "0", List.of(), Optional.empty())),
+                "FIRST_SCHEDULE_RATES", true, entries);
+    }
+
+    private static ItrFormChoice familyReturn(EngineInputs paid, String regime, boolean director, IncomeOfAnother... entries) {
         FamilySnapshot.Member child = new FamilySnapshot.Member("child", FamilySnapshot.Relationship.CHILD,
                 LocalDate.of(2015, 3, 1), true, Optional.empty(), Optional.empty(), false, true);
-        EngineInputs parent = new EngineInputs(paid.taxYear(), new RegimeCode("FIRST_SCHEDULE_RATES"), paid.temporal(),
-                paid.entered().withIncomeOfOthers(List.of(entries)), paid.assessee(), new FamilySnapshot(List.of(child)),
+        EngineInputs parent = new EngineInputs(paid.taxYear(), new RegimeCode(regime), paid.temporal(),
+                paid.entered().withIncomeOfOthers(List.of(entries)), paid.assessee(), new FamilySnapshot(List.of(child,
+                        new FamilySnapshot.Member("second", FamilySnapshot.Relationship.CHILD, LocalDate.of(2016, 4, 1),
+                                true, Optional.empty(), Optional.empty(), false, true))),
                 paid.ledgers(), paid.elections(), paid.capitalGains(), paid.filing());
-        return CALCULATOR.chooseForm(answered(parent, Map.of("DIRECTOR_IN_COMPANY", new Declaration.YesNo(true))), ORIGINAL_2025);
+        return CALCULATOR.chooseForm(answered(parent, Map.of("DIRECTOR_IN_COMPANY", new Declaration.YesNo(director))), ORIGINAL_2025);
     }
 
     @Test
@@ -464,7 +470,7 @@ class ItrFormChoiceTest {
 
         // When
         ItrFormChoice choice = ItrFormChoice.of(TY_2026_27, new RegimeCode("NEW_TAX_REGIME"), ORIGINAL_2026, none, forms,
-                List.of());
+                List.of(), List.of());
 
         // Then
         assertThat(choice.form()).isEmpty();
@@ -619,7 +625,11 @@ class ItrFormChoiceTest {
                 .isNotEmpty().allSatisfy(group -> assertThat(group.fields().stream().map(field -> field.cell().source())
                         .filter(FieldSource.FromItemFigure.class::isInstance).map(FieldSource.FromItemFigure.class::cast)
                         .map(FieldSource.FromItemFigure::figure)).isNotEmpty()
-                        .isSubsetOf(group.item().equals("HOUSE_PROPERTY") ? figures : saleFigures));
+                        .isSubsetOf(switch (group.item()) {
+                            case "HOUSE_PROPERTY" -> figures;
+                            case "INCOME_OF_ANOTHER" -> Set.of("included");
+                            default -> saleFigures;
+                        }));
     }
     /** Anand in TY 2025-26 under the old regime, filing on {@code furnishedOn} for a due date of 31 July 2026. */
     private static EngineInputs anandOldRegimeFiling(LocalDate furnishedOn) {
@@ -715,5 +725,90 @@ class ItrFormChoiceTest {
         assertThat(rounded).isGreaterThan(Long.parseLong(new BigDecimal(tax.toString()).setScale(0,
                 RoundingMode.DOWN).toPlainString()) + 5000 - 10);
         assertThat(cell(choice, "REFUND").amount()).contains(Money.ZERO);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FIRST_SCHEDULE_RATES,58500,1500", "NEW_TAX_REGIME,60000,0"})
+    void chooseForm_whenItrTwoIncludesAChild_splitsTaxableAndExemptIncome(String regime, String taxable, String exempt) {
+        // Given
+        IncomeOfAnother interest = childReceipt(OtherSourceKind.OTHER_INTEREST, "60000", LocalDate.of(2025, 9, 5));
+
+        // When
+        ItrFormChoice choice = familyReturn(inTy2025(Fixtures.anand()), regime, true, interest);
+
+        // Then — only the old regime leaves 1,500 of 60,000 exempt
+        assertThat(choice.form()).contains("ITR-2");
+        assertThat(cellAt(choice, "SPI[1].person").unavailableBecause()).isPresent();
+        assertThat(cellAt(choice, "SPI[1].amount").amount()).contains(Money.of(taxable));
+        assertThat(cellAt(choice, "EI.3").amount()).contains(Money.of(exempt));
+        assertThat(choice.incomeOfOthers()).containsExactly(new ItrFormChoice.IncludedIncome(
+                IncomeOfAnother.Relation.MINOR_CHILD, Optional.of("child"), "OTHER_SOURCES", Money.of(taxable)));
+    }
+
+    @Test
+    void chooseForm_whenItrOneIncludesAChild_reportsExemptionWithoutSpi() {
+        // Given
+        IncomeOfAnother interest = childReceipt(OtherSourceKind.OTHER_INTEREST, "60000", LocalDate.of(2025, 9, 5));
+
+        // When
+        ItrFormChoice choice = familyReturn(inTy2025(Fixtures.anand()), "FIRST_SCHEDULE_RATES", false, interest);
+
+        // Then
+        assertThat(choice.form()).contains("ITR-1");
+        assertThat(cellAt(choice, "C3").amount()).contains(Money.of("1500"));
+        assertThat(choice.cells()).noneMatch(cell -> cell.schedule().equals("SPI"));
+        assertThat(choice.incomeOfOthers()).extracting(ItrFormChoice.IncludedIncome::amount).containsExactly(Money.of("58500"));
+    }
+
+    @Test
+    void chooseForm_whenExpenditureConsumesMostOfTheFirstReceipt_limitsExemptionToItsNet() {
+        // Given
+        OtherSourceItem item = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, Money.of("1000"), Money.ZERO,
+                Money.ZERO, Money.of("900"), false, Optional.empty(), Money.ZERO);
+        IncomeOfAnother first = new IncomeOfAnother(IncomeOfAnother.Relation.MINOR_CHILD, Optional.empty(), Optional.of("child"), item);
+
+        // When
+        ItrFormChoice choice = childReturn(first, childReceipt(OtherSourceKind.OTHER_INTEREST, "5000", LocalDate.of(2026, 3, 20)));
+
+        // Then — 100 left on the first entry, so 1,400 of the exemption comes off the second
+        assertThat(cellAt(choice, "SPI[1].amount").amount()).contains(Money.ZERO);
+        assertThat(cellAt(choice, "SPI[2].amount").amount()).contains(Money.of("3600"));
+    }
+
+    @Test
+    void chooseForm_whenTwoChildrenAndASpouseReceiveInterest_exemptsEachChildSeparately() {
+        // Given
+        LocalDate day = LocalDate.of(2025, 9, 5);
+        IncomeOfAnother first = childReceipt(OtherSourceKind.OTHER_INTEREST, "30000", day);
+        IncomeOfAnother second = new IncomeOfAnother(first.relation(), Optional.empty(), Optional.of("second"), first.item());
+        IncomeOfAnother spouse = new IncomeOfAnother(IncomeOfAnother.Relation.SPOUSE, Optional.of(day), Optional.empty(),
+                received(OtherSourceKind.OTHER_INTEREST, "100000", day));
+
+        // When
+        ItrFormChoice choice = childReturn(first, spouse, second);
+
+        // Then — each child has 30,000 less 1,500, the spouse has no exemption
+        assertThat(cellAt(choice, "SPI[1].amount").amount()).contains(Money.of("28500"));
+        assertThat(cellAt(choice, "SPI[2].amount").amount()).contains(Money.of("100000"));
+        assertThat(cellAt(choice, "SPI[3].amount").amount()).contains(Money.of("28500"));
+        assertThat(cellAt(choice, "EI.3").amount()).contains(Money.of("3000"));
+    }
+
+    @Test
+    void chooseForm_whenDividendInterestIsCapped_sharesTheAllowanceBeforeTheExemption() {
+        // Given — the first dividend bears no interest. Each of the next two bears 4,000.
+        LocalDate day = LocalDate.of(2025, 9, 5);
+        IncomeOfAnother first = childReceipt(OtherSourceKind.DIVIDEND, "10000", day);
+        OtherSourceItem dividend = new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("10000"), Money.ZERO,
+                Money.of("4000"), Money.ZERO, false, Optional.of(day), Money.ZERO);
+        IncomeOfAnother financed = new IncomeOfAnother(first.relation(), Optional.empty(), first.childMemberId(), dividend);
+
+        // When
+        ItrFormChoice choice = childReturn(first, financed, financed);
+
+        // Then — the year's 6,000 limit on 30,000 is shared equally by the two claims. The first receipt absorbs 1,500.
+        assertThat(cellAt(choice, "SPI[1].amount").amount()).contains(Money.of("8500"));
+        assertThat(cellAt(choice, "SPI[2].amount").amount()).contains(Money.of("7000"));
+        assertThat(cellAt(choice, "SPI[3].amount").amount()).contains(Money.of("7000"));
     }
 }

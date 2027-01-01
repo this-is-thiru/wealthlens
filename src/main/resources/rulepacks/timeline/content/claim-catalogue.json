@@ -1527,6 +1527,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "OS-MINOR-CHILD-AGE",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "PERQ-CAR-CHAUFFEUR",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

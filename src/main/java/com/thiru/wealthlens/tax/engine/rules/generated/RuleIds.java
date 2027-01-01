@@ -153,6 +153,7 @@ public final class RuleIds {
     public static final RuleId OS_LIFE_POLICY = new RuleId("OS-LIFE-POLICY");
     public static final RuleId OS_LIFE_POLICY_PREMIUM = new RuleId("OS-LIFE-POLICY-PREMIUM");
     public static final RuleId OS_LIFE_POLICY_RATIO = new RuleId("OS-LIFE-POLICY-RATIO");
+    public static final RuleId OS_MINOR_CHILD_AGE = new RuleId("OS-MINOR-CHILD-AGE");
     public static final RuleId OS_MINOR_CHILD_EXEMPT = new RuleId("OS-MINOR-CHILD-EXEMPT");
     public static final RuleId OS_OTHER_EXPENDITURE = new RuleId("OS-OTHER-EXPENDITURE");
     public static final RuleId OS_PF_TAXABLE_INTEREST = new RuleId("OS-PF-TAXABLE-INTEREST");

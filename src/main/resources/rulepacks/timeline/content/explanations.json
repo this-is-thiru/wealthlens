@@ -1597,6 +1597,11 @@
       "what": "What your spouse or son's wife earns, or loses, on something you gave them without payment is counted as yours, not theirs."
     },
     {
+      "rule": "OS-MINOR-CHILD-AGE",
+      "name": "When a child becomes an adult",
+      "what": "What your child receives before becoming an adult can count as yours. What they receive from that day on is their own."
+    },
+    {
       "rule": "PERQ-CAR-CONVEYANCE",
       "name": "Other vehicle from your employer",
       "what": "The use of a conveyance from your employer is valued at {out} as a perquisite.",

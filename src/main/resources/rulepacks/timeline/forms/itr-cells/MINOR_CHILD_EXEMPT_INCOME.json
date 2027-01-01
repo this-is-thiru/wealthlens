@@ -1,0 +1,12 @@
+{
+  "code": "MINOR_CHILD_EXEMPT_INCOME",
+  "label": "Only the exempt part of minor children's income. Add any other exempt income.",
+  "source": {
+    "type": "FromRules",
+    "rules": [
+      "OS-MINOR-CHILD-EXEMPT"
+    ],
+    "kind": "EXEMPTION",
+    "noneApplied": "NIL"
+  }
+}

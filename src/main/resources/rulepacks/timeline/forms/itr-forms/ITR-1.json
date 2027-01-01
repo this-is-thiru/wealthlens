@@ -520,6 +520,10 @@
               "cell": "TOTAL_INCOME"
             },
             {
+              "path": "C3",
+              "cell": "MINOR_CHILD_EXEMPT_INCOME"
+            },
+            {
               "path": "C3(a).i",
               "cell": "LTCG_112A_SALE"
             },
@@ -534,8 +538,8 @@
           ],
           "provenance": {
             "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271423.pdf",
-            "sourceDescription": "Gazette CG-DL-E-30032026-271423, Income-tax (Second Amendment) Rules, 2026, FORM ITR-1 SAHAJ, Part C, pp.17 – 18",
-            "accessedOn": "2026-11-13",
+            "sourceDescription": "Gazette CG-DL-E-30032026-271423, Income-tax (Second Amendment) Rules, 2026, FORM ITR-1 SAHAJ, Part C, pp.17 – 18, item C3 p.18",
+            "accessedOn": "2027-01-01",
             "verificationLevel": "SOURCE_CHECKED"
           }
         },

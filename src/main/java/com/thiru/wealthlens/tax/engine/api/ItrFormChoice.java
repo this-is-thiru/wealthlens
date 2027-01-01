@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.engine.api;
 
+import com.thiru.wealthlens.tax.engine.input.IncomeOfAnother;
 import com.thiru.wealthlens.tax.engine.rules.filing.FilledCell;
 import com.thiru.wealthlens.tax.engine.rules.filing.FormVerdict;
 import com.thiru.wealthlens.tax.engine.rules.filing.ItrFormBar;
@@ -28,11 +29,16 @@ import java.util.stream.Stream;
  * @param furnishing the manners of furnishing the chosen form open to the person
  * @param verdicts each candidate form's verdict, in cascade order
  * @param message why no form is chosen; empty when one is
+ * @param incomeOfOthers each amount included, even when the form has no Schedule SPI
  * @param cells the chosen form's schedules as the return fills them, each a figure or why it has none (W-093); empty
  *     when no form is chosen
  */
 public record ItrFormChoice(String taxYear, String regime, String returnKind, Optional<String> form,
-        List<String> furnishing, List<Verdict> verdicts, Optional<String> message, List<Cell> cells) {
+        List<String> furnishing, List<Verdict> verdicts, Optional<String> message, List<Cell> cells, List<IncludedIncome> incomeOfOthers) {
+
+    /** Entries beside the form in Schedule SPI order, without personal names in the engine. */
+    public record IncludedIncome(IncomeOfAnother.Relation relation, Optional<String> childMemberId, String head, Money amount) {
+    }
 
     /**
      * One form's verdict.
@@ -63,13 +69,13 @@ public record ItrFormChoice(String taxYear, String regime, String returnKind, Op
     }
 
     static ItrFormChoice of(TaxYearId year, RegimeCode regime, ReturnKind kind, ItrSelection selection,
-            Map<ItrFormCode, ItrFormSpec> forms, List<FilledCell> filled) {
+            Map<ItrFormCode, ItrFormSpec> forms, List<FilledCell> filled, List<IncludedIncome> incomeOfOthers) {
         List<Verdict> verdicts = selection.verdicts().stream().map(verdict -> verdictOf(verdict, forms)).toList();
         return new ItrFormChoice(year.label(), regime.value(), kind.value(), selection.chosen().map(ItrFormCode::value),
                 selection.furnishing().stream().map(FurnishingManner::value).toList(), verdicts,
                 selection.chosen().isPresent() ? Optional.empty() : Optional.of(whyNone(year, selection)),
                 filled.stream().map(cell -> new Cell(cell.schedule().value(), cell.path(), cell.cell().value(), cell.label(),
-                        cell.amount(), cell.unavailableBecause())).toList());
+                        cell.amount(), cell.unavailableBecause())).toList(), List.copyOf(incomeOfOthers));
     }
 
     private static Verdict verdictOf(FormVerdict verdict, Map<ItrFormCode, ItrFormSpec> forms) {
