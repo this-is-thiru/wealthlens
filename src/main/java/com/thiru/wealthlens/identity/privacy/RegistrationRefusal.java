@@ -7,6 +7,8 @@ import com.thiru.wealthlens.shared.exception.RefusalFacts;
 public record RegistrationRefusal(Reason reason) implements RefusalFacts {
 
     public enum Reason {
+        /** New accounts are disabled regardless of the address or notice version. */
+        REGISTRATION_CLOSED,
         /** The version sent is not that of the privacy notice now published. */
         PRIVACY_NOTICE_CHANGED,
         /** One code for a taken address and one held for erasure, so the answer does not tell which (W-358d2). */

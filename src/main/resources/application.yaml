@@ -61,6 +61,8 @@ app:
   time:
     zone: Asia/Kolkata
   auth:
+    registration:
+      open: true
     sign-in-limit:
       failures-per-address: 5
       calls-per-client: 30
