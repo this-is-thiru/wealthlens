@@ -58,7 +58,7 @@ public class SaleAcrossYearsService {
         });
         boolean estimated = nextYear.isEstimated(next);
         return new SaleAcrossYears(year.owned().draft().getCurrentRevision(), next.label(), estimated, noSale, thisYearSale, nextYearSale,
-                thisYearSale.years().bill().minus(nextYearSale.years().bill()), year.owned().inputs().entered().heldOnce(), year.isCoarse(),
+                thisYearSale.years().bill().minus(nextYearSale.years().bill()), nextYear.heldOnce(standing.assembled().inputs()), year.isCoarse(),
                 reader.says(year), SaleYearReader.notIncluded(Stream.concat(estimated ? Stream.of(ESTIMATED) : Stream.empty(), NOT_INCLUDED.stream())
                         .toArray(String[]::new)));
     }

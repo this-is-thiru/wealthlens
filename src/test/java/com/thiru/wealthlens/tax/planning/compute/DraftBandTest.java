@@ -39,7 +39,7 @@ class DraftBandTest {
     private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
     private static final DraftComputationService SERVICE =
-            new DraftComputationService(null, CALCULATOR, LAW, OPTIMISER, null, null, null, null, null, null);
+            new DraftComputationService(null, CALCULATOR, LAW, OPTIMISER, null, null, null, null, null, null, null, null, null);
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 

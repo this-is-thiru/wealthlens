@@ -16,10 +16,11 @@ import java.util.Set;
  *     {@code PROVIDENT_FUND_INTEREST}, {@code GIFTS}, {@code BUSINESS_TRUST} and {@code LIFE_POLICY} for the sums
  *     entered apart from items; a kind not received is absent
  * @param derivedReceipts the income a rule derives from disposals
+ * @param incomeOfOthers each relative’s taxable contribution in entry order for Schedule SPI
  * @param enteredItems the entered items as charged, the tax deducted from each counted as received (W-089d)
  */
 public record OtherSourcesHead(Money total, Map<String, Money> grossByKind, List<DerivedReceipt> derivedReceipts,
-        List<OtherSourceItem> enteredItems) implements NodeValue {
+        List<OtherSourceItem> enteredItems, List<Money> incomeOfOthers) implements NodeValue {
 
     /** One rule-selected income from a disposal, with its source position and dated item. */
     public record DerivedReceipt(int sourceBucket, OtherSourceItem item) {
@@ -31,7 +32,7 @@ public record OtherSourcesHead(Money total, Map<String, Money> grossByKind, List
     }
 
     public OtherSourcesHead(Money total, Map<String, Money> grossByKind) {
-        this(total, grossByKind, List.of(), List.of());
+        this(total, grossByKind, List.of(), List.of(), List.of());
     }
 
     public static final String PROVIDENT_FUND_INTEREST = "PROVIDENT_FUND_INTEREST";
@@ -52,6 +53,7 @@ public record OtherSourcesHead(Money total, Map<String, Money> grossByKind, List
         grossByKind = Map.copyOf(grossByKind);
         derivedReceipts = List.copyOf(derivedReceipts);
         enteredItems = List.copyOf(enteredItems);
+        incomeOfOthers = List.copyOf(incomeOfOthers);
     }
 
     @Override

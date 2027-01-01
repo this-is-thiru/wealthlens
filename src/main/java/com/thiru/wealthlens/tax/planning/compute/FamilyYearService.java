@@ -32,8 +32,7 @@ public class FamilyYearService {
     static final List<String> NOT_INCLUDED = List.of("Each person is taxed alone; only their bills are added up",
             "A deduction left unused counts only for what a person really pays or invests",
             "This view leaves out a house or business given away, a child's gains from selling shares, reinvested income"
-                    + " and which parent counted the child's income in an earlier year.",
-            "The app does not check whether the child is a minor.");
+                    + " and which parent counted the child's income in an earlier year.");
 
     private final FamilyMemberRepository familyMemberRepository;
     private final FamilyDrafts familyDrafts;

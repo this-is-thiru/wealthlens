@@ -2,7 +2,6 @@ package com.thiru.wealthlens.tax.planning.compute.controller;
 
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
-import com.thiru.wealthlens.tax.engine.api.ItrFormChoice;
 import com.thiru.wealthlens.tax.planning.compute.CapitalGainsView;
 import com.thiru.wealthlens.tax.planning.compute.CapitalGainsViewService;
 import com.thiru.wealthlens.tax.planning.compute.ComputationListing;
@@ -29,6 +28,7 @@ import com.thiru.wealthlens.tax.planning.compute.DraftFirstFigureRequest;
 import com.thiru.wealthlens.tax.planning.compute.DraftFirstFigureService;
 import com.thiru.wealthlens.tax.planning.compute.DraftForecast;
 import com.thiru.wealthlens.tax.planning.compute.DraftForecastService;
+import com.thiru.wealthlens.tax.planning.compute.DraftItrForm;
 import com.thiru.wealthlens.tax.planning.compute.DraftOnboarding;
 import com.thiru.wealthlens.tax.planning.compute.DraftOnboardingService;
 import com.thiru.wealthlens.tax.planning.compute.DraftOptimisation;
@@ -302,7 +302,7 @@ public class DraftComputationController {
     }
 
     @PostMapping("/drafts/{draftId}/itr-form")
-    public ItrFormChoice chooseForm(@CallerEmail String email, @PathVariable String draftId,
+    public DraftItrForm chooseForm(@CallerEmail String email, @PathVariable String draftId,
             @Valid @RequestBody ItrFormRequest request) {
         return service.chooseForm(email, draftId, request.regime(), request.returnKind());
     }

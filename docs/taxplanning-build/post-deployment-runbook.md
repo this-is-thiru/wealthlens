@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. The current release is `m1.127` (master a57d82d96), at Flyway v88.
+hosted. The current release is `m1.128` (master 1767ff9b9), at Flyway v88.
 
 | § | What | When |
 |---|---|---|
@@ -178,12 +178,12 @@ ex-date on any. It was removed (run log; its text is in git at `5b4948dac`).
 `deploy-m1.127.sh`: two empty tables and one empty column, every stored row as before. They were removed (run log; their text is in git at `a57d82d96`). Way back:
 `m1.104` starts on v88, but does not delete a plan's rows with its draft, so back up and empty `tax.tax_plan_decisions` and `tax.tax_followed_plans` first.
 
-**The next release, both sessions.** One release carries everything on `master` after `a57d82d96`, on dev, then staging, then prod, each after a
+**The next release, both sessions.** One release carries everything on `master` after `1767ff9b9`, on dev, then staging, then prod, each after a
 backup. An item merged to `master` adds its row here in its own pull request; the table is emptied when the release is logged on all three.
 
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
-| W-968b — income of gifted money and a minor child's income, counted for the person the law taxes | A | none | nothing |
+| W-968c — a child's age, and family income on the return | A, #274 | none | nothing |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -969,3 +969,4 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-31 | staging | start `m1.127` (a57d82d96; PRs #267, #269, #270: W-944, W-945, W-966 to W-968; V87, V88) with §1.86's and §1.99's checks, `deploy-m1.127.sh` | session B, on the owner's word | dump `staging-pre-m1.127.dump` 949425 B; v86 → v88, 0 failed; after: both tables and the column, all empty; lots 776, trades 1151, movements 3, sales 228, charges 475, the same before and after with their units and amounts; rebuild differences 251, as before — OK |
 | 2026-12-31 | prod | start `m1.127` (a57d82d96; PRs #267, #269, #270: W-944, W-945, W-966 to W-968; V87, V88) with §1.86's and §1.99's checks, `deploy-m1.127.sh` | session B, on the owner's word | dump `prod-pre-m1.127.dump` 954433 B; v86 → v88, 0 failed; after: both tables and the column, all empty; lots 863, trades 1278, movements 3, sales 261, charges 475, the same before and after with their units and amounts; rebuild differences 272, as before — OK |
 | 2026-12-31 | dev, staging, prod | §1.92 (W-654), read-only, after `m1.127` | session B | `static data: 0 differences between dev, staging, prod` — OK |
+| 2027-01-01 | dev, staging, prod | `m1.128` (1767ff9b9; PRs #271, #273: W-968b, W-969; no migration, no SQL), marked as released | session A, on the owner's word | Not started on any of the three: nothing in a database changes, so it is marked as released (owner's rule, 2026-12-29). Not rehearsed; checks of PRs #271 and #273 green; under `src/main/resources` only rule pack files differ from `m1.127`; §1.92 not run |

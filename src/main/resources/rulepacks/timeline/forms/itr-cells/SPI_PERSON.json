@@ -1,0 +1,8 @@
+{
+  "code": "SPI_PERSON",
+  "label": "Name, relationship and head of income",
+  "source": {
+    "type": "ManualEntry",
+    "guidance": "Copy the name, relationship and head from the list beside the form in the same order. PAN or Aadhaar is optional."
+  }
+}

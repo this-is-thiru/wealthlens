@@ -298,7 +298,7 @@ A change in the law is a second version under the same id, never a new rule guar
 | **`CapShape`** (`rules/cap/CapShape.java:27` – `:29`) | `Fixed`, `PercentOfBase`, `SlabLadder`, `LeastOf`, `AggregateWithCeiling`, `PerUnitPerPeriod`, `AmountInExcess`, `PercentOfBaseByLocation`, `PercentOfBaseByPopulation` (9) | a statutory limit or rate table. It reads named amounts (`BaseId`) from a `CapContext`, never a figure, and answers a `CapResult`: the value, what bound it, the reason and the headroom to the next limit |
 | **`ReliefShape`** (`rules/relief/ReliefShape.java:14`) | `FlatWithCeiling`, `ExcessOverThreshold`, `ThresholdLadderCeiling`, `NoRelief` | an amount taken off tax already computed. `RuleRelief` adds whether the Act limits it to the tax at slab rates, stated per row (`RuleRelief.java:13`) |
 | **`Condition`** (`rules/condition/Condition.java:48` – `:73`) | 25: residence, age, person type, disability; income at most or at least a node's value; a head's income or loss; components and evidence present; an item's facts (`ItemFactIs`, `ItemFactAtMost`, `ItemDateBefore`); declarations; a return's facts; `AllOf`, `AnyOf`, `Not` | a yes/no test a row attaches to itself |
-| **`RuleDefinition`** (`rules/definition/RuleDefinition.java:11`) | 44 | what an amount *is*: a head's total, a salary base, a journey count per block, an index by year, an absorption order, a holding period, an interest calculation, a late fee. `RuleDefinitions` reads the one kind a node expects and refuses any other |
+| **`RuleDefinition`** (`rules/definition/RuleDefinition.java:11`) | 66 | what an amount *is*, or a fact the law fixes: the day a child becomes an adult (`AgeOfMajority`), a head's total, a salary base, a journey count per block, an index by year, an absorption order, a holding period, an interest calculation, a late fee. `RuleDefinitions` reads the one kind a node expects and refuses any other |
 | **`ProrationBasis`** (`rules/temporal/proration/ProrationBasis.java:19`) | `Days`, `CalendarMonths`, `CompletedMonths` | how a rule measures the part of a year it applies to, named per rule |
 | **`RuleRounding`** (`rules/rounding/RuleRounding.java:18`) | one record: a step and a round-up point, both whole rupees | how a version rounds. `Money.roundToMultiple` does the arithmetic (`rules/money/Money.java:199` – `:206`) |
 
@@ -384,7 +384,7 @@ file sits in a directory it does not know (`rules/timeline/TimelineReader.java:4
 | `law/rule-sets.json` | the sets nodes evaluate, each row naming its own | 1 |
 | `law/regimes/`, `law/disallowances/` | `NEW_TAX_REGIME`, `FIRST_SCHEDULE_RATES`; their two shared disallowance sets | 2, 2 |
 | `exec/pipelines/`, `exec/components/`, `exec/funds/`, `exec/declarations/` | nodes, pay components, employer funds, declarations | 30, 52, 3, 18 |
-| `forms/itr-forms/`, `forms/itr-cells/`, `forms/certificates/` | `ITR-1`, `ITR-2`, `ITR-3` (no schedules yet, W-627); the schedule cells; `FORM_130` | 3, 242, 1 |
+| `forms/itr-forms/`, `forms/itr-cells/`, `forms/certificates/` | `ITR-1`, `ITR-2`, `ITR-3` with TY 2025-26 cells including `SPI_PERSON`, `SPI_AMOUNT` and `MINOR_CHILD_EXEMPT_INCOME`; `FORM_130` | 3, 332, 1 |
 | `content/` | explanations, the claim catalogue, the coverage register, the section catalogue (`sections/`), the Acts' section lists (`acts/`) | 1, 1, 1, 66, 2 |
 
 **A pack has four layers** (`rules/pack/RulePackLayer.java:23` – `:48`), split by how often and on whose authority each changes:

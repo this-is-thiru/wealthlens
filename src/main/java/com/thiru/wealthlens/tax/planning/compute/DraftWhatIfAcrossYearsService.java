@@ -53,13 +53,14 @@ public class DraftWhatIfAcrossYearsService {
         TaxYearId next = NextYear.after(year);
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned, taxLaw.defaultRegime(year), LocalDate.now(clock));
         SaleAcrossYears.BothYears before = bothYears(assembled, owned, next, request.nextYearWithout());
-        SaleAcrossYears.BothYears after = bothYears(assembled.with(changed.inputs()), changed, next, request.nextYearWith());
+        EngineInputsAssembler.Assembled revised = assembled.with(changed.inputs());
+        SaleAcrossYears.BothYears after = bothYears(revised, changed, next, request.nextYearWith());
         DraftWhatIf.Change inThisYear = DraftWhatIf.Change.between(before.thisYear(), after.thisYear());
         DraftWhatIf.Change inNextYear = DraftWhatIf.Change.between(before.nextYear(), after.nextYear());
         boolean estimated = nextYear.isEstimated(next);
         boolean coarse = !changed.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
         return new DraftWhatIfAcrossYears(expectedRevision, next.label(), estimated, before, after, inThisYear, inNextYear,
-                inThisYear.plus(inNextYear), changed.inputs().entered().heldOnce(), coarse,
+                inThisYear.plus(inNextYear), nextYear.heldOnce(revised.inputs()), coarse,
                 coarse ? Optional.of(computationService.coarseSentence(year)) : Optional.empty(),
                 Stream.of(estimated ? List.of(SaleAcrossYearsService.ESTIMATED) : List.<String>of(), NOT_INCLUDED,
                         DraftComputationService.WHAT_IF_NOT_INCLUDED, DraftComputationService.NOT_INCLUDED).flatMap(List::stream).toList());

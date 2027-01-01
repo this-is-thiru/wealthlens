@@ -1,0 +1,8 @@
+{
+  "code": "SPI_AMOUNT",
+  "label": "Income included under section 64",
+  "source": {
+    "type": "FromItemFigure",
+    "figure": "included"
+  }
+}

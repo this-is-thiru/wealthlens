@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.tax.planning.compute;
 
+import com.thiru.wealthlens.portfolio.trade.dto.TradeHolder;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.tax.engine.api.AllocationSpace;
 import com.thiru.wealthlens.tax.engine.api.ComputedTax;
@@ -15,6 +16,10 @@ import com.thiru.wealthlens.tax.engine.rules.id.RegimeCode;
 import com.thiru.wealthlens.tax.engine.rules.id.ReturnKind;
 import com.thiru.wealthlens.tax.engine.rules.id.TaxYearId;
 import com.thiru.wealthlens.tax.planning.assemble.EngineInputsAssembler;
+import com.thiru.wealthlens.tax.planning.portfolio.CapitalGainsAdapter;
+import com.thiru.wealthlens.tax.planning.profile.FamilyMember;
+import com.thiru.wealthlens.tax.planning.profile.FamilyMemberRepository;
+import com.thiru.wealthlens.tax.planning.profile.TaxProfileService;
 import com.thiru.wealthlens.tax.planning.protection.ReadSubject;
 import com.thiru.wealthlens.tax.planning.protection.TaxAccessLog;
 import com.thiru.wealthlens.tax.planning.workspace.DraftConflictException;
@@ -94,6 +99,9 @@ public class DraftComputationService {
     private final TaxAccessLog taxAccessLog;
     private final OptimiserSettings optimiserSettings;
     private final HrSupportTable hrSupportTable;
+    private final FamilyMemberRepository familyMemberRepository;
+    private final TaxProfileService taxProfileService;
+    private final CapitalGainsAdapter capitalGainsAdapter;
 
     /** Computes the draft under {@code regimeCode} and stores the result. */
     public DraftComputationView compute(String email, String draftId, String regimeCode) {
@@ -241,7 +249,7 @@ public class DraftComputationService {
      *     serves the kind
      */
     @Transactional(readOnly = true)
-    public ItrFormChoice chooseForm(String email, String draftId, String regimeCode, String returnKind) {
+    public DraftItrForm chooseForm(String email, String draftId, String regimeCode, String returnKind) {
         if (regimeCode == null || regimeCode.isBlank()) {
             throw DraftRefusal.of(DraftRefusal.Reason.REGIME_MISSING, "A form choice needs a regime, since total income depends on it");
         }
@@ -252,7 +260,14 @@ public class DraftComputationService {
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, draftId, new RegimeCode(regimeCode),
                 LocalDate.now(clock));
         requireStillOpen(assembled);
-        return taxCalculator.chooseForm(assembled.inputs(), new ReturnKind(returnKind));
+        ItrFormChoice choice = taxCalculator.chooseForm(assembled.inputs(), new ReturnKind(returnKind));
+        String profileId = assembled.draft().getProfileId();
+        List<FamilyMember> family = choice.incomeOfOthers().isEmpty() ? List.of()
+                : familyMemberRepository.findByProfileIdOrderByAuditMetadataCreatedAtAscIdAsc(profileId);
+        Optional<TradeHolder> holder = assembled.capitalGainsIncluded()
+                ? taxProfileService.owned(email, profileId).tradeHolder() : Optional.empty();
+        return DraftItrForm.of(choice, family, holder.map(TradeHolder::accountHolderId),
+                holder.map(trades -> capitalGainsAdapter.giftedSalesFor(email, trades, assembled.inputs().taxYear())).orElseGet(List::of));
     }
 
     /** Refuses a regime a late return can no longer choose, unless the person says they filed on it (W-626). */

@@ -1452,8 +1452,35 @@
           }
         },
         {
+          "code": "SPI",
+          "displayName": "Schedule SPI — Income of specified persons includable under section 64",
+          "fields": [],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271436.pdf",
+            "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, Schedule SPI, p.122",
+            "accessedOn": "2027-01-01",
+            "verificationLevel": "SOURCE_CHECKED"
+          },
+          "groups": [
+            {
+              "item": "INCOME_OF_ANOTHER",
+              "path": "SPI",
+              "fields": [
+                {
+                  "path": "person",
+                  "cell": "SPI_PERSON"
+                },
+                {
+                  "path": "amount",
+                  "cell": "SPI_AMOUNT"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "code": "EI",
-          "displayName": "Schedule EI — Details of Exempt Income, item 2: agricultural income",
+          "displayName": "Schedule EI — Details of exempt income, items 2 and 3",
           "fields": [
             {
               "path": "EI.2.i",
@@ -1474,12 +1501,16 @@
             {
               "path": "EI.2.v",
               "cell": "NET_AGRICULTURAL_INCOME_FOR_RATE"
+            },
+            {
+              "path": "EI.3",
+              "cell": "MINOR_CHILD_EXEMPT_INCOME"
             }
           ],
           "provenance": {
             "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271436.pdf",
-            "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, Schedule EI, p.123",
-            "accessedOn": "2026-12-24",
+            "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, Schedule EI items 2 and 3, pp.123 – 124",
+            "accessedOn": "2027-01-01",
             "verificationLevel": "SOURCE_CHECKED"
           }
         },

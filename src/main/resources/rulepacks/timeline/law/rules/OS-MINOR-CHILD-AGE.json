@@ -1,0 +1,98 @@
+{
+  "ruleId": "OS-MINOR-CHILD-AGE",
+  "ruleSet": "RS-OS-MINOR-CHILD-AGE",
+  "_note": "An adult from the beginning of the anniversary of birth. For a leap day without an anniversary use 1 March. Split the year's receipts on that day (W-968c reading).",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.64(1A)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.99(1)(c)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "AgeOfMajority",
+        "years": 18
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 (43 of 1961), s.64(1A), as it stands in the copy read; the Acts that gave the clauses their present form not read",
+        "gazetteRef": "Act 43 of 1961 (assent 13-9-1961), as on thc.nic.in (current to Act 7 of 2019), pp.313 – 314; the Gazette of India issue itself not read (D-215)",
+        "notifiedOn": "1961-09-13",
+        "effectiveFrom": "1962-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 s.64(1A), pp.313 – 314 and Majority Act, 1875 s.3(1) and (2), Mizoram Gazette Extraordinary Vol. XXIX Issue 112, 19-4-2000, p.2 (https://mizoramassembly.in/storage/Assembly/Gazette/EO/GZEO29_ISS112.pdf)",
+        "accessedOn": "2027-01-01",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.64(1A)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.99(1)(c)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "AgeOfMajority",
+        "years": 18
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.99(1)(c)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Income-tax Act, 2025 s.99(1)(c), pp.143 – 144 and Majority Act, 1875 s.3(1) and (2), Mizoram Gazette Extraordinary Vol. XXIX Issue 112, 19-4-2000, p.2 (https://mizoramassembly.in/storage/Assembly/Gazette/EO/GZEO29_ISS112.pdf)",
+        "accessedOn": "2027-01-01",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Income-tax Act, 2025 s.99(1)(c), pp.143 – 144 and Majority Act, 1875 s.3(1) and (2), Mizoram Gazette Extraordinary Vol. XXIX Issue 112, 19-4-2000, p.2 (https://mizoramassembly.in/storage/Assembly/Gazette/EO/GZEO29_ISS112.pdf)",
+    "accessedOn": "2027-01-01",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

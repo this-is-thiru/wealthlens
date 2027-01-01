@@ -98,7 +98,7 @@ public final class OtherSourcesNode implements ComputationNode {
 
     @Override
     public Set<RuleSetId> ruleSets() {
-        return Set.of(RuleSetIds.RS_OS_MINOR_CHILD, RuleSetIds.RS_GIFT_GIVER_TAXED, RuleSetIds.RS_OS_BUYBACK,
+        return Set.of(RuleSetIds.RS_OS_MINOR_CHILD_AGE, RuleSetIds.RS_OS_MINOR_CHILD, RuleSetIds.RS_GIFT_GIVER_TAXED, RuleSetIds.RS_OS_BUYBACK,
                 RuleSetIds.RS_OS_INCOME, RuleSetIds.RS_OS_TAX_DEDUCTED, RuleSetIds.RS_OS_SHARE, RuleSetIds.RS_OS_DIVIDEND_INTEREST,
                 RuleSetIds.RS_OS_BANKER_COMMISSION, RuleSetIds.RS_OS_OTHER_EXPENDITURE,
                 RuleSetIds.RS_OS_PF_TAXABLE_INTEREST, RuleSetIds.RS_OS_GIFT, RuleSetIds.RS_OS_GIFT_IMMOVABLE,
@@ -131,7 +131,8 @@ public final class OtherSourcesNode implements ComputationNode {
         }
         addTaxDeducted(lines);
         Map<String, Money> grossByKind = new HashMap<>();
-        Money head = incomeFromItems(lines, items, grossByKind);
+        MinorChildIncome children = new MinorChildIncome(lines);
+        Money head = incomeFromItems(lines, items, grossByKind, children);
         for (int position = 0; position < accounts.size(); position++) {
             Money interest = providentFundInterest(lines, position, accounts.get(position));
             grossByKind.merge(OtherSourcesHead.PROVIDENT_FUND_INTEREST, interest, Money::plus);
@@ -152,13 +153,12 @@ public final class OtherSourcesNode implements ComputationNode {
             grossByKind.put(OtherSourcesHead.LIFE_POLICY, sums);
             head = head.plus(sums);
         }
-        return new NodeResult(new OtherSourcesHead(head, grossByKind, derived, items.subList(0, entered.size())),
+        return new NodeResult(new OtherSourcesHead(head, grossByKind, derived, items.subList(0, entered.size()), children.included()),
                 lines.all(), enteredBesideBuyback(ctx, derived));
     }
 
-    private static Money incomeFromItems(OtherSourcesLines lines, List<OtherSourceItem> items, Map<String, Money> grossByKind) {
+    private static Money incomeFromItems(OtherSourcesLines lines, List<OtherSourceItem> items, Map<String, Money> grossByKind, MinorChildIncome children) {
         Money head = Money.ZERO;
-        MinorChildIncome children = new MinorChildIncome(lines);
         for (int position = 0; position < items.size(); position++) {
             // An item: its income line, the share its kind's row deducts, then the expenses the expense rows reach;
             // dividends' interest expense is the year's, below. Every choice is a row's, by the item's kind (D-320 – D-323)

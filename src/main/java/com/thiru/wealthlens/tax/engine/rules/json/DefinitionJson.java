@@ -4,6 +4,7 @@ import com.thiru.wealthlens.tax.engine.rules.condition.HeadCode;
 import com.thiru.wealthlens.tax.engine.rules.definition.AbsorptionOrder;
 import com.thiru.wealthlens.tax.engine.rules.definition.AdvanceShortfallInterest;
 import com.thiru.wealthlens.tax.engine.rules.definition.AdvanceTaxLiability;
+import com.thiru.wealthlens.tax.engine.rules.definition.AgeOfMajority;
 import com.thiru.wealthlens.tax.engine.rules.definition.BucketPart;
 import com.thiru.wealthlens.tax.engine.rules.definition.CapitalGainsAbsorptionOrder;
 import com.thiru.wealthlens.tax.engine.rules.definition.CapitalGainsPart;
@@ -112,7 +113,7 @@ public final class DefinitionJson {
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "RatesByTransferDate", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
-                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "LegalReview", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "GrandfatheredCost", "PreviousOwnerModes", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue", "GiverTaxedGifts", "AdvanceTaxLiability", "InstalmentSchedule",
+                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "LegalReview", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "GrandfatheredCost", "PreviousOwnerModes", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue", "AgeOfMajority", "GiverTaxedGifts", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
                 "RefundInterest", "ReturnDueDates", "RevisedReturnFee");
         return switch (tag) {
@@ -136,7 +137,7 @@ public final class DefinitionJson {
                     "DeemedShortTerm", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes",
                     "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue" ->
                     capitalGainsDefinition(tag, node, path);
-            case "DayWindow", "DeferredTaxPeriod", "GiverTaxedGifts", "GrandfatheredCost", "ReturnDueDates", "RevisedReturnFee",
+            case "DayWindow", "DeferredTaxPeriod", "AgeOfMajority", "GiverTaxedGifts", "GrandfatheredCost", "ReturnDueDates", "RevisedReturnFee",
                     "RatesByTransferDate" -> periodDefinition(tag, node, path);
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
                     new DisallowanceSetId(PackJson.text(node, "set", path))));
@@ -296,6 +297,7 @@ public final class DefinitionJson {
             case "DayWindow" -> PackJson.construct(path, () -> new DayWindow(PackJson.integer(node, "days", path)));
             case "DeferredTaxPeriod" -> PackJson.construct(path, () -> new DeferredTaxPeriod(
                     PackJson.integer(node, "monthsAfterTaxYearEnd", path), PackJson.integer(node, "daysToPay", path)));
+            case "AgeOfMajority" -> PackJson.construct(path, () -> new AgeOfMajority(PackJson.integer(node, "years", path)));
             case "GiverTaxedGifts" -> PackJson.construct(path, () -> new GiverTaxedGifts(
                     Set.copyOf(PackJson.array(node, "relationships", path, e -> e.node().asString())),
                     datesByName(node, "givenFrom", path)));

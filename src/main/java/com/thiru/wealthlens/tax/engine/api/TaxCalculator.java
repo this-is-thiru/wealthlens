@@ -10,6 +10,7 @@ import com.thiru.wealthlens.tax.engine.election.RegimeOffers;
 import com.thiru.wealthlens.tax.engine.election.SetOffOrderElection;
 import com.thiru.wealthlens.tax.engine.input.CapitalGainsInput;
 import com.thiru.wealthlens.tax.engine.input.EngineInputs;
+import com.thiru.wealthlens.tax.engine.input.IncomeOfAnother;
 import com.thiru.wealthlens.tax.engine.input.UnusedCapitalLoss;
 import com.thiru.wealthlens.tax.engine.node.CapitalGainsNode;
 import com.thiru.wealthlens.tax.engine.node.CapitalGainsTaxByDate;
@@ -134,7 +135,12 @@ public class TaxCalculator {
                 .map(form -> ScheduleMapper.fill(pack.itrForms().get(form),
                         ReturnFigures.figures(run, returned, inputs)))
                 .orElse(List.of());
-        return ItrFormChoice.of(inputs.taxYear(), inputs.regime(), kind, selection, pack.itrForms(), cells);
+        List<IncomeOfAnother> entries = inputs.entered().incomeOfOthers();
+        List<Money> amounts = ((OtherSourcesHead) run.valueOf(NodeIds.OTHERSOURCES_INCOME)).incomeOfOthers();
+        List<ItrFormChoice.IncludedIncome> included = IntStream.range(0, entries.size())
+                .mapToObj(i -> new ItrFormChoice.IncludedIncome(entries.get(i).relation(), entries.get(i).childMemberId(),
+                        HeadCode.OTHER_SOURCES.name(), amounts.get(i))).toList();
+        return ItrFormChoice.of(inputs.taxYear(), inputs.regime(), kind, selection, pack.itrForms(), cells, included);
     }
 
     /** Every candidate regime priced on these inputs. */
