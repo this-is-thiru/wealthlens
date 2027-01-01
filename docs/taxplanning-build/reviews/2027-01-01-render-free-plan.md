@@ -66,6 +66,25 @@ so file cache is left out, and it includes the PDF reader's own process.
 - At 470 MB, 42 MB are left. Three readers at once is the most that was tried.
 - Spring's build-time setup fixes the profile and the switched parts when the image is built, and building needs a database. Only the calls above were run on it, not the test suite.
 
+## Can it use less memory
+Tried because the owner asked about other base images and optimisations. E, H and J ran one after another on one machine; G and I each on their own.
+
+| | E: Alpine | H: E on Debian | J: Debian, leaner settings | G: E, tightest settings | I: IBM Semeru runtime |
+|---|---|---|---|---|---|
+| Wake, s | 59 to 69 | 60 to 66 | 64 to 69 | 69 to 73 | did not start in 20 min |
+| Peak, one person, MB | 402 | 403 | 393 | 358 | |
+| Peak, three at once, MB | 464 | 464 | 460 | 403 | |
+| Three sign in at once | yes | yes | yes | one of three failed, out of memory | |
+| Image size on disk | 1.01 GB | 1.17 GB | not noted | 1.02 GB | |
+
+J: heap 144 MB, compact object headers, 10 request threads, one C memory pool. G: heap 112 MB, compact object headers, 256 KB thread stacks, 40 MB for compiled code, 10 request threads. I: a 200 MB class cache, opened read-only; why it
+stopped while starting was not looked into.
+
+- The base image does not change the memory: what Java holds is the same on both. Of E's 375 MB reserved as in use by Java itself, the heap is 160 MB, the start-up cache 165 MB and compiled code 24 MB; the rest is about 26 MB.
+- Stay with E. J saves about 2 %, within what runs differ by; G saves 11 % and refuses a sign-in when three come at once.
+- A first run had Debian waking in 45 to 48 s against 66 to 69 s. Side by side the gain was gone: that machine was faster. Times taken on different machines, the tables above included, can differ by about a third for that reason alone.
+- What would cut much more is a native image, which was not tried and needs the PDF reader rebuilt.
+
 ## Never sleeping
 Render's own article says a free service that gets a call at least every 15 minutes never sleeps, and that one service awake all month uses up to 744 of the 750 free hours; a second free service would go past them
 (render.com/articles/do-render-apps-sleep-or-have-cold-starts.md, read 2027-01-01). Render may still restart a free service, and then the wait is E's.
@@ -77,4 +96,5 @@ Render's own article says a free service that gets a call at least every 15 minu
 
 Runs: [A and B at 0.1 CPU](https://github.com/this-is-thiru/wealthlens/actions/runs/53081661721), [C at 0.1 CPU](https://github.com/this-is-thiru/wealthlens/actions/runs/53083607990), [0.5 CPU, and C again with a readable
 form](https://github.com/this-is-thiru/wealthlens/actions/runs/53086227896), [D, E, F and three
-people at once](https://github.com/this-is-thiru/wealthlens/actions/runs/53088806387).
+people at once](https://github.com/this-is-thiru/wealthlens/actions/runs/53088806387), [E, G, H and I](https://github.com/this-is-thiru/wealthlens/actions/runs/53091627269), [E, H and J on
+one machine](https://github.com/this-is-thiru/wealthlens/actions/runs/53093784066).
