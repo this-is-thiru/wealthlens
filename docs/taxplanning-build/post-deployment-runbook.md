@@ -673,6 +673,93 @@ Running it again is safe. The way back is the other value.
 
 ---
 
+## 5. On demand — the testers' app on Render, on dev's database (W-971, D-1938)
+
+**What it is.** The image `tperamasani/wealthlens:fast` on Render's free plan, for two or three testers, using dev's database. It is the app's API and the privacy page only: no website is hosted with it. **Who:** the owner. Render's screens were
+read in its documentation on 2027-01-01, not tried.
+
+**Know before.** Dev holds real trades, and this puts a sign-in to them on the internet. A start with a newer image applies its migrations to dev. Only one free web service can stay awake all month (744 of 750 free hours).
+
+### 5.1 Before the first start · once
+
+1. See who can sign in to dev (`PSQL` as in §0.2, with dev's row):
+
+   ```zsh
+   PSQL <<< "SELECT email, roles, last_signed_in_at FROM identity.user_details ORDER BY email;"
+   ```
+
+   Give every account you keep a password used nowhere else, `SUPER_USER` first, with the app on your laptop: `PUT /api/v1/me/auth/password`.
+2. Make the settings file for Render from dev's. It gets a signing key of its own, and registration starts closed:
+
+   ```zsh
+   (umask 077
+   source ~/wealthlens-runs/dev.env
+   print -rl -- "DATABASE_URL=$DATABASE_URL" "DATABASE_USERNAME=$DATABASE_USERNAME" "DATABASE_PASSWORD=$DATABASE_PASSWORD" \
+     "PRIVACY_CONTACT=$PRIVACY_CONTACT" "JWT_SECURITY_KEY=$(openssl rand -base64 32)" "PORT=8080" \
+     "APP_AUTH_REGISTRATION_OPEN=false" > ~/wealthlens-runs/render.env
+   )
+   cut -d= -f1 ~/wealthlens-runs/render.env
+   ```
+
+   Expect the seven names and no value. The file holds dev's password: keep it in that folder only. A second run makes a new key, which matters only if it is imported again: everyone then signs in again.
+
+### 5.2 Make the service · once
+
+1. Render's dashboard: **New > Web Service > Existing Image**, image `docker.io/tperamasani/wealthlens:fast`, a region near you (Singapore is offered), compute plan **Free**.
+2. Environment variables: **Add variable > Import from .env**, the file `render.env`. `PORT` is needed: Render expects 10000 and the app listens on 8080.
+3. Deploy. The start takes about 70 seconds. In the log, Flyway's current version is dev's own and no migration runs, unless this image is newer than dev.
+4. Check, with the address Render gives:
+
+   ```zsh
+   BASE=https://YOUR-APP.onrender.com
+   curl -sS "$BASE/api/v1/public/settings/time-zone"
+   ```
+
+   Expect `Asia/Kolkata` in the answer. Then §4's check: `REGISTRATION_CLOSED`.
+
+If the log says the database cannot be reached, see whether dev's Aiven service allows only listed addresses.
+
+### 5.3 Keep it awake · once
+
+At uptimerobot.com (free: a check every 5 minutes, read 2027-01-01) add an **HTTP(s)** monitor for `https://YOUR-APP.onrender.com/api/v1/public/settings/time-zone`, every 5 minutes. Render lets a free service sleep after 15 minutes without a call.
+The monitor also tells you when the app is down.
+
+### 5.4 Let the testers in · once for each group
+
+1. Open registration: on Render set `APP_AUTH_REGISTRATION_OPEN` to `true`, **Save and deploy**.
+2. Each tester runs this with their own email and a password of 15 to 64 characters, after reading `https://YOUR-APP.onrender.com/privacy`:
+
+   ```zsh
+   BASE=https://YOUR-APP.onrender.com
+   read "EMAIL?Email: "
+   read -s "PASSWORD?Password: "; echo
+   VERSION=$(curl -sS "$BASE/api/v1/public/privacy/rights" | jq -r .version)
+   jq -n --arg e "$EMAIL" --arg p "$PASSWORD" --arg v "$VERSION" '{email: $e, password: $p, privacyNoticeVersion: $v}' | curl -sS -o /dev/stdout -w '%{http_code}\n' -X POST -H "Content-Type: application/json" -d @- "$BASE/api/v1/public/auth/register"
+   unset PASSWORD
+   ```
+
+   Expect `201`.
+3. Close it: set the variable back to `false`, **Save and deploy**, and run §4's check.
+
+### 5.5 Update it · each time the testers should get newer work
+
+1. If `master` brings a migration or an entry in §1 that dev has not had, do that release on dev first, its backup included. The image would otherwise apply the migration by itself.
+2. Merge, never rebase:
+
+   ```zsh
+   cd ~/IdeaProjects/wealthlens
+   git fetch origin && git switch deploy/render && git pull --ff-only && git merge origin/master && git push && git switch master
+   ```
+
+   The workflow "Build the fast image" must end green; a red one publishes nothing and the testers keep what they have.
+3. On Render: **Manual Deploy**, the latest image. Render does not take a new image by itself.
+
+If the laptop has moved dev to a newer schema, update this app too: an older image may not start on it.
+
+**Way back.** To stop: suspend the service on Render and delete the monitor; dev keeps its data and the testers' accounts. For an earlier image: set the service's image to its `fast-sha-…` tag, which starts only while dev's schema still suits it.
+
+---
+
 ## Run log — one line per run, per database
 
 Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and `docs-history-m1` (406 rows).
