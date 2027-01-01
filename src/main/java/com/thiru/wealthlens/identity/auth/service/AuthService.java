@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.identity.auth.service;
 
+import com.thiru.wealthlens.identity.auth.config.RegistrationAccess;
 import com.thiru.wealthlens.identity.auth.dto.AuthHelper;
 import com.thiru.wealthlens.identity.auth.dto.LoginResponse;
 import com.thiru.wealthlens.identity.auth.dto.PasswordChangeRequest;
@@ -35,6 +36,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AuthService {
 
+    private final RegistrationAccess registrationAccess;
     private final UserDetailsRepository userDetailsRepo;
     private final PasswordEncoder passwordEncoder;
     private final HeldAccounts heldAccounts;
@@ -45,6 +47,9 @@ public class AuthService {
     private final RefreshTokens refreshTokens;
 
     public void addUser(RegistrationRequest request) {
+        if (!registrationAccess.open()) {
+            throw RegistrationRefusal.of(RegistrationRefusal.Reason.REGISTRATION_CLOSED, "Registration is closed");
+        }
 
         // The notice first, and one answer for a taken and a held address naming neither (W-358d2, D-884 C2a): registration should not
         // tell a stranger whether an address has an account. Without mail to confirm an address (W-363) a free one still succeeds.

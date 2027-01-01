@@ -184,6 +184,7 @@ backup. An item merged to `master` adds its row here in its own pull request; th
 | Item | Session, PR | Migration | What a database needs |
 |---|---|---|---|
 | W-968c — a child's age, and family income on the return | A, #274 | none | nothing |
+| W-972 — registration can be closed by a setting | A | none | nothing; it stays open unless a host sets §4's variable |
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -651,6 +652,24 @@ SQL
 ```
 
 then restart the app, wait 5 minutes, or call any publish, so the resolver's cache forgets the applied card or profile.
+
+---
+
+## 4. On demand — open or close registration on a host (W-972, D-1936)
+
+**When.** On a host people can reach, such as the testers' app on Render: open it while the people invited sign up, then close it. **Who:** the owner. No database step; the laptop, dev, staging and prod stay open as
+they are.
+
+1. Set the environment variable `APP_AUTH_REGISTRATION_OPEN` to `true` (open) or `false` (closed) and start the app again. The image `fast` is closed when the variable is not set; every other image is open.
+2. **Check.** Closed, this answers 400 with `REGISTRATION_CLOSED` and stores nothing:
+
+   ```zsh
+   curl -sS -X POST -H "Content-Type: application/json" -d '{"email":"check@example.com","password":"a-long-enough-password","privacyNoticeVersion":"none"}' "$BASE/api/v1/public/auth/register"
+   ```
+
+   Open, the same call answers 400 with `PRIVACY_NOTICE_CHANGED` and stores nothing either.
+
+Running it again is safe. The way back is the other value.
 
 ---
 

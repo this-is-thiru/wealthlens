@@ -17,7 +17,7 @@ server, configured here.
 - **From `shared` and `identity.privacy` it uses:**
   - `ApiZones` (`config/AuthConfig.java:4`);
   - `ProcessingLogFilter` (`:3`);
-  - `HeldAccounts`, `PrivacyConsents` and `PrivacyNotice` (`service/AuthService.java:10` – `:12`);
+  - `HeldAccounts`, `PrivacyConsents` and `PrivacyNotice` (`service/AuthService.java:13` – `:15`);
   - the password encoder and the clock (`shared/config/InvestmentTrackerConfig.java:22` – `:25`, `:35`);
   - `PersonalDataHolder` and `RegisteredUsers` (`service/LoginErasure.java:4`, `service/RegisteredUserDirectory.java:9`).
 - **What other modules see:** `SecurityAuditorAware` alone, the named interface `audit` (W-692), which `tax`'s job runner uses. It is
@@ -37,11 +37,11 @@ server, configured here.
 
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
-| `POST /api/v1/public/auth/register` | public | `RegistrationRequest` (email, password, `privacyNoticeVersion`) → 201, no body (W-380e) | `controller/AuthController.java:71` – `:76`; `service/AuthService.java:45` – `:64` |
+| `POST /api/v1/public/auth/register` | public | `RegistrationRequest` (email, password, `privacyNoticeVersion`) → 201, no body (W-380e) | `controller/AuthController.java:71` – `:76`; `service/AuthService.java:49` – `:71` |
 | `POST /api/v1/public/auth/login` | public | `LoginRequest` (email, password) → `LoginResponse` | `AuthController.java:35` – `:56` |
 | `POST /api/v1/public/auth/token/refresh` | public | `RefreshRequest` (`refresh_token`) → `RefreshResponse` | `AuthController.java:58` – `:62` |
 | `POST /api/v1/public/auth/logout` | public | `RefreshRequest` → 204 | `AuthController.java:64` – `:69` |
-| `PUT /api/v1/me/auth/password` | me | `PasswordChangeRequest` (password, `newPassword`; the token names the caller, W-380c) → 204, no body (W-380e) | `controller/PasswordController.java:23` – `:28`; `AuthService.java:67` – `:85` |
+| `PUT /api/v1/me/auth/password` | me | `PasswordChangeRequest` (password, `newPassword`; the token names the caller, W-380c) → 204, no body (W-380e) | `controller/PasswordController.java:23` – `:28`; `AuthService.java:74` – `:92` |
 | `GET /api/v1/admin/auth/accounts?search=` | admin | → a page of `RegisteredAccount`, by email: `email`, `lastSignedInAt`, `waitingForErasure`; `search` keeps those whose email contains it, whatever its case (W-877) | `controller/AccountAdminController.java`; `service/RegisteredUserDirectory.java` |
 
 **`LoginResponse`** (`dto/LoginResponse.java:10` – `:22`):
@@ -57,15 +57,16 @@ server, configured here.
 | When | Status, message | Where |
 |---|---|---|
 | A wrong password, an unknown address, or a held account | 401 "The email or password is not correct" (Spring's "Bad credentials" in the app's words since W-388b, D-1099), the same for each, so the answer names no account (measured, D-884) | `service/UserDetailsServiceImpl.java:22` – `:29` |
-| 5 failed sign-ins for one address from one client within 15 minutes | 429 with `Retry-After` | `service/SignInAttempts.java:43` – `:51`; `application.yaml:34` – `:37` |
+| 5 failed sign-ins for one address from one client within 15 minutes | 429 with `Retry-After` | `service/SignInAttempts.java:43` – `:51`; `application.yaml:66` – `:69` |
 | 30 calls from one client to `/api/v1/public/auth/**` within 15 minutes | 429 with `Retry-After` | `SignInAttempts.java:31` – `:40`; `config/SignInLimitInterceptor.java:25` – `:33` |
 | An admin's route names an email nobody has (`{email}` in its path; the erasure record excepted) | 400 "No account is registered with this email", `refusal.reason` `NO_SUCH_ACCOUNT` (W-873) | `config/NamedAccountInterceptor.java` |
-| A notice version that is not current, at registration | 400, checked first | `AuthService.java:47` |
-| A taken or held address, at registration | 400 `This email cannot be registered`, with `refusal.reason` `EMAIL_NOT_ACCEPTED` (W-903); both the same for either | `AuthService.java:49` – `:51` |
+| Registration is closed | 400 `Registration is closed`, with `refusal.reason` `REGISTRATION_CLOSED` (W-972) | `AuthService.java:50` – `:52` |
+| A notice version that is not current, when registration is open | 400, checked before the address | `AuthService.java:56` |
+| A taken or held address, at registration | 400 `This email cannot be registered`, with `refusal.reason` `EMAIL_NOT_ACCEPTED` (W-903); both the same for either | `AuthService.java:58` – `:60` |
 | A password of fewer than 15 or more than 64 characters (Unicode code points), at registration or as `newPassword` | 400 "Field 'password' must be from 15 to 64 characters long" (or `newPassword`); NIST SP 800-63B Sec. 3.1.1.2 items 1, 2, 4 (W-380f). Sign-in and the current password are not checked | `dto/AcceptablePasswordValidator.java:20`; `dto/AcceptablePassword.java` |
 | A refresh token that is unknown, spent, ended or expired | 401 `The refresh token is not valid; sign in again`, the same for each | `service/RefreshTokens.java:58` – `:74`, `:99` – `:101` |
 | No refresh token | 400 `refresh_token is required` | `dto/RefreshRequest.java:8` – `:12` |
-| Change password: a field missing / a field the body does not have (such as `email`) / the new password equals the old / the old one is wrong | 400 "Field 'newPassword' must not be blank" / the unknown field / `Old password cannot be same as new password` / `Invalid old password` (W-380c); the last two with `refusal.reason` `SAME_PASSWORD` or `CURRENT_PASSWORD_WRONG` (W-827) | `AuthService.java:68` – `:84` |
+| Change password: a field missing / a field the body does not have (such as `email`) / the new password equals the old / the old one is wrong | 400 "Field 'newPassword' must not be blank" / the unknown field / `Old password cannot be same as new password` / `Invalid old password` (W-380c); the last two with `refusal.reason` `SAME_PASSWORD` or `CURRENT_PASSWORD_WRONG` (W-827) | `AuthService.java:76` – `:89` |
 
 ## 4. Stored data
 
@@ -78,7 +79,7 @@ PostgreSQL tables (W-337c1, D-941; Flyway `db/migration/V1__auth_and_insurance.s
 | `id` | `VARCHAR(255)` primary key, caller-assigned (UUID defaulted in `@PrePersist` when absent) | `UserDetail.java:25` – `:27`, `:45` – `:50` |
 | `email` | encrypted, searchable (`SearchableColumn`); unique index `user_details_email_idx` | `:29` – `:32`; `V1__auth_and_insurance.sql:12` |
 | `password` | a labelled hash: `{argon2}…` from W-358d3, or unlabelled BCrypt from before, rewritten at its owner's next sign-in | `:34` – `:35`; `InvestmentTrackerConfig.java:22` – `:25`; `AuthConfig.java:84` – `:85` |
-| `roles` | comma-separated role names, `USER` at registration; a higher role is granted by the owner in the database (runbook §0.1) | `:37` – `:38`; `AuthService.java:56` – `:57` |
+| `roles` | comma-separated role names, `USER` at registration; a higher role is granted by the owner in the database (runbook §0.1) | `:37` – `:38`; `AuthService.java:65` – `:66` |
 | `last_signed_in_at` | `TIMESTAMP(6)` UTC, the last sign-in or the registration (W-249) | `:43` – `:44` |
 
 **`refresh_tokens`** (`entity/RefreshToken.java:25` – `:66`) + child table **`refresh_token_factors`**, one row per refresh token issued:
@@ -96,15 +97,16 @@ Schema and indexes are managed by Flyway (`V1__auth_and_insurance.sql:5` – `:3
 
 ## 5. Behaviour
 
-- **Registration** (`AuthService.java:43` – `:63`), in order:
-  1. The notice version must be current.
-  2. The address must be neither taken nor held.
-  3. The password is hashed with Argon2id and the role set to `USER`.
-  4. `last_signed_in_at` is set to now, and the consent is recorded.
+- **Registration** (`AuthService.java:49` – `:71`), in order:
+  1. If registration is closed, refuse the request before checking the notice version or looking up the address.
+  2. The notice version must be current.
+  3. The address must be neither taken nor held.
+  4. The password is hashed with Argon2id and the role set to `USER`.
+  5. `last_signed_in_at` is set to now, and the consent is recorded.
 - **Sign-in** (`AuthController.java:35` – `:56`):
   1. The attempt is named in the processing log.
   2. The failure limit is checked, then the password is checked by Spring's `DaoAuthenticationProvider` (`AuthConfig.java:80` – `:87`).
-  3. A failure is counted. A success clears the count, then records the sign-in and the notice shown (`AuthService.java:95` – `:100`).
+  3. A failure is counted. A success clears the count, then records the sign-in and the notice shown (`AuthService.java:98` – `:103`).
   4. It issues the two tokens (`:106` – `:113`).
   5. If the stored hash was older than Argon2id, Spring hands the new hash to `updatePassword`. That stores it by a targeted update by email,
      never a save (`UserDetailsServiceImpl.java:36` – `:42`, `RegisteredUserDirectory.java:45`; W-369).
@@ -113,13 +115,13 @@ Schema and indexes are managed by Flyway (`V1__auth_and_insurance.sql:5` – `:3
     15 minutes after issue, and the `authorities` claim holds the roles as `ROLE_…` plus the factors.
   - **Checks on every request:** the signature, the expiry on the app's clock, and that the account is not held. A held account's token stops
     at once (`:74` – `:78`).
-- **Refresh** (`AuthService.java:119` – `:130`, `RefreshTokens.java:58` – `:79`):
+- **Refresh** (`AuthService.java:122` – `:133`, `RefreshTokens.java:58` – `:79`):
   1. The presented token is spent exactly once: a conditional `findAndModify` holds even under two concurrent calls (`:61` – `:62`).
   2. A token presented after it was spent ends its whole family (`:63` – `:68`).
   3. The roles are read again, so a role change holds from the next refresh. A held or erased account ends the family.
   4. The successor token keeps the family, the factors and the original expiry.
 - **Logout** ends the presented token's family, answering the same for an unknown token (`RefreshTokens.java:82` – `:84`).
-- **A password change** ends every sign-in of the account (`AuthService.java:85` – `:87`, `RefreshTokens.java:91` – `:93`).
+- **A password change** ends every sign-in of the account (`AuthService.java:89` – `:91`, `RefreshTokens.java:91` – `:93`).
 - **Erasure** runs last of all the holders (`LoginErasure.java:27` – `:30`). It deletes the refresh tokens, then the login (`:22` – `:25`).
 - **Guessing limits** are kept in memory, per instance, so a restart clears them (`SignInAttempts.java:16` – `:20`). The address is
   lower-cased and trimmed (`:80` – `:82`), and the client is the connection's own address (`SignInLimitInterceptor.java:26`).
@@ -135,8 +137,9 @@ A refresh token is 32 random bytes in URL-safe Base64 with no padding (`RefreshT
 
 | Key | Shipped value | Where |
 |---|---|---|
-| `app.security.key-secret` | `${JWT_SECURITY_KEY}`, 32 bytes in Base64, required | `application.yaml:38` – `:39`; `config/SecurityConfig.java:5` – `:8` |
-| `app.auth.sign-in-limit.failures-per-address`, `.calls-per-client`, `.window` | 5, 30, 15m; each must be positive | `application.yaml:34` – `:37`; `config/SignInLimit.java:11` – `:18` |
+| `app.security.key-secret` | `${JWT_SECURITY_KEY}`, 32 bytes in Base64, required | `application.yaml:70` – `:71`; `config/SecurityConfig.java:5` – `:8` |
+| `app.auth.registration.open` | `true` in all profiles. Set `APP_AUTH_REGISTRATION_OPEN=false` to close registration. A missing value binds to `false`. | `application.yaml:64` – `:65`, `config/RegistrationAccess.java:5` – `:7` |
+| `app.auth.sign-in-limit.failures-per-address`, `.calls-per-client`, `.window` | 5, 30, 15m; each must be positive | `application.yaml:66` – `:69`; `config/SignInLimit.java:11` – `:18` |
 
 The integration profile raises `calls-per-client` to 100000, because every test class calls from 127.0.0.1
 (`src/test/resources/application-integration-test.yaml:12` – `:13`).
