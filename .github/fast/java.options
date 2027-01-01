@@ -1,0 +1,9 @@
+# Measured for 512 MB in docs/taxplanning-build/reviews/2027-01-01-render-free-plan.md, version E
+--enable-native-access=ALL-UNNAMED
+-Dspring.aot.enabled=true
+-XX:+UseSerialGC
+-Xms160m
+-Xmx160m
+-Xss512k
+-XX:TieredStopAtLevel=1
+-XX:ReservedCodeCacheSize=64m
