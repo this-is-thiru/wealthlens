@@ -1,6 +1,7 @@
 # The app under Render's free limits (W-970, 2027-01-01)
 
-**Answer.** It runs and fits in memory, but does not wake fast enough on the free plan: 100 s at best against the 60 s aimed at. At 0.5 CPU, the smallest paid size, it wakes in 15 s with changed start settings.
+**Answer.** It runs on the free plan for a first test with two or three people, if the image is changed (version E below) and something calls the app every ten minutes or so, so that it never sleeps. Without that call the first visit waits 66 to 68 s,
+against 359 to 406 s for today's image. The owner chose the free plan only (2027-01-01).
 Measured on GitHub's machines with made-up data, plan `plans/W-970.md`. Nothing was opened at Render or published.
 
 ## What was compared
@@ -19,7 +20,7 @@ Measured on GitHub's machines with made-up data, plan `plans/W-970.md`. Nothing 
 | First tax computation, s | 7 to 10 | 6 to 7 | 4 to 6 | 2 | 1 | 1 |
 | Upload a PDF (1 or 50 pages), s; limit 10 | 7 to 9 | 7 to 9 | 5 to 6 | 1 to 2 | 2 | 1 |
 | Read a 50-page PDF, s; limit 30 | 14 | 11 to 12 | 9 to 10 | 4 | 3 | 1.5 |
-| Peak memory, MB of 512 | 440 | 438 | 413 | 446 | 438 | 417 |
+| Peak memory, MB of 512 | 440 | 437 | 413 | 446 | 438 | 417 |
 | Stopped for memory | never | never | never | never | never | never |
 
 At 0.1 CPU, A, B and C woke four times each (C once more in the second run), one of them with the database held to 0.1 CPU too, which changed little. At 0.5 CPU each woke twice. Memory is what the container cannot give back,
@@ -40,10 +41,40 @@ so file cache is left out, and it includes the PDF reader's own process.
   time. The cache adds 167 MB to the image, and making it needs a database while the image is built.
 - A free database ends 30 days after it is made and has no backups (render.com/docs/free.md, read 2027-01-01). The price of the paid size was not read.
 
+## Faster starts, and three people at once (0.1 CPU, 512 MB)
+| Version | What it adds |
+|---|---|
+| D | C, its cache made by a fuller training run: three people sign in, compute and upload |
+| E | D, with Spring's setup prepared while the image is built (`process-aot`, `-Dspring.aot.enabled=true`) |
+| F | E, with each part loaded at its first use (`spring.main.lazy-initialization`) |
+
+| | C | D | E | F |
+|---|---|---|---|---|
+| Wake to first answer, s | 100 to 104 | 122 to 127 | 66 to 68 | 58 to 62 |
+| Sign in, s | 6 | 6 | 4 to 5 | 5 |
+| First tax computation, s | 4 to 6 | 3 | 2 to 3 | 23 to 26 |
+| Peak memory, one person, MB | 413 | 412 | 402 | 394 |
+| Three at once, first turn: sign in, s | not run | 16 | 12 | 11 |
+| Three at once, first turn: tax computation, s | not run | 7 | 4 to 5 | 26 |
+| Three at once, second turn: sign in, s | not run | 5 to 6 | 4 to 6 | 3 |
+| Three at once, second turn: tax computation, s | not run | 2 to 4 | 1 to 2 | 1 to 2 |
+| Three PDFs uploaded in the same seconds | not run | all refused | all refused | all refused |
+| Peak memory, three at once, MB | not run | 460 | 470 | 452 |
+
+- E is the one to use. F meets 60 s in two of three wakes and in the run with three people, but the first tax computation then waits about 25 s: the wait is moved, not removed.
+- Three uploads at the same moment were all refused, "The PDF reader took longer than PT10S"; one at a time works (5 to 6 s). Uploading documents is off unless `app.tax.documents.enabled` is set, and can stay off for the test.
+- At 470 MB, 42 MB are left. Three readers at once is the most that was tried.
+- Spring's build-time setup fixes the profile and the switched parts when the image is built, and building needs a database. Only the calls above were run on it, not the test suite.
+
+## Never sleeping
+Render's own article says a free service that gets a call at least every 15 minutes never sleeps, and that one service awake all month uses up to 744 of the 750 free hours; a second free service would go past them
+(render.com/articles/do-render-apps-sleep-or-have-cold-starts.md, read 2027-01-01). Render may still restart a free service, and then the wait is E's.
+
 ## Recommendation
-- A short trial to look at the app: the free plan with C, knowing that the first visit after 15 idle minutes waits well over a minute.
-- Real use: the 0.5 CPU, 512 MB size with C, and a paid database.
-- C is worth building whatever the host: placed as `W-971` in the hosting backlog.
+- For the test with two or three people: the free plan, version E (`W-971`), and a call to `GET /api/v1/public/settings/time-zone` every ten minutes from a free monitoring service, which the owner sets up.
+- Keep document upload off, or ask people to upload one at a time.
+- Before giving anyone the address: close open registration. Made-up or test data only, since the free database ends after 30 days and has no backups.
 
 Runs: [A and B at 0.1 CPU](https://github.com/this-is-thiru/wealthlens/actions/runs/53081661721), [C at 0.1 CPU](https://github.com/this-is-thiru/wealthlens/actions/runs/53083607990), [0.5 CPU, and C again with a readable
-form](https://github.com/this-is-thiru/wealthlens/actions/runs/53086227896).
+form](https://github.com/this-is-thiru/wealthlens/actions/runs/53086227896), [D, E, F and three
+people at once](https://github.com/this-is-thiru/wealthlens/actions/runs/53088806387).
